@@ -1,0 +1,127 @@
+name: LUBA Service Lab — Windows x64
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Verify & publish Windows EXE
+    runs-on: windows-2022
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      artifact_name: ${{ steps.version.outputs.artifact_name }}
+    steps:
+      - name: Check out full source
+        uses: actions/checkout@v4
+
+      - name: Install Python for source verification
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Verify protocol and safety guardrails
+        run: python tools/verify_protocol.py
+
+      - name: Verify UI and complex-test architecture
+        run: python tools/verify_ui_architecture.py
+
+      - name: Read application version
+        id: version
+        shell: pwsh
+        run: |
+          [xml]$project = Get-Content 'src/LubaLinkInspector/LubaLinkInspector.csproj'
+          $version = [string]$project.Project.PropertyGroup.Version
+          if ($version -notmatch '^\d+\.\d+\.\d+$') {
+            throw "Invalid application version in csproj: $version"
+          }
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") {
+            throw "Git tag $env:GITHUB_REF_NAME does not match csproj version v$version"
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "artifact_name=LUBA-Service-Lab-v$version-win-x64" >> $env:GITHUB_OUTPUT
+
+      - name: Restore Windows x64 dependencies
+        run: dotnet restore src/LubaLinkInspector/LubaLinkInspector.csproj --runtime win-x64 -p:Platform=x64
+
+      - name: Publish self-contained single-file EXE
+        run: >-
+          dotnet publish src/LubaLinkInspector/LubaLinkInspector.csproj
+          --configuration Release
+          --runtime win-x64
+          --self-contained true
+          --no-restore
+          -p:Platform=x64
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:PublishTrimmed=false
+          -p:DebugType=None
+          -p:ContinuousIntegrationBuild=true
+          --output artifacts/win-x64
+
+      - name: Check publish output
+        shell: pwsh
+        run: |
+          $exe = Get-Item 'artifacts/win-x64/LubaLinkInspector.exe' -ErrorAction Stop
+          if ($exe.Length -lt 10MB) {
+            throw "EXE too small for a self-contained .NET 8 build: $($exe.Length) bytes"
+          }
+          Write-Host "Ready: $($exe.FullName) ($([math]::Round($exe.Length / 1MB, 1)) MiB)"
+          Get-ChildItem 'artifacts/win-x64' | Select-Object Name, Length
+
+      # GitHub Artifacts are automatically packaged as a ZIP. This places the
+      # runnable EXE (and any companion files) directly inside that ZIP.
+      - name: Upload ready-to-run Windows application
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.version.outputs.artifact_name }}
+          path: artifacts/win-x64/
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 6
+
+  release:
+    name: Publish tagged version to Releases
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download verified Windows application
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.build.outputs.artifact_name }}
+          path: release-payload
+
+      - name: Package release ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd release-payload
+          test -s LubaLinkInspector.exe
+          zip -qr "../LUBA-Service-Lab-v${{ needs.build.outputs.version }}-win-x64.zip" .
+
+      - name: Create GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: >-
+          gh release create "${{ github.ref_name }}"
+          "LUBA-Service-Lab-v${{ needs.build.outputs.version }}-win-x64.zip"
+          --repo "${{ github.repository }}"
+          --title "LUBA Service Lab ${{ github.ref_name }}"
+          --generate-notes
+          --verify-tag
