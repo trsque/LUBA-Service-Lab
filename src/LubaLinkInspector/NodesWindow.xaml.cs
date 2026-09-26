@@ -1731,7 +1731,10 @@ public partial class NodesWindow : Window
         else
             SetConnectionCheck(Check4GModuleDot, Check4GModuleText, snapshot.CellularConnected);
         SetConnectionCheck(CheckIrSensorDot, CheckIrSensorText,
-            snapshot.SensorStatus is null ? null : snapshot.SensorStatus == 0);
+            _lastStationIrProbeAt is { } irAt && (now - irAt).TotalSeconds is >= 0 and <= 8 ? true : null,
+            snapshot.SensorStatus is { } sensorRaw
+                ? $"Общий sensorStatus RAW={sensorRaw}; он не доказывает работоспособность IR. PASS — только при фактических числовых данных PDT 62."
+                : "IR: ожидаются фактические числовые данные read-only PDT 62; ACK-only не доказывает исправность датчика.");
         if (snapshot.RtkStatus is null && snapshot.RtkAge is null)
             SetConnectionCheck(CheckRtkDot, CheckRtkText, null);
         else if (HasConfirmedRtkLink(snapshot))
@@ -2280,6 +2283,12 @@ public partial class NodesWindow : Window
                 var normalizedWheelValues = NormalizeWheelTelemetry(snapshot.Values);
                 foreach (var item in snapshot.Values) _latestWheelRawValues[item.Key] = item.Value;
                 foreach (var item in normalizedWheelValues) _latestWheelValues[item.Key] = item.Value;
+                foreach (var prefix in new[] { "lf", "lb", "rf", "rb" })
+                    if (snapshot.Values.Any(item =>
+                            double.IsFinite(item.Value) && (item.Key.Equals(prefix + "WMSpe", StringComparison.OrdinalIgnoreCase) ||
+                            item.Key.Equals(prefix + "WMCur", StringComparison.OrdinalIgnoreCase) ||
+                            item.Key.Equals(prefix + "WMTemp", StringComparison.OrdinalIgnoreCase))))
+                        _lastWheelNodeSamples[prefix] = time;
                 foreach (var key in new[] { "lfWMSpe", "rfWMSpe", "lbWMSpe", "rbWMSpe" })
                     _wheelSpeeds[key] = Math.Abs(normalizedWheelValues.GetValueOrDefault(key));
                 WheelCurrentChart.AddSample(time, PreserveSignedTelemetry(normalizedWheelValues));
@@ -2335,6 +2344,12 @@ public partial class NodesWindow : Window
                 PulseFreshness(MonitorSchemeLeftBladeText, "cutting-left-fresh", time);
                 PulseFreshness(MonitorSchemeRightBladeText, "cutting-right-fresh", time);
                 ApplyCuttingTelemetry(snapshot, time);
+                foreach (var prefix in new[] { "l", "r" })
+                    if (snapshot.Values.Any(item =>
+                            double.IsFinite(item.Value) && (item.Key.Equals(prefix + "KMSpe", StringComparison.OrdinalIgnoreCase) ||
+                            item.Key.Equals(prefix + "KMCur", StringComparison.OrdinalIgnoreCase) ||
+                            item.Key.Equals(prefix + "KMPhaseCur", StringComparison.OrdinalIgnoreCase))))
+                        _lastCutterNodeSamples[prefix] = time;
                 if (_stressRecording)
                 {
                     var stressCuttingValues = new Dictionary<string, double>(_latestCuttingValues, StringComparer.OrdinalIgnoreCase)
@@ -2490,7 +2505,14 @@ public partial class NodesWindow : Window
             case "station_ir":
                 FirmwareStationIrText.Text = $"STATION IR 62 · {FirmwareNumericSummary(snapshot.Values)}";
                 StressFirmwareProbeText.Text = $"STATION IR 62 · {FirmwareNumericSummary(snapshot.Values)}";
-                SetConnectionCheck(CheckIrSensorDot, CheckIrSensorText, true);
+                var actualIrValues = snapshot.Values.Keys.Any(key =>
+                    !key.Equals("reply_received", StringComparison.OrdinalIgnoreCase) &&
+                    !key.EndsWith("_reply", StringComparison.OrdinalIgnoreCase));
+                if (actualIrValues) _lastStationIrProbeAt = time;
+                SetConnectionCheck(CheckIrSensorDot, CheckIrSensorText, actualIrValues ? true : null,
+                    actualIrValues
+                        ? "LIVE: фактические числовые данные station IR PDT 62. PASS означает ответ, не испытание датчика."
+                        : "PDT 62 ответил только ACK: фактических данных IR нет.");
                 RefreshFirmwareChargingDetails();
                 if (_stressRecording)
                 {
@@ -5443,6 +5465,9 @@ public partial class NodesWindow : Window
         _lastWheelExtendedTelemetryAt = null;
         _lastCutterExtendedTelemetryAt = null;
         _lastNativeMotorSelfCheckAt = null;
+        _lastStationIrProbeAt = null;
+        _lastWheelNodeSamples.Clear();
+        _lastCutterNodeSamples.Clear();
         _nativeWheelSelfCheckFault = false;
         _nativeCutterSelfCheckFault = false;
         _lastBmsTelemetryAt = null;
