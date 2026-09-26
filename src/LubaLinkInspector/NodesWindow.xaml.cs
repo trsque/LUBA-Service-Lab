@@ -30,6 +30,11 @@ public partial class NodesWindow : Window
     private DateTimeOffset? _cutterStartedAt;
     private DateTimeOffset? _lastCutterSampleAt;
     private DateTimeOffset? _lastWheelTelemetryAt;
+    private DateTimeOffset? _lastWheelExtendedTelemetryAt;
+    private DateTimeOffset? _lastCutterExtendedTelemetryAt;
+    private bool _nativeWheelSelfCheckFault;
+    private bool _nativeCutterSelfCheckFault;
+    private DateTimeOffset? _lastNativeMotorSelfCheckAt;
     private DateTimeOffset? _lastBmsTelemetryAt;
     private double _cutterRunSeconds;
     private double _leftStartPeak;
@@ -511,13 +516,31 @@ public partial class NodesWindow : Window
     }
 
     private void SetConnectionCheck(System.Windows.Shapes.Ellipse dot,
-        System.Windows.Controls.TextBlock text, bool? passed)
+        System.Windows.Controls.TextBlock text, bool? passed, string? evidence = null)
     {
         var key = passed switch { true => "AccentBrush", false => "ErrorBrush", _ => "MutedBrush" };
         var brush = (MediaBrush)FindResource(key);
         dot.Fill = brush;
         text.Foreground = brush;
         text.Text = passed switch { true => "PASS", false => "FAIL", _ => "НЕТ ДАННЫХ" };
+        var description = evidence ?? (passed switch
+        {
+            true => "Есть ответ узла. PASS здесь подтверждает связь/телеметрию, а не проверку механической исправности под нагрузкой.",
+            false => "Диагностическая проверка сообщила о неисправности. Смотрите исходные значения.",
+            _ => "Отсутствуют актуальные подтверждённые данные узла."
+        });
+        text.ToolTip = dot.ToolTip = description;
+        UpdateConnectionChecksSummary();
+    }
+
+    private void SetConnectionInfo(System.Windows.Shapes.Ellipse dot,
+        System.Windows.Controls.TextBlock text, string label, string brushKey, string evidence)
+    {
+        var brush = (MediaBrush)FindResource(brushKey);
+        dot.Fill = brush;
+        text.Foreground = brush;
+        text.Text = label;
+        text.ToolTip = dot.ToolTip = evidence;
         UpdateConnectionChecksSummary();
     }
 
@@ -527,11 +550,103 @@ public partial class NodesWindow : Window
         {
             Check4GModuleText, Check4GHubText, CheckWifiText, CheckCameraText, CheckMcuText,
             CheckImuText, CheckIrSensorText, CheckLoraText, CheckBmsText, CheckRtkText,
-            CheckLeftMotorText, CheckRightMotorText, CheckAs5600Text
+            CheckLeftMotorText, CheckRightMotorText, CheckLeftCutterText, CheckRightCutterText,
+            CheckAs5600Text
         };
-        var pass = checks.Count(item => item.Text.Contains("PASS", StringComparison.OrdinalIgnoreCase));
-        var fail = checks.Count(item => item.Text.Contains("FAIL", StringComparison.OrdinalIgnoreCase));
-        ConnectionChecksSummaryText.Text = $"ВСЕГО 13 · PASS {pass} · FAIL {fail} · НЕТ ДАННЫХ {13 - pass - fail}";
+        var pass = checks.Count(item => item.Text == "PASS");
+        var fail = checks.Count(item => item.Text == "FAIL");
+        var offline = checks.Count(item => item.Text == "OFFLINE");
+        var warning = checks.Count(item => item.Text == "ВНИМАНИЕ" || item.Text == "ERR RAW");
+        ConnectionChecksSummaryText.Text =
+            $"ВСЕГО {checks.Length} · PASS {pass} · FAIL {fail} · OFFLINE {offline} · ВНИМАНИЕ {warning} · НЕТ ДАННЫХ {checks.Length - pass - fail - offline - warning}";
+    }
+
+    /// <summary>
+    /// Passive electronics self-check. Motor PASS means live response only; no motors
+    /// are started here. Native codes 26/27 flag groups, not individual sides. The
+    /// 134/4 path remains transport-unvalidated: show raw fields only on actual RX.
+    /// </summary>
+    private void RefreshMotorSelfChecks(DateTimeOffset now)
+    {
+        static bool Fresh(DateTimeOffset? at, DateTimeOffset now) =>
+            at is { } t && (now - t).TotalSeconds is >= -2 and <= 8;
+        static bool HasAny(IReadOnlyDictionary<string, double> data, string prefix, params string[] suffixes) =>
+            suffixes.Any(s => data.TryGetValue(prefix + s, out var v) && double.IsFinite(v));
+        static bool ExtendedError(IReadOnlyDictionary<string, double> data, string prefix, string family) =>
+            data.TryGetValue(prefix + family + "Err", out var lo) && lo != 0 ||
+            data.TryGetValue(prefix + family + "ErrHigh", out var hi) && hi != 0;
+        static string ExtendedFields(IReadOnlyDictionary<string, double> data, string prefix, string family)
+        {
+            var parts = new List<string>();
+            foreach (var suffix in new[] { "Status", "Err", "ErrHigh" })
+                if (data.TryGetValue(prefix + family + suffix, out var raw))
+                    parts.Add($"{suffix}={raw:0}");
+            return parts.Count == 0 ? "N/A" : string.Join("/", parts);
+        }
+
+        var wheelFresh = Fresh(_lastWheelTelemetryAt, now);
+        var cuttingFresh = Fresh(_lastCutterSampleAt, now);
+        var extendedWheelFresh = Fresh(_lastWheelExtendedTelemetryAt, now);
+        var extendedCutterFresh = Fresh(_lastCutterExtendedTelemetryAt, now);
+
+        void Drive(System.Windows.Shapes.Ellipse dot, System.Windows.Controls.TextBlock text,
+            string side, string front, string rear, string prefix)
+        {
+            var frontSeen = HasAny(_latestWheelValues, front, "WMSpe", "WMCur", "WMTemp");
+            var rearSeen = HasAny(_latestWheelValues, rear, "WMSpe", "WMCur", "WMTemp");
+            var evidence = $"LIVE 130/24 {side}: {front}={(frontSeen ? "RX" : "NO DATA")}, " +
+                           $"{rear}={(rearSeen ? "RX" : "NO DATA")}; нулевые обороты без команды штатны.";
+            if (_nativeWheelSelfCheckFault)
+                SetConnectionInfo(dot, text, "ВНИМАНИЕ", "WarnBrush",
+                    evidence + " Native selfCheckStatus=26: общая неисправность группы колёс; конкретная сторона не установлена.");
+            else if (extendedWheelFresh && ExtendedError(_latestWheelValues, prefix, "WM"))
+                SetConnectionInfo(dot, text, "ERR RAW", "WarnBrush",
+                    evidence + " Реальный ответ 134/4: " + ExtendedFields(_latestWheelValues, prefix, "WM") +
+                    "; семантика Status не подтверждена.");
+            else
+                SetConnectionCheck(dot, text, wheelFresh && frontSeen && rearSeen ? true : null,
+                    evidence + (extendedWheelFresh
+                        ? " Реальный 134/4 (RAW): " + ExtendedFields(_latestWheelValues, prefix, "WM") + "."
+                        : " Extended status: NO DATA."));
+        }
+        Drive(CheckLeftMotorDot, CheckLeftMotorText, "LF/LB", "lf", "lb", "l");
+        Drive(CheckRightMotorDot, CheckRightMotorText, "RF/RB", "rf", "rb", "r");
+
+        void Cutter(System.Windows.Shapes.Ellipse dot, System.Windows.Controls.TextBlock text, string prefix)
+        {
+            var seen = HasAny(_latestCuttingValues, prefix, "KMSpe", "KMCur", "KMPhaseCur");
+            var evidence = $"LIVE 130/25 {(prefix == "l" ? "левый" : "правый")} нож: " +
+                           "RPM/PhaseCurrent подтверждают телеметрию, но не работоспособность под нагрузкой.";
+            if (_nativeCutterSelfCheckFault)
+                SetConnectionInfo(dot, text, "ВНИМАНИЕ", "WarnBrush",
+                    evidence + " Native selfCheckStatus=27: общая ошибка режущих моторов; конкретный мотор не указан.");
+            else if (extendedCutterFresh && ExtendedError(_latestCuttingValues, prefix, "KM"))
+                SetConnectionInfo(dot, text, "ERR RAW", "WarnBrush",
+                    evidence + " Реальный ответ 134/4: " + ExtendedFields(_latestCuttingValues, prefix, "KM") +
+                    "; RAW, значение Status не интерпретировано.");
+            else
+                SetConnectionCheck(dot, text, cuttingFresh && seen ? true : null,
+                    evidence + (extendedCutterFresh
+                        ? " Реальный 134/4 (RAW): " + ExtendedFields(_latestCuttingValues, prefix, "KM") + "."
+                        : " Extended status: NO DATA."));
+        }
+        Cutter(CheckLeftCutterDot, CheckLeftCutterText, "l");
+        Cutter(CheckRightCutterDot, CheckRightCutterText, "r");
+
+        var native = _nativeWheelSelfCheckFault || _nativeCutterSelfCheckFault
+            ? $"Native self-check: {(_nativeWheelSelfCheckFault ? "WHEEL 26 " : "")}{(_nativeCutterSelfCheckFault ? "CUTTER 27" : "")}; " +
+              $"последний сигнал {_lastNativeMotorSelfCheckAt:HH:mm:ss}."
+            : "Native self-check: активные моторные коды 26/27 не зарегистрированы.";
+        var extended = extendedWheelFresh || extendedCutterFresh
+            ? "134/4 actual RX, RAW: " +
+              (extendedWheelFresh
+                  ? $"drive L [{ExtendedFields(_latestWheelValues, "l", "WM")}] / R [{ExtendedFields(_latestWheelValues, "r", "WM")}]. "
+                  : "") +
+              (extendedCutterFresh
+                  ? $"cutters L [{ExtendedFields(_latestCuttingValues, "l", "KM")}] / R [{ExtendedFields(_latestCuttingValues, "r", "KM")}]."
+                  : "")
+            : "134/4 extended motor status: NO DATA (BLE getter не подтверждён).";
+        MotorSelfCheckSummaryText.Text = $"{native}\n{extended}\nPASS для моторов означает актуальный ответ, не активный нагрузочный тест.";
     }
 
     private void RenderGuidedDiagnosticValues(System.Windows.Controls.TextBlock target,
