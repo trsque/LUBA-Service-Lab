@@ -407,16 +407,16 @@ require(nodes_cs, r'key\.Equals\("reply_received"',
 for name in ("CheckLeftCutterDot", "CheckLeftCutterText",
              "CheckRightCutterDot", "CheckRightCutterText", "MotorSelfCheckSummaryText"):
     require(nodes_xaml, fr'x:Name="{name}"', f"electronics self-check UI missing {name}")
-require(nodes_cs, r"RefreshMotorSelfChecks\\(DateTimeOffset now\\)",
+require(nodes_cs, r"RefreshMotorSelfChecks\(DateTimeOffset now\)",
         "timestamped passive motor self-check evaluator missing")
 require(nodes_cs, r"nativeSelfCheck == 26", "native wheel fault 26 not connected")
 require(nodes_cs, r"nativeSelfCheck == 27", "native cutter fault 27 not connected")
 require(nodes_cs, r"nativeSelfCheck == 10", "native self-check recovery reset missing")
-require(nodes_cs, r'case "wheel_extended":[\\s\\S]*?_lastWheelExtendedTelemetryAt',
+require(nodes_cs, r'case "wheel_extended":[\s\S]*?_lastWheelExtendedTelemetryAt',
         "unvalidated extended wheel report is not timestamped on actual RX")
-require(nodes_cs, r'case "cutting_extended":[\\s\\S]*?_lastCutterExtendedTelemetryAt',
+require(nodes_cs, r'case "cutting_extended":[\s\S]*?_lastCutterExtendedTelemetryAt',
         "unvalidated extended cutter report is not timestamped on actual RX")
-require(nodes_cs, r'\\bOFFLINE\\b', "network disconnected state still confused with hardware FAIL")
+require(nodes_cs, r'\bOFFLINE\b', "network disconnected state still confused with hardware FAIL")
 if "snapshot.Values.Count == 0 ? null : hasRightMotor" in nodes_cs:
     raise SystemExit("FAIL: missing right-wheel telemetry is still a hardware FAIL")
 
