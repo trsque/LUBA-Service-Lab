@@ -1712,18 +1712,42 @@ public partial class NodesWindow : Window
         SetAgcInlineReadout(MonitorSchemeAgcText, multiline: true);
         SetMonitorSchemePositionReadout(snapshot, monitorIns);
         SetRtkSignalQuality(MonitorSchemeRtkQualityText, snapshot);
-        SetConnectionCheck(CheckWifiDot, CheckWifiText, snapshot.WifiConnected);
-        SetConnectionCheck(Check4GModuleDot, Check4GModuleText, snapshot.CellularConnected);
+        if (snapshot.WifiConnected is false)
+            SetConnectionInfo(CheckWifiDot, CheckWifiText, "OFFLINE", "MutedBrush",
+                "Не подключён к Wi-Fi: это состояние сети, а не доказательство отказа модуля.");
+        else
+            SetConnectionCheck(CheckWifiDot, CheckWifiText, snapshot.WifiConnected);
+        if (snapshot.CellularConnected is false)
+            SetConnectionInfo(Check4GModuleDot, Check4GModuleText, "OFFLINE", "MutedBrush",
+                "Не подключён к 4G: это состояние сети, а не доказательство отказа модема.");
+        else
+            SetConnectionCheck(Check4GModuleDot, Check4GModuleText, snapshot.CellularConnected);
         SetConnectionCheck(CheckIrSensorDot, CheckIrSensorText,
             snapshot.SensorStatus is null ? null : snapshot.SensorStatus == 0);
-        SetConnectionCheck(CheckRtkDot, CheckRtkText,
-            snapshot.RtkStatus is null && snapshot.RtkAge is null ? null : HasConfirmedRtkLink(snapshot));
+        if (snapshot.RtkStatus is null && snapshot.RtkAge is null)
+            SetConnectionCheck(CheckRtkDot, CheckRtkText, null);
+        else if (HasConfirmedRtkLink(snapshot))
+            SetConnectionCheck(CheckRtkDot, CheckRtkText, true,
+                "Подтверждены актуальные RTK-поправки: это проверка канала, а не аппаратный самотест GNSS.");
+        else
+            SetConnectionInfo(CheckRtkDot, CheckRtkText, "ВНИМАНИЕ", "WarnBrush",
+                "Нет подтверждённых актуальных поправок RTK. FLOAT или отсутствие коррекций сами по себе не доказывают неисправность.");
         // LoRa number is configuration only; it must never be promoted to an active-link check.
         SetConnectionCheck(CheckLoraDot, CheckLoraText, null);
         // Camera is a communication check only.  Presence of VIO/VSLAM telemetry proves the
         // visual module is responding; no invented front/rear/stream states are shown.
         var cameraTelemetryPresent = snapshot.VioStatus is not null || snapshot.VslamStatus is not null || snapshot.VioTrackedFeatures is not null;
-        SetConnectionCheck(CheckCameraDot, CheckCameraText, cameraTelemetryPresent ? true : null);
+        SetConnectionCheck(CheckCameraDot, CheckCameraText, cameraTelemetryPresent ? true : null,
+            "LIVE VIO/VSLAM: визуальный модуль передаёт телеметрию, но отдельные камеры этим не протестированы.");
+        if (snapshot.SelfCheckStatus is { } nativeSelfCheck)
+        {
+            _lastNativeMotorSelfCheckAt = now;
+            if (nativeSelfCheck == 10)
+                _nativeWheelSelfCheckFault = _nativeCutterSelfCheckFault = false;
+            else if (nativeSelfCheck == 26) _nativeWheelSelfCheckFault = true;
+            else if (nativeSelfCheck == 27) _nativeCutterSelfCheckFault = true;
+        }
+        RefreshMotorSelfChecks(now);
         if (_stressRecording)
         {
             if (cameraTelemetryPresent)
@@ -2245,10 +2269,6 @@ public partial class NodesWindow : Window
                 PulseFreshness(MonitorSchemeWheelRfText, "wheel-rf-fresh", time);
                 PulseFreshness(MonitorSchemeWheelLrText, "wheel-lr-fresh", time);
                 PulseFreshness(MonitorSchemeWheelRrText, "wheel-rr-fresh", time);
-                var hasLeftMotor = snapshot.Values.Keys.Any(key => key.StartsWith("lf", StringComparison.OrdinalIgnoreCase) || key.StartsWith("lb", StringComparison.OrdinalIgnoreCase));
-                var hasRightMotor = snapshot.Values.Keys.Any(key => key.StartsWith("rf", StringComparison.OrdinalIgnoreCase) || key.StartsWith("rb", StringComparison.OrdinalIgnoreCase));
-                SetConnectionCheck(CheckLeftMotorDot, CheckLeftMotorText, snapshot.Values.Count == 0 ? null : hasLeftMotor);
-                SetConnectionCheck(CheckRightMotorDot, CheckRightMotorText, snapshot.Values.Count == 0 ? null : hasRightMotor);
                 var normalizedWheelValues = NormalizeWheelTelemetry(snapshot.Values);
                 foreach (var item in snapshot.Values) _latestWheelRawValues[item.Key] = item.Value;
                 foreach (var item in normalizedWheelValues) _latestWheelValues[item.Key] = item.Value;
@@ -2289,15 +2309,18 @@ public partial class NodesWindow : Window
                 AddWheelMonitorSample(snapshot, time);
                 RefreshWheelCards();
                 RefreshFirmwareWheelDetails();
+                RefreshMotorSelfChecks(time);
                 UpdateMonitorWheelScheme(time);
                 break;
             case "wheel_extended":
+                _lastWheelExtendedTelemetryAt = time;
                 foreach (var item in snapshot.Values) _latestWheelValues[item.Key] = item.Value;
                 WheelUnifiedChart.AddSample(time, snapshot.Values);
                 WheelCurrentChart.AddSample(time, PreserveSignedTelemetry(snapshot.Values));
                 WheelTemperatureChart.AddSample(time, snapshot.Values);
                 RefreshFirmwareWheelDetails();
                 RefreshWheelCards();
+                RefreshMotorSelfChecks(time);
                 if (_stressRecording) RecordStressTelemetryFrame(time, "wheel_extended", snapshot.Values);
                 break;
             case "cutting":
@@ -2327,8 +2350,10 @@ public partial class NodesWindow : Window
                                                 $"{(monitorRightCurrent is null ? "N/A" : monitorRightCurrent.Value.ToString("0.000", CultureInfo.InvariantCulture))} A phase";
                 AddCuttingMonitorSample(snapshot, time);
                 RefreshFirmwareCuttingDetails();
+                RefreshMotorSelfChecks(time);
                 break;
             case "cutting_extended":
+                _lastCutterExtendedTelemetryAt = time;
                 var normalizedCuttingValues = NormalizeCuttingTelemetry(snapshot.Values);
                 if (normalizedCuttingValues.TryGetValue("lKMExtSpe", out var leftExtendedRpm) && !normalizedCuttingValues.ContainsKey("lKMSpe"))
                     normalizedCuttingValues["lKMSpe"] = NormalizeCutterRpmValue(leftExtendedRpm);
@@ -2367,6 +2392,7 @@ public partial class NodesWindow : Window
                 }
                 RefreshCutterCurrentCards();
                 RefreshFirmwareCuttingDetails();
+                RefreshMotorSelfChecks(time);
                 break;
             case "imu":
                 _lastImuTelemetryAt = time;
@@ -2396,7 +2422,8 @@ public partial class NodesWindow : Window
             case "lift":
                 PulseFreshness(MonitorSchemeLiftText, "lift-fresh", time);
                 SetConnectionCheck(CheckAs5600Dot, CheckAs5600Text,
-                    snapshot.Value("height") is null ? null : true);
+                    snapshot.Value("height") is null ? null : true,
+                    "LIVE 130/43: датчик положения передаёт высоту. Это не подтверждает исправность подъёмного мотора под нагрузкой.");
                 ApplyLiftTelemetry(snapshot, time);
                 foreach (var item in snapshot.Values) _latestLiftValues[item.Key] = item.Value;
                 RefreshFirmwareLiftDetails();
@@ -5405,6 +5432,11 @@ public partial class NodesWindow : Window
         _cutterStartedAt = null;
         _lastCutterSampleAt = null;
         _lastWheelTelemetryAt = null;
+        _lastWheelExtendedTelemetryAt = null;
+        _lastCutterExtendedTelemetryAt = null;
+        _lastNativeMotorSelfCheckAt = null;
+        _nativeWheelSelfCheckFault = false;
+        _nativeCutterSelfCheckFault = false;
         _lastBmsTelemetryAt = null;
         _cutterRunSeconds = 0;
         _leftStartPeak = _rightStartPeak = 0;
@@ -5602,6 +5634,9 @@ public partial class NodesWindow : Window
         SetConnectionCheck(CheckRtkDot, CheckRtkText, null);
         SetConnectionCheck(CheckLeftMotorDot, CheckLeftMotorText, null);
         SetConnectionCheck(CheckRightMotorDot, CheckRightMotorText, null);
+        SetConnectionCheck(CheckLeftCutterDot, CheckLeftCutterText, null);
+        SetConnectionCheck(CheckRightCutterDot, CheckRightCutterText, null);
+        MotorSelfCheckSummaryText.Text = "Моторная электроника: нет подключения.";
         SetConnectionCheck(CheckAs5600Dot, CheckAs5600Text, null);
         MonitorWheelCardText.Text = MonitorCuttingCardText.Text =
             MonitorLiftCardText.Text = MonitorPositionCardText.Text = "Нет подключения";
