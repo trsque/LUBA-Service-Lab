@@ -35,6 +35,9 @@ public partial class NodesWindow : Window
     private bool _nativeWheelSelfCheckFault;
     private bool _nativeCutterSelfCheckFault;
     private DateTimeOffset? _lastNativeMotorSelfCheckAt;
+    private DateTimeOffset? _lastStationIrProbeAt;
+    private readonly Dictionary<string, DateTimeOffset> _lastWheelNodeSamples = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, DateTimeOffset> _lastCutterNodeSamples = new(StringComparer.OrdinalIgnoreCase);
     private DateTimeOffset? _lastBmsTelemetryAt;
     private double _cutterRunSeconds;
     private double _leftStartPeak;
@@ -592,8 +595,10 @@ public partial class NodesWindow : Window
         void Drive(System.Windows.Shapes.Ellipse dot, System.Windows.Controls.TextBlock text,
             string side, string front, string rear, string prefix)
         {
-            var frontSeen = HasAny(_latestWheelValues, front, "WMSpe", "WMCur", "WMTemp");
-            var rearSeen = HasAny(_latestWheelValues, rear, "WMSpe", "WMCur", "WMTemp");
+            var frontSeen = HasAny(_latestWheelValues, front, "WMSpe", "WMCur", "WMTemp") &&
+                Fresh(_lastWheelNodeSamples.TryGetValue(front, out var frontAt) ? frontAt : null, now);
+            var rearSeen = HasAny(_latestWheelValues, rear, "WMSpe", "WMCur", "WMTemp") &&
+                Fresh(_lastWheelNodeSamples.TryGetValue(rear, out var rearAt) ? rearAt : null, now);
             var evidence = $"LIVE 130/24 {side}: {front}={(frontSeen ? "RX" : "NO DATA")}, " +
                            $"{rear}={(rearSeen ? "RX" : "NO DATA")}; нулевые обороты без команды штатны.";
             if (_nativeWheelSelfCheckFault)
@@ -614,7 +619,8 @@ public partial class NodesWindow : Window
 
         void Cutter(System.Windows.Shapes.Ellipse dot, System.Windows.Controls.TextBlock text, string prefix)
         {
-            var seen = HasAny(_latestCuttingValues, prefix, "KMSpe", "KMCur", "KMPhaseCur");
+            var seen = HasAny(_latestCuttingValues, prefix, "KMSpe", "KMCur", "KMPhaseCur") &&
+                Fresh(_lastCutterNodeSamples.TryGetValue(prefix, out var cutterAt) ? cutterAt : null, now);
             var evidence = $"LIVE 130/25 {(prefix == "l" ? "левый" : "правый")} нож: " +
                            "RPM/PhaseCurrent подтверждают телеметрию, но не работоспособность под нагрузкой.";
             if (_nativeCutterSelfCheckFault)
@@ -647,6 +653,8 @@ public partial class NodesWindow : Window
                   : "")
             : "134/4 extended motor status: NO DATA (BLE getter не подтверждён).";
         MotorSelfCheckSummaryText.Text = $"{native}\n{extended}\nPASS для моторов означает актуальный ответ, не активный нагрузочный тест.";
+        MotorSelfCheckSummaryText.Foreground = (MediaBrush)FindResource(
+            _nativeWheelSelfCheckFault || _nativeCutterSelfCheckFault ? "ErrorBrush" : "MutedBrush");
     }
 
     private void RenderGuidedDiagnosticValues(System.Windows.Controls.TextBlock target,
