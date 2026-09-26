@@ -128,8 +128,7 @@ public sealed class AglxArchiveSeriesReader
                 if (payloadLength > 4096) { at++; continue; }
                 var frameLength = payloadLength + 16;
                 if (at + frameLength > length) break;
-                var header = data.AsSpan(at, 13);
-                if (data[at + 13] != AglxTelemetryDecoder.Crc8Dallas(header))
+                if (data[at + 13] != AglxTelemetryDecoder.Crc8Dallas(data.AsSpan(at, 13)))
                 {
                     segment.Crc8Failures++;
                     at++;
@@ -161,12 +160,11 @@ public sealed class AglxArchiveSeriesReader
                 segment.FirstMicroseconds ??= micros;
                 segment.LastMicroseconds = micros;
                 segment.ValidFrames++;
-                var payload = data.AsSpan(at + 14, payloadLength);
                 Dictionary<string, double>? values = id switch
                 {
-                    0x0190 when payloadLength == 36 => DecodeMotor(payload),
-                    0x0191 when payloadLength == 27 => DecodeSpeed(payload),
-                    0x0078 when payloadLength == 25 => DecodeBattery(payload),
+                    0x0190 when payloadLength == 36 => DecodeMotor(data.AsSpan(at + 14, payloadLength)),
+                    0x0191 when payloadLength == 27 => DecodeSpeed(data.AsSpan(at + 14, payloadLength)),
+                    0x0078 when payloadLength == 25 => DecodeBattery(data.AsSpan(at + 14, payloadLength)),
                     _ => null
                 };
                 if (values is not null)
