@@ -137,6 +137,8 @@ public sealed record RobotNotification(
     int? Code = null,
     int? State = null);
 
+public sealed record BmsRawFieldRow(string Category, string Name, string RawValue, string Source);
+
 public sealed record BmsSnapshot(string SessionId, IReadOnlyDictionary<string, string> Values)
 {
     public BmsCapabilityProfile FirmwareProfile => BmsFirmwareProfileCatalog.Resolve(Values);
