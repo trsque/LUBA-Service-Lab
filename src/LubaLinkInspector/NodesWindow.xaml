@@ -976,7 +976,8 @@
                         </Border>
                         <Border Style="{StaticResource MetricCard}" Margin="0,0,0,10">
                             <StackPanel>
-                                <DockPanel Margin="0,0,0,8"><TextBlock Style="{StaticResource MetricTitle}" Text="СОСТОЯНИЕ ПОДКЛЮЧЕНИЙ"/><TextBlock x:Name="ConnectionChecksSummaryText" DockPanel.Dock="Right" HorizontalAlignment="Right" Foreground="{StaticResource MutedBrush}" Text="ВСЕГО 13 · PASS 0 · FAIL 0 · НЕТ ДАННЫХ 13"/></DockPanel>
+                                <DockPanel Margin="0,0,0,8"><TextBlock Style="{StaticResource MetricTitle}" Text="СОСТОЯНИЕ ПОДКЛЮЧЕНИЙ"/><TextBlock x:Name="ConnectionChecksSummaryText" DockPanel.Dock="Right" HorizontalAlignment="Right" Foreground="{StaticResource MutedBrush}" Text="ВСЕГО 15 · PASS 0 · FAIL 0 · OFFLINE 0 · ВНИМАНИЕ 0 · НЕТ ДАННЫХ 15"/></DockPanel>
+                                <TextBlock x:Name="MotorSelfCheckSummaryText" Margin="4,0,4,8" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Text="Моторные контроллеры: ожидание LIVE-данных. PASS в таблице означает подтверждённый ответ, а не испытание двигателя под нагрузкой."/>
                                 <UniformGrid Columns="2">
                                     <Border Background="#0E1D30" CornerRadius="8" Padding="10" Margin="4">
                                         <Grid>
@@ -1072,6 +1073,22 @@
                                             <Ellipse x:Name="CheckRightMotorDot" Width="12" Height="12" Fill="#8294AA" VerticalAlignment="Center" HorizontalAlignment="Left"/>
                                             <TextBlock Grid.Column="1" Text="Right Motor" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
                                             <TextBlock x:Name="CheckRightMotorText" Grid.Column="3" Text="НЕТ ДАННЫХ" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Right" TextAlignment="Right" VerticalAlignment="Center"/>
+                                        </Grid>
+                                    </Border>
+                                    <Border Background="#0E1D30" CornerRadius="8" Padding="10" Margin="4">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="22"/><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="120"/></Grid.ColumnDefinitions>
+                                            <Ellipse x:Name="CheckLeftCutterDot" Width="12" Height="12" Fill="#8294AA" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                                            <TextBlock Grid.Column="1" Text="Левый режущий мотор" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="CheckLeftCutterText" Grid.Column="3" Text="НЕТ ДАННЫХ" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Right" TextAlignment="Right" VerticalAlignment="Center"/>
+                                        </Grid>
+                                    </Border>
+                                    <Border Background="#0E1D30" CornerRadius="8" Padding="10" Margin="4">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="22"/><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="120"/></Grid.ColumnDefinitions>
+                                            <Ellipse x:Name="CheckRightCutterDot" Width="12" Height="12" Fill="#8294AA" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                                            <TextBlock Grid.Column="1" Text="Правый режущий мотор" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="CheckRightCutterText" Grid.Column="3" Text="НЕТ ДАННЫХ" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Right" TextAlignment="Right" VerticalAlignment="Center"/>
                                         </Grid>
                                     </Border>
                                     <Border Background="#0E1D30" CornerRadius="8" Padding="10" Margin="4">
