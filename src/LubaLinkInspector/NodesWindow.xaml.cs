@@ -57,6 +57,12 @@ public partial class NodesWindow : Window
     private readonly Dictionary<string, double> _estimatedWheelCurrents = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, double> _latestBmsValues = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _latestBmsRawValues = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _detailedBmsFieldKeys = new(StringComparer.OrdinalIgnoreCase);
+    private DateTimeOffset? _lastPdt53ReceivedAt;
+    private readonly AglxArchiveSeriesReader _aglxArchiveReader = new();
+    private IReadOnlyList<AglxArchiveSegment> _aglxArchiveSegments = [];
+    private CancellationTokenSource? _aglxArchiveCancellation;
+    private readonly string _aglxArchiveCursorGroup = "archive-" + Guid.NewGuid().ToString("N");
     private BmsCapabilityProfile _latestBmsProfile = BmsFirmwareProfileCatalog.Unknown;
     private readonly Dictionary<string, double> _latestCuttingValues = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, double> _latestLiftValues = new(StringComparer.OrdinalIgnoreCase);
@@ -2051,10 +2057,58 @@ public partial class NodesWindow : Window
             $"CFET/DFET {FirmwareValue(v, "CFET", "cfet")}/{FirmwareValue(v, "DFET", "dfet")}\n" +
             $"Temperatures {snapshot.TemperaturesText} · max BMS/MOS {FirmwareValue(v, "maxTemperature")}/{FirmwareValue(v, "maxChargeMosTemperature")} °C · Protection {snapshot.ProtectionText}";
 
-        FirmwareBmsRawFieldsText.Text = v.Count == 0
-            ? "Нет PDT_INFO 53 данных"
-            : string.Join("\n", v.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase)
-                .Select(item => $"{item.Key}: {item.Value}"));
+        RefreshGroupedFirmwareBmsFields(v);
+    }
+
+    private void RefreshGroupedFirmwareBmsFields(IReadOnlyDictionary<string, string> values)
+    {
+        static string GroupFor(string key)
+        {
+            if (key.Contains("protect", StringComparison.OrdinalIgnoreCase) ||
+                key.Contains("alarm", StringComparison.OrdinalIgnoreCase) ||
+                key.Contains("error", StringComparison.OrdinalIgnoreCase) ||
+                key.Contains("limit", StringComparison.OrdinalIgnoreCase) ||
+                key.StartsWith("max", StringComparison.OrdinalIgnoreCase) ||
+                key.StartsWith("min", StringComparison.OrdinalIgnoreCase))
+                return "Protection/limits";
+            if (key.Contains("temp", StringComparison.OrdinalIgnoreCase) ||
+                key.Contains("mos", StringComparison.OrdinalIgnoreCase) ||
+                key.Contains("bq", StringComparison.OrdinalIgnoreCase))
+                return "Thermal/BQ";
+            if (key.Contains("cell", StringComparison.OrdinalIgnoreCase) ||
+                key.StartsWith("afe", StringComparison.OrdinalIgnoreCase))
+                return "Cells/AFE";
+            if (key.Contains("charg", StringComparison.OrdinalIgnoreCase) ||
+                key.Contains("cfet", StringComparison.OrdinalIgnoreCase) ||
+                key.Contains("dfet", StringComparison.OrdinalIgnoreCase))
+                return "Charge/FET";
+            if (key.Contains("version", StringComparison.OrdinalIgnoreCase) ||
+                key.Contains("chem", StringComparison.OrdinalIgnoreCase) ||
+                key.Contains("firmware", StringComparison.OrdinalIgnoreCase) ||
+                key.Contains("hardware", StringComparison.OrdinalIgnoreCase))
+                return "Identity";
+            return "Pack/capacity";
+        }
+
+        var rows = values.OrderBy(item => GroupFor(item.Key), StringComparer.OrdinalIgnoreCase)
+            .ThenBy(item => item.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(item => new BmsRawFieldRow(GroupFor(item.Key), item.Key, item.Value,
+                _detailedBmsFieldKeys.Contains(item.Key) ? "PDT53 LIVE*" : "PDT46/derived"))
+            .ToArray();
+        FirmwareBmsGroupedGrid.ItemsSource = rows;
+        var age = _lastPdt53ReceivedAt is { } t
+            ? (DateTimeOffset.Now - t).TotalSeconds : double.PositiveInfinity;
+        FirmwareBmsSourceText.Text = double.IsPositiveInfinity(age)
+            ? "PDT_INFO 53: NO DATA. Данные PDT 46 и вычисленные алиасы показаны отдельно; их нельзя выдавать за полный 46-field ответ."
+            : age > 12
+                ? $"PDT_INFO 53: STALE · последний реальный bat_req_ ответ {age:0} с назад · { _detailedBmsFieldKeys.Count } полей после нормализации. Остальные строки — PDT46/derived."
+                : $"PDT_INFO 53: LIVE · реальный bat_req_ ответ {age:0} с назад · { _detailedBmsFieldKeys.Count } полей после нормализации. Все значения RAW до подтверждения масштаба.";
+        FirmwareBmsSourceText.Foreground = (MediaBrush)FindResource(
+            double.IsPositiveInfinity(age) || age > 12 ? "MutedBrush" : "AccentBrush");
+        FirmwareBmsRawFieldsText.Text = rows.Length == 0
+            ? "Нет данных батареи."
+            : string.Join("\n", rows.Select(item =>
+                $"{item.Name}: {item.RawValue} [{item.Source}]"));
     }
 
     private void RefreshFirmwareWheelDetails()
@@ -2120,6 +2174,12 @@ public partial class NodesWindow : Window
 
         // Detailed type252 and lightweight PDT46 are complementary.  Never replace the
         // rich BMS state with a shorter fast packet: merge only fields that are present.
+        if (snapshot.SessionId.StartsWith("bat_req_", StringComparison.OrdinalIgnoreCase))
+        {
+            _lastPdt53ReceivedAt = time;
+            _detailedBmsFieldKeys.Clear();
+            foreach (var name in snapshot.Values.Keys) _detailedBmsFieldKeys.Add(name);
+        }
         foreach (var item in snapshot.Values) _latestBmsRawValues[item.Key] = item.Value;
         var mergedSnapshot = new BmsSnapshot(snapshot.SessionId,
             new Dictionary<string, string>(_latestBmsRawValues, StringComparer.OrdinalIgnoreCase));
@@ -5435,6 +5495,10 @@ public partial class NodesWindow : Window
         _monitorAlertKeys.Clear();
         _latestBmsValues.Clear();
         _latestBmsRawValues.Clear();
+        _detailedBmsFieldKeys.Clear();
+        _lastPdt53ReceivedAt = null;
+        FirmwareBmsGroupedGrid.ItemsSource = null;
+        FirmwareBmsSourceText.Text = "PDT_INFO 53: NO DATA";
         _latestBmsProfile = BmsFirmwareProfileCatalog.Unknown;
         MarkLivePowerTelemetryStale();
         _latestWheelRawValues.Clear();
