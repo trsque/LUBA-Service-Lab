@@ -106,19 +106,18 @@ public sealed class AglxTelemetryDecoder
 
             summary.ValidFrames++;
             var recordId = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(offset + 1, 2));
-            var payload = data.AsSpan(offset + 14, payloadLength);
             switch (recordId)
             {
                 case 0x0190 when payloadLength == 36:
                     summary.MotorCurrentTemperatureFrames++;
-                    Decode190(payload, summary);
+                    Decode190(data.AsSpan(offset + 14, payloadLength), summary);
                     break;
                 case 0x0191 when payloadLength == 27:
                     summary.MotorSpeedFrames++;
                     break;
                 case 0x0078 when payloadLength == 25:
                     summary.BatteryPowerFrames++;
-                    Decode078(payload, summary);
+                    Decode078(data.AsSpan(offset + 14, payloadLength), summary);
                     break;
             }
             offset += frameLength;
