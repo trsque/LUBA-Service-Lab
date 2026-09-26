@@ -1911,7 +1911,7 @@ public partial class NodesWindow : Window
     {
         string Row(string prefix, string label) =>
             $"{label} speed {NumericValue(_latestWheelValues, "+0.000;-0.000;0.000", prefix + "WMSpe")} m/s · " +
-            $"phase {NumericValue(_latestWheelValues, "+0.000;-0.000;0.000", prefix + "WMCur"} RAW · T {NumericValue(_latestWheelValues, "0.0", prefix + "WMTemp")} °C";
+            $"phase {NumericValue(_latestWheelValues, "+0.000;-0.000;0.000", prefix + "WMCur")} RAW · T {NumericValue(_latestWheelValues, "0.0", prefix + "WMTemp")} °C";
         var wAng = FiniteValue(_latestWheelValues, "WAng");
         FirmwareWheelDetailsText.Text = string.Join("\n", new[]
         {
