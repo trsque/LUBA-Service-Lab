@@ -417,6 +417,12 @@ require(nodes_cs, r'case "wheel_extended":[\s\S]*?_lastWheelExtendedTelemetryAt'
 require(nodes_cs, r'case "cutting_extended":[\s\S]*?_lastCutterExtendedTelemetryAt',
         "unvalidated extended cutter report is not timestamped on actual RX")
 require(nodes_cs, r'\bOFFLINE\b', "network disconnected state still confused with hardware FAIL")
+require(nodes_cs, r"_lastWheelNodeSamples\[prefix\] = time",
+        "individual wheel sample freshness tracking is missing")
+require(nodes_cs, r"_lastCutterNodeSamples\[prefix\] = time",
+        "individual cutter sample freshness tracking is missing")
+require(nodes_cs, r"if \(actualIrValues\) _lastStationIrProbeAt = time",
+        "station IR status can be promoted from ACK-only response")
 if "snapshot.Values.Count == 0 ? null : hasRightMotor" in nodes_cs:
     raise SystemExit("FAIL: missing right-wheel telemetry is still a hardware FAIL")
 
