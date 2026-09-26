@@ -20,15 +20,15 @@ jobs:
       artifact_name: ${{ steps.version.outputs.artifact_name }}
     steps:
       - name: Check out full source
-        uses: actions/checkout@v7
+        uses: actions/checkout@v4
 
       - name: Install Python for source verification
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@v5
         with:
           python-version: '3.12'
 
       - name: Install .NET 8 SDK
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
 
@@ -84,7 +84,7 @@ jobs:
       # GitHub Artifacts are automatically packaged as a ZIP. This places the
       # runnable EXE (and any companion files) directly inside that ZIP.
       - name: Upload ready-to-run Windows application
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.version.outputs.artifact_name }}
           path: artifacts/win-x64/
@@ -101,7 +101,7 @@ jobs:
       contents: write
     steps:
       - name: Download verified Windows application
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v4
         with:
           name: ${{ needs.build.outputs.artifact_name }}
           path: release-payload
