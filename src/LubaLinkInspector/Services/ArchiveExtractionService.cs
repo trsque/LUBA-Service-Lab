@@ -1,0 +1,113 @@
+using System.Formats.Tar;
+using LubaLinkInspector.Models;
+using ZstdSharp;
+
+namespace LubaLinkInspector.Services;
+
+public sealed class ArchiveExtractionService
+{
+    private static readonly byte[] ZstdMagic = [0x28, 0xB5, 0x2F, 0xFD];
+
+    public async Task ExtractTarOrZstdAsync(string sourcePath, string destination,
+        IProgress<AnalysisProgress>? progress, CancellationToken cancellationToken)
+    {
+        Directory.CreateDirectory(destination);
+        if (HasSignature(sourcePath, ZstdMagic))
+        {
+            var decodedPath = Path.Combine(destination, "decoded-" + Guid.NewGuid().ToString("N") + ".tar");
+            progress?.Report(new AnalysisProgress(8, "Распаковываю Zstandard внутри приложения…", null,
+                Path.GetFileName(sourcePath), true));
+            await using (var input = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read,
+                             1024 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan))
+            await using (var zstd = new DecompressionStream(input))
+            await using (var output = new FileStream(decodedPath, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                             1024 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan))
+                await zstd.CopyToAsync(output, 1024 * 1024, cancellationToken);
+
+            if (LooksLikeTar(decodedPath))
+            {
+                await ExtractTarSafelyAsync(decodedPath, destination, progress, cancellationToken);
+                File.Delete(decodedPath);
+            }
+            else
+            {
+                var payload = Path.Combine(destination, SafeSegment(Path.GetFileNameWithoutExtension(sourcePath)) + ".log");
+                File.Move(decodedPath, payload, true);
+            }
+            return;
+        }
+
+        await ExtractTarSafelyAsync(sourcePath, destination, progress, cancellationToken);
+    }
+
+    private static async Task ExtractTarSafelyAsync(string sourcePath, string destination,
+        IProgress<AnalysisProgress>? progress, CancellationToken cancellationToken)
+    {
+        var root = Path.GetFullPath(destination) + Path.DirectorySeparatorChar;
+        await using var input = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read,
+            1024 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        using var reader = new TarReader(input, leaveOpen: false);
+        var count = 0;
+        while (await reader.GetNextEntryAsync(copyData: false, cancellationToken: cancellationToken) is { } entry)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var relative = string.Join(Path.DirectorySeparatorChar,
+                entry.Name.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries)
+                    .Where(segment => segment is not "." and not "..")
+                    .Select(SafeSegment));
+            if (string.IsNullOrWhiteSpace(relative)) continue;
+            var target = Path.GetFullPath(Path.Combine(destination, relative));
+            if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException($"Небезопасный путь в TAR: {entry.Name}");
+
+            if (entry.EntryType is TarEntryType.Directory)
+            {
+                Directory.CreateDirectory(target);
+                continue;
+            }
+            if (entry.EntryType is TarEntryType.SymbolicLink or TarEntryType.HardLink or
+                TarEntryType.BlockDevice or TarEntryType.CharacterDevice or TarEntryType.Fifo)
+                continue;
+            if (entry.DataStream is null) continue;
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            await using var output = new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.None,
+                256 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+            await entry.DataStream.CopyToAsync(output, 256 * 1024, cancellationToken);
+            count++;
+            if (count % 25 == 0)
+                progress?.Report(new AnalysisProgress(14, "Извлекаю безопасные записи TAR…", null,
+                    $"Файлов: {count}", true));
+        }
+    }
+
+    private static bool HasSignature(string path, ReadOnlySpan<byte> signature)
+    {
+        try
+        {
+            using var stream = File.OpenRead(path);
+            Span<byte> buffer = stackalloc byte[4];
+            return stream.Read(buffer) == buffer.Length && buffer.SequenceEqual(signature);
+        }
+        catch { return false; }
+    }
+
+    private static bool LooksLikeTar(string path)
+    {
+        try
+        {
+            using var stream = File.OpenRead(path);
+            if (stream.Length < 512) return false;
+            stream.Position = 257;
+            Span<byte> marker = stackalloc byte[5];
+            return stream.Read(marker) == marker.Length && marker.SequenceEqual("ustar"u8);
+        }
+        catch { return false; }
+    }
+
+    private static string SafeSegment(string value)
+    {
+        var invalid = Path.GetInvalidFileNameChars();
+        var safe = new string(value.Select(character => invalid.Contains(character) ? '_' : character).ToArray());
+        return string.IsNullOrWhiteSpace(safe) ? "unnamed" : safe.TrimEnd('.', ' ');
+    }
+}

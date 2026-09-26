@@ -1,0 +1,30 @@
+<Window x:Class="LubaLinkInspector.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="LUBA Service Lab" Height="940" Width="1600"
+        MinHeight="720" MinWidth="1120" WindowStartupLocation="CenterScreen"
+        WindowState="Maximized">
+    <Grid Background="{StaticResource PageBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="66" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- The robot strip is the first application row. Name/version stay only in the native window title. -->
+        <Border Grid.Row="0" Background="#0E192B" BorderBrush="#2A4261" BorderThickness="0,0,0,1"
+                Padding="8,5,8,4">
+            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
+                          CanContentScroll="False">
+                <StackPanel x:Name="RobotTabStrip" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="AddRobotButton" Content="+" Width="36" Height="36" Padding="0" Margin="2,0,0,0"
+                            FontSize="22" FontWeight="Normal" VerticalAlignment="Center" Focusable="False"
+                            Style="{StaticResource SecondaryButtonStyle}" Click="AddRobotButton_Click"
+                            ToolTip="Открыть новую независимую вкладку робота" />
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+
+        <ContentControl x:Name="SelectedWorkspaceHost" Grid.Row="1" Margin="0"
+                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+    </Grid>
+</Window>

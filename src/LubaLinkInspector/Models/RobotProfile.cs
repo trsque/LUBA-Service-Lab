@@ -1,0 +1,185 @@
+namespace LubaLinkInspector.Models;
+
+public sealed record RobotCapabilities(
+    bool Battery,
+    bool ChargingStation,
+    bool WheelMotors,
+    bool CuttingMotors,
+    bool LiftMechanism,
+    bool Lidar,
+    bool ExtendedMotorTelemetry,
+    bool HttpLogExport,
+    bool SshLogExport);
+
+public sealed record BatterySpecification(
+    string Name,
+    double MaximumVoltage,
+    double NominalVoltage,
+    double CapacityAh,
+    double EnergyWh,
+    string Source)
+{
+    public string NominalText => $"{MaximumVoltage:0.0} V max · {CapacityAh:0.0} Ah · {EnergyWh:0.0} Wh";
+}
+
+public sealed record RobotProfile(
+    string HardwareCode,
+    string ProductName,
+    int Generation,
+    int LiftMinimumMillimeters,
+    int LiftMaximumMillimeters,
+    string CuttingStartCommand,
+    RobotCapabilities Capabilities,
+    BatterySpecification Battery)
+{
+    public string DisplayName => $"{ProductName} · {HardwareCode}";
+    public bool IsLuba3 => Generation >= 3;
+    public bool IsMini => ProductName.Contains("MINI", StringComparison.OrdinalIgnoreCase) ||
+                          HardwareCode.Contains("MINI", StringComparison.OrdinalIgnoreCase);
+}
+
+public sealed record RobotIdentity(
+    string RobotName,
+    string ProductName,
+    string HardwareProfile,
+    string StableKey,
+    ulong BluetoothAddress,
+    string? SerialNumber = null)
+{
+    public static RobotIdentity Create(string robotName, string? productName, string? hardwareProfile,
+        ulong bluetoothAddress, string? serialNumber = null)
+    {
+        var profile = string.IsNullOrWhiteSpace(hardwareProfile) ? "UNKNOWN" : hardwareProfile.Trim();
+        var product = string.IsNullOrWhiteSpace(productName) ? "Unknown product" : productName.Trim();
+        var serial = string.IsNullOrWhiteSpace(serialNumber) ? null : serialNumber.Trim();
+        var key = serial ?? $"BLE-{bluetoothAddress:X12}-{robotName.Trim().ToUpperInvariant()}";
+        return new RobotIdentity(robotName.Trim(), product, profile, key, bluetoothAddress, serial);
+    }
+}
+
+public static class RobotProfileCatalog
+{
+    private static readonly IReadOnlyDictionary<string, RobotProfile> Profiles =
+        new Dictionary<string, RobotProfile>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["HM430"] = Profile("HM430", "Mammotion mower", 2, 25, 70, "knifeSet 1 3000", false, true),
+            ["HM431"] = Profile("HM431", "Mammotion mower", 3, 25, 70, "knifeSet 1 3000", true, true),
+            ["HM432"] = Profile("HM432", "Mammotion mower", 3, 25, 70, "knifeSet 1", true, true),
+            ["HM434"] = Profile("HM434", "Mammotion mower", 2, 25, 70, "knifeSet 1 3000", false, true),
+            ["HM441"] = Profile("HM441", "Mammotion mower", 2, 25, 70, "knifeSet 1 3000", false, true),
+            ["HM442"] = Profile("HM442", "LUBA 3", 3, 25, 70, "knifeSet 1", true, true),
+            ["LUBA_2"] = Profile("LUBA_2", "LUBA 2", 2, 25, 70, "knifeSet 1", false, true),
+            ["LUBA_PLUS"] = Profile("LUBA_PLUS", "LUBA Plus", 2, 25, 70, "knifeSet 1 3000", false, true),
+            ["LUBA_MINI"] = Profile("LUBA_MINI", "LUBA MINI AWD", 2, 25, 70, "knifeSet 1", false, false)
+        };
+
+    public static RobotProfile Resolve(string? productName, string? hardwareProfile)
+    {
+        productName = NormalizeProductName(productName);
+        var candidates = new[] { hardwareProfile, productName };
+        foreach (var candidate in candidates.Where(value => !string.IsNullOrWhiteSpace(value)))
+        {
+            var code = Profiles.Keys.FirstOrDefault(key => candidate!.Contains(key, StringComparison.OrdinalIgnoreCase));
+            if (code is null) continue;
+            var profile = Profiles[code];
+            var hasUsefulProductName = !string.IsNullOrWhiteSpace(productName) &&
+                                       !productName.Equals("Unknown product", StringComparison.OrdinalIgnoreCase) &&
+                                       !productName.Equals("Модель не найдена", StringComparison.OrdinalIgnoreCase);
+            return !hasUsefulProductName
+                ? profile
+                : profile with
+                {
+                    ProductName = productName!.Trim(),
+                    Battery = BatterySpecificationCatalog.Resolve(productName, profile.HardwareCode)
+                };
+        }
+
+        var isLuba3 = productName?.Contains("LUBA 3", StringComparison.OrdinalIgnoreCase) == true;
+        var isMini = productName?.Contains("MINI", StringComparison.OrdinalIgnoreCase) == true;
+        return Profile(hardwareProfile?.Trim() ?? "UNKNOWN", productName?.Trim() ?? "Unknown product",
+            isLuba3 ? 3 : isMini ? 2 : 0, 25, 70,
+            isLuba3 || isMini ? "knifeSet 1" : "knifeSet 1 3000", isLuba3, false);
+    }
+
+    /// <summary>
+    /// Converts service-internal product labels (including CJK development suffixes)
+    /// into the stable human-readable names used throughout Service Lab.
+    /// </summary>
+    public static string? NormalizeProductName(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        var text = value.Trim();
+        var parenthesis = text.IndexOfAny(['(', '（']);
+        if (parenthesis >= 0) text = text[..parenthesis].Trim();
+        text = new string(text.Where(character =>
+            character <= 0x024F || char.IsDigit(character) || char.IsWhiteSpace(character) || character is '-' or '_').ToArray());
+        text = string.Join(' ', text.Replace('_', ' ').Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        if (string.IsNullOrWhiteSpace(text)) return null;
+
+        var compact = text.Replace(" ", string.Empty, StringComparison.OrdinalIgnoreCase);
+        if (compact.StartsWith("LUBA", StringComparison.OrdinalIgnoreCase))
+        {
+            var tail = compact[4..];
+            var generation = tail.Length > 0 && char.IsDigit(tail[0]) ? tail[0].ToString() : string.Empty;
+            if (generation.Length > 0) tail = tail[1..];
+            var parts = new List<string> { "LUBA" };
+            if (generation.Length > 0) parts.Add(generation);
+            if (tail.Contains("MINI", StringComparison.OrdinalIgnoreCase)) parts.Add("MINI");
+            if (tail.Contains("AWD", StringComparison.OrdinalIgnoreCase)) parts.Add("AWD");
+            var digits = new string(tail.Where(char.IsDigit).ToArray());
+            if (digits.Length >= 3) parts.Add(digits);
+            if (tail.Contains("PLUS", StringComparison.OrdinalIgnoreCase)) parts.Add("PLUS");
+            return string.Join(' ', parts.Distinct(StringComparer.OrdinalIgnoreCase));
+        }
+
+        if (compact.StartsWith("YUKA", StringComparison.OrdinalIgnoreCase))
+            return "YUKA" + (compact.Length > 4 ? $" {compact[4..]}" : string.Empty);
+        return text;
+    }
+
+    private static RobotProfile Profile(string code, string product, int generation, int minimum, int maximum,
+        string cuttingStartCommand, bool lidar, bool extended) => new(code, product, generation, minimum, maximum,
+        cuttingStartCommand,
+        new RobotCapabilities(true, true, true, true, true, lidar, extended, true, false),
+        BatterySpecificationCatalog.Resolve(product, code));
+}
+
+/// <summary>
+/// Nominals mirrored from the battery profile names shipped with Mammotion Kit 4.7.1.
+/// When firmware reports design_cap, Resolve can select the closest supported pack instead
+/// of guessing from the mower name alone.
+/// </summary>
+public static class BatterySpecificationCatalog
+{
+    private const double SixCellNominalVoltage = 21.6;
+    private const double SixCellMaximumVoltage = 25.2;
+    private static readonly double[] KnownCapacities = [2.4, 4.5, 6.1, 9.0, 9.6, 12.0, 15.0];
+
+    public static BatterySpecification Resolve(string? productName, string? hardwareProfile,
+        double? designCapacityAh = null)
+    {
+        var text = $"{productName} {hardwareProfile}";
+        var capacity = designCapacityAh is > 1 and < 30
+            ? KnownCapacities.MinBy(value => Math.Abs(value - designCapacityAh.Value))
+            : text.Contains("5000", StringComparison.OrdinalIgnoreCase) ||
+              text.Contains("LUBA 2", StringComparison.OrdinalIgnoreCase) ||
+              text.Contains("LUBA2", StringComparison.OrdinalIgnoreCase) ||
+              text.Contains("HM02", StringComparison.OrdinalIgnoreCase)
+                ? 9.6
+                : text.Contains("HM441", StringComparison.OrdinalIgnoreCase)
+                    ? 12.0
+                    : text.Contains("MINI", StringComparison.OrdinalIgnoreCase)
+                        ? 4.5
+                        : 6.1;
+        var source = designCapacityAh is > 1 and < 30
+            ? "BMS design_cap + каталог Mammotion Kit 4.7.1"
+            : "Каталог профилей Mammotion Kit 4.7.1";
+        return new BatterySpecification(
+            $"6S {capacity:0.#} Ah",
+            SixCellMaximumVoltage,
+            SixCellNominalVoltage,
+            capacity,
+            SixCellNominalVoltage * capacity,
+            source);
+    }
+}

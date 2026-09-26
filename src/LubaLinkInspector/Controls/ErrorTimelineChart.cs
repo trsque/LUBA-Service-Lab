@@ -1,0 +1,339 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Controls.Primitives;
+using LubaLinkInspector.Models;
+using MediaBrushes = System.Windows.Media.Brushes;
+using MediaColor = System.Windows.Media.Color;
+using WpfPoint = System.Windows.Point;
+using WpfPen = System.Windows.Media.Pen;
+using WpfCursors = System.Windows.Input.Cursors;
+
+namespace LubaLinkInspector.Controls;
+
+public sealed record ErrorTimelinePoint(RobotErrorOccurrence Occurrence, string Node, string Severity);
+
+/// <summary>
+/// Lightweight categorical error timeline with a real time X-axis. Dense or equal-time events are
+/// clustered visually without changing the underlying history/table.
+/// </summary>
+public sealed class ErrorTimelineChart : FrameworkElement
+{
+    private sealed record HitTarget(Rect Hit, IReadOnlyList<ErrorTimelinePoint> Points);
+
+    private readonly Typeface _typeface = new("Segoe UI");
+    private IReadOnlyList<ErrorTimelinePoint> _items = Array.Empty<ErrorTimelinePoint>();
+    private IReadOnlyList<string> _nodes = Array.Empty<string>();
+    private DateTimeOffset? _minimum;
+    private DateTimeOffset? _maximum;
+    private double _zoom = 1;
+    private double _center = .5;
+    private readonly List<HitTarget> _hits = [];
+    private HitTarget? _hovered;
+    private readonly Popup _hoverPopup;
+
+    private const double PlotLeft = 205;
+    private const double PlotRight = 22;
+    public int MaximumVisiblePoints { get; set; } = 1800;
+    public event Action<RobotErrorOccurrence>? OccurrenceSelected;
+
+    public ErrorTimelineChart()
+    {
+        MinHeight = 330;
+        Focusable = true;
+        _hoverPopup = new Popup
+        {
+            PlacementTarget = this,
+            Placement = PlacementMode.Relative,
+            AllowsTransparency = true,
+            StaysOpen = true,
+            IsHitTestVisible = false
+        };
+        MouseWheel += OnMouseWheel;
+        MouseMove += OnMouseMove;
+        MouseLeave += (_, _) =>
+        {
+            CloseHoverPopup();
+            Cursor = WpfCursors.Arrow;
+            _hovered = null;
+            InvalidateVisual();
+        };
+        MouseLeftButtonDown += OnMouseLeftButtonDown;
+    }
+
+    public void SetSnapshot(IEnumerable<ErrorTimelinePoint> items)
+    {
+        _items = items.Where(item => item.Occurrence.Time is not null)
+            .OrderBy(item => item.Occurrence.Time).ToArray();
+        _nodes = _items.Select(item => item.Node).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        _minimum = _items.Count == 0 ? null : _items[0].Occurrence.Time;
+        _maximum = _items.Count == 0 ? null : _items[^1].Occurrence.Time;
+        _zoom = 1;
+        _center = .5;
+        _hovered = null;
+        CloseHoverPopup();
+        InvalidateVisual();
+    }
+
+    public void ResetView()
+    {
+        _zoom = 1;
+        _center = .5;
+        _hovered = null;
+        CloseHoverPopup();
+        InvalidateVisual();
+    }
+
+    protected override void OnRender(DrawingContext dc)
+    {
+        base.OnRender(dc);
+        dc.DrawRoundedRectangle(new SolidColorBrush(MediaColor.FromRgb(13, 27, 46)),
+            new WpfPen(new SolidColorBrush(MediaColor.FromRgb(42, 66, 97)), 1),
+            new Rect(0, 0, Math.Max(0, ActualWidth), Math.Max(0, ActualHeight)), 8, 8);
+        _hits.Clear();
+
+        if (_items.Count == 0 || _minimum is null || _maximum is null || _nodes.Count == 0)
+        {
+            DrawText(dc, "Нет событий с распознанным временем", 13, new WpfPoint(18, 18),
+                MediaColor.FromRgb(130, 148, 170), 420);
+            return;
+        }
+
+        const double top = 34;
+        const double bottom = 94;
+        var plot = new Rect(PlotLeft, top, Math.Max(20, ActualWidth - PlotLeft - PlotRight),
+            Math.Max(40, ActualHeight - top - bottom));
+        var total = Math.Max(1, (_maximum.Value - _minimum.Value).TotalSeconds);
+        var visibleSpan = total / Math.Max(1, _zoom);
+        var centerSeconds = total * _center;
+        var startSeconds = Math.Clamp(centerSeconds - visibleSpan / 2, 0, Math.Max(0, total - visibleSpan));
+        var start = _minimum.Value.AddSeconds(startSeconds);
+        var end = start.AddSeconds(visibleSpan);
+
+        var gridPen = new WpfPen(new SolidColorBrush(MediaColor.FromRgb(31, 49, 73)), 1);
+        var rowHeight = plot.Height / Math.Max(1, _nodes.Count);
+        for (var i = 0; i < _nodes.Count; i++)
+        {
+            var y = plot.Top + rowHeight * (i + .5);
+            dc.DrawLine(gridPen, new WpfPoint(plot.Left, y), new WpfPoint(plot.Right, y));
+            DrawText(dc, _nodes[i], 11.5, new WpfPoint(14, y - 9), MediaColor.FromRgb(190, 207, 226), PlotLeft - 28);
+        }
+
+        var axisPen = new WpfPen(new SolidColorBrush(MediaColor.FromRgb(92, 122, 154)), 1.4);
+        dc.DrawLine(axisPen, new WpfPoint(plot.Left, plot.Bottom), new WpfPoint(plot.Right, plot.Bottom));
+        var tickCount = Math.Clamp((int)(plot.Width / 180), 3, 6);
+        for (var tick = 0; tick <= tickCount; tick++)
+        {
+            var x = plot.Left + plot.Width * tick / tickCount;
+            dc.DrawLine(gridPen, new WpfPoint(x, plot.Top), new WpfPoint(x, plot.Bottom));
+            dc.DrawLine(axisPen, new WpfPoint(x, plot.Bottom), new WpfPoint(x, plot.Bottom + 7));
+            var time = start + TimeSpan.FromSeconds((end - start).TotalSeconds * tick / tickCount);
+            var local = time.ToLocalTime();
+            DrawCenteredText(dc, local.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture), 10.6, x, plot.Bottom + 10,
+                MediaColor.FromRgb(195, 211, 229), 142);
+            DrawCenteredText(dc, local.ToString("HH:mm:ss", CultureInfo.InvariantCulture), 11.5, x, plot.Bottom + 28,
+                MediaColor.FromRgb(230, 239, 249), 116);
+        }
+        DrawCenteredText(dc, "ДАТА / ВРЕМЯ", 10.5, plot.Left + plot.Width / 2, plot.Bottom + 59,
+            MediaColor.FromRgb(120, 151, 185), 140);
+
+        var visible = _items.Where(item => item.Occurrence.Time >= start && item.Occurrence.Time <= end).ToArray();
+        var xBuckets = Math.Max(30, (int)Math.Min(plot.Width / 5, MaximumVisiblePoints));
+        var clustered = visible.GroupBy(item =>
+        {
+            var nodeIndex = IndexOfNode(item.Node);
+            var fraction = Math.Clamp((item.Occurrence.Time!.Value - start).TotalSeconds /
+                                      Math.Max(.001, (end - start).TotalSeconds), 0, 1);
+            var bucket = (int)Math.Floor(fraction * Math.Max(1, xBuckets - 1));
+            return (nodeIndex, bucket);
+        }).Select(group => group.OrderBy(item => item.Occurrence.Time).ToArray())
+          .Take(MaximumVisiblePoints).ToArray();
+
+        foreach (var points in clustered)
+        {
+            if (points.Length == 0) continue;
+            var representative = points.OrderByDescending(item => SeverityRank(item.Severity))
+                .ThenByDescending(item => item.Occurrence.Time).First();
+            var nodeIndex = IndexOfNode(representative.Node);
+            if (nodeIndex < 0) continue;
+            var averageSeconds = points.Average(item => (item.Occurrence.Time!.Value - start).TotalSeconds);
+            var fraction = Math.Clamp(averageSeconds / Math.Max(.001, (end - start).TotalSeconds), 0, 1);
+            var x = plot.Left + plot.Width * fraction;
+            var y = plot.Top + rowHeight * (nodeIndex + .5);
+            var color = SeverityColor(representative.Severity);
+            var radius = points.Length == 1 ? 7.2 : Math.Min(13.5, 9.2 + Math.Log(points.Length + 1, 2));
+            var hovered = _hovered is not null && ReferenceEquals(_hovered.Points, points);
+            if (hovered) radius += 2.5;
+            dc.DrawEllipse(new SolidColorBrush(color), new WpfPen(MediaBrushes.White, hovered ? 2.0 : 1.15),
+                new WpfPoint(x, y), radius, radius);
+            if (points.Length > 1)
+                DrawCenteredText(dc, points.Length.ToString(CultureInfo.InvariantCulture), 9.2, x, y - 6.2,
+                    MediaColor.FromRgb(255, 255, 255), radius * 1.7);
+            var hit = new HitTarget(new Rect(x - radius - 6, y - radius - 6, (radius + 6) * 2, (radius + 6) * 2), points);
+            _hits.Add(hit);
+        }
+
+        DrawLegend(dc, plot);
+    }
+
+    private void DrawLegend(DrawingContext dc, Rect plot)
+    {
+        var entries = new[]
+        {
+            ("Информация", "info"), ("Предупреждение", "warning"),
+            ("Ошибка", "error"), ("Критическая", "critical")
+        };
+        var x = plot.Left;
+        foreach (var (label, severity) in entries)
+        {
+            var color = SeverityColor(severity);
+            dc.DrawEllipse(new SolidColorBrush(color), null, new WpfPoint(x + 5, 16), 4.5, 4.5);
+            DrawText(dc, label, 10.5, new WpfPoint(x + 14, 7), color, 130);
+            x += label.Length * 6.5 + 34;
+        }
+    }
+
+    private void OnMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (_items.Count == 0) return;
+        var position = e.GetPosition(this);
+        var fraction = Math.Clamp((position.X - PlotLeft) / Math.Max(1, ActualWidth - PlotLeft - PlotRight), 0, 1);
+        _center = Math.Clamp((_center - .5) + (fraction - .5) / _zoom + .5, 0, 1);
+        _zoom = Math.Clamp(_zoom * (e.Delta > 0 ? 1.35 : 1 / 1.35), 1, 64);
+        InvalidateVisual();
+        e.Handled = true;
+    }
+
+    private void OnMouseMove(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        var p = e.GetPosition(this);
+        var hit = _hits.FirstOrDefault(item => item.Hit.Contains(p));
+        if (hit is null)
+        {
+            CloseHoverPopup();
+            Cursor = WpfCursors.Arrow;
+            if (_hovered is not null)
+            {
+                _hovered = null;
+                InvalidateVisual();
+            }
+            return;
+        }
+
+        if (!ReferenceEquals(_hovered, hit))
+        {
+            _hovered = hit;
+            _hoverPopup.Child = BuildHoverPopup(hit.Points);
+            InvalidateVisual();
+        }
+
+        // Open the popup explicitly. Assigning FrameworkElement.ToolTip during MouseMove does
+        // not reliably trigger WPF's ToolTipService, which is why the previous implementation
+        // could highlight a point without ever showing its details.
+        _hoverPopup.HorizontalOffset = Math.Clamp(p.X + 16, 8, Math.Max(8, ActualWidth - 360));
+        _hoverPopup.VerticalOffset = Math.Clamp(p.Y + 18, 8, Math.Max(8, ActualHeight - 180));
+        if (!_hoverPopup.IsOpen) _hoverPopup.IsOpen = true;
+        Cursor = WpfCursors.Hand;
+    }
+
+    private FrameworkElement BuildHoverPopup(IReadOnlyList<ErrorTimelinePoint> points)
+    {
+        return new System.Windows.Controls.Border
+        {
+            Background = new SolidColorBrush(MediaColor.FromArgb(248, 10, 20, 35)),
+            BorderBrush = new SolidColorBrush(MediaColor.FromRgb(72, 104, 140)),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(7),
+            Padding = new Thickness(11, 9, 11, 9),
+            Child = BuildToolTip(points),
+            Effect = new System.Windows.Media.Effects.DropShadowEffect
+            {
+                BlurRadius = 12, ShadowDepth = 3, Opacity = .45, Color = MediaColor.FromRgb(0, 0, 0)
+            }
+        };
+    }
+
+    private void CloseHoverPopup()
+    {
+        if (_hoverPopup.IsOpen) _hoverPopup.IsOpen = false;
+        _hoverPopup.Child = null;
+    }
+
+    private System.Windows.Controls.StackPanel BuildToolTip(IReadOnlyList<ErrorTimelinePoint> points)
+    {
+        var panel = new System.Windows.Controls.StackPanel { MaxWidth = 520 };
+        if (points.Count > 1)
+            panel.Children.Add(new System.Windows.Controls.TextBlock
+            {
+                Text = $"Событий в группе: {points.Count}", FontWeight = FontWeights.Bold, FontSize = 13,
+                Margin = new Thickness(0, 0, 0, 5)
+            });
+        foreach (var point in points.Take(8))
+        {
+            var occurrence = point.Occurrence;
+            var line = new System.Windows.Controls.TextBlock
+            {
+                Text = $"{occurrence.Name}\n{occurrence.Time?.ToLocalTime():dd.MM.yyyy HH:mm:ss} · Код {occurrence.Code} · {point.Node} · {SeverityLabel(point.Severity)}",
+                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 5)
+            };
+            line.Foreground = new SolidColorBrush(SeverityColor(point.Severity));
+            panel.Children.Add(line);
+        }
+        if (points.Count > 8)
+            panel.Children.Add(new System.Windows.Controls.TextBlock { Text = $"…ещё {points.Count - 8}", Foreground = MediaBrushes.Gray });
+        return panel;
+    }
+
+    private void OnMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        var p = e.GetPosition(this);
+        var hit = _hits.FirstOrDefault(item => item.Hit.Contains(p));
+        if (hit is null || hit.Points.Count == 0) return;
+        OccurrenceSelected?.Invoke(hit.Points[^1].Occurrence);
+        e.Handled = true;
+    }
+
+    private int IndexOfNode(string node)
+    {
+        for (var i = 0; i < _nodes.Count; i++)
+            if (string.Equals(_nodes[i], node, StringComparison.OrdinalIgnoreCase)) return i;
+        return -1;
+    }
+
+    private static int SeverityRank(string severity) => severity.ToLowerInvariant() switch
+    {
+        "critical" => 4, "error" => 3, "warning" => 2, _ => 1
+    };
+
+    private static MediaColor SeverityColor(string severity) => severity.ToLowerInvariant() switch
+    {
+        "critical" => MediaColor.FromRgb(255, 74, 91),
+        "error" => MediaColor.FromRgb(255, 107, 119),
+        "warning" => MediaColor.FromRgb(255, 182, 72),
+        _ => MediaColor.FromRgb(92, 169, 255)
+    };
+
+    private static string SeverityLabel(string severity) => severity.ToLowerInvariant() switch
+    {
+        "critical" => "Критическая", "error" => "Ошибка", "warning" => "Предупреждение", _ => "Информация"
+    };
+
+
+    private void DrawCenteredText(DrawingContext dc, string text, double size, double centerX, double y,
+        MediaColor color, double maxWidth)
+    {
+        var formatted = CreateText(text, size, color, maxWidth);
+        dc.DrawText(formatted, new WpfPoint(centerX - formatted.Width / 2, y));
+    }
+
+    private void DrawText(DrawingContext dc, string text, double size, WpfPoint origin, MediaColor color, double maxWidth)
+    {
+        dc.DrawText(CreateText(text, size, color, maxWidth), origin);
+    }
+
+    private FormattedText CreateText(string text, double size, MediaColor color, double maxWidth) =>
+        new(text, CultureInfo.CurrentCulture, System.Windows.FlowDirection.LeftToRight,
+            _typeface, size, new SolidColorBrush(color), VisualTreeHelper.GetDpi(this).PixelsPerDip)
+        { MaxTextWidth = maxWidth, Trimming = TextTrimming.CharacterEllipsis };
+}
