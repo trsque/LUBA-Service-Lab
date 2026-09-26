@@ -7368,6 +7368,14 @@ public partial class NodesWindow : Window
             AnalysisFindingGrid.ItemsSource = result.Findings;
             AnalysisSessionGrid.ItemsSource = result.Sessions;
             AnalysisErrorGrid.ItemsSource = result.Errors;
+            _aglxArchiveCancellation?.Cancel();
+            _aglxArchiveSegments = [];
+            AglxSegmentBox.ItemsSource = null;
+            AglxChartsPanel.Children.Clear();
+            LoadAglxButton.IsEnabled = result.Findings.Any(item => item.Node == "MCU/AGLX");
+            AglxArchiveStatusText.Text = LoadAglxButton.IsEnabled
+                ? "ARCHIVE · AGLX найден. Нажмите «Построить графики AGLX»."
+                : "ARCHIVE · в этом источнике AGLX не обнаружен.";
             AnalysisStatusText.Text = $"Анализ завершён · прочитано {result.FilesScanned} · " +
                                       $"пропущено {result.FilesSkipped} · повреждено {result.FilesDamaged}";
             AnalysisStatusText.Foreground = (MediaBrush)FindResource("AccentBrush");
@@ -7405,6 +7413,7 @@ public partial class NodesWindow : Window
     private void CancelAnalysisButton_Click(object sender, RoutedEventArgs e)
     {
         _analysisCancellation?.Cancel();
+        _aglxArchiveCancellation?.Cancel();
         CancelDownloadRequested?.Invoke();
         AnalysisStatusText.Text = "Отменяю текущую операцию…";
     }
@@ -7417,6 +7426,145 @@ public partial class NodesWindow : Window
     private void RefreshAnalysisHistoryButton_Click(object sender, RoutedEventArgs e) => RefreshAnalysisHistory();
 
     private void RefreshAnalysisHistory() => AnalysisHistoryGrid.ItemsSource = _logAnalysis.LoadHistory();
+
+    private async void LoadAglxButton_Click(object sender, RoutedEventArgs e)
+    {
+        var path = _selectedAnalysisPath;
+        if (string.IsNullOrWhiteSpace(path)) return;
+        _aglxArchiveCancellation?.Cancel();
+        _aglxArchiveCancellation?.Dispose();
+        _aglxArchiveCancellation = new CancellationTokenSource();
+        var token = _aglxArchiveCancellation.Token;
+        LoadAglxButton.IsEnabled = false;
+        AglxArchiveStatusText.Text = "ARCHIVE · Читаю mcu_nav RAW и проверяю CRC8/CRC16…";
+        AglxSegmentBox.ItemsSource = null;
+        AglxChartsPanel.Children.Clear();
+        try
+        {
+            // The large archive scanner must never block WPF or another robot workspace.
+            _aglxArchiveSegments = await Task.Run(
+                () => _aglxArchiveReader.ReadAsync(path, token), token);
+            token.ThrowIfCancellationRequested();
+            AglxSegmentBox.ItemsSource = _aglxArchiveSegments;
+            if (_aglxArchiveSegments.Count == 0)
+                AglxArchiveStatusText.Text = "AGLX ARCHIVE: подтверждённых записей 0x190/0x191/0x78 нет.";
+            else
+            {
+                AglxSegmentBox.SelectedIndex = 0;
+                AnalysisTabs.SelectedItem = AglxArchiveTab;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            AglxArchiveStatusText.Text = "ARCHIVE · построение отменено.";
+        }
+        catch (Exception error)
+        {
+            AglxArchiveStatusText.Text = "ARCHIVE · ошибка чтения: " + error.Message;
+        }
+        finally
+        {
+            LoadAglxButton.IsEnabled = File.Exists(path) || Directory.Exists(path);
+        }
+    }
+
+    private void AglxSegmentBox_SelectionChanged(object sender,
+        System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (AglxSegmentBox.SelectedItem is AglxArchiveSegment selected)
+            RenderAglxArchiveCharts(selected);
+    }
+
+    private void RenderAglxArchiveCharts(AglxArchiveSegment segment)
+    {
+        AglxChartsPanel.Children.Clear();
+        AglxArchiveStatusText.Text =
+            $"ARCHIVE · {segment.Title}\n" +
+            $"CRC-valid {segment.ValidFrames:N0}, decoded {segment.DecodedFrames:N0}; " +
+            $"CRC8 bad {segment.Crc8Failures:N0}, CRC16 bad {segment.Crc16Failures:N0}; " +
+            $"gaps (>15 s) {segment.GapMicroseconds.Count}; {segment.TimeBasis}.\n" +
+            (segment.DisplayCompacted
+                ? "Графики прорежены только для отображения: исходный архив не изменён. "
+                : "Графики построены из подтверждённых CRC кадров. ") +
+            "Phase Current, wheel speed и motor commands показаны RAW без догадок об единицах.";
+
+        static MediaColor Color(byte r, byte g, byte b) => MediaColor.FromRgb(r, g, b);
+        void Chart(string title, params RealtimeSeriesDefinition[] series)
+        {
+            if (!segment.Samples.Any(sample => series.Any(channel =>
+                    sample.Values.ContainsKey(channel.Key)))) return;
+            var heading = new System.Windows.Controls.TextBlock
+            {
+                Text = "ARCHIVE · " + title,
+                Foreground = new SolidColorBrush(Color(138, 200, 255)),
+                FontWeight = FontWeights.SemiBold,
+                FontSize = 16,
+                Margin = new Thickness(4, 16, 4, 5),
+                TextWrapping = TextWrapping.Wrap
+            };
+            var view = new RealtimeChart
+            {
+                CursorGroup = _aglxArchiveCursorGroup,
+                BreakLineAfterSeconds = 15,
+                MaximumStoredSamplesPerSeries = 7_000,
+                ShowLatestValueLabels = true,
+                ShowPeakValueLabels = true,
+                Unit = series[0].Unit ?? "",
+                Height = 390,
+                MinHeight = 390
+            };
+            view.Configure(series);
+            var keys = new HashSet<string>(series.Select(entry => entry.Key),
+                StringComparer.OrdinalIgnoreCase);
+            foreach (var sample in segment.Samples)
+                if (sample.Values.Keys.Any(keys.Contains))
+                    view.AddSample(segment.ToChartTime(sample.Microseconds), sample.Values);
+            foreach (var gap in segment.GapMicroseconds)
+                view.MarkTelemetryGap(segment.ToChartTime(gap));
+            AglxChartsPanel.Children.Add(heading);
+            AglxChartsPanel.Children.Add(view);
+        }
+
+        Chart("4 wheel motor temperatures · °C",
+            new("lfTemp", "LF", Color(63, 191, 166), "°C"),
+            new("rfTemp", "RF", Color(252, 177, 99), "°C"),
+            new("lbTemp", "LB", Color(108, 148, 254), "°C"),
+            new("rbTemp", "RB", Color(233, 123, 204), "°C"));
+        Chart("6 drive MOS temperatures · °C (NO LIVE BLE getter)",
+            new("lMos1", "L MOS1", Color(63, 191, 166), "°C"),
+            new("lMos2", "L MOS2", Color(101, 156, 255), "°C"),
+            new("lMos3", "L MOS3", Color(207, 126, 240), "°C"),
+            new("rMos1", "R MOS1", Color(252, 177, 99), "°C"),
+            new("rMos2", "R MOS2", Color(252, 110, 135), "°C"),
+            new("rMos3", "R MOS3", Color(218, 209, 108), "°C"));
+        Chart("6 motor phase currents · RAW (NOT amperes)",
+            new("lfPhaseRaw", "LF", Color(63, 191, 166), "RAW"),
+            new("lbPhaseRaw", "LB", Color(108, 148, 254), "RAW"),
+            new("leftKnifePhaseRaw", "L blade", Color(207, 126, 240), "RAW"),
+            new("rfPhaseRaw", "RF", Color(252, 177, 99), "RAW"),
+            new("rbPhaseRaw", "RB", Color(252, 110, 135), "RAW"),
+            new("rightKnifePhaseRaw", "R blade", Color(218, 209, 108), "RAW"));
+        Chart("Wheel motor speed & service commands · RAW",
+            new("leftMotorSpeedRaw", "L measured RAW", Color(63, 191, 166), "RAW"),
+            new("rightMotorSpeedRaw", "R measured RAW", Color(252, 177, 99), "RAW"),
+            new("leftWheelCommandRaw", "L command RAW", Color(108, 148, 254), "RAW"),
+            new("rightWheelCommandRaw", "R command RAW", Color(233, 123, 204), "RAW"));
+        Chart("Cutting motor RPM",
+            new("leftKnifeRpm", "L knife RPM", Color(63, 191, 166), "RPM"),
+            new("rightKnifeRpm", "R knife RPM", Color(252, 177, 99), "RPM"));
+        Chart("Battery and charging voltage · V",
+            new("batteryVoltage", "Battery", Color(63, 191, 166), "V"),
+            new("chargingVoltage", "Charging input", Color(252, 177, 99), "V"));
+        Chart("Battery current · A",
+            new("batteryCurrent", "Signed current", Color(108, 148, 254), "A"));
+        Chart("Battery SOC · % (actual archive sample)",
+            new("batteryLevel", "SOC", Color(63, 191, 166), "%"));
+        if (AglxChartsPanel.Children.Count == 0)
+            AglxChartsPanel.Children.Add(new System.Windows.Controls.TextBlock
+            {
+                Text = "В выбранном фрагменте не найдено пригодных для построения архивных значений."
+            });
+    }
 
     private void PacketGrid_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
