@@ -559,8 +559,9 @@ public partial class NodesWindow : Window
         {
             Check4GModuleText, Check4GHubText, CheckWifiText, CheckCameraText, CheckMcuText,
             CheckImuText, CheckIrSensorText, CheckLoraText, CheckBmsText, CheckRtkText,
-            CheckLeftMotorText, CheckRightMotorText, CheckLeftCutterText, CheckRightCutterText,
-            CheckAs5600Text
+            CheckLeftMotorText, CheckRightMotorText,
+            CheckLfWheelText, CheckLbWheelText, CheckRfWheelText, CheckRbWheelText,
+            CheckLeftCutterText, CheckRightCutterText, CheckAs5600Text
         };
         var pass = checks.Count(item => item.Text == "PASS");
         var fail = checks.Count(item => item.Text == "FAIL");
@@ -622,6 +623,34 @@ public partial class NodesWindow : Window
         }
         Drive(CheckLeftMotorDot, CheckLeftMotorText, "LF/LB", "lf", "lb", "l");
         Drive(CheckRightMotorDot, CheckRightMotorText, "RF/RB", "rf", "rb", "r");
+
+        void WheelNode(System.Windows.Shapes.Ellipse dot, System.Windows.Controls.TextBlock text,
+            string wheel, string controller)
+        {
+            var valuesAvailable = HasAny(_latestWheelValues, wheel, "WMSpe", "WMCur", "WMTemp");
+            var sampleAt = _lastWheelNodeSamples.TryGetValue(wheel, out var last) ? last : (DateTimeOffset?)null;
+            var fresh = Fresh(sampleAt, now) && wheelFresh;
+            var detail = $"LIVE 130/24: {wheel.ToUpperInvariant()} · " +
+                (sampleAt is null ? "нет данных" : $"пакет {sampleAt:HH:mm:ss}, возраст {(now - sampleAt.Value).TotalSeconds:0} с") +
+                ". Скорость 0 при отсутствии команды — нормальное состояние. ";
+            if (_nativeWheelSelfCheckFault)
+                SetConnectionInfo(dot, text, "ВНИМАНИЕ", "WarnBrush",
+                    detail + "Native selfCheckStatus 26 относится ко ВСЕЙ группе колёс; данное колесо не идентифицировано как неисправное.");
+            else if (extendedWheelFresh && ExtendedError(_latestWheelValues, controller, "WM"))
+                SetConnectionInfo(dot, text, "ERR RAW", "WarnBrush",
+                    detail + $"Контроллер стороны {controller}: " +
+                    ExtendedFields(_latestWheelValues, controller, "WM") +
+                    " (полученный 134/4, ошибка относится к стороне, не к конкретному колесу).");
+            else
+                SetConnectionCheck(dot, text, fresh && valuesAvailable ? true : null,
+                    detail + (fresh && valuesAvailable
+                        ? "PASS = актуальные измерения, не проверка работоспособности под нагрузкой."
+                        : "NO DATA/STALE; отсутствие ответа не является аппаратным FAIL."));
+        }
+        WheelNode(CheckLfWheelDot, CheckLfWheelText, "lf", "l");
+        WheelNode(CheckLbWheelDot, CheckLbWheelText, "lb", "l");
+        WheelNode(CheckRfWheelDot, CheckRfWheelText, "rf", "r");
+        WheelNode(CheckRbWheelDot, CheckRbWheelText, "rb", "r");
 
         void Cutter(System.Windows.Shapes.Ellipse dot, System.Windows.Controls.TextBlock text, string prefix)
         {
@@ -5731,6 +5760,10 @@ public partial class NodesWindow : Window
         SetConnectionCheck(CheckRtkDot, CheckRtkText, null);
         SetConnectionCheck(CheckLeftMotorDot, CheckLeftMotorText, null);
         SetConnectionCheck(CheckRightMotorDot, CheckRightMotorText, null);
+        SetConnectionCheck(CheckLfWheelDot, CheckLfWheelText, null);
+        SetConnectionCheck(CheckLbWheelDot, CheckLbWheelText, null);
+        SetConnectionCheck(CheckRfWheelDot, CheckRfWheelText, null);
+        SetConnectionCheck(CheckRbWheelDot, CheckRbWheelText, null);
         SetConnectionCheck(CheckLeftCutterDot, CheckLeftCutterText, null);
         SetConnectionCheck(CheckRightCutterDot, CheckRightCutterText, null);
         MotorSelfCheckSummaryText.Text = "Моторная электроника: нет подключения.";
