@@ -7556,9 +7556,9 @@ public partial class NodesWindow : Window
             new("batteryVoltage", "Battery", Color(63, 191, 166), "V"),
             new("chargingVoltage", "Charging input", Color(252, 177, 99), "V"));
         Chart("Battery current · A",
-            new("batteryCurrent", "Signed current", Color(108, 148, 254), "A"));
+            new RealtimeSeriesDefinition("batteryCurrent", "Signed current", Color(108, 148, 254), "A"));
         Chart("Battery SOC · % (actual archive sample)",
-            new("batteryLevel", "SOC", Color(63, 191, 166), "%"));
+            new RealtimeSeriesDefinition("batteryLevel", "SOC", Color(63, 191, 166), "%"));
         if (AglxChartsPanel.Children.Count == 0)
             AglxChartsPanel.Children.Add(new System.Windows.Controls.TextBlock
             {
