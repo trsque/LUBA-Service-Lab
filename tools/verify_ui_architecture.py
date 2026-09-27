@@ -423,6 +423,24 @@ require(nodes_cs, r"_lastCutterNodeSamples\[prefix\] = time",
         "individual cutter sample freshness tracking is missing")
 require(nodes_cs, r"if \(actualIrValues\) _lastStationIrProbeAt = time",
         "station IR status can be promoted from ACK-only response")
+# v0.44 four independent wheel channels and archive/BMS UI.
+for name in ("Lf", "Lb", "Rf", "Rb"):
+    require(nodes_xaml, fr'x:Name="Check{name}WheelDot"',
+            f"independent {name} wheel node missing")
+    require(nodes_xaml, fr'x:Name="Check{name}WheelText"',
+            f"independent {name} wheel status missing")
+    require(nodes_cs, fr"WheelNode\(Check{name}WheelDot, Check{name}WheelText",
+            f"independent {name} wheel not wired")
+for name in ("AglxArchiveTab", "LoadAglxButton", "AglxSegmentBox",
+             "AglxChartsPanel", "FirmwareBmsGroupedGrid", "FirmwareBmsSourceText"):
+    require(nodes_xaml, fr'x:Name="{name}"', f"v0.44 diagnostic UI missing {name}")
+require(nodes_cs, r"RefreshGroupedFirmwareBmsFields",
+        "BMS 53 grouped RAW field display missing")
+require(nodes_cs, r"LoadAglxButton_Click",
+        "AGLX archive chart loading missing")
+require(nodes_cs, r"NO LIVE BLE getter",
+        "ARCHIVE MOS label lacks live transport caveat")
+
 if "snapshot.Values.Count == 0 ? null : hasRightMotor" in nodes_cs:
     raise SystemExit("FAIL: missing right-wheel telemetry is still a hardware FAIL")
 
