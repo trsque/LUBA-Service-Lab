@@ -7964,6 +7964,18 @@ public partial class NodesWindow : Window
             return;
         }
         var staleAfter = TimeSpan.FromSeconds(3);
+        // Re-evaluate passive Electronics health even if telemetry stops arriving.
+        // Otherwise the last motor packet can incorrectly leave PASS latched forever.
+        if (_lastWheelTelemetryAt is not null || _lastCutterSampleAt is not null ||
+            _nativeWheelSelfCheckFault || _nativeCutterSelfCheckFault)
+            RefreshMotorSelfChecks(now);
+        if (_lastStationIrProbeAt is { } irTimestamp && (now - irTimestamp).TotalSeconds > 8 &&
+            CheckIrSensorText.Text == "PASS")
+            SetConnectionCheck(CheckIrSensorDot, CheckIrSensorText, null,
+                "PDT 62: последний подтверждённый IR-пакет устарел (STALE), новые данные отсутствуют.");
+        if (_lastPdt53ReceivedAt is { } bmsAt && (now - bmsAt).TotalSeconds > 12 &&
+            FirmwareBmsSourceText.Text.StartsWith("PDT_INFO 53: LIVE", StringComparison.Ordinal))
+            RefreshGroupedFirmwareBmsFields(_latestBmsRawValues);
         if (_lastBmsTelemetryAt is null || now - _lastBmsTelemetryAt.Value > staleAfter)
             MarkLivePowerTelemetryStale();
 
