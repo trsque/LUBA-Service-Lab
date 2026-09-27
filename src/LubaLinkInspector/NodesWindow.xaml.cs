@@ -30,6 +30,14 @@ public partial class NodesWindow : Window
     private DateTimeOffset? _cutterStartedAt;
     private DateTimeOffset? _lastCutterSampleAt;
     private DateTimeOffset? _lastWheelTelemetryAt;
+    private DateTimeOffset? _lastWheelExtendedTelemetryAt;
+    private DateTimeOffset? _lastCutterExtendedTelemetryAt;
+    private bool _nativeWheelSelfCheckFault;
+    private bool _nativeCutterSelfCheckFault;
+    private DateTimeOffset? _lastNativeMotorSelfCheckAt;
+    private DateTimeOffset? _lastStationIrProbeAt;
+    private readonly Dictionary<string, DateTimeOffset> _lastWheelNodeSamples = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, DateTimeOffset> _lastCutterNodeSamples = new(StringComparer.OrdinalIgnoreCase);
     private DateTimeOffset? _lastBmsTelemetryAt;
     private double _cutterRunSeconds;
     private double _leftStartPeak;
@@ -49,6 +57,12 @@ public partial class NodesWindow : Window
     private readonly Dictionary<string, double> _estimatedWheelCurrents = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, double> _latestBmsValues = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _latestBmsRawValues = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _detailedBmsFieldKeys = new(StringComparer.OrdinalIgnoreCase);
+    private DateTimeOffset? _lastPdt53ReceivedAt;
+    private readonly AglxArchiveSeriesReader _aglxArchiveReader = new();
+    private IReadOnlyList<AglxArchiveSegment> _aglxArchiveSegments = [];
+    private CancellationTokenSource? _aglxArchiveCancellation;
+    private readonly string _aglxArchiveCursorGroup = "archive-" + Guid.NewGuid().ToString("N");
     private BmsCapabilityProfile _latestBmsProfile = BmsFirmwareProfileCatalog.Unknown;
     private readonly Dictionary<string, double> _latestCuttingValues = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, double> _latestLiftValues = new(StringComparer.OrdinalIgnoreCase);
@@ -511,13 +525,31 @@ public partial class NodesWindow : Window
     }
 
     private void SetConnectionCheck(System.Windows.Shapes.Ellipse dot,
-        System.Windows.Controls.TextBlock text, bool? passed)
+        System.Windows.Controls.TextBlock text, bool? passed, string? evidence = null)
     {
         var key = passed switch { true => "AccentBrush", false => "ErrorBrush", _ => "MutedBrush" };
         var brush = (MediaBrush)FindResource(key);
         dot.Fill = brush;
         text.Foreground = brush;
         text.Text = passed switch { true => "PASS", false => "FAIL", _ => "НЕТ ДАННЫХ" };
+        var description = evidence ?? (passed switch
+        {
+            true => "Есть ответ узла. PASS здесь подтверждает связь/телеметрию, а не проверку механической исправности под нагрузкой.",
+            false => "Диагностическая проверка сообщила о неисправности. Смотрите исходные значения.",
+            _ => "Отсутствуют актуальные подтверждённые данные узла."
+        });
+        text.ToolTip = dot.ToolTip = description;
+        UpdateConnectionChecksSummary();
+    }
+
+    private void SetConnectionInfo(System.Windows.Shapes.Ellipse dot,
+        System.Windows.Controls.TextBlock text, string label, string brushKey, string evidence)
+    {
+        var brush = (MediaBrush)FindResource(brushKey);
+        dot.Fill = brush;
+        text.Foreground = brush;
+        text.Text = label;
+        text.ToolTip = dot.ToolTip = evidence;
         UpdateConnectionChecksSummary();
     }
 
@@ -527,11 +559,137 @@ public partial class NodesWindow : Window
         {
             Check4GModuleText, Check4GHubText, CheckWifiText, CheckCameraText, CheckMcuText,
             CheckImuText, CheckIrSensorText, CheckLoraText, CheckBmsText, CheckRtkText,
-            CheckLeftMotorText, CheckRightMotorText, CheckAs5600Text
+            CheckLeftMotorText, CheckRightMotorText,
+            CheckLfWheelText, CheckLbWheelText, CheckRfWheelText, CheckRbWheelText,
+            CheckLeftCutterText, CheckRightCutterText, CheckAs5600Text
         };
-        var pass = checks.Count(item => item.Text.Contains("PASS", StringComparison.OrdinalIgnoreCase));
-        var fail = checks.Count(item => item.Text.Contains("FAIL", StringComparison.OrdinalIgnoreCase));
-        ConnectionChecksSummaryText.Text = $"ВСЕГО 13 · PASS {pass} · FAIL {fail} · НЕТ ДАННЫХ {13 - pass - fail}";
+        var pass = checks.Count(item => item.Text == "PASS");
+        var fail = checks.Count(item => item.Text == "FAIL");
+        var offline = checks.Count(item => item.Text == "OFFLINE");
+        var warning = checks.Count(item => item.Text == "ВНИМАНИЕ" || item.Text == "ERR RAW");
+        ConnectionChecksSummaryText.Text =
+            $"ВСЕГО {checks.Length} · PASS {pass} · FAIL {fail} · OFFLINE {offline} · ВНИМАНИЕ {warning} · НЕТ ДАННЫХ {checks.Length - pass - fail - offline - warning}";
+    }
+
+    /// <summary>
+    /// Passive electronics self-check. Motor PASS means live response only; no motors
+    /// are started here. Native codes 26/27 flag groups, not individual sides. The
+    /// 134/4 path remains transport-unvalidated: show raw fields only on actual RX.
+    /// </summary>
+    private void RefreshMotorSelfChecks(DateTimeOffset now)
+    {
+        static bool Fresh(DateTimeOffset? at, DateTimeOffset now) =>
+            at is { } t && (now - t).TotalSeconds is >= -2 and <= 8;
+        static bool HasAny(IReadOnlyDictionary<string, double> data, string prefix, params string[] suffixes) =>
+            suffixes.Any(s => data.TryGetValue(prefix + s, out var v) && double.IsFinite(v));
+        static bool ExtendedError(IReadOnlyDictionary<string, double> data, string prefix, string family) =>
+            data.TryGetValue(prefix + family + "Err", out var lo) && lo != 0 ||
+            data.TryGetValue(prefix + family + "ErrHigh", out var hi) && hi != 0;
+        static string ExtendedFields(IReadOnlyDictionary<string, double> data, string prefix, string family)
+        {
+            var parts = new List<string>();
+            foreach (var suffix in new[] { "Status", "Err", "ErrHigh" })
+                if (data.TryGetValue(prefix + family + suffix, out var raw))
+                    parts.Add($"{suffix}={raw:0}");
+            return parts.Count == 0 ? "N/A" : string.Join("/", parts);
+        }
+
+        var wheelFresh = Fresh(_lastWheelTelemetryAt, now);
+        var cuttingFresh = Fresh(_lastCutterSampleAt, now);
+        var extendedWheelFresh = Fresh(_lastWheelExtendedTelemetryAt, now);
+        var extendedCutterFresh = Fresh(_lastCutterExtendedTelemetryAt, now);
+
+        void Drive(System.Windows.Shapes.Ellipse dot, System.Windows.Controls.TextBlock text,
+            string side, string front, string rear, string prefix)
+        {
+            var frontSeen = HasAny(_latestWheelValues, front, "WMSpe", "WMCur", "WMTemp") &&
+                Fresh(_lastWheelNodeSamples.TryGetValue(front, out var frontAt) ? frontAt : null, now);
+            var rearSeen = HasAny(_latestWheelValues, rear, "WMSpe", "WMCur", "WMTemp") &&
+                Fresh(_lastWheelNodeSamples.TryGetValue(rear, out var rearAt) ? rearAt : null, now);
+            var evidence = $"LIVE 130/24 {side}: {front}={(frontSeen ? "RX" : "NO DATA")}, " +
+                           $"{rear}={(rearSeen ? "RX" : "NO DATA")}; нулевые обороты без команды штатны.";
+            if (_nativeWheelSelfCheckFault)
+                SetConnectionInfo(dot, text, "ВНИМАНИЕ", "WarnBrush",
+                    evidence + " Native selfCheckStatus=26: общая неисправность группы колёс; конкретная сторона не установлена.");
+            else if (extendedWheelFresh && ExtendedError(_latestWheelValues, prefix, "WM"))
+                SetConnectionInfo(dot, text, "ERR RAW", "WarnBrush",
+                    evidence + " Реальный ответ 134/4: " + ExtendedFields(_latestWheelValues, prefix, "WM") +
+                    "; семантика Status не подтверждена.");
+            else
+                SetConnectionCheck(dot, text, wheelFresh && frontSeen && rearSeen ? true : null,
+                    evidence + (extendedWheelFresh
+                        ? " Реальный 134/4 (RAW): " + ExtendedFields(_latestWheelValues, prefix, "WM") + "."
+                        : " Extended status: NO DATA."));
+        }
+        Drive(CheckLeftMotorDot, CheckLeftMotorText, "LF/LB", "lf", "lb", "l");
+        Drive(CheckRightMotorDot, CheckRightMotorText, "RF/RB", "rf", "rb", "r");
+
+        void WheelNode(System.Windows.Shapes.Ellipse dot, System.Windows.Controls.TextBlock text,
+            string wheel, string controller)
+        {
+            var valuesAvailable = HasAny(_latestWheelValues, wheel, "WMSpe", "WMCur", "WMTemp");
+            var sampleAt = _lastWheelNodeSamples.TryGetValue(wheel, out var last) ? last : (DateTimeOffset?)null;
+            var fresh = Fresh(sampleAt, now) && wheelFresh;
+            var detail = $"LIVE 130/24: {wheel.ToUpperInvariant()} · " +
+                (sampleAt is null ? "нет данных" : $"пакет {sampleAt:HH:mm:ss}, возраст {(now - sampleAt.Value).TotalSeconds:0} с") +
+                ". Скорость 0 при отсутствии команды — нормальное состояние. ";
+            if (_nativeWheelSelfCheckFault)
+                SetConnectionInfo(dot, text, "ВНИМАНИЕ", "WarnBrush",
+                    detail + "Native selfCheckStatus 26 относится ко ВСЕЙ группе колёс; данное колесо не идентифицировано как неисправное.");
+            else if (extendedWheelFresh && ExtendedError(_latestWheelValues, controller, "WM"))
+                SetConnectionInfo(dot, text, "ERR RAW", "WarnBrush",
+                    detail + $"Контроллер стороны {controller}: " +
+                    ExtendedFields(_latestWheelValues, controller, "WM") +
+                    " (полученный 134/4, ошибка относится к стороне, не к конкретному колесу).");
+            else
+                SetConnectionCheck(dot, text, fresh && valuesAvailable ? true : null,
+                    detail + (fresh && valuesAvailable
+                        ? "PASS = актуальные измерения, не проверка работоспособности под нагрузкой."
+                        : "NO DATA/STALE; отсутствие ответа не является аппаратным FAIL."));
+        }
+        WheelNode(CheckLfWheelDot, CheckLfWheelText, "lf", "l");
+        WheelNode(CheckLbWheelDot, CheckLbWheelText, "lb", "l");
+        WheelNode(CheckRfWheelDot, CheckRfWheelText, "rf", "r");
+        WheelNode(CheckRbWheelDot, CheckRbWheelText, "rb", "r");
+
+        void Cutter(System.Windows.Shapes.Ellipse dot, System.Windows.Controls.TextBlock text, string prefix)
+        {
+            var seen = HasAny(_latestCuttingValues, prefix, "KMSpe", "KMCur", "KMPhaseCur") &&
+                Fresh(_lastCutterNodeSamples.TryGetValue(prefix, out var cutterAt) ? cutterAt : null, now);
+            var evidence = $"LIVE 130/25 {(prefix == "l" ? "левый" : "правый")} нож: " +
+                           "RPM/PhaseCurrent подтверждают телеметрию, но не работоспособность под нагрузкой.";
+            if (_nativeCutterSelfCheckFault)
+                SetConnectionInfo(dot, text, "ВНИМАНИЕ", "WarnBrush",
+                    evidence + " Native selfCheckStatus=27: общая ошибка режущих моторов; конкретный мотор не указан.");
+            else if (extendedCutterFresh && ExtendedError(_latestCuttingValues, prefix, "KM"))
+                SetConnectionInfo(dot, text, "ERR RAW", "WarnBrush",
+                    evidence + " Реальный ответ 134/4: " + ExtendedFields(_latestCuttingValues, prefix, "KM") +
+                    "; RAW, значение Status не интерпретировано.");
+            else
+                SetConnectionCheck(dot, text, cuttingFresh && seen ? true : null,
+                    evidence + (extendedCutterFresh
+                        ? " Реальный 134/4 (RAW): " + ExtendedFields(_latestCuttingValues, prefix, "KM") + "."
+                        : " Extended status: NO DATA."));
+        }
+        Cutter(CheckLeftCutterDot, CheckLeftCutterText, "l");
+        Cutter(CheckRightCutterDot, CheckRightCutterText, "r");
+
+        var native = _nativeWheelSelfCheckFault || _nativeCutterSelfCheckFault
+            ? $"Native self-check: {(_nativeWheelSelfCheckFault ? "WHEEL 26 " : "")}{(_nativeCutterSelfCheckFault ? "CUTTER 27" : "")}; " +
+              $"последний сигнал {_lastNativeMotorSelfCheckAt:HH:mm:ss}."
+            : "Native self-check: активные моторные коды 26/27 не зарегистрированы.";
+        var extended = extendedWheelFresh || extendedCutterFresh
+            ? "134/4 actual RX, RAW: " +
+              (extendedWheelFresh
+                  ? $"drive L [{ExtendedFields(_latestWheelValues, "l", "WM")}] / R [{ExtendedFields(_latestWheelValues, "r", "WM")}]. "
+                  : "") +
+              (extendedCutterFresh
+                  ? $"cutters L [{ExtendedFields(_latestCuttingValues, "l", "KM")}] / R [{ExtendedFields(_latestCuttingValues, "r", "KM")}]."
+                  : "")
+            : "134/4 extended motor status: NO DATA (BLE getter не подтверждён).";
+        MotorSelfCheckSummaryText.Text = $"{native}\n{extended}\nPASS для моторов означает актуальный ответ, не активный нагрузочный тест.";
+        MotorSelfCheckSummaryText.Foreground = (MediaBrush)FindResource(
+            _nativeWheelSelfCheckFault || _nativeCutterSelfCheckFault ? "ErrorBrush" : "MutedBrush");
     }
 
     private void RenderGuidedDiagnosticValues(System.Windows.Controls.TextBlock target,
@@ -1597,18 +1755,45 @@ public partial class NodesWindow : Window
         SetAgcInlineReadout(MonitorSchemeAgcText, multiline: true);
         SetMonitorSchemePositionReadout(snapshot, monitorIns);
         SetRtkSignalQuality(MonitorSchemeRtkQualityText, snapshot);
-        SetConnectionCheck(CheckWifiDot, CheckWifiText, snapshot.WifiConnected);
-        SetConnectionCheck(Check4GModuleDot, Check4GModuleText, snapshot.CellularConnected);
+        if (snapshot.WifiConnected is false)
+            SetConnectionInfo(CheckWifiDot, CheckWifiText, "OFFLINE", "MutedBrush",
+                "Не подключён к Wi-Fi: это состояние сети, а не доказательство отказа модуля.");
+        else
+            SetConnectionCheck(CheckWifiDot, CheckWifiText, snapshot.WifiConnected);
+        if (snapshot.CellularConnected is false)
+            SetConnectionInfo(Check4GModuleDot, Check4GModuleText, "OFFLINE", "MutedBrush",
+                "Не подключён к 4G: это состояние сети, а не доказательство отказа модема.");
+        else
+            SetConnectionCheck(Check4GModuleDot, Check4GModuleText, snapshot.CellularConnected);
         SetConnectionCheck(CheckIrSensorDot, CheckIrSensorText,
-            snapshot.SensorStatus is null ? null : snapshot.SensorStatus == 0);
-        SetConnectionCheck(CheckRtkDot, CheckRtkText,
-            snapshot.RtkStatus is null && snapshot.RtkAge is null ? null : HasConfirmedRtkLink(snapshot));
+            _lastStationIrProbeAt is { } irAt && (now - irAt).TotalSeconds is >= 0 and <= 8 ? true : null,
+            snapshot.SensorStatus is { } sensorRaw
+                ? $"Общий sensorStatus RAW={sensorRaw}; он не доказывает работоспособность IR. PASS — только при фактических числовых данных PDT 62."
+                : "IR: ожидаются фактические числовые данные read-only PDT 62; ACK-only не доказывает исправность датчика.");
+        if (snapshot.RtkStatus is null && snapshot.RtkAge is null)
+            SetConnectionCheck(CheckRtkDot, CheckRtkText, null);
+        else if (HasConfirmedRtkLink(snapshot))
+            SetConnectionCheck(CheckRtkDot, CheckRtkText, true,
+                "Подтверждены актуальные RTK-поправки: это проверка канала, а не аппаратный самотест GNSS.");
+        else
+            SetConnectionInfo(CheckRtkDot, CheckRtkText, "ВНИМАНИЕ", "WarnBrush",
+                "Нет подтверждённых актуальных поправок RTK. FLOAT или отсутствие коррекций сами по себе не доказывают неисправность.");
         // LoRa number is configuration only; it must never be promoted to an active-link check.
         SetConnectionCheck(CheckLoraDot, CheckLoraText, null);
         // Camera is a communication check only.  Presence of VIO/VSLAM telemetry proves the
         // visual module is responding; no invented front/rear/stream states are shown.
         var cameraTelemetryPresent = snapshot.VioStatus is not null || snapshot.VslamStatus is not null || snapshot.VioTrackedFeatures is not null;
-        SetConnectionCheck(CheckCameraDot, CheckCameraText, cameraTelemetryPresent ? true : null);
+        SetConnectionCheck(CheckCameraDot, CheckCameraText, cameraTelemetryPresent ? true : null,
+            "LIVE VIO/VSLAM: визуальный модуль передаёт телеметрию, но отдельные камеры этим не протестированы.");
+        if (snapshot.SelfCheckStatus is { } nativeSelfCheck)
+        {
+            _lastNativeMotorSelfCheckAt = now;
+            if (nativeSelfCheck == 10)
+                _nativeWheelSelfCheckFault = _nativeCutterSelfCheckFault = false;
+            else if (nativeSelfCheck == 26) _nativeWheelSelfCheckFault = true;
+            else if (nativeSelfCheck == 27) _nativeCutterSelfCheckFault = true;
+        }
+        RefreshMotorSelfChecks(now);
         if (_stressRecording)
         {
             if (cameraTelemetryPresent)
@@ -1901,10 +2086,58 @@ public partial class NodesWindow : Window
             $"CFET/DFET {FirmwareValue(v, "CFET", "cfet")}/{FirmwareValue(v, "DFET", "dfet")}\n" +
             $"Temperatures {snapshot.TemperaturesText} · max BMS/MOS {FirmwareValue(v, "maxTemperature")}/{FirmwareValue(v, "maxChargeMosTemperature")} °C · Protection {snapshot.ProtectionText}";
 
-        FirmwareBmsRawFieldsText.Text = v.Count == 0
-            ? "Нет PDT_INFO 53 данных"
-            : string.Join("\n", v.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase)
-                .Select(item => $"{item.Key}: {item.Value}"));
+        RefreshGroupedFirmwareBmsFields(v);
+    }
+
+    private void RefreshGroupedFirmwareBmsFields(IReadOnlyDictionary<string, string> values)
+    {
+        static string GroupFor(string key)
+        {
+            if (key.Contains("protect", StringComparison.OrdinalIgnoreCase) ||
+                key.Contains("alarm", StringComparison.OrdinalIgnoreCase) ||
+                key.Contains("error", StringComparison.OrdinalIgnoreCase) ||
+                key.Contains("limit", StringComparison.OrdinalIgnoreCase) ||
+                key.StartsWith("max", StringComparison.OrdinalIgnoreCase) ||
+                key.StartsWith("min", StringComparison.OrdinalIgnoreCase))
+                return "Protection/limits";
+            if (key.Contains("temp", StringComparison.OrdinalIgnoreCase) ||
+                key.Contains("mos", StringComparison.OrdinalIgnoreCase) ||
+                key.Contains("bq", StringComparison.OrdinalIgnoreCase))
+                return "Thermal/BQ";
+            if (key.Contains("cell", StringComparison.OrdinalIgnoreCase) ||
+                key.StartsWith("afe", StringComparison.OrdinalIgnoreCase))
+                return "Cells/AFE";
+            if (key.Contains("charg", StringComparison.OrdinalIgnoreCase) ||
+                key.Contains("cfet", StringComparison.OrdinalIgnoreCase) ||
+                key.Contains("dfet", StringComparison.OrdinalIgnoreCase))
+                return "Charge/FET";
+            if (key.Contains("version", StringComparison.OrdinalIgnoreCase) ||
+                key.Contains("chem", StringComparison.OrdinalIgnoreCase) ||
+                key.Contains("firmware", StringComparison.OrdinalIgnoreCase) ||
+                key.Contains("hardware", StringComparison.OrdinalIgnoreCase))
+                return "Identity";
+            return "Pack/capacity";
+        }
+
+        var rows = values.OrderBy(item => GroupFor(item.Key), StringComparer.OrdinalIgnoreCase)
+            .ThenBy(item => item.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(item => new BmsRawFieldRow(GroupFor(item.Key), item.Key, item.Value,
+                _detailedBmsFieldKeys.Contains(item.Key) ? "PDT53 LIVE*" : "PDT46/derived"))
+            .ToArray();
+        FirmwareBmsGroupedGrid.ItemsSource = rows;
+        var age = _lastPdt53ReceivedAt is { } t
+            ? (DateTimeOffset.Now - t).TotalSeconds : double.PositiveInfinity;
+        FirmwareBmsSourceText.Text = double.IsPositiveInfinity(age)
+            ? "PDT_INFO 53: NO DATA. Данные PDT 46 и вычисленные алиасы показаны отдельно; их нельзя выдавать за полный 46-field ответ."
+            : age > 12
+                ? $"PDT_INFO 53: STALE · последний реальный bat_req_ ответ {age:0} с назад · { _detailedBmsFieldKeys.Count } полей после нормализации. Остальные строки — PDT46/derived."
+                : $"PDT_INFO 53: LIVE · реальный bat_req_ ответ {age:0} с назад · { _detailedBmsFieldKeys.Count } полей после нормализации. Все значения RAW до подтверждения масштаба.";
+        FirmwareBmsSourceText.Foreground = (MediaBrush)FindResource(
+            double.IsPositiveInfinity(age) || age > 12 ? "MutedBrush" : "AccentBrush");
+        FirmwareBmsRawFieldsText.Text = rows.Length == 0
+            ? "Нет данных батареи."
+            : string.Join("\n", rows.Select(item =>
+                $"{item.Name}: {item.RawValue} [{item.Source}]"));
     }
 
     private void RefreshFirmwareWheelDetails()
@@ -1970,6 +2203,12 @@ public partial class NodesWindow : Window
 
         // Detailed type252 and lightweight PDT46 are complementary.  Never replace the
         // rich BMS state with a shorter fast packet: merge only fields that are present.
+        if (snapshot.SessionId.StartsWith("bat_req_", StringComparison.OrdinalIgnoreCase))
+        {
+            _lastPdt53ReceivedAt = time;
+            _detailedBmsFieldKeys.Clear();
+            foreach (var name in snapshot.Values.Keys) _detailedBmsFieldKeys.Add(name);
+        }
         foreach (var item in snapshot.Values) _latestBmsRawValues[item.Key] = item.Value;
         var mergedSnapshot = new BmsSnapshot(snapshot.SessionId,
             new Dictionary<string, string>(_latestBmsRawValues, StringComparer.OrdinalIgnoreCase));
@@ -2130,13 +2369,15 @@ public partial class NodesWindow : Window
                 PulseFreshness(MonitorSchemeWheelRfText, "wheel-rf-fresh", time);
                 PulseFreshness(MonitorSchemeWheelLrText, "wheel-lr-fresh", time);
                 PulseFreshness(MonitorSchemeWheelRrText, "wheel-rr-fresh", time);
-                var hasLeftMotor = snapshot.Values.Keys.Any(key => key.StartsWith("lf", StringComparison.OrdinalIgnoreCase) || key.StartsWith("lb", StringComparison.OrdinalIgnoreCase));
-                var hasRightMotor = snapshot.Values.Keys.Any(key => key.StartsWith("rf", StringComparison.OrdinalIgnoreCase) || key.StartsWith("rb", StringComparison.OrdinalIgnoreCase));
-                SetConnectionCheck(CheckLeftMotorDot, CheckLeftMotorText, snapshot.Values.Count == 0 ? null : hasLeftMotor);
-                SetConnectionCheck(CheckRightMotorDot, CheckRightMotorText, snapshot.Values.Count == 0 ? null : hasRightMotor);
                 var normalizedWheelValues = NormalizeWheelTelemetry(snapshot.Values);
                 foreach (var item in snapshot.Values) _latestWheelRawValues[item.Key] = item.Value;
                 foreach (var item in normalizedWheelValues) _latestWheelValues[item.Key] = item.Value;
+                foreach (var prefix in new[] { "lf", "lb", "rf", "rb" })
+                    if (snapshot.Values.Any(item =>
+                            double.IsFinite(item.Value) && (item.Key.Equals(prefix + "WMSpe", StringComparison.OrdinalIgnoreCase) ||
+                            item.Key.Equals(prefix + "WMCur", StringComparison.OrdinalIgnoreCase) ||
+                            item.Key.Equals(prefix + "WMTemp", StringComparison.OrdinalIgnoreCase))))
+                        _lastWheelNodeSamples[prefix] = time;
                 foreach (var key in new[] { "lfWMSpe", "rfWMSpe", "lbWMSpe", "rbWMSpe" })
                     _wheelSpeeds[key] = Math.Abs(normalizedWheelValues.GetValueOrDefault(key));
                 WheelCurrentChart.AddSample(time, PreserveSignedTelemetry(normalizedWheelValues));
@@ -2174,21 +2415,30 @@ public partial class NodesWindow : Window
                 AddWheelMonitorSample(snapshot, time);
                 RefreshWheelCards();
                 RefreshFirmwareWheelDetails();
+                RefreshMotorSelfChecks(time);
                 UpdateMonitorWheelScheme(time);
                 break;
             case "wheel_extended":
+                _lastWheelExtendedTelemetryAt = time;
                 foreach (var item in snapshot.Values) _latestWheelValues[item.Key] = item.Value;
                 WheelUnifiedChart.AddSample(time, snapshot.Values);
                 WheelCurrentChart.AddSample(time, PreserveSignedTelemetry(snapshot.Values));
                 WheelTemperatureChart.AddSample(time, snapshot.Values);
                 RefreshFirmwareWheelDetails();
                 RefreshWheelCards();
+                RefreshMotorSelfChecks(time);
                 if (_stressRecording) RecordStressTelemetryFrame(time, "wheel_extended", snapshot.Values);
                 break;
             case "cutting":
                 PulseFreshness(MonitorSchemeLeftBladeText, "cutting-left-fresh", time);
                 PulseFreshness(MonitorSchemeRightBladeText, "cutting-right-fresh", time);
                 ApplyCuttingTelemetry(snapshot, time);
+                foreach (var prefix in new[] { "l", "r" })
+                    if (snapshot.Values.Any(item =>
+                            double.IsFinite(item.Value) && (item.Key.Equals(prefix + "KMSpe", StringComparison.OrdinalIgnoreCase) ||
+                            item.Key.Equals(prefix + "KMCur", StringComparison.OrdinalIgnoreCase) ||
+                            item.Key.Equals(prefix + "KMPhaseCur", StringComparison.OrdinalIgnoreCase))))
+                        _lastCutterNodeSamples[prefix] = time;
                 if (_stressRecording)
                 {
                     var stressCuttingValues = new Dictionary<string, double>(_latestCuttingValues, StringComparer.OrdinalIgnoreCase)
@@ -2212,8 +2462,10 @@ public partial class NodesWindow : Window
                                                 $"{(monitorRightCurrent is null ? "N/A" : monitorRightCurrent.Value.ToString("0.000", CultureInfo.InvariantCulture))} A phase";
                 AddCuttingMonitorSample(snapshot, time);
                 RefreshFirmwareCuttingDetails();
+                RefreshMotorSelfChecks(time);
                 break;
             case "cutting_extended":
+                _lastCutterExtendedTelemetryAt = time;
                 var normalizedCuttingValues = NormalizeCuttingTelemetry(snapshot.Values);
                 if (normalizedCuttingValues.TryGetValue("lKMExtSpe", out var leftExtendedRpm) && !normalizedCuttingValues.ContainsKey("lKMSpe"))
                     normalizedCuttingValues["lKMSpe"] = NormalizeCutterRpmValue(leftExtendedRpm);
@@ -2252,6 +2504,7 @@ public partial class NodesWindow : Window
                 }
                 RefreshCutterCurrentCards();
                 RefreshFirmwareCuttingDetails();
+                RefreshMotorSelfChecks(time);
                 break;
             case "imu":
                 _lastImuTelemetryAt = time;
@@ -2281,7 +2534,8 @@ public partial class NodesWindow : Window
             case "lift":
                 PulseFreshness(MonitorSchemeLiftText, "lift-fresh", time);
                 SetConnectionCheck(CheckAs5600Dot, CheckAs5600Text,
-                    snapshot.Value("height") is null ? null : true);
+                    snapshot.Value("height") is null ? null : true,
+                    "LIVE 130/43: датчик положения передаёт высоту. Это не подтверждает исправность подъёмного мотора под нагрузкой.");
                 ApplyLiftTelemetry(snapshot, time);
                 foreach (var item in snapshot.Values) _latestLiftValues[item.Key] = item.Value;
                 RefreshFirmwareLiftDetails();
@@ -2340,7 +2594,14 @@ public partial class NodesWindow : Window
             case "station_ir":
                 FirmwareStationIrText.Text = $"STATION IR 62 · {FirmwareNumericSummary(snapshot.Values)}";
                 StressFirmwareProbeText.Text = $"STATION IR 62 · {FirmwareNumericSummary(snapshot.Values)}";
-                SetConnectionCheck(CheckIrSensorDot, CheckIrSensorText, true);
+                var actualIrValues = snapshot.Values.Keys.Any(key =>
+                    !key.Equals("reply_received", StringComparison.OrdinalIgnoreCase) &&
+                    !key.EndsWith("_reply", StringComparison.OrdinalIgnoreCase));
+                if (actualIrValues) _lastStationIrProbeAt = time;
+                SetConnectionCheck(CheckIrSensorDot, CheckIrSensorText, actualIrValues ? true : null,
+                    actualIrValues
+                        ? "LIVE: фактические числовые данные station IR PDT 62. PASS означает ответ, не испытание датчика."
+                        : "PDT 62 ответил только ACK: фактических данных IR нет.");
                 RefreshFirmwareChargingDetails();
                 if (_stressRecording)
                 {
@@ -5263,6 +5524,10 @@ public partial class NodesWindow : Window
         _monitorAlertKeys.Clear();
         _latestBmsValues.Clear();
         _latestBmsRawValues.Clear();
+        _detailedBmsFieldKeys.Clear();
+        _lastPdt53ReceivedAt = null;
+        FirmwareBmsGroupedGrid.ItemsSource = null;
+        FirmwareBmsSourceText.Text = "PDT_INFO 53: NO DATA";
         _latestBmsProfile = BmsFirmwareProfileCatalog.Unknown;
         MarkLivePowerTelemetryStale();
         _latestWheelRawValues.Clear();
@@ -5290,6 +5555,14 @@ public partial class NodesWindow : Window
         _cutterStartedAt = null;
         _lastCutterSampleAt = null;
         _lastWheelTelemetryAt = null;
+        _lastWheelExtendedTelemetryAt = null;
+        _lastCutterExtendedTelemetryAt = null;
+        _lastNativeMotorSelfCheckAt = null;
+        _lastStationIrProbeAt = null;
+        _lastWheelNodeSamples.Clear();
+        _lastCutterNodeSamples.Clear();
+        _nativeWheelSelfCheckFault = false;
+        _nativeCutterSelfCheckFault = false;
         _lastBmsTelemetryAt = null;
         _cutterRunSeconds = 0;
         _leftStartPeak = _rightStartPeak = 0;
@@ -5487,6 +5760,13 @@ public partial class NodesWindow : Window
         SetConnectionCheck(CheckRtkDot, CheckRtkText, null);
         SetConnectionCheck(CheckLeftMotorDot, CheckLeftMotorText, null);
         SetConnectionCheck(CheckRightMotorDot, CheckRightMotorText, null);
+        SetConnectionCheck(CheckLfWheelDot, CheckLfWheelText, null);
+        SetConnectionCheck(CheckLbWheelDot, CheckLbWheelText, null);
+        SetConnectionCheck(CheckRfWheelDot, CheckRfWheelText, null);
+        SetConnectionCheck(CheckRbWheelDot, CheckRbWheelText, null);
+        SetConnectionCheck(CheckLeftCutterDot, CheckLeftCutterText, null);
+        SetConnectionCheck(CheckRightCutterDot, CheckRightCutterText, null);
+        MotorSelfCheckSummaryText.Text = "Моторная электроника: нет подключения.";
         SetConnectionCheck(CheckAs5600Dot, CheckAs5600Text, null);
         MonitorWheelCardText.Text = MonitorCuttingCardText.Text =
             MonitorLiftCardText.Text = MonitorPositionCardText.Text = "Нет подключения";
@@ -7121,6 +7401,14 @@ public partial class NodesWindow : Window
             AnalysisFindingGrid.ItemsSource = result.Findings;
             AnalysisSessionGrid.ItemsSource = result.Sessions;
             AnalysisErrorGrid.ItemsSource = result.Errors;
+            _aglxArchiveCancellation?.Cancel();
+            _aglxArchiveSegments = [];
+            AglxSegmentBox.ItemsSource = null;
+            AglxChartsPanel.Children.Clear();
+            LoadAglxButton.IsEnabled = result.Findings.Any(item => item.Node == "MCU/AGLX");
+            AglxArchiveStatusText.Text = LoadAglxButton.IsEnabled
+                ? "ARCHIVE · AGLX найден. Нажмите «Построить графики AGLX»."
+                : "ARCHIVE · в этом источнике AGLX не обнаружен.";
             AnalysisStatusText.Text = $"Анализ завершён · прочитано {result.FilesScanned} · " +
                                       $"пропущено {result.FilesSkipped} · повреждено {result.FilesDamaged}";
             AnalysisStatusText.Foreground = (MediaBrush)FindResource("AccentBrush");
@@ -7158,6 +7446,7 @@ public partial class NodesWindow : Window
     private void CancelAnalysisButton_Click(object sender, RoutedEventArgs e)
     {
         _analysisCancellation?.Cancel();
+        _aglxArchiveCancellation?.Cancel();
         CancelDownloadRequested?.Invoke();
         AnalysisStatusText.Text = "Отменяю текущую операцию…";
     }
@@ -7170,6 +7459,145 @@ public partial class NodesWindow : Window
     private void RefreshAnalysisHistoryButton_Click(object sender, RoutedEventArgs e) => RefreshAnalysisHistory();
 
     private void RefreshAnalysisHistory() => AnalysisHistoryGrid.ItemsSource = _logAnalysis.LoadHistory();
+
+    private async void LoadAglxButton_Click(object sender, RoutedEventArgs e)
+    {
+        var path = _selectedAnalysisPath;
+        if (string.IsNullOrWhiteSpace(path)) return;
+        _aglxArchiveCancellation?.Cancel();
+        _aglxArchiveCancellation?.Dispose();
+        _aglxArchiveCancellation = new CancellationTokenSource();
+        var token = _aglxArchiveCancellation.Token;
+        LoadAglxButton.IsEnabled = false;
+        AglxArchiveStatusText.Text = "ARCHIVE · Читаю mcu_nav RAW и проверяю CRC8/CRC16…";
+        AglxSegmentBox.ItemsSource = null;
+        AglxChartsPanel.Children.Clear();
+        try
+        {
+            // The large archive scanner must never block WPF or another robot workspace.
+            _aglxArchiveSegments = await Task.Run(
+                () => _aglxArchiveReader.ReadAsync(path, token), token);
+            token.ThrowIfCancellationRequested();
+            AglxSegmentBox.ItemsSource = _aglxArchiveSegments;
+            if (_aglxArchiveSegments.Count == 0)
+                AglxArchiveStatusText.Text = "AGLX ARCHIVE: подтверждённых записей 0x190/0x191/0x78 нет.";
+            else
+            {
+                AglxSegmentBox.SelectedIndex = 0;
+                AnalysisTabs.SelectedItem = AglxArchiveTab;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            AglxArchiveStatusText.Text = "ARCHIVE · построение отменено.";
+        }
+        catch (Exception error)
+        {
+            AglxArchiveStatusText.Text = "ARCHIVE · ошибка чтения: " + error.Message;
+        }
+        finally
+        {
+            LoadAglxButton.IsEnabled = File.Exists(path) || Directory.Exists(path);
+        }
+    }
+
+    private void AglxSegmentBox_SelectionChanged(object sender,
+        System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (AglxSegmentBox.SelectedItem is AglxArchiveSegment selected)
+            RenderAglxArchiveCharts(selected);
+    }
+
+    private void RenderAglxArchiveCharts(AglxArchiveSegment segment)
+    {
+        AglxChartsPanel.Children.Clear();
+        AglxArchiveStatusText.Text =
+            $"ARCHIVE · {segment.Title}\n" +
+            $"CRC-valid {segment.ValidFrames:N0}, decoded {segment.DecodedFrames:N0}; " +
+            $"CRC8 bad {segment.Crc8Failures:N0}, CRC16 bad {segment.Crc16Failures:N0}; " +
+            $"gaps (>15 s) {segment.GapMicroseconds.Count}; {segment.TimeBasis}.\n" +
+            (segment.DisplayCompacted
+                ? "Графики прорежены только для отображения: исходный архив не изменён. "
+                : "Графики построены из подтверждённых CRC кадров. ") +
+            "Phase Current, wheel speed и motor commands показаны RAW без догадок об единицах.";
+
+        static MediaColor Color(byte r, byte g, byte b) => MediaColor.FromRgb(r, g, b);
+        void Chart(string title, params RealtimeSeriesDefinition[] series)
+        {
+            if (!segment.Samples.Any(sample => series.Any(channel =>
+                    sample.Values.ContainsKey(channel.Key)))) return;
+            var heading = new System.Windows.Controls.TextBlock
+            {
+                Text = "ARCHIVE · " + title,
+                Foreground = new SolidColorBrush(Color(138, 200, 255)),
+                FontWeight = FontWeights.SemiBold,
+                FontSize = 16,
+                Margin = new Thickness(4, 16, 4, 5),
+                TextWrapping = TextWrapping.Wrap
+            };
+            var view = new RealtimeChart
+            {
+                CursorGroup = _aglxArchiveCursorGroup,
+                BreakLineAfterSeconds = 15,
+                MaximumStoredSamplesPerSeries = 7_000,
+                ShowLatestValueLabels = true,
+                ShowPeakValueLabels = true,
+                Unit = series[0].Unit ?? "",
+                Height = 390,
+                MinHeight = 390
+            };
+            view.Configure(series);
+            var keys = new HashSet<string>(series.Select(entry => entry.Key),
+                StringComparer.OrdinalIgnoreCase);
+            foreach (var sample in segment.Samples)
+                if (sample.Values.Keys.Any(keys.Contains))
+                    view.AddSample(segment.ToChartTime(sample.Microseconds), sample.Values);
+            foreach (var gap in segment.GapMicroseconds)
+                view.MarkTelemetryGap(segment.ToChartTime(gap));
+            AglxChartsPanel.Children.Add(heading);
+            AglxChartsPanel.Children.Add(view);
+        }
+
+        Chart("4 wheel motor temperatures · °C",
+            new("lfTemp", "LF", Color(63, 191, 166), "°C"),
+            new("rfTemp", "RF", Color(252, 177, 99), "°C"),
+            new("lbTemp", "LB", Color(108, 148, 254), "°C"),
+            new("rbTemp", "RB", Color(233, 123, 204), "°C"));
+        Chart("6 drive MOS temperatures · °C (NO LIVE BLE getter)",
+            new("lMos1", "L MOS1", Color(63, 191, 166), "°C"),
+            new("lMos2", "L MOS2", Color(101, 156, 255), "°C"),
+            new("lMos3", "L MOS3", Color(207, 126, 240), "°C"),
+            new("rMos1", "R MOS1", Color(252, 177, 99), "°C"),
+            new("rMos2", "R MOS2", Color(252, 110, 135), "°C"),
+            new("rMos3", "R MOS3", Color(218, 209, 108), "°C"));
+        Chart("6 motor phase currents · RAW (NOT amperes)",
+            new("lfPhaseRaw", "LF", Color(63, 191, 166), "RAW"),
+            new("lbPhaseRaw", "LB", Color(108, 148, 254), "RAW"),
+            new("leftKnifePhaseRaw", "L blade", Color(207, 126, 240), "RAW"),
+            new("rfPhaseRaw", "RF", Color(252, 177, 99), "RAW"),
+            new("rbPhaseRaw", "RB", Color(252, 110, 135), "RAW"),
+            new("rightKnifePhaseRaw", "R blade", Color(218, 209, 108), "RAW"));
+        Chart("Wheel motor speed & service commands · RAW",
+            new("leftMotorSpeedRaw", "L measured RAW", Color(63, 191, 166), "RAW"),
+            new("rightMotorSpeedRaw", "R measured RAW", Color(252, 177, 99), "RAW"),
+            new("leftWheelCommandRaw", "L command RAW", Color(108, 148, 254), "RAW"),
+            new("rightWheelCommandRaw", "R command RAW", Color(233, 123, 204), "RAW"));
+        Chart("Cutting motor RPM",
+            new("leftKnifeRpm", "L knife RPM", Color(63, 191, 166), "RPM"),
+            new("rightKnifeRpm", "R knife RPM", Color(252, 177, 99), "RPM"));
+        Chart("Battery and charging voltage · V",
+            new("batteryVoltage", "Battery", Color(63, 191, 166), "V"),
+            new("chargingVoltage", "Charging input", Color(252, 177, 99), "V"));
+        Chart("Battery current · A",
+            new RealtimeSeriesDefinition("batteryCurrent", "Signed current", Color(108, 148, 254), "A"));
+        Chart("Battery SOC · % (actual archive sample)",
+            new RealtimeSeriesDefinition("batteryLevel", "SOC", Color(63, 191, 166), "%"));
+        if (AglxChartsPanel.Children.Count == 0)
+            AglxChartsPanel.Children.Add(new System.Windows.Controls.TextBlock
+            {
+                Text = "В выбранном фрагменте не найдено пригодных для построения архивных значений."
+            });
+    }
 
     private void PacketGrid_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
@@ -7569,6 +7997,18 @@ public partial class NodesWindow : Window
             return;
         }
         var staleAfter = TimeSpan.FromSeconds(3);
+        // Re-evaluate passive Electronics health even if telemetry stops arriving.
+        // Otherwise the last motor packet can incorrectly leave PASS latched forever.
+        if (_lastWheelTelemetryAt is not null || _lastCutterSampleAt is not null ||
+            _nativeWheelSelfCheckFault || _nativeCutterSelfCheckFault)
+            RefreshMotorSelfChecks(now);
+        if (_lastStationIrProbeAt is { } irTimestamp && (now - irTimestamp).TotalSeconds > 8 &&
+            CheckIrSensorText.Text == "PASS")
+            SetConnectionCheck(CheckIrSensorDot, CheckIrSensorText, null,
+                "PDT 62: последний подтверждённый IR-пакет устарел (STALE), новые данные отсутствуют.");
+        if (_lastPdt53ReceivedAt is { } bmsAt && (now - bmsAt).TotalSeconds > 12 &&
+            FirmwareBmsSourceText.Text.StartsWith("PDT_INFO 53: LIVE", StringComparison.Ordinal))
+            RefreshGroupedFirmwareBmsFields(_latestBmsRawValues);
         if (_lastBmsTelemetryAt is null || now - _lastBmsTelemetryAt.Value > staleAfter)
             MarkLivePowerTelemetryStale();
 

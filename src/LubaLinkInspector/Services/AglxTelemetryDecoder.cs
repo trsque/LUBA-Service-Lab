@@ -168,7 +168,7 @@ public sealed class AglxTelemetryDecoder
         if (value > array[index]) array[index] = value;
     }
 
-    private static byte Crc8Dallas(ReadOnlySpan<byte> data)
+    internal static byte Crc8Dallas(ReadOnlySpan<byte> data)
     {
         byte crc = 0;
         foreach (var value in data)
@@ -185,7 +185,7 @@ public sealed class AglxTelemetryDecoder
         return crc;
     }
 
-    private static ushort Crc16Modbus(ReadOnlySpan<byte> data)
+    internal static ushort Crc16Modbus(ReadOnlySpan<byte> data)
     {
         ushort crc = 0xFFFF;
         foreach (var value in data)
