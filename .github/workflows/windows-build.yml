@@ -15,6 +15,8 @@ jobs:
   build:
     name: Verify & publish Windows EXE
     runs-on: windows-2022
+    permissions:
+      contents: write
     outputs:
       version: ${{ steps.version.outputs.version }}
       artifact_name: ${{ steps.version.outputs.artifact_name }}
@@ -81,47 +83,34 @@ jobs:
           Write-Host "Ready: $($exe.FullName) ($([math]::Round($exe.Length / 1MB, 1)) MiB)"
           Get-ChildItem 'artifacts/win-x64' | Select-Object Name, Length
 
-      # GitHub Artifacts are automatically packaged as a ZIP. This places the
-      # runnable EXE (and any companion files) directly inside that ZIP.
-      - name: Upload ready-to-run Windows application
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ steps.version.outputs.artifact_name }}
-          path: artifacts/win-x64/
-          if-no-files-found: error
-          retention-days: 30
-          compression-level: 6
-
-  release:
-    name: Publish tagged version to Releases
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Download verified Windows application
-        uses: actions/download-artifact@v4
-        with:
-          name: ${{ needs.build.outputs.artifact_name }}
-          path: release-payload
-
-      - name: Package release ZIP
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd release-payload
-          test -s LubaLinkInspector.exe
-          zip -qr "../LUBA-Service-Lab-v${{ needs.build.outputs.version }}-win-x64.zip" .
-
-      - name: Create GitHub Release
-        shell: bash
+      # No Actions artifact: prior 75 MiB ZIP uploads exhausted the repository's
+      # artifact storage. On a verified main/tag build upload the single EXE directly
+      # to a GitHub Release. A PR still verifies compilation without shipping.
+      - name: Publish direct Windows EXE to GitHub Releases
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+        shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: >-
-          gh release create "${{ github.ref_name }}"
-          "LUBA-Service-Lab-v${{ needs.build.outputs.version }}-win-x64.zip"
-          --repo "${{ github.repository }}"
-          --title "LUBA Service Lab ${{ github.ref_name }}"
-          --generate-notes
-          --verify-tag
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = 'artifacts/win-x64/LubaLinkInspector.exe'
+          if (!(Test-Path $exe)) { throw "Verified EXE is missing." }
+          $version = '${{ steps.version.outputs.version }}'
+          $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { "v$version-test" }
+          $isPreview = $env:GITHUB_REF_TYPE -ne 'tag'
+          & gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -ne 0) {
+            $create = @('release','create',$tag,'--repo',$env:GITHUB_REPOSITORY,
+              '--title',"LUBA Service Lab $tag",'--target',$env:GITHUB_SHA)
+            if ($isPreview) {
+              $create += @('--prerelease','--notes',
+                'Windows x64 EXE · automated protocol/UI verification passed. Live robot validation is pending.')
+            } else {
+              $create += @('--generate-notes')
+            }
+            & gh @create
+            if ($LASTEXITCODE -ne 0) { throw "Could not create release $tag." }
+          }
+          & gh release upload $tag $exe --clobber --repo $env:GITHUB_REPOSITORY
+          if ($LASTEXITCODE -ne 0) { throw "Direct EXE upload failed." }
+          Write-Host "Direct EXE: https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag/LubaLinkInspector.exe"
