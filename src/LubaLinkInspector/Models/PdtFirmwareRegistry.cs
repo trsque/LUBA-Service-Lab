@@ -37,16 +37,16 @@ public static class PdtFirmwareRegistry
     // be presented as firmware-confirmed.
     public static readonly PdtCommandDescriptor LiftLegacy = new(
         "lift", 43, "Lift mechanism (legacy transport)", false, true, true, "liftMotorShowEnable",
-        "Existing Service Lab/Mammotion service capture", "Live legacy 130/43 returns lift height and real lift-motor current. H723 handler exists, but the numeric switch case is still not claimed as firmware-confirmed for every generation.");
+        "Existing Service Lab/Mammotion service capture; VSANNCF3 2026-09-30", "130/43 returns lift height and a numeric current FIELD. On VSANNCF3 current stayed 0 while height moved: true lift-motor amperes remain UNVALIDATED.");
 
     public static readonly PdtCommandDescriptor BatteryTelemetry = new(
         "battery_telemetry", 46, "Battery / BMS telemetry", true, true, true, null,
         "Luba-VS 1.30.31.10 / H723 + Mammotion Kit", "Lightweight chassis battery report exposes bat_level, bat_voltage, bat_current, bat_charge_state and bat_fw_identfy. Detailed PDT BMS remains a separate module request.");
 
     public static readonly PdtCommandDescriptor ChargingInfo = new(
-        "charging_info", 9, "Charging Information", true, true, true, null,
+        "charging_info", 9, "Charging Information", true, false, true, null,
         "Mammotion Kit factory configs + Luba-VS 1.30.31.10 / H723",
-        "Read-only 130/9 with empty payload. Factory configs decode charger2ic_V/A and ic2battery_V/A; ic_T is available on supporting firmware.");
+        "Firmware handler knows charger2ic_V/A and ic2battery_V/A, but VSANNCF3 2026-09-30 returned only ACK. Manual read-only probe only; do not auto-poll or show unavailable fields as measurements.");
 
     public static readonly PdtCommandDescriptor Rain = new(
         "rain", 47, "Rain sensor PDT", true, false, true, null,
@@ -120,20 +120,20 @@ public static class PdtInfoProbeCatalog
         new("pdtinfo:1", 1, "Version", false, "Mammotion protobuf PdtReqType", "Read-only firmware/version probe."),
         new("pdtinfo:2", 2, "Battrey (legacy enum spelling)", false, "Mammotion protobuf PdtReqType", "Read-only legacy battery module probe."),
         new("pdtinfo:3", 3, "Keypad", false, "Mammotion protobuf PdtReqType", "Read-only keypad probe."),
-        new("pdtinfo:4", 4, "DriverBoard", false, "Mammotion protobuf PdtReqType", "Read-only driver-board probe."),
+        new("pdtinfo:4", 4, "DriverBoard", true, "Live VSANNCF3 2026-09-30", "Confirmed fl/fr/bl/br wheel states, cutter and lift group states. Numeric state meanings stay RAW."),
         new("pdtinfo:5", 5, "Bumper", false, "Mammotion protobuf PdtReqType", "Read-only bumper probe."),
         new("pdtinfo:6", 6, "UsageInfo", false, "Mammotion protobuf PdtReqType", "Read-only usage/maintenance probe."),
-        new("pdtinfo:7", 7, "LoraRtk", false, "Mammotion protobuf PdtReqType", "Read-only LoRa/RTK probe."),
-        new("pdtinfo:8", 8, "Wifi_Ble", false, "Mammotion protobuf PdtReqType", "Read-only Wi-Fi/BLE probe."),
-        new("pdtinfo:9", 9, "G4", false, "Mammotion protobuf PdtReqType", "Read-only 4G probe."),
+        new("pdtinfo:7", 7, "LoraRtk", true, "Live VSANNCF3 2026-09-30", "Confirmed LoRa/RTK connection and quality RAW codes; rover/base/co-view satellite fields. Code meanings not validated."),
+        new("pdtinfo:8", 8, "Wifi_Ble", true, "Live VSANNCF3 2026-09-30", "Confirmed SSID, MAC, RSSI and hexadecimal IPv4 text. Preserve strings and source."),
+        new("pdtinfo:9", 9, "G4", true, "Live VSANNCF3 2026-09-30", "Confirmed 4G modem model/revision and RAW SIM/connect fields; preserve identifiers as strings."),
         new("pdtinfo:10", 10, "Bus_Info", false, "Mammotion protobuf PdtReqType", "Read-only bus probe."),
-        new("pdtinfo:11", 11, "IMU_Info", false, "Mammotion protobuf PdtReqType", "Read-only IMU info probe."),
-        new("pdtinfo:12", 12, "Camera_Info", false, "Mammotion protobuf PdtReqType", "Read-only camera info probe."),
-        new("pdtinfo:50", 50, "2-wheel motor", false, "Mammotion protobuf PdtReqType", "Read-only two-wheel motor probe."),
+        new("pdtinfo:11", 11, "IMU_Info", true, "Live VSANNCF3 2026-09-30", "Confirmed imu_state and human-readable imu_value; compound values remain RAW."),
+        new("pdtinfo:12", 12, "Camera_Info", true, "Live VSANNCF3 2026-09-30", "Confirmed cam_state=normal; no proof of every camera's image-quality self-test."),
+        new("pdtinfo:50", 50, "2-wheel motor", true, "Live VSANNCF3 2026-09-30", "Transport verified, but reported motor currents and temperatures were zero while live PDT 130/24 measured nonzero temperatures. Do not use as validated measurements."),
         new("pdtinfo:51", 51, "4-wheel motor", false, "Mammotion protobuf PdtReqType", "Read-only four-wheel motor probe."),
         new("pdtinfo:52", 52, "Drop/Collect motor", false, "Mammotion protobuf PdtReqType", "Read-only drop/collect motor probe."),
         new("pdtinfo:53", 53, "Battery", true, "Mammotion Kit + MctlPdt", "Live-confirmed detailed Battery/BMS module."),
-        new("pdtinfo:60", 60, "RTK AGC", false, "Mammotion protobuf PdtReqType", "Read-only RTK AGC module probe; existing AGCL transport remains canonical until live RX confirms this route.")
+        new("pdtinfo:60", 60, "RTK AGC", true, "Live VSANNCF3 2026-09-30", "Confirmed MainL1/MainL2/MainL5 response 53/64/63. Show provenance independently of PDT 130/60.")
     ];
 
     public static PdtInfoProbeDescriptor? Find(string key) =>
