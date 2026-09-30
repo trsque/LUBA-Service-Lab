@@ -13,6 +13,7 @@ Release type: **technician preview**. Windows x64 self-contained direct EXE. CI 
 ## 2. Wheel and cutting tests
 - Preserve real 130/24 LF/RF/LB/RB speeds, RAW phase currents and measured motor temperatures; real 130/25 left/right cutter RPM and phase-current channels.
 - Verified PDT_INFO 4 supplies four wheel states and group-wide cutter/lift states, presented RAW until status-code interpretation is confirmed.
+- DriverBoard PDT_INFO 4 is now automatically sampled on a slow ~120-second cadence (after 7-second warmup), never during an active/high-speed test.
 - Electronic self-check continues to distinguish responsive telemetry from actual active actuator validation. Per-wheel passive freshness logic is retained.
 - Do not invent LIVE motor/knife temperatures or individual cutter states that are not in these validated reports.
 
