@@ -40,6 +40,9 @@ jobs:
       - name: Verify UI and complex-test architecture
         run: python tools/verify_ui_architecture.py
 
+      - name: Verify v0.45 capture/RTK/BMS and direct EXE guardrails
+        run: python tools/verify_live_capture.py
+
       - name: Read application version
         id: version
         shell: pwsh
