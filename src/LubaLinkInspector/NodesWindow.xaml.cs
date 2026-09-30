@@ -2294,6 +2294,11 @@ public partial class NodesWindow : Window
                     $"lift_state={Value(info.Values, "lift_motor_state")} · lift_height={Value(info.Values, "lift_motor_height_mm")} мм";
                 CuttingDriverStatusText.Text =
                     $"LIVE PDT_INFO 4 · cutter_motor_state={Value(info.Values, "cutter_motor_state")} RAW (групповое состояние, не два индивидуальных статуса).";
+                ElectronicsDriverBoardText.Text =
+                    $"LIVE PDT_INFO 4 {time:HH:mm:ss} · DriverBoard RAW\n" +
+                    $"SoC→MCU heartbeat {Value(info.Values, "soc2mcu_heart")} · collect installed {Value(info.Values, "collect_installed")} · collect motor state {Value(info.Values, "collect_motor_state")}\n" +
+                    $"Ultrasonic sensors RAW: FL {Value(info.Values, "ultra_fl")} · FR {Value(info.Values, "ultra_fr")} · LEFT {Value(info.Values, "ultra_left")} · RIGHT {Value(info.Values, "ultra_right")}. " +
+                    "Единицы и специальные значения дальности пока не подтверждены.";
                 RefreshMotorSelfChecks(time);
                 RefreshFirmwareWheelDetails();
                 RefreshFirmwareCuttingDetails();
@@ -5804,6 +5809,9 @@ public partial class NodesWindow : Window
         _lastPdt53ReceivedAt = null;
         FirmwareBmsGroupedGrid.ItemsSource = null;
         FirmwareBmsSourceText.Text = "PDT_INFO 53: NO DATA";
+        ElectronicsDriverBoardText.Text = "DriverBoard: NO DATA";
+        ElectronicsPdtInfoText.Text = "Network / IMU / Camera: NO DATA";
+        ElectronicsMotorPdt50Text.Text = "PDT_INFO 50: NO DATA; comparison with PDT 130/24 is required.";
         BatteryRawGrid.ItemsSource = null;
         BatterySourceText.Text = "NO DATA · подключите робота";
         BatteryRawStatusText.Text = "NO DATA · PDT_INFO 53 ещё не получен";
