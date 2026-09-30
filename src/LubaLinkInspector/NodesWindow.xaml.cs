@@ -1128,6 +1128,13 @@ public partial class NodesWindow : Window
             Series("monitor_power", "Мощность", "#E879F9", "W", true, scaleGroup: "power"),
             Series("monitor_soc", "SOC", "#FFB648", "%", true, ChartSeriesRenderMode.Line,
                 scaleGroup: "soc", scaleMinimum: 0, scaleMaximum: 100));
+        BatteryDiagnosticsChart.MultiTrackMode = true;
+        BatteryDiagnosticsChart.ShowStatistics = false;
+        BatteryDiagnosticsChart.Configure(
+            Series("battery_diag_voltage", "Напряжение", "#45D49D", "V", scaleGroup: "voltage"),
+            Series("battery_diag_current", "Ток BMS", "#5CA9FF", "A", scaleGroup: "current"),
+            Series("battery_diag_power", "P = V × A", "#E879F9", "W", scaleGroup: "power"),
+            Series("battery_diag_soc", "SOC", "#FFB648", "%", scaleGroup: "soc", scaleMinimum: 0, scaleMaximum: 100));
         MonitorActivityChart.Unit = "%";
         MonitorActivityChart.ShowStatistics = false;
         MonitorActivityChart.ShowHiddenSeriesInLegend = false;
@@ -2286,6 +2293,103 @@ public partial class NodesWindow : Window
         Touch(time);
     }
 
+    private void RefreshBatteryDiagnosticCards(BmsSnapshot incoming,
+        IReadOnlyDictionary<string, double> merged, DateTimeOffset time)
+    {
+        var raw = _latestBmsRawValues;
+        string Raw(params string[] names)
+        {
+            foreach (var name in names)
+                if (raw.TryGetValue(name, out var value) && !string.IsNullOrWhiteSpace(value))
+                    return value;
+            return "—";
+        }
+        double? Num(params string[] names)
+        {
+            foreach (var name in names)
+                if (merged.TryGetValue(name, out var number) && double.IsFinite(number)) return number;
+            foreach (var name in names)
+                if (raw.TryGetValue(name, out var value) &&
+                    double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture,
+                        out var number) && double.IsFinite(number))
+                    return number;
+            return null;
+        }
+        static string Format(double? value, string format) =>
+            value is null ? "—" : value.Value.ToString(format, CultureInfo.InvariantCulture);
+        var v = Num("voltage", "bat_voltage");
+        var a = Num("current", "bat_current");
+        var soc = Num("level", "bat_level");
+        var watts = v is { } volts && a is { } amps ? volts * amps : (double?)null;
+        BatteryOverviewText.Text =
+            $"Напряжение  {Format(v, "0.00")} V\n" +
+            $"Ток         {Format(a, "+0.00;-0.00;0.00")} A\n" +
+            $"Мощность    {Format(watts, "+0.0;-0.0;0.0")} W (V × A)\n" +
+            $"SOC         {Format(soc, "0.0")} %\n" +
+            $"Циклы       {Raw("cycle_times", "cycles", "cycleCount")}\n" +
+            $"Статус      {Raw("status_info", "bat_charge_state")} RAW";
+        var cellVals = new List<double>();
+        var cellRows = new List<string>();
+        for (var i = 0; i < 6; i++)
+        {
+            var cell = Num($"cellvoltage_{i}", $"CellVol{i}", $"cell_{i + 1}_voltage");
+            cellRows.Add($"C{i + 1}: {Format(cell, "0.000")} V");
+            if (cell is > 1 and < 5) cellVals.Add(cell.Value);
+        }
+        var spread = cellVals.Count >= 2
+            ? (cellVals.Max() - cellVals.Min()) * 1000 : (double?)null;
+        BatteryCellsText.Text = string.Join("\n", cellRows) +
+            $"\nРазница ΔV: {Format(spread, "0")} мВ " +
+            $"({cellVals.Count}/6 подтверждённых ячеек)";
+        BatteryProtectionText.Text =
+            $"Пакет: {Raw("temperature")} °C · BQ: {Raw("bq_temperature")} °C\n" +
+            $"MOS: {Raw("mos_temperature")} °C\n" +
+            $"Cell T1/T2: {Raw("celltemperature_0")}/{Raw("celltemperature_1")} °C\n" +
+            $"Protection RAW: {Raw("protect_info")}\n" +
+            $"Self Check RAW: {Raw("self_check")}\n" +
+            $"protectInfo[0..2]: {Raw("protectInfo_0")}/" +
+            $"{Raw("protectInfo_1")}/{Raw("protectInfo_2")}";
+        var soh = Num("soh", "SOH");
+        BatteryCapacityText.Text =
+            $"Последняя ёмкость: {Raw("capacity", "remain_cap")} RAW\n" +
+            $"Design capacity: {Raw("design_cap", "design_capacity")} RAW\n" +
+            $"SOH: {(soh is >= 0 and <= 100 ? Format(soh, "0.0") + " % · прибор" : "— · не вычисляется из равенства ёмкостей")}\n" +
+            $"Charge V: {Raw("charge_voltage")} RAW\n" +
+            $"Max charge/discharge I: {Raw("maxChargeCurrent")}/{Raw("maxDisChargeCurrent")} RAW\n" +
+            $"Charge flags: {Raw("charge_plug_flag")}/{Raw("charge_int_flag")} RAW";
+        var seconds = _lastPdt53ReceivedAt is { } detailed
+            ? (time - detailed).TotalSeconds : double.PositiveInfinity;
+        var detailedState = double.IsPositiveInfinity(seconds) ? "NO DATA" :
+            seconds > 45 ? "STALE" : "LIVE";
+        BatterySourceText.Text =
+            $"BMS 46: обновлено {time:HH:mm:ss}; detailed PDT_INFO 53: {detailedState}" +
+            (_lastPdt53ReceivedAt is { } last ? $" · {last:HH:mm:ss}" : "") +
+            ". Значения из 46 и 53 объединены только при фактическом получении; " +
+            "RAW шкалы и флаги не считаются физическими величинами без проверки.";
+        BatteryRawGrid.ItemsSource = FirmwareBmsGroupedGrid.ItemsSource;
+        BatteryRawStatusText.Text = double.IsPositiveInfinity(seconds)
+            ? "PDT_INFO 53: NO DATA. Некоторые поля могут происходить из облегчённого BMS 46."
+            : $"PDT_INFO 53: {detailedState} · {_detailedBmsFieldKeys.Count} полей после нормализации · полный RAW список ниже.";
+        BatteryRawStatusText.Foreground =
+            (MediaBrush)FindResource(detailedState == "LIVE" ? "AccentBrush" : "MutedBrush");
+
+        // Chart only the values in the current actual RX packet. Never append a cached
+        // value as if it were freshly sampled.
+        var current = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (field, chartField) in new[] {
+            ("voltage", "battery_diag_voltage"), ("current", "battery_diag_current"),
+            ("level", "battery_diag_soc") })
+            if (incoming.Values.TryGetValue(field, out var sample) &&
+                double.TryParse(sample, NumberStyles.Float, CultureInfo.InvariantCulture,
+                    out var numeric) && double.IsFinite(numeric))
+                current[chartField] = numeric;
+        if (current.TryGetValue("battery_diag_voltage", out var actualV) &&
+            current.TryGetValue("battery_diag_current", out var actualA))
+            current["battery_diag_power"] = actualV * actualA;
+        if (current.Count > 0)
+            BatteryDiagnosticsChart.AddSample(time, current);
+    }
+
     public void ApplyBmsSnapshot(BmsSnapshot snapshot, DateTimeOffset time)
     {
         _lastBmsTelemetryAt = time;
@@ -2305,6 +2409,7 @@ public partial class NodesWindow : Window
         var numeric = ToNumeric(mergedSnapshot.Values);
         _latestBmsProfile = mergedSnapshot.FirmwareProfile;
         RefreshFirmwareBmsDetails(mergedSnapshot);
+        RefreshBatteryDiagnosticCards(snapshot, numeric, time);
         SetConnectionCheck(CheckBmsDot, CheckBmsText, numeric.Count == 0 ? null : true);
         foreach (var item in numeric) _latestBmsValues[item.Key] = item.Value;
         if (numeric.TryGetValue("design_cap", out var designCapacity))
@@ -5618,6 +5723,13 @@ public partial class NodesWindow : Window
         _lastPdt53ReceivedAt = null;
         FirmwareBmsGroupedGrid.ItemsSource = null;
         FirmwareBmsSourceText.Text = "PDT_INFO 53: NO DATA";
+        BatteryRawGrid.ItemsSource = null;
+        BatterySourceText.Text = "NO DATA · подключите робота";
+        BatteryRawStatusText.Text = "NO DATA · PDT_INFO 53 ещё не получен";
+        BatteryOverviewText.Text = "Нет актуальных данных";
+        BatteryCellsText.Text = "Нет актуальных данных";
+        BatteryProtectionText.Text = "Нет актуальных данных";
+        BatteryCapacityText.Text = "Нет актуальных данных";
         _latestBmsProfile = BmsFirmwareProfileCatalog.Unknown;
         MarkLivePowerTelemetryStale();
         _latestWheelRawValues.Clear();
