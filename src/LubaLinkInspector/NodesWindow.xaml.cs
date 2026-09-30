@@ -1679,6 +1679,27 @@ public partial class NodesWindow : Window
     {
         var now = DateTimeOffset.Now;
         snapshot = MergePositioningSnapshot(snapshot, now);
+        // PDT_INFO 7 supplies verified rover, base and co-view satellite counts
+        // independently of the incomplete legacy regular-state GNSS layout.
+        // Never map its unknown RTK connection/status integers to FIX/FLOAT.
+        if (_lastPdt7At is { } rtkModuleAt && (now - rtkModuleAt).TotalSeconds is >= 0 and <= 130)
+        {
+            int? Sat(string key)
+            {
+                if (!_pdtRtkFields.TryGetValue(key, out var raw) ||
+                    !int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var count) ||
+                    count is < 0 or > 120) return null;
+                return count;
+            }
+            snapshot = snapshot with
+            {
+                GnssR = snapshot.GnssR ?? Sat("rtk_rover_stars"),
+                GnssBl1 = snapshot.GnssBl1 ?? Sat("rtk_station_l1_stars"),
+                GnssBl2 = snapshot.GnssBl2 ?? Sat("rtk_station_l2_stars"),
+                GnssCl1 = snapshot.GnssCl1 ?? Sat("rtk_co_l1_stars"),
+                GnssCl2 = snapshot.GnssCl2 ?? Sat("rtk_co_l2_stars")
+            };
+        }
         if (_stressRecording && _activeStressRun is not null && !string.IsNullOrWhiteSpace(snapshot.Firmware))
             _activeStressRun.Firmware ??= snapshot.Firmware;
         ObserveStressPositioning(snapshot, now);
@@ -2290,6 +2311,24 @@ public partial class NodesWindow : Window
                 MonitorPdt7StatusText.Text = header;
                 RtkPdt7StatusText.Foreground = (MediaBrush)FindResource("AccentBrush");
                 MonitorPdt7StatusText.Foreground = (MediaBrush)FindResource("AccentBrush");
+                // Update the visible positioning cards immediately; the same
+                // validated values also merge into subsequent regular snapshots.
+                void SetCount(string field, System.Windows.Shapes.Ellipse dot,
+                    System.Windows.Controls.TextBlock label)
+                {
+                    if (Numeric(info.Values, field) is { } count && count is >= 0 and <= 120)
+                        SetSatelliteIndicator(dot, label, (int)count);
+                }
+                SetCount("rtk_rover_stars", MonitorGnssRDot, MonitorGnssRText);
+                SetCount("rtk_station_l1_stars", MonitorGnssBl1Dot, MonitorGnssBl1Text);
+                SetCount("rtk_station_l2_stars", MonitorGnssBl2Dot, MonitorGnssBl2Text);
+                SetCount("rtk_co_l1_stars", MonitorGnssCl1Dot, MonitorGnssCl1Text);
+                SetCount("rtk_co_l2_stars", MonitorGnssCl2Dot, MonitorGnssCl2Text);
+                SetCount("rtk_rover_stars", PositioningGnssRDot, PositioningGnssRText);
+                SetCount("rtk_station_l1_stars", PositioningGnssBl1Dot, PositioningGnssBl1Text);
+                SetCount("rtk_station_l2_stars", PositioningGnssBl2Dot, PositioningGnssBl2Text);
+                SetCount("rtk_co_l1_stars", PositioningGnssCl1Dot, PositioningGnssCl1Text);
+                SetCount("rtk_co_l2_stars", PositioningGnssCl2Dot, PositioningGnssCl2Text);
                 break;
             case 60:
                 _lastPdt60At = time;
@@ -8241,6 +8280,20 @@ public partial class NodesWindow : Window
             return;
         }
         var staleAfter = TimeSpan.FromSeconds(3);
+        if (_lastPdt7At is { } lastRtkInfo && (now - lastRtkInfo).TotalSeconds > 130 &&
+            !MonitorPdt7StatusText.Text.StartsWith("STALE", StringComparison.Ordinal))
+        {
+            MonitorPdt7StatusText.Text = "STALE · " + MonitorPdt7StatusText.Text;
+            RtkPdt7StatusText.Text = "STALE · " + RtkPdt7StatusText.Text;
+            MonitorPdt7StatusText.Foreground = (MediaBrush)FindResource("MutedBrush");
+            RtkPdt7StatusText.Foreground = (MediaBrush)FindResource("MutedBrush");
+        }
+        if (_lastPdt60At is { } lastRtkAgc && (now - lastRtkAgc).TotalSeconds > 130 &&
+            !RtkPdt60StatusText.Text.StartsWith("STALE", StringComparison.Ordinal))
+        {
+            RtkPdt60StatusText.Text = "STALE · " + RtkPdt60StatusText.Text;
+            RtkPdt60StatusText.Foreground = (MediaBrush)FindResource("MutedBrush");
+        }
         // Re-evaluate passive Electronics health even if telemetry stops arriving.
         // Otherwise the last motor packet can incorrectly leave PASS latched forever.
         if (_lastWheelTelemetryAt is not null || _lastCutterSampleAt is not null ||
