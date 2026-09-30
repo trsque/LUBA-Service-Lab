@@ -418,6 +418,8 @@
                                     <TextBlock x:Name="MonitorPositionSatellitesText" Visibility="Collapsed" Text="—"/>
                                     <TextBlock x:Name="MonitorPositionAgcText" Visibility="Collapsed" Text="—"/>
                                     <TextBlock x:Name="MonitorPositionCardText" Visibility="Collapsed" Text="Нет данных"/>
+                                    <TextBlock x:Name="MonitorPdt7StatusText" Margin="0,8,0,0" TextWrapping="Wrap" FontSize="12"
+                                               Foreground="{StaticResource MutedBrush}" Text="RTK/LoRa: ожидается PDT_INFO 7; состояния соединения показываются RAW."/>
                                 </StackPanel>
                             </Border>
                         </Grid>
@@ -801,6 +803,14 @@
                         </GroupBox>
                         <GroupBox Header="RTK · расширенная штатная телеметрия" Margin="0,0,0,10">
                             <StackPanel Margin="10,8">
+                                <TextBlock x:Name="RtkPdt7StatusText" Margin="0,0,0,8" Foreground="{StaticResource AccentBrush}" FontFamily="Consolas" TextWrapping="Wrap"
+                                           Text="PDT_INFO 7: ожидается ответ LoRa/RTK. Состояние соединения RAW до проверки кодов."/>
+                                <TextBlock x:Name="RtkPdt60StatusText" Margin="0,0,0,8" Foreground="{StaticResource MutedBrush}" FontFamily="Consolas" TextWrapping="Wrap"
+                                           Text="PDT_INFO 60: AGC Main L1/L2/L5 —"/>
+                                <WrapPanel Margin="0,0,0,8">
+                                    <Button Tag="pdtinfo:7" Content="LoRa / RTK link · PDT 7" Click="FirmwarePdtProbeButton_Click" Margin="0,0,8,0"/>
+                                    <Button Tag="pdtinfo:60" Content="RTK AGC · PDT_INFO 60" Click="FirmwarePdtProbeButton_Click"/>
+                                </WrapPanel>
                                 <TextBlock x:Name="RtkExtendedInfoText" FontFamily="Consolas" TextWrapping="Wrap"
                                            Text="pos_level — · age — · std lat/lon —/—&#x0a;top4 mean — · co-view — · rtcm_ready — · reset —&#x0a;LoRa —&#x0a;MQTT RTK —&#x0a;Score —"/>
                             </StackPanel>
@@ -1167,6 +1177,68 @@
                 </ScrollViewer>
             </TabItem>
 
+            <TabItem x:Name="BatteryDiagnosticsTab" Header="Аккумулятор · BMS">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="12">
+                    <StackPanel>
+                        <Border Background="#10273A" BorderBrush="#31B48D" BorderThickness="1" CornerRadius="10" Padding="16" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock FontSize="23" FontWeight="Bold" Text="Аккумулятор · полная диагностика BMS"/>
+                                <TextBlock x:Name="BatterySourceText" Margin="0,6,0,0" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
+                                           Text="NO DATA · после подключения обновите PDT_INFO 53. RAW значения никогда не заменяются расчётными без маркировки."/>
+                                <WrapPanel Margin="0,12,0,0">
+                                    <Button Tag="pdtinfo:53" Content="Обновить подробный BMS 53" Click="FirmwarePdtProbeButton_Click" Margin="0,0,8,0"/>
+                                    <Button Tag="battery_telemetry" Content="Быстрая батарея 46" Click="FirmwarePdtProbeButton_Click"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                        <UniformGrid Columns="2" Margin="0,0,0,10">
+                            <Border Style="{StaticResource MetricCard}" Margin="3">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource MetricTitle}" Text="Пакет · основные измерения"/>
+                                    <TextBlock x:Name="BatteryOverviewText" FontFamily="Consolas" FontSize="15" TextWrapping="Wrap" Text="SOC —&#x0a;Напряжение —&#x0a;Ток —&#x0a;Мощность —&#x0a;Циклы —"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource MetricCard}" Margin="3">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource MetricTitle}" Text="Ячейки и баланс"/>
+                                    <TextBlock x:Name="BatteryCellsText" FontFamily="Consolas" FontSize="15" TextWrapping="Wrap" Text="Ячейки 1–6: нет данных&#x0a;ΔV —"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource MetricCard}" Margin="3">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource MetricTitle}" Text="Температуры и защита"/>
+                                    <TextBlock x:Name="BatteryProtectionText" FontFamily="Consolas" FontSize="14" TextWrapping="Wrap" Text="Нет подтверждённого ответа BMS"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource MetricCard}" Margin="3">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource MetricTitle}" Text="Ёмкость и заряд"/>
+                                    <TextBlock x:Name="BatteryCapacityText" FontFamily="Consolas" FontSize="14" TextWrapping="Wrap" Text="Ёмкость — · Design —&#x0a;SOH: без достоверной методики не вычисляется"/>
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
+                        <GroupBox Header="LIVE · напряжение / ток / заряд · только реальные измерения" Margin="0,0,0,10">
+                            <controls:RealtimeChart x:Name="BatteryDiagnosticsChart" Height="340"/>
+                        </GroupBox>
+                        <GroupBox Header="PDT_INFO 53 · все реально полученные поля и источник">
+                            <StackPanel Margin="8">
+                                <TextBlock x:Name="BatteryRawStatusText" Margin="0,0,0,6" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Text="NO DATA · получение подробного ответа ещё не подтверждено"/>
+                                <DataGrid x:Name="BatteryRawGrid" IsReadOnly="True" AutoGenerateColumns="False"
+                                          MinHeight="240" MaxHeight="480" EnableRowVirtualization="True"
+                                          HeadersVisibility="Column" CanUserAddRows="False">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Группа" Binding="{Binding Category}" Width="115"/>
+                                        <DataGridTextColumn Header="Параметр" Binding="{Binding Name}" Width="2*"/>
+                                        <DataGridTextColumn Header="RAW значение" Binding="{Binding RawValue}" Width="1.4*"/>
+                                        <DataGridTextColumn Header="Источник" Binding="{Binding Source}" Width="130"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </StackPanel>
+                        </GroupBox>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
             <TabItem x:Name="ChargingTestTab" Header="Тест зарядки">
                 <Grid Margin="8">
                     <Grid.RowDefinitions>
@@ -1250,7 +1322,7 @@
                                         <Button Tag="station_temperature" Content="Station Temp 68" Click="FirmwarePdtProbeButton_Click"/>
                                     </WrapPanel>
                                     <TextBlock x:Name="FirmwareChargingDetailsText" FontFamily="Consolas" TextWrapping="Wrap"
-                                               Text="Station IR —&#x0a;Charger→IC V/I —&#x0a;IC→Battery V/I —&#x0a;IC temperature —&#x0a;Station temperature —"/>
+                                               Text="Charger/IR 130: подтвердился только ACK.&#x0a;Напряжение/ток для испытания берём из реальной телеметрии аккумулятора.&#x0a;Температура станции —"/>
                                 </StackPanel>
                             </GroupBox>
                             <UniformGrid Columns="6" Margin="0,0,0,4">
@@ -1666,6 +1738,8 @@
                         <GroupBox Header="Firmware Wheel PDT 24 · полный live readout" Margin="0,0,0,10">
                             <StackPanel Margin="10,8">
                                 <WrapPanel Margin="0,0,0,8"><Button Tag="wheels" Content="Обновить wheelShow 24" Click="FirmwarePdtProbeButton_Click"/></WrapPanel>
+                                <TextBlock x:Name="WheelDriverStatusText" FontFamily="Consolas" Margin="0,0,0,8" TextWrapping="Wrap"
+                                           Foreground="{StaticResource AccentBrush}" Text="PDT_INFO 4: состояния LF / RF / LB / RB ещё не получены"/>
                                 <TextBlock x:Name="FirmwareWheelDetailsText" FontFamily="Consolas" TextWrapping="Wrap"
                                            Text="LF speed / MotorPhaseCurrent / temp —&#x0a;RF speed / MotorPhaseCurrent / temp —&#x0a;LR speed / MotorPhaseCurrent / temp —&#x0a;RR speed / MotorPhaseCurrent / temp —&#x0a;WMCur = firmware-confirmed phase current. MOS/target/status/errors: N/A until transport validated"/>
                             </StackPanel>
@@ -1762,6 +1836,8 @@
                         <GroupBox Header="Firmware Cutter PDT 25 · полный live readout" Margin="0,0,0,10">
                             <StackPanel Margin="10,8">
                                 <WrapPanel Margin="0,0,0,8"><Button Tag="cutting" Content="Обновить knifeShow 25" Click="FirmwarePdtProbeButton_Click"/></WrapPanel>
+                                <TextBlock x:Name="CuttingDriverStatusText" FontFamily="Consolas" Margin="0,0,0,8" TextWrapping="Wrap"
+                                           Foreground="{StaticResource AccentBrush}" Text="PDT_INFO 4: состояние режущего модуля ещё не получено; индивидуальные статусы — не подтверждены"/>
                                 <TextBlock x:Name="FirmwareCuttingDetailsText" FontFamily="Consolas" TextWrapping="Wrap"
                                            Text="LEFT RPM/current —&#x0a;RIGHT RPM/current —&#x0a;Extended target/phase/voltage/temp/MOS/status/errors: N/A until transport validated"/>
                             </StackPanel>
