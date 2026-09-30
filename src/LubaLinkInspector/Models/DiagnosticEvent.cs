@@ -83,7 +83,7 @@ public sealed record RobotSnapshot(
         7 => "Выезд со станции",
         8 => "Возвращается",
         null => "Нет данных",
-        _ => "Состояние неизвестно"
+        _ => $"Статус RAW {SystemStatus}"
     };
 
     public string RtkText => RtkStatus switch
