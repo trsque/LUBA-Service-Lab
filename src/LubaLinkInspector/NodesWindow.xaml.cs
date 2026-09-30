@@ -59,6 +59,12 @@ public partial class NodesWindow : Window
     private readonly Dictionary<string, string> _latestBmsRawValues = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _detailedBmsFieldKeys = new(StringComparer.OrdinalIgnoreCase);
     private DateTimeOffset? _lastPdt53ReceivedAt;
+    private DateTimeOffset? _lastPdt4At;
+    private DateTimeOffset? _lastPdt7At;
+    private DateTimeOffset? _lastPdt60At;
+    private readonly Dictionary<string, string> _pdtDriverFields = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _pdtRtkFields = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _pdtNetworkFields = new(StringComparer.OrdinalIgnoreCase);
     private readonly AglxArchiveSeriesReader _aglxArchiveReader = new();
     private IReadOnlyList<AglxArchiveSegment> _aglxArchiveSegments = [];
     private CancellationTokenSource? _aglxArchiveCancellation;
@@ -1122,6 +1128,13 @@ public partial class NodesWindow : Window
             Series("monitor_power", "Мощность", "#E879F9", "W", true, scaleGroup: "power"),
             Series("monitor_soc", "SOC", "#FFB648", "%", true, ChartSeriesRenderMode.Line,
                 scaleGroup: "soc", scaleMinimum: 0, scaleMaximum: 100));
+        BatteryDiagnosticsChart.MultiTrackMode = true;
+        BatteryDiagnosticsChart.ShowStatistics = false;
+        BatteryDiagnosticsChart.Configure(
+            Series("battery_diag_voltage", "Напряжение", "#45D49D", "V", scaleGroup: "voltage"),
+            Series("battery_diag_current", "Ток BMS", "#5CA9FF", "A", scaleGroup: "current"),
+            Series("battery_diag_power", "P = V × A", "#E879F9", "W", scaleGroup: "power"),
+            Series("battery_diag_soc", "SOC", "#FFB648", "%", scaleGroup: "soc", scaleMinimum: 0, scaleMaximum: 100));
         MonitorActivityChart.Unit = "%";
         MonitorActivityChart.ShowStatistics = false;
         MonitorActivityChart.ShowHiddenSeriesInLegend = false;
@@ -1652,6 +1665,7 @@ public partial class NodesWindow : Window
             "positioning" or "rtk" => PositioningTestTab,
             "lidar" => PositioningTestTab,
             "systems" or "electronics" => SystemMonitorTab,
+            "battery" or "bms" => BatteryDiagnosticsTab,
             "analyzer" or "logs" => LogAnalysisTab,
             "history" => ErrorHistoryTab,
             _ => NodeTabs.SelectedItem
@@ -1665,6 +1679,27 @@ public partial class NodesWindow : Window
     {
         var now = DateTimeOffset.Now;
         snapshot = MergePositioningSnapshot(snapshot, now);
+        // PDT_INFO 7 supplies verified rover, base and co-view satellite counts
+        // independently of the incomplete legacy regular-state GNSS layout.
+        // Never map its unknown RTK connection/status integers to FIX/FLOAT.
+        if (_lastPdt7At is { } rtkModuleAt && (now - rtkModuleAt).TotalSeconds is >= 0 and <= 130)
+        {
+            int? Sat(string key)
+            {
+                if (!_pdtRtkFields.TryGetValue(key, out var raw) ||
+                    !int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var count) ||
+                    count is < 0 or > 120) return null;
+                return count;
+            }
+            snapshot = snapshot with
+            {
+                GnssR = snapshot.GnssR ?? Sat("rtk_rover_stars"),
+                GnssBl1 = snapshot.GnssBl1 ?? Sat("rtk_station_l1_stars"),
+                GnssBl2 = snapshot.GnssBl2 ?? Sat("rtk_station_l2_stars"),
+                GnssCl1 = snapshot.GnssCl1 ?? Sat("rtk_co_l1_stars"),
+                GnssCl2 = snapshot.GnssCl2 ?? Sat("rtk_co_l2_stars")
+            };
+        }
         if (_stressRecording && _activeStressRun is not null && !string.IsNullOrWhiteSpace(snapshot.Firmware))
             _activeStressRun.Firmware ??= snapshot.Firmware;
         ObserveStressPositioning(snapshot, now);
@@ -2158,35 +2193,65 @@ public partial class NodesWindow : Window
 
     private void RefreshFirmwareCuttingDetails()
     {
-        string Row(string p, string label, double? phaseCurrent) =>
-            $"{label} RPM {NumericValue(_latestCuttingValues, "+0;-0;0", p + "KMSpe")} · " +
-            $"phase current RAW {(phaseCurrent is null ? "N/A" : phaseCurrent.Value.ToString("0.000", CultureInfo.InvariantCulture))}";
+        string Row(string prefix, string label)
+        {
+            var speed = NumericValue(_latestCuttingValues, "+0;-0;0", prefix + "KMSpe");
+            var phase = NumericValue(_latestCuttingValues, "0.000", prefix + "KMPhaseCur", prefix + "KMCur");
+            var target = NumericValue(_latestCuttingValues, "0", prefix + "KMTargetSpe");
+            var ext = NumericValue(_latestCuttingValues, "0", prefix + "KMStatus");
+            return $"{label} · speed {speed} RPM · motor phase {phase} RAW" +
+                   $" · target (если получен) {target} RPM · extended state {ext} RAW";
+        }
         FirmwareCuttingDetailsText.Text =
-            Row("l", "LEFT", _calculatedLeftCutterCurrent) + "\n" +
-            Row("r", "RIGHT", _calculatedRightCutterCurrent) + "\n" +
-            "LIVE CONFIRMED 130/25: lKMCur/rKMCur are the firmware left/right KnifeMotorPhaseCurrent values.\n" +
-            "Target / voltage / motor temperature / MOS / status / errors remain N/A until their external transport is identified.";
+            Row("l", "LEFT") + "\n" +
+            Row("r", "RIGHT") + "\n" +
+            "Стандартная live-команда 130/25: RPM и ток фазы. " +
+            "Код PDT_INFO 4 cutter_motor_state показывает состояние всей режущей группы, " +
+            "а не отдельные статусы ножей. Температуры не подставляются из ARCHIVE.";
     }
 
     private void RefreshFirmwareLiftDetails()
     {
+        var current = FiniteValue(_latestLiftValues, "current");
+        var moving = _liftDirection != "Остановлен";
+        var currentText = current switch
+        {
+            null => "нет данных",
+            0 when moving => "0 RAW (двигатель ДВИЖЕТСЯ: фактический ток не подтверждён)",
+            _ => current.Value.ToString("0.000", CultureInfo.InvariantCulture) + " RAW"
+        };
         FirmwareLiftDetailsText.Text =
-            $"Height {NumericValue(_latestLiftValues, "0.0", "height")} mm · current {NumericValue(_latestLiftValues, "0.000", "current")} A\n" +
-            "LIVE CONFIRMED legacy 130/43: height + current; liftMotorSet changes the physical height.\n" +
-            "Limit / RPM / target / voltage / motor temp / MOS / status/errors: N/A until their exact transport is validated.\n" +
-            "Firmware commands found: liftMotorSet / liftMotorShowEnable / liftMotorShowDisable / liftMotorLimitCheck. Numeric Lift typeCommand in 1.30.29.26 is still not claimed as firmware-confirmed.";
+            $"Height {NumericValue(_latestLiftValues, "0.0", "height")} мм · 130/43 current {currentText}\n" +
+            $"Lift motor state (PDT_INFO 4) {(_pdtDriverFields.TryGetValue("lift_motor_state", out var raw) ? raw : "—")} RAW\n" +
+            "При перемещении с нулевым ответом текущий канал 130/43 не является валидированным измерителем тока. " +
+            "Отдельный ток мотора подъёма нельзя рассчитывать из суммарного тока BMS без остальных потребителей.\n" +
+            "Limit / target / voltage / temperature / MOS: NO DATA, пока точный LIVE-транспорт не подтверждён.";
     }
 
     private void RefreshFirmwareChargingDetails()
     {
-        var stationIr = FirmwareStationIrText.Text.StartsWith("STATION IR", StringComparison.Ordinal)
-            ? FirmwareStationIrText.Text : "Station IR —";
+        // On the tested H723, 130/9, 130/62 and 130/67 may return ACK-only.
+        // Do not keep empty Charger→IC and IC→Battery fields on the primary card.
+        var station = _lastStationTemperature is { } actualStation
+            ? actualStation.ToString("0.0", CultureInfo.InvariantCulture) + " °C · RX"
+            : "NO DATA";
+        var voltage = NumericValue(_latestBmsValues, "0.00", "voltage", "bat_voltage");
+        var current = NumericValue(_latestBmsValues, "+0.00;-0.00;0.00", "current", "bat_current");
+        var soc = NumericValue(_latestBmsValues, "0.0", "level", "bat_level");
+        var measuredCircuit = _latestFirmwareChargerValues
+            .Where(item => item.Key is "charger_voltage" or "charger_current" or "ic_battery_voltage"
+                or "ic_battery_current" or "ic_temperature")
+            .OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(item => $"{item.Key}={item.Value:0.###} RAW").ToArray();
         FirmwareChargingDetailsText.Text =
-            $"{stationIr}\n" +
-            $"Charger→IC V/I {NumericValue(_latestFirmwareChargerValues, "0.000", "charger_voltage")} V / {NumericValue(_latestFirmwareChargerValues, "0.000", "charger_current")} A\n" +
-            $"IC→Battery V/I {NumericValue(_latestFirmwareChargerValues, "0.000", "ic_battery_voltage")} V / {NumericValue(_latestFirmwareChargerValues, "0.000", "ic_battery_current")} A\n" +
-            $"IC temperature {NumericValue(_latestFirmwareChargerValues, "0.0", "ic_temperature")} °C\n" +
-            $"Station temperature {(_lastStationTemperature is null ? NumericValue(_latestFirmwareStationValues, "0.0", "station_temperature") : _lastStationTemperature.Value.ToString("0.0", CultureInfo.InvariantCulture))} °C";
+            $"LIVE BMS: {voltage} V / {current} A · SOC {soc}%\n" +
+            $"Температура станции {station}\n" +
+            (measuredCircuit.Length > 0
+                ? "Независимые поля контура (получен числовой RX):\n" +
+                  string.Join(" · ", measuredCircuit) + "\n"
+                : "Charger→IC / IC→Battery: NO DATA (130/9 и 130/67 вернули только ACK)\n") +
+            "STATION IR 62: ACK не подтверждает фактическое измерение IR. " +
+            "Ток аккумулятора нельзя выдавать за ток отдельной цепи зарядного устройства.";
     }
 
     private static string FirmwareNumericSummary(IReadOnlyDictionary<string, double> values)
@@ -2194,6 +2259,209 @@ public partial class NodesWindow : Window
         var decoded = values.Where(item => !item.Key.Equals("reply_received", StringComparison.OrdinalIgnoreCase))
             .OrderBy(item => item.Key).Select(item => $"{item.Key}={item.Value:0.###}").Take(16).ToArray();
         return decoded.Length == 0 ? "reply received · numeric fields not decoded" : string.Join(" · ", decoded);
+    }
+
+
+    /// <summary>
+    /// Real, lossless PDT_INFO module responses from the robot. Numeric telemetry
+    /// still uses the existing typed flow. Raw states are NOT interpreted as faults,
+    /// disconnections, FIX or healthy unless firmware semantics are established.
+    /// </summary>
+    public void ApplyPdtInfoSnapshot(PdtInfoSnapshot info, DateTimeOffset time)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            _ = Dispatcher.BeginInvoke(new Action(() => ApplyPdtInfoSnapshot(info, time)));
+            return;
+        }
+        static string Value(IReadOnlyDictionary<string, string> values, string name) =>
+            values.TryGetValue(name, out var raw) && !string.IsNullOrWhiteSpace(raw) ? raw : "—";
+        static double? Numeric(IReadOnlyDictionary<string, string> values, string name) =>
+            values.TryGetValue(name, out var raw) &&
+            double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var n) &&
+            double.IsFinite(n) ? n : null;
+
+        switch (info.PdtType)
+        {
+            case 4:
+                _lastPdt4At = time;
+                _pdtDriverFields.Clear();
+                foreach (var field in info.Values) _pdtDriverFields[field.Key] = field.Value;
+                WheelDriverStatusText.Text =
+                    $"LIVE PDT_INFO 4 {time:HH:mm:ss} · моторные состояния RAW (код 1 ещё не означает PASS/FAIL)\n" +
+                    $"LF={Value(info.Values, "fl_wheel_motor_state")}  RF={Value(info.Values, "fr_wheel_motor_state")}\n" +
+                    $"LB={Value(info.Values, "bl_wheel_motor_state")}  RB={Value(info.Values, "br_wheel_motor_state")}\n" +
+                    $"lift_state={Value(info.Values, "lift_motor_state")} · lift_height={Value(info.Values, "lift_motor_height_mm")} мм";
+                CuttingDriverStatusText.Text =
+                    $"LIVE PDT_INFO 4 · cutter_motor_state={Value(info.Values, "cutter_motor_state")} RAW (групповое состояние, не два индивидуальных статуса).";
+                ElectronicsDriverBoardText.Text =
+                    $"LIVE PDT_INFO 4 {time:HH:mm:ss} · DriverBoard RAW\n" +
+                    $"SoC→MCU heartbeat {Value(info.Values, "soc2mcu_heart")} · collect installed {Value(info.Values, "collect_installed")} · collect motor state {Value(info.Values, "collect_motor_state")}\n" +
+                    $"Ultrasonic sensors RAW: FL {Value(info.Values, "ultra_fl")} · FR {Value(info.Values, "ultra_fr")} · LEFT {Value(info.Values, "ultra_left")} · RIGHT {Value(info.Values, "ultra_right")}. " +
+                    "Единицы и специальные значения дальности пока не подтверждены.";
+                RefreshMotorSelfChecks(time);
+                RefreshFirmwareWheelDetails();
+                RefreshFirmwareCuttingDetails();
+                RefreshFirmwareLiftDetails();
+                break;
+            case 7:
+                _lastPdt7At = time;
+                _pdtRtkFields.Clear();
+                foreach (var field in info.Values) _pdtRtkFields[field.Key] = field.Value;
+                var header = $"PDT_INFO 7 · RX {time:HH:mm:ss} · LoRa ID {Value(info.Values, "lora_id")}\n" +
+                    $"LoRa link={Value(info.Values, "lora_connection_status")} RAW · RTK link={Value(info.Values, "rtk_connect_state")} RAW\n" +
+                    $"RTK status={Value(info.Values, "rtk_status")} RAW · rover quality={Value(info.Values, "rtk_rover_quality")} RAW · base quality={Value(info.Values, "rtk_station_quality")} RAW\n" +
+                    $"Rover satellites {Value(info.Values, "rtk_rover_stars")} · Base L1/L2 {Value(info.Values, "rtk_station_l1_stars")}/{Value(info.Values, "rtk_station_l2_stars")} · Co-view L1/L2 {Value(info.Values, "rtk_co_l1_stars")}/{Value(info.Values, "rtk_co_l2_stars")}";
+                RtkPdt7StatusText.Text = header;
+                MonitorPdt7StatusText.Text = header;
+                RtkPdt7StatusText.Foreground = (MediaBrush)FindResource("AccentBrush");
+                MonitorPdt7StatusText.Foreground = (MediaBrush)FindResource("AccentBrush");
+                // Update the visible positioning cards immediately; the same
+                // validated values also merge into subsequent regular snapshots.
+                void SetCount(string field, System.Windows.Shapes.Ellipse dot,
+                    System.Windows.Controls.TextBlock label)
+                {
+                    if (Numeric(info.Values, field) is { } count && count is >= 0 and <= 120)
+                        SetSatelliteIndicator(dot, label, (int)count);
+                }
+                SetCount("rtk_rover_stars", MonitorGnssRDot, MonitorGnssRText);
+                SetCount("rtk_station_l1_stars", MonitorGnssBl1Dot, MonitorGnssBl1Text);
+                SetCount("rtk_station_l2_stars", MonitorGnssBl2Dot, MonitorGnssBl2Text);
+                SetCount("rtk_co_l1_stars", MonitorGnssCl1Dot, MonitorGnssCl1Text);
+                SetCount("rtk_co_l2_stars", MonitorGnssCl2Dot, MonitorGnssCl2Text);
+                SetCount("rtk_rover_stars", PositioningGnssRDot, PositioningGnssRText);
+                SetCount("rtk_station_l1_stars", PositioningGnssBl1Dot, PositioningGnssBl1Text);
+                SetCount("rtk_station_l2_stars", PositioningGnssBl2Dot, PositioningGnssBl2Text);
+                SetCount("rtk_co_l1_stars", PositioningGnssCl1Dot, PositioningGnssCl1Text);
+                SetCount("rtk_co_l2_stars", PositioningGnssCl2Dot, PositioningGnssCl2Text);
+                break;
+            case 60:
+                _lastPdt60At = time;
+                var channels = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+                foreach (var (field, key) in new[] {
+                    ("MainL1", "agcl1"), ("MainL2", "agcl2"), ("MainL5", "agcl5") })
+                    if (Numeric(info.Values, field) is { } value)
+                        channels[key] = value;
+                RtkPdt60StatusText.Text =
+                    $"LIVE PDT_INFO 60 {time:HH:mm:ss} · MainL1={Value(info.Values, "MainL1")} · " +
+                    $"MainL2={Value(info.Values, "MainL2")} · MainL5={Value(info.Values, "MainL5")} " +
+                    (channels.Count > 0 ? "(поступили реальные значения)" : "(RAW без числового значения)");
+                RtkPdt60StatusText.Foreground = (MediaBrush)FindResource(channels.Count > 0 ? "AccentBrush" : "WarnBrush");
+                if (channels.Count > 0) ApplyAgcTelemetry(channels, time);
+                break;
+            case 8:
+            case 9:
+            case 11:
+            case 12:
+                foreach (var field in info.Values) _pdtNetworkFields[$"PDT {info.PdtType}/{field.Key}"] = field.Value;
+                ElectronicsPdtInfoText.Text = string.Join("\n",
+                    _pdtNetworkFields.OrderBy(entry => entry.Key, StringComparer.OrdinalIgnoreCase)
+                        .Select(entry => $"{entry.Key}: {entry.Value} [RAW]"));
+                break;
+            case 50:
+                ElectronicsMotorPdt50Text.Text =
+                    $"PDT_INFO 50 · {time:HH:mm:ss}: ответ получен, но на проверенном роботе motor temp/current возвращались 0 во время измерений 130/24 с ненулевыми температурами. " +
+                    "Нули PDT50 не заменяют подтверждённую LIVE телеметрию 130/24/25.";
+                break;
+        }
+        Touch(time);
+    }
+
+    private void RefreshBatteryDiagnosticCards(BmsSnapshot incoming,
+        IReadOnlyDictionary<string, double> merged, DateTimeOffset time)
+    {
+        var raw = _latestBmsRawValues;
+        string Raw(params string[] names)
+        {
+            foreach (var name in names)
+                if (raw.TryGetValue(name, out var value) && !string.IsNullOrWhiteSpace(value))
+                    return value;
+            return "—";
+        }
+        double? Num(params string[] names)
+        {
+            foreach (var name in names)
+                if (merged.TryGetValue(name, out var number) && double.IsFinite(number)) return number;
+            foreach (var name in names)
+                if (raw.TryGetValue(name, out var value) &&
+                    double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture,
+                        out var number) && double.IsFinite(number))
+                    return number;
+            return null;
+        }
+        static string Format(double? value, string format) =>
+            value is null ? "—" : value.Value.ToString(format, CultureInfo.InvariantCulture);
+        var v = Num("voltage", "bat_voltage");
+        var a = Num("current", "bat_current");
+        var soc = Num("level", "bat_level");
+        var watts = v is { } volts && a is { } amps ? volts * amps : (double?)null;
+        BatteryOverviewText.Text =
+            $"Напряжение  {Format(v, "0.00")} V\n" +
+            $"Ток         {Format(a, "+0.00;-0.00;0.00")} A\n" +
+            $"Мощность    {Format(watts, "+0.0;-0.0;0.0")} W (V × A)\n" +
+            $"SOC         {Format(soc, "0.0")} %\n" +
+            $"Циклы       {Raw("cycle_times", "cycles", "cycleCount")}\n" +
+            $"Статус      {Raw("status_info", "bat_charge_state")} RAW";
+        var cellVals = new List<double>();
+        var cellRows = new List<string>();
+        for (var i = 0; i < 6; i++)
+        {
+            var cell = Num($"cellvoltage_{i}", $"CellVol{i}", $"cell_{i + 1}_voltage");
+            cellRows.Add($"C{i + 1}: {Format(cell, "0.000")} V");
+            if (cell is > 1 and < 5) cellVals.Add(cell.Value);
+        }
+        var spread = cellVals.Count >= 2
+            ? (cellVals.Max() - cellVals.Min()) * 1000 : (double?)null;
+        BatteryCellsText.Text = string.Join("\n", cellRows) +
+            $"\nРазница ΔV: {Format(spread, "0")} мВ " +
+            $"({cellVals.Count}/6 подтверждённых ячеек)";
+        BatteryProtectionText.Text =
+            $"Пакет: {Raw("temperature")} °C · BQ: {Raw("bq_temperature")} °C\n" +
+            $"MOS: {Raw("mos_temperature")} °C\n" +
+            $"Cell T1/T2: {Raw("celltemperature_0")}/{Raw("celltemperature_1")} °C\n" +
+            $"Protection RAW: {Raw("protect_info")}\n" +
+            $"Self Check RAW: {Raw("self_check")}\n" +
+            $"protectInfo[0..2]: {Raw("protectInfo_0")}/" +
+            $"{Raw("protectInfo_1")}/{Raw("protectInfo_2")}";
+        var soh = Num("soh", "SOH");
+        BatteryCapacityText.Text =
+            $"Последняя ёмкость: {Raw("capacity", "remain_cap")} RAW\n" +
+            $"Design capacity: {Raw("design_cap", "design_capacity")} RAW\n" +
+            $"SOH: {(soh is >= 0 and <= 100 ? Format(soh, "0.0") + " % · прибор" : "— · не вычисляется из равенства ёмкостей")}\n" +
+            $"Charge V: {Raw("charge_voltage")} RAW\n" +
+            $"Max charge/discharge I: {Raw("maxChargeCurrent")}/{Raw("maxDisChargeCurrent")} RAW\n" +
+            $"Charge flags: {Raw("charge_plug_flag")}/{Raw("charge_int_flag")} RAW";
+        var seconds = _lastPdt53ReceivedAt is { } detailed
+            ? (time - detailed).TotalSeconds : double.PositiveInfinity;
+        var detailedState = double.IsPositiveInfinity(seconds) ? "NO DATA" :
+            seconds > 45 ? "STALE" : "LIVE";
+        BatterySourceText.Text =
+            $"BMS 46: обновлено {time:HH:mm:ss}; detailed PDT_INFO 53: {detailedState}" +
+            (_lastPdt53ReceivedAt is { } last ? $" · {last:HH:mm:ss}" : "") +
+            ". Значения из 46 и 53 объединены только при фактическом получении; " +
+            "RAW шкалы и флаги не считаются физическими величинами без проверки.";
+        BatteryRawGrid.ItemsSource = FirmwareBmsGroupedGrid.ItemsSource;
+        BatteryRawStatusText.Text = double.IsPositiveInfinity(seconds)
+            ? "PDT_INFO 53: NO DATA. Некоторые поля могут происходить из облегчённого BMS 46."
+            : $"PDT_INFO 53: {detailedState} · {_detailedBmsFieldKeys.Count} полей после нормализации · полный RAW список ниже.";
+        BatteryRawStatusText.Foreground =
+            (MediaBrush)FindResource(detailedState == "LIVE" ? "AccentBrush" : "MutedBrush");
+
+        // Chart only the values in the current actual RX packet. Never append a cached
+        // value as if it were freshly sampled.
+        var current = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (field, chartField) in new[] {
+            ("voltage", "battery_diag_voltage"), ("current", "battery_diag_current"),
+            ("level", "battery_diag_soc") })
+            if (incoming.Values.TryGetValue(field, out var sample) &&
+                double.TryParse(sample, NumberStyles.Float, CultureInfo.InvariantCulture,
+                    out var numeric) && double.IsFinite(numeric))
+                current[chartField] = numeric;
+        if (current.TryGetValue("battery_diag_voltage", out var actualV) &&
+            current.TryGetValue("battery_diag_current", out var actualA))
+            current["battery_diag_power"] = actualV * actualA;
+        if (current.Count > 0)
+            BatteryDiagnosticsChart.AddSample(time, current);
     }
 
     public void ApplyBmsSnapshot(BmsSnapshot snapshot, DateTimeOffset time)
@@ -2215,6 +2483,8 @@ public partial class NodesWindow : Window
         var numeric = ToNumeric(mergedSnapshot.Values);
         _latestBmsProfile = mergedSnapshot.FirmwareProfile;
         RefreshFirmwareBmsDetails(mergedSnapshot);
+        RefreshBatteryDiagnosticCards(snapshot, numeric, time);
+        RefreshFirmwareChargingDetails();
         SetConnectionCheck(CheckBmsDot, CheckBmsText, numeric.Count == 0 ? null : true);
         foreach (var item in numeric) _latestBmsValues[item.Key] = item.Value;
         if (numeric.TryGetValue("design_cap", out var designCapacity))
@@ -3042,9 +3312,10 @@ public partial class NodesWindow : Window
 
     private void ApplyLiftTelemetry(NodeTelemetrySnapshot snapshot, DateTimeOffset time)
     {
-        LiftCurrentChart.AddSample(time, PreserveSignedTelemetry(snapshot.Values));
-        var current = snapshot.Value("current") ?? 0;
-        if (Math.Abs(current) > 0.0001) _directLiftCurrentAlwaysZero = false;
+        var actualCurrent = snapshot.Value("current");
+        var current = actualCurrent ?? 0;
+        if (actualCurrent is { } measured && Math.Abs(measured) > 0.0001)
+            _directLiftCurrentAlwaysZero = false;
         var height = snapshot.Value("height");
         if (height is null) return;
 
@@ -3069,6 +3340,12 @@ public partial class NodesWindow : Window
             }
         }
 
+        var currentSamples = PreserveSignedTelemetry(snapshot.Values);
+        // If height changes while the firmware returns literal 0, the current
+        // channel has not been validated; do not graph 0 as measured motor current.
+        if (Math.Abs(speed) >= 0.2 && actualCurrent == 0)
+            currentSamples.Remove("current");
+        if (currentSamples.Count > 0) LiftCurrentChart.AddSample(time, currentSamples);
         var target = LiftHeightSlider.Value;
         var combined = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
         foreach (var item in snapshot.Values) combined[item.Key] = item.Value;
@@ -3118,9 +3395,13 @@ public partial class NodesWindow : Window
         MonitorSchemeLiftGauge.Value = height.Value;
         MonitorSchemeLiftGauge.Direction = Math.Sign(speed == 0 ? 1 : speed);
         MonitorSchemeLiftGauge.IsActive = Math.Abs(speed) >= 0.2;
-        LiftCurrentNodeText.Text = _directLiftCurrentAlwaysZero
-            ? $"Штатный отчёт: 0.0 A\nоценка BMS: {_estimatedLiftCurrent:0.0} A"
-            : $"{current:0.0} A";
+        LiftCurrentNodeText.Text = actualCurrent is null
+            ? "Ток подъёма: NO DATA"
+            : _directLiftCurrentAlwaysZero && Math.Abs(speed) >= 0.2
+                ? "130/43 = 0 RAW при движении · ток НЕ ВАЛИДИРОВАН"
+                : _directLiftCurrentAlwaysZero
+                    ? "130/43 = 0 RAW · нагрузочный ток не подтверждён"
+                    : $"130/43 = {current:0.00} RAW";
     }
 
     private void ApplyExtendedLiftTelemetry(NodeTelemetrySnapshot snapshot, DateTimeOffset time)
@@ -5528,6 +5809,16 @@ public partial class NodesWindow : Window
         _lastPdt53ReceivedAt = null;
         FirmwareBmsGroupedGrid.ItemsSource = null;
         FirmwareBmsSourceText.Text = "PDT_INFO 53: NO DATA";
+        ElectronicsDriverBoardText.Text = "DriverBoard: NO DATA";
+        ElectronicsPdtInfoText.Text = "Network / IMU / Camera: NO DATA";
+        ElectronicsMotorPdt50Text.Text = "PDT_INFO 50: NO DATA; comparison with PDT 130/24 is required.";
+        BatteryRawGrid.ItemsSource = null;
+        BatterySourceText.Text = "NO DATA · подключите робота";
+        BatteryRawStatusText.Text = "NO DATA · PDT_INFO 53 ещё не получен";
+        BatteryOverviewText.Text = "Нет актуальных данных";
+        BatteryCellsText.Text = "Нет актуальных данных";
+        BatteryProtectionText.Text = "Нет актуальных данных";
+        BatteryCapacityText.Text = "Нет актуальных данных";
         _latestBmsProfile = BmsFirmwareProfileCatalog.Unknown;
         MarkLivePowerTelemetryStale();
         _latestWheelRawValues.Clear();
@@ -7997,6 +8288,20 @@ public partial class NodesWindow : Window
             return;
         }
         var staleAfter = TimeSpan.FromSeconds(3);
+        if (_lastPdt7At is { } lastRtkInfo && (now - lastRtkInfo).TotalSeconds > 130 &&
+            !MonitorPdt7StatusText.Text.StartsWith("STALE", StringComparison.Ordinal))
+        {
+            MonitorPdt7StatusText.Text = "STALE · " + MonitorPdt7StatusText.Text;
+            RtkPdt7StatusText.Text = "STALE · " + RtkPdt7StatusText.Text;
+            MonitorPdt7StatusText.Foreground = (MediaBrush)FindResource("MutedBrush");
+            RtkPdt7StatusText.Foreground = (MediaBrush)FindResource("MutedBrush");
+        }
+        if (_lastPdt60At is { } lastRtkAgc && (now - lastRtkAgc).TotalSeconds > 130 &&
+            !RtkPdt60StatusText.Text.StartsWith("STALE", StringComparison.Ordinal))
+        {
+            RtkPdt60StatusText.Text = "STALE · " + RtkPdt60StatusText.Text;
+            RtkPdt60StatusText.Foreground = (MediaBrush)FindResource("MutedBrush");
+        }
         // Re-evaluate passive Electronics health even if telemetry stops arriving.
         // Otherwise the last motor packet can incorrectly leave PASS latched forever.
         if (_lastWheelTelemetryAt is not null || _lastCutterSampleAt is not null ||

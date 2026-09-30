@@ -66,7 +66,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             7 => "ВЫЕЗД СО СТАНЦИИ",
             8 => "ВОЗВРАЩАЕТСЯ",
             null => "ПОДКЛЮЧЁН",
-            _ => "СОСТОЯНИЕ НЕИЗВЕСТНО"
+            _ => $"СТАТУС RAW {_lastRobotSystemStatus}"
         };
     }
 
@@ -76,7 +76,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         var state = GetFriendlyRobotState();
         MainRobotStateText.Text = state;
         var brushKey = !_robot.IsConnected ? "MutedBrush" :
-            state.Contains("НЕИЗВЕСТ", StringComparison.OrdinalIgnoreCase) || state.Contains("ПАУЗ", StringComparison.OrdinalIgnoreCase)
+            state.Contains("RAW", StringComparison.OrdinalIgnoreCase) || state.Contains("ПАУЗ", StringComparison.OrdinalIgnoreCase)
                 ? "WarnBrush" :
             state.Contains("ОШИБ", StringComparison.OrdinalIgnoreCase) || state.Contains("АВАР", StringComparison.OrdinalIgnoreCase)
                 ? "ErrorBrush" : "AccentBrush";
@@ -86,7 +86,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         MainRobotStateBorder.BorderBrush = brush;
         MainRobotStateBorder.ToolTip = _lastRobotSystemStatus is null
             ? "Ожидание системного статуса робота"
-            : "Расшифрованное состояние робота. Внутренний числовой код в интерфейсе не показывается.";
+            : "Числовой код статуса сохранён. Неизвестные коды показываются как RAW до проверки по прошивке.";
         WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -227,6 +227,10 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _robot.StateChanged += RobotOnStateChanged;
         _robot.RawFrameReceived += RobotOnRawFrameReceived;
         _robot.PacketReceived += RobotOnPacketReceived;
+        // PDT_INFO carries lossless strings (RTK link states, MCU statuses, firmware versions).
+        // Keep it out of the numeric-only coalescing path and update only this robot's workspace.
+        _robot.PdtInfoReceived += info => _ = Dispatcher.BeginInvoke(
+            new Action(() => _nodesWindow.ApplyPdtInfoSnapshot(info, DateTimeOffset.Now)));
         _robot.PerformanceStatsChanged += RobotOnPerformanceStatsChanged;
         _robot.ErrorHistoryReceived += RobotOnErrorHistoryReceived;
         _robot.ActiveErrorsChanged += RobotOnActiveErrorsChanged;
@@ -365,6 +369,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         (NavLiftButton, "↕", "Тест подъёма"),
         (NavPositioningButton, "⌖", "Тест RTK / VIO / LiDAR"),
         (NavSystemsButton, "▦", "Электроника"),
+        (NavBatteryButton, "▰", "Аккумулятор"),
         (NavErrorsButton, "⚠", "Ошибки робота"),
         (NavLogsButton, "▤", "Анализ логов")
     ];
@@ -4033,6 +4038,11 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         var nextDetailedBmsPoll = DateTimeOffset.MinValue;
         var nextStationTemperaturePoll = DateTimeOffset.MinValue;
         var nextSnapshotPoll = DateTimeOffset.MinValue;
+        // Read-only confirmed module reports; decouple RTK link/AGC from 130/60.
+        // Never run them in high-speed actuator tests or interleave with an active test.
+        var nextRtkLinkPoll = DateTimeOffset.MinValue;
+        var nextRtkAgcInfoPoll = DateTimeOffset.Now.AddSeconds(18);
+        var nextDriverInfoPoll = DateTimeOffset.Now.AddSeconds(7);
         try
         {
             while (!cancellationToken.IsCancellationRequested && _robot.IsConnected)
@@ -4087,12 +4097,33 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                     }
                     if (DateTimeOffset.Now >= nextStationTemperaturePoll)
                     {
-                        // Charging PDT 130/9 is read-only and shares the same slow cadence as
-                        // station-temperature telemetry so it does not compete with motor streams.
-                        await _robot.RequestChargingInfoAsync(cancellationToken);
-                        await Task.Delay(45, cancellationToken);
+                        // 130/9 returns only ACK on the tested H723. Do not repeat it as if
+                        // independent charger V/I were available; retain manual probe.
                         await _robot.RequestStationTemperatureAsync(cancellationToken);
                         nextStationTemperaturePoll = DateTimeOffset.Now.AddSeconds(stationPollSeconds);
+                    }
+                    if (!_highSpeedTelemetry && !WorkspaceBusy && DateTimeOffset.Now >= nextRtkLinkPoll)
+                    {
+                        nextRtkLinkPoll = DateTimeOffset.Now.AddSeconds(75);
+                        try { await _robot.RequestFirmwarePdtProbeAsync("pdtinfo:7", cancellationToken); }
+                        catch (TimeoutException) { nextRtkLinkPoll = DateTimeOffset.Now.AddMinutes(5); }
+                        catch (InvalidOperationException) { nextRtkLinkPoll = DateTimeOffset.Now.AddMinutes(5); }
+                    }
+                    else if (!_highSpeedTelemetry && !WorkspaceBusy && DateTimeOffset.Now >= nextRtkAgcInfoPoll)
+                    {
+                        nextRtkAgcInfoPoll = DateTimeOffset.Now.AddSeconds(85);
+                        try { await _robot.RequestFirmwarePdtProbeAsync("pdtinfo:60", cancellationToken); }
+                        catch (TimeoutException) { nextRtkAgcInfoPoll = DateTimeOffset.Now.AddMinutes(5); }
+                        catch (InvalidOperationException) { nextRtkAgcInfoPoll = DateTimeOffset.Now.AddMinutes(5); }
+                    }
+                    else if (!_highSpeedTelemetry && !WorkspaceBusy && DateTimeOffset.Now >= nextDriverInfoPoll)
+                    {
+                        // PDT_INFO 4 is live-validated. Poll infrequently; normal motor
+                        // streams remain 130/24 and 130/25 and always take precedence.
+                        nextDriverInfoPoll = DateTimeOffset.Now.AddSeconds(120);
+                        try { await _robot.RequestFirmwarePdtProbeAsync("pdtinfo:4", cancellationToken); }
+                        catch (TimeoutException) { nextDriverInfoPoll = DateTimeOffset.Now.AddMinutes(5); }
+                        catch (InvalidOperationException) { nextDriverInfoPoll = DateTimeOffset.Now.AddMinutes(5); }
                     }
                     await _robot.RequestFastTelemetryPollAsync(cancellationToken, mini && !_highSpeedTelemetry);
                     AutoPollStatusText.Text = _highSpeedTelemetry

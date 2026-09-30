@@ -102,6 +102,8 @@ public sealed class BleRobotClient : IAsyncDisposable
     public event Action<DiagnosticEvent>? RawFrameReceived;
     public event Action<DiagnosticEvent, RobotSnapshot?, BmsSnapshot?, StationTemperatureSnapshot?,
         NodeTelemetrySnapshot?>? PacketReceived;
+    /// <summary>Unmodified read-only PDT_INFO responses; retains string fields, versions and raw state codes.</summary>
+    public event Action<PdtInfoSnapshot>? PdtInfoReceived;
     public event Action<RobotErrorHistorySnapshot>? ErrorHistoryReceived;
     public event Action<RobotErrorHistorySnapshot>? ActiveErrorsChanged;
     public event Action<RobotProfile>? ProfileChanged;
@@ -1845,6 +1847,7 @@ public sealed class BleRobotClient : IAsyncDisposable
         if (decoded.PdtInfo is not null)
         {
             StateChanged?.Invoke($"PDT_INFO_RSP · type={decoded.PdtInfo.PdtType?.ToString() ?? "?"} · sessionId={decoded.PdtInfo.SessionId} · {decoded.PdtInfo.RawText}");
+            PdtInfoReceived?.Invoke(decoded.PdtInfo);
             if (_pdtInfoWaiters.TryRemove(decoded.PdtInfo.SessionId, out var pdtInfoWaiter))
                 pdtInfoWaiter.TrySetResult(decoded.PdtInfo);
         }
