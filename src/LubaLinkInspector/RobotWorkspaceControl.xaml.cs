@@ -4038,6 +4038,10 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         var nextDetailedBmsPoll = DateTimeOffset.MinValue;
         var nextStationTemperaturePoll = DateTimeOffset.MinValue;
         var nextSnapshotPoll = DateTimeOffset.MinValue;
+        // Read-only confirmed module reports; decouple RTK link/AGC from 130/60.
+        // Never run them in high-speed actuator tests or interleave with an active test.
+        var nextRtkLinkPoll = DateTimeOffset.MinValue;
+        var nextRtkAgcInfoPoll = DateTimeOffset.Now.AddSeconds(18);
         try
         {
             while (!cancellationToken.IsCancellationRequested && _robot.IsConnected)
@@ -4092,12 +4096,24 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                     }
                     if (DateTimeOffset.Now >= nextStationTemperaturePoll)
                     {
-                        // Charging PDT 130/9 is read-only and shares the same slow cadence as
-                        // station-temperature telemetry so it does not compete with motor streams.
-                        await _robot.RequestChargingInfoAsync(cancellationToken);
-                        await Task.Delay(45, cancellationToken);
+                        // 130/9 returns only ACK on the tested H723. Do not repeat it as if
+                        // independent charger V/I were available; retain manual probe.
                         await _robot.RequestStationTemperatureAsync(cancellationToken);
                         nextStationTemperaturePoll = DateTimeOffset.Now.AddSeconds(stationPollSeconds);
+                    }
+                    if (!_highSpeedTelemetry && !WorkspaceBusy && DateTimeOffset.Now >= nextRtkLinkPoll)
+                    {
+                        nextRtkLinkPoll = DateTimeOffset.Now.AddSeconds(75);
+                        try { await _robot.RequestFirmwarePdtProbeAsync("pdtinfo:7", cancellationToken); }
+                        catch (TimeoutException) { nextRtkLinkPoll = DateTimeOffset.Now.AddMinutes(5); }
+                        catch (InvalidOperationException) { nextRtkLinkPoll = DateTimeOffset.Now.AddMinutes(5); }
+                    }
+                    else if (!_highSpeedTelemetry && !WorkspaceBusy && DateTimeOffset.Now >= nextRtkAgcInfoPoll)
+                    {
+                        nextRtkAgcInfoPoll = DateTimeOffset.Now.AddSeconds(85);
+                        try { await _robot.RequestFirmwarePdtProbeAsync("pdtinfo:60", cancellationToken); }
+                        catch (TimeoutException) { nextRtkAgcInfoPoll = DateTimeOffset.Now.AddMinutes(5); }
+                        catch (InvalidOperationException) { nextRtkAgcInfoPoll = DateTimeOffset.Now.AddMinutes(5); }
                     }
                     await _robot.RequestFastTelemetryPollAsync(cancellationToken, mini && !_highSpeedTelemetry);
                     AutoPollStatusText.Text = _highSpeedTelemetry
