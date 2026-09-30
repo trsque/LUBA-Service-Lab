@@ -2172,35 +2172,65 @@ public partial class NodesWindow : Window
 
     private void RefreshFirmwareCuttingDetails()
     {
-        string Row(string p, string label, double? phaseCurrent) =>
-            $"{label} RPM {NumericValue(_latestCuttingValues, "+0;-0;0", p + "KMSpe")} · " +
-            $"phase current RAW {(phaseCurrent is null ? "N/A" : phaseCurrent.Value.ToString("0.000", CultureInfo.InvariantCulture))}";
+        string Row(string prefix, string label)
+        {
+            var speed = NumericValue(_latestCuttingValues, "+0;-0;0", prefix + "KMSpe");
+            var phase = NumericValue(_latestCuttingValues, "0.000", prefix + "KMPhaseCur", prefix + "KMCur");
+            var target = NumericValue(_latestCuttingValues, "0", prefix + "KMTargetSpe");
+            var ext = NumericValue(_latestCuttingValues, "0", prefix + "KMStatus");
+            return $"{label} · speed {speed} RPM · motor phase {phase} RAW" +
+                   $" · target (если получен) {target} RPM · extended state {ext} RAW";
+        }
         FirmwareCuttingDetailsText.Text =
-            Row("l", "LEFT", _calculatedLeftCutterCurrent) + "\n" +
-            Row("r", "RIGHT", _calculatedRightCutterCurrent) + "\n" +
-            "LIVE CONFIRMED 130/25: lKMCur/rKMCur are the firmware left/right KnifeMotorPhaseCurrent values.\n" +
-            "Target / voltage / motor temperature / MOS / status / errors remain N/A until their external transport is identified.";
+            Row("l", "LEFT") + "\n" +
+            Row("r", "RIGHT") + "\n" +
+            "Стандартная live-команда 130/25: RPM и ток фазы. " +
+            "Код PDT_INFO 4 cutter_motor_state показывает состояние всей режущей группы, " +
+            "а не отдельные статусы ножей. Температуры не подставляются из ARCHIVE.";
     }
 
     private void RefreshFirmwareLiftDetails()
     {
+        var current = FiniteValue(_latestLiftValues, "current");
+        var moving = _liftDirection != "Остановлен";
+        var currentText = current switch
+        {
+            null => "нет данных",
+            0 when moving => "0 RAW (двигатель ДВИЖЕТСЯ: фактический ток не подтверждён)",
+            _ => current.Value.ToString("0.000", CultureInfo.InvariantCulture) + " RAW"
+        };
         FirmwareLiftDetailsText.Text =
-            $"Height {NumericValue(_latestLiftValues, "0.0", "height")} mm · current {NumericValue(_latestLiftValues, "0.000", "current")} A\n" +
-            "LIVE CONFIRMED legacy 130/43: height + current; liftMotorSet changes the physical height.\n" +
-            "Limit / RPM / target / voltage / motor temp / MOS / status/errors: N/A until their exact transport is validated.\n" +
-            "Firmware commands found: liftMotorSet / liftMotorShowEnable / liftMotorShowDisable / liftMotorLimitCheck. Numeric Lift typeCommand in 1.30.29.26 is still not claimed as firmware-confirmed.";
+            $"Height {NumericValue(_latestLiftValues, "0.0", "height")} мм · 130/43 current {currentText}\n" +
+            $"Lift motor state (PDT_INFO 4) {(_pdtDriverFields.TryGetValue("lift_motor_state", out var raw) ? raw : "—")} RAW\n" +
+            "При перемещении с нулевым ответом текущий канал 130/43 не является валидированным измерителем тока. " +
+            "Отдельный ток мотора подъёма нельзя рассчитывать из суммарного тока BMS без остальных потребителей.\n" +
+            "Limit / target / voltage / temperature / MOS: NO DATA, пока точный LIVE-транспорт не подтверждён.";
     }
 
     private void RefreshFirmwareChargingDetails()
     {
-        var stationIr = FirmwareStationIrText.Text.StartsWith("STATION IR", StringComparison.Ordinal)
-            ? FirmwareStationIrText.Text : "Station IR —";
+        // On the tested H723, 130/9, 130/62 and 130/67 may return ACK-only.
+        // Do not keep empty Charger→IC and IC→Battery fields on the primary card.
+        var station = _lastStationTemperature is { } actualStation
+            ? actualStation.ToString("0.0", CultureInfo.InvariantCulture) + " °C · RX"
+            : "NO DATA";
+        var voltage = NumericValue(_latestBmsValues, "0.00", "voltage", "bat_voltage");
+        var current = NumericValue(_latestBmsValues, "+0.00;-0.00;0.00", "current", "bat_current");
+        var soc = NumericValue(_latestBmsValues, "0.0", "level", "bat_level");
+        var measuredCircuit = _latestFirmwareChargerValues
+            .Where(item => item.Key is "charger_voltage" or "charger_current" or "ic_battery_voltage"
+                or "ic_battery_current" or "ic_temperature")
+            .OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(item => $"{item.Key}={item.Value:0.###} RAW").ToArray();
         FirmwareChargingDetailsText.Text =
-            $"{stationIr}\n" +
-            $"Charger→IC V/I {NumericValue(_latestFirmwareChargerValues, "0.000", "charger_voltage")} V / {NumericValue(_latestFirmwareChargerValues, "0.000", "charger_current")} A\n" +
-            $"IC→Battery V/I {NumericValue(_latestFirmwareChargerValues, "0.000", "ic_battery_voltage")} V / {NumericValue(_latestFirmwareChargerValues, "0.000", "ic_battery_current")} A\n" +
-            $"IC temperature {NumericValue(_latestFirmwareChargerValues, "0.0", "ic_temperature")} °C\n" +
-            $"Station temperature {(_lastStationTemperature is null ? NumericValue(_latestFirmwareStationValues, "0.0", "station_temperature") : _lastStationTemperature.Value.ToString("0.0", CultureInfo.InvariantCulture))} °C";
+            $"LIVE BMS: {voltage} V / {current} A · SOC {soc}%\n" +
+            $"Температура станции {station}\n" +
+            (measuredCircuit.Length > 0
+                ? "Независимые поля контура (получен числовой RX):\n" +
+                  string.Join(" · ", measuredCircuit) + "\n"
+                : "Charger→IC / IC→Battery: NO DATA (130/9 и 130/67 вернули только ACK)\n") +
+            "STATION IR 62: ACK не подтверждает фактическое измерение IR. " +
+            "Ток аккумулятора нельзя выдавать за ток отдельной цепи зарядного устройства.";
     }
 
     private static string FirmwareNumericSummary(IReadOnlyDictionary<string, double> values)
@@ -2410,6 +2440,7 @@ public partial class NodesWindow : Window
         _latestBmsProfile = mergedSnapshot.FirmwareProfile;
         RefreshFirmwareBmsDetails(mergedSnapshot);
         RefreshBatteryDiagnosticCards(snapshot, numeric, time);
+        RefreshFirmwareChargingDetails();
         SetConnectionCheck(CheckBmsDot, CheckBmsText, numeric.Count == 0 ? null : true);
         foreach (var item in numeric) _latestBmsValues[item.Key] = item.Value;
         if (numeric.TryGetValue("design_cap", out var designCapacity))
@@ -3237,9 +3268,10 @@ public partial class NodesWindow : Window
 
     private void ApplyLiftTelemetry(NodeTelemetrySnapshot snapshot, DateTimeOffset time)
     {
-        LiftCurrentChart.AddSample(time, PreserveSignedTelemetry(snapshot.Values));
-        var current = snapshot.Value("current") ?? 0;
-        if (Math.Abs(current) > 0.0001) _directLiftCurrentAlwaysZero = false;
+        var actualCurrent = snapshot.Value("current");
+        var current = actualCurrent ?? 0;
+        if (actualCurrent is { } measured && Math.Abs(measured) > 0.0001)
+            _directLiftCurrentAlwaysZero = false;
         var height = snapshot.Value("height");
         if (height is null) return;
 
@@ -3264,6 +3296,12 @@ public partial class NodesWindow : Window
             }
         }
 
+        var currentSamples = PreserveSignedTelemetry(snapshot.Values);
+        // If height changes while the firmware returns literal 0, the current
+        // channel has not been validated; do not graph 0 as measured motor current.
+        if (Math.Abs(speed) >= 0.2 && actualCurrent == 0)
+            currentSamples.Remove("current");
+        if (currentSamples.Count > 0) LiftCurrentChart.AddSample(time, currentSamples);
         var target = LiftHeightSlider.Value;
         var combined = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
         foreach (var item in snapshot.Values) combined[item.Key] = item.Value;
@@ -3313,9 +3351,13 @@ public partial class NodesWindow : Window
         MonitorSchemeLiftGauge.Value = height.Value;
         MonitorSchemeLiftGauge.Direction = Math.Sign(speed == 0 ? 1 : speed);
         MonitorSchemeLiftGauge.IsActive = Math.Abs(speed) >= 0.2;
-        LiftCurrentNodeText.Text = _directLiftCurrentAlwaysZero
-            ? $"Штатный отчёт: 0.0 A\nоценка BMS: {_estimatedLiftCurrent:0.0} A"
-            : $"{current:0.0} A";
+        LiftCurrentNodeText.Text = actualCurrent is null
+            ? "Ток подъёма: NO DATA"
+            : _directLiftCurrentAlwaysZero && Math.Abs(speed) >= 0.2
+                ? "130/43 = 0 RAW при движении · ток НЕ ВАЛИДИРОВАН"
+                : _directLiftCurrentAlwaysZero
+                    ? "130/43 = 0 RAW · нагрузочный ток не подтверждён"
+                    : $"130/43 = {current:0.00} RAW";
     }
 
     private void ApplyExtendedLiftTelemetry(NodeTelemetrySnapshot snapshot, DateTimeOffset time)
