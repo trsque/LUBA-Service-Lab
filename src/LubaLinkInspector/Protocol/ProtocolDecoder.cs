@@ -55,7 +55,7 @@ public static class ProtocolDecoder
                 var pdtInfo = DecodePdtInfoProbe(pdtBytes);
                 if (pdtInfo is not null)
                 {
-                    var numeric = ParseNumericValues(pdtInfo.RawText);
+                    var numeric = ParsePdtInfoNumericValues(pdtInfo.Values);
                     var telemetry = numeric.Count == 0 || pdtInfo.PdtType is null
                         ? null
                         : new NodeTelemetrySnapshot($"pdt_info_{pdtInfo.PdtType}", numeric);
@@ -1016,6 +1016,25 @@ public static class ProtocolDecoder
     private static float ReadSingle(ReadOnlySpan<byte> bytes) =>
         BitConverter.Int32BitsToSingle(BinaryPrimitives.ReadInt32LittleEndian(bytes));
 
+    // Never parse numeric prefixes from IPs, LoRa versions, modem firmware
+    // revisions, MAC addresses or free-form strings.
+    private static Dictionary<string, double> ParsePdtInfoNumericValues(
+        IReadOnlyDictionary<string, string> raw)
+    {
+        var result = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in raw)
+        {
+            var value = item.Value.Trim();
+            if (!Regex.IsMatch(value,
+                @"^[-+]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:[eE][-+]?[0-9]+)?$",
+                RegexOptions.CultureInvariant)) continue;
+            if (double.TryParse(value, System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out var n) && double.IsFinite(n))
+                result[item.Key] = n;
+        }
+        return result;
+    }
+
     private static Dictionary<string, double> ParseNumericValues(string? text)
     {
         var result = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
@@ -1209,8 +1228,12 @@ public static class ProtocolDecoder
             .ToArray();
         var raw = string.Join(" ", messages).Trim();
         var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (Match kv in Regex.Matches(raw, @"(?<key>[A-Za-z][A-Za-z0-9_./-]*)\s*[:=]\s*(?<value>[^,;\r\n ]+)", RegexOptions.CultureInvariant))
-            values[kv.Groups["key"].Value] = kv.Groups["value"].Value;
+        // Capture until the next key (not until the first space). SSIDs and
+        // firmware versions must stay complete, while nested IMU text remains RAW.
+        foreach (Match kv in Regex.Matches(raw,
+            @"(?<key>[A-Za-z_][A-Za-z0-9_./-]*)\s*[:=]\s*(?<value>.*?)(?=\s+[A-Za-z_][A-Za-z0-9_./-]*\s*[:=]|$)",
+            RegexOptions.CultureInvariant | RegexOptions.Singleline))
+            values[kv.Groups["key"].Value] = kv.Groups["value"].Value.Trim();
         var states = items.Select(item => ProtoReader.Find(item, 2)?.Varint)
             .Where(state => state is not null).Select(state => state!.Value).Distinct().ToArray();
         if (states.Length > 0) values["data_state"] = string.Join(",", states);
