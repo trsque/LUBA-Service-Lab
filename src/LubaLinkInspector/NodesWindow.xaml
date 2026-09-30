@@ -914,6 +914,22 @@
                                            Text="Данные MCU, SoC, IMU, памяти и каналов связи обновляются автоматически. Карточка камер удалена: Camera ниже показывает только фактически подтверждённую связь с visual-модулем."/>
                             </StackPanel>
                         </Border>
+                        <GroupBox Header="Подтверждённые ответы модулей · PDT_INFO 8 / 9 / 11 / 12 / 50" Margin="0,0,0,10">
+                            <StackPanel Margin="10,8">
+                                <TextBlock Text="Показываем полные строки и числовые RAW состояния — не преобразуем IP, версии прошивок или статусы в недостоверные числовые величины."
+                                           TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8"/>
+                                <WrapPanel Margin="0,0,0,8">
+                                    <Button Tag="pdtinfo:4" Content="DriverBoard 4" Click="FirmwarePdtProbeButton_Click" Margin="0,0,7,4"/>
+                                    <Button Tag="pdtinfo:8" Content="Wi-Fi/BLE 8" Click="FirmwarePdtProbeButton_Click" Margin="0,0,7,4"/>
+                                    <Button Tag="pdtinfo:9" Content="4G 9" Click="FirmwarePdtProbeButton_Click" Margin="0,0,7,4"/>
+                                    <Button Tag="pdtinfo:11" Content="IMU 11" Click="FirmwarePdtProbeButton_Click" Margin="0,0,7,4"/>
+                                    <Button Tag="pdtinfo:12" Content="Camera 12" Click="FirmwarePdtProbeButton_Click"/>
+                                </WrapPanel>
+                                <TextBlock x:Name="ElectronicsPdtInfoText" Text="NO DATA · подключите робот и обновите модули" FontFamily="Consolas" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="ElectronicsMotorPdt50Text" Margin="0,8,0,0" Foreground="{StaticResource WarnBrush}"
+                                           Text="PDT_INFO 50: показания моторов не прошли сравнительную валидацию с 130/24 и 130/25." TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </GroupBox>
                         <GroupBox Header="Firmware BMS · нативные поля батареи" Margin="0,0,0,10">
                             <StackPanel Margin="10,8">
                                 <WrapPanel Margin="0" Visibility="Collapsed"><Button Tag="battery_telemetry" Content="Обновить Battery PDT 46" Click="FirmwarePdtProbeButton_Click"/></WrapPanel>
