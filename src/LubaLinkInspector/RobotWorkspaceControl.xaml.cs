@@ -4042,6 +4042,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         // Never run them in high-speed actuator tests or interleave with an active test.
         var nextRtkLinkPoll = DateTimeOffset.MinValue;
         var nextRtkAgcInfoPoll = DateTimeOffset.Now.AddSeconds(18);
+        var nextDriverInfoPoll = DateTimeOffset.Now.AddSeconds(7);
         try
         {
             while (!cancellationToken.IsCancellationRequested && _robot.IsConnected)
@@ -4114,6 +4115,15 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                         try { await _robot.RequestFirmwarePdtProbeAsync("pdtinfo:60", cancellationToken); }
                         catch (TimeoutException) { nextRtkAgcInfoPoll = DateTimeOffset.Now.AddMinutes(5); }
                         catch (InvalidOperationException) { nextRtkAgcInfoPoll = DateTimeOffset.Now.AddMinutes(5); }
+                    }
+                    else if (!_highSpeedTelemetry && !WorkspaceBusy && DateTimeOffset.Now >= nextDriverInfoPoll)
+                    {
+                        // PDT_INFO 4 is live-validated. Poll infrequently; normal motor
+                        // streams remain 130/24 and 130/25 and always take precedence.
+                        nextDriverInfoPoll = DateTimeOffset.Now.AddSeconds(120);
+                        try { await _robot.RequestFirmwarePdtProbeAsync("pdtinfo:4", cancellationToken); }
+                        catch (TimeoutException) { nextDriverInfoPoll = DateTimeOffset.Now.AddMinutes(5); }
+                        catch (InvalidOperationException) { nextDriverInfoPoll = DateTimeOffset.Now.AddMinutes(5); }
                     }
                     await _robot.RequestFastTelemetryPollAsync(cancellationToken, mini && !_highSpeedTelemetry);
                     AutoPollStatusText.Text = _highSpeedTelemetry
