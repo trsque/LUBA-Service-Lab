@@ -66,7 +66,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             7 => "ВЫЕЗД СО СТАНЦИИ",
             8 => "ВОЗВРАЩАЕТСЯ",
             null => "ПОДКЛЮЧЁН",
-            _ => "СОСТОЯНИЕ НЕИЗВЕСТНО"
+            _ => $"СТАТУС RAW {_lastRobotSystemStatus}"
         };
     }
 
@@ -76,7 +76,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         var state = GetFriendlyRobotState();
         MainRobotStateText.Text = state;
         var brushKey = !_robot.IsConnected ? "MutedBrush" :
-            state.Contains("НЕИЗВЕСТ", StringComparison.OrdinalIgnoreCase) || state.Contains("ПАУЗ", StringComparison.OrdinalIgnoreCase)
+            state.Contains("RAW", StringComparison.OrdinalIgnoreCase) || state.Contains("ПАУЗ", StringComparison.OrdinalIgnoreCase)
                 ? "WarnBrush" :
             state.Contains("ОШИБ", StringComparison.OrdinalIgnoreCase) || state.Contains("АВАР", StringComparison.OrdinalIgnoreCase)
                 ? "ErrorBrush" : "AccentBrush";
@@ -86,7 +86,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         MainRobotStateBorder.BorderBrush = brush;
         MainRobotStateBorder.ToolTip = _lastRobotSystemStatus is null
             ? "Ожидание системного статуса робота"
-            : "Расшифрованное состояние робота. Внутренний числовой код в интерфейсе не показывается.";
+            : "Числовой код статуса сохранён. Неизвестные коды показываются как RAW до проверки по прошивке.";
         WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -227,6 +227,10 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _robot.StateChanged += RobotOnStateChanged;
         _robot.RawFrameReceived += RobotOnRawFrameReceived;
         _robot.PacketReceived += RobotOnPacketReceived;
+        // PDT_INFO carries lossless strings (RTK link states, MCU statuses, firmware versions).
+        // Keep it out of the numeric-only coalescing path and update only this robot's workspace.
+        _robot.PdtInfoReceived += info => _ = Dispatcher.BeginInvoke(
+            new Action(() => _nodesWindow.ApplyPdtInfoSnapshot(info, DateTimeOffset.Now)));
         _robot.PerformanceStatsChanged += RobotOnPerformanceStatsChanged;
         _robot.ErrorHistoryReceived += RobotOnErrorHistoryReceived;
         _robot.ActiveErrorsChanged += RobotOnActiveErrorsChanged;
@@ -365,6 +369,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         (NavLiftButton, "↕", "Тест подъёма"),
         (NavPositioningButton, "⌖", "Тест RTK / VIO / LiDAR"),
         (NavSystemsButton, "▦", "Электроника"),
+        (NavBatteryButton, "▰", "Аккумулятор"),
         (NavErrorsButton, "⚠", "Ошибки робота"),
         (NavLogsButton, "▤", "Анализ логов")
     ];
