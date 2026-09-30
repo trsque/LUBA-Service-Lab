@@ -59,6 +59,12 @@ public partial class NodesWindow : Window
     private readonly Dictionary<string, string> _latestBmsRawValues = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _detailedBmsFieldKeys = new(StringComparer.OrdinalIgnoreCase);
     private DateTimeOffset? _lastPdt53ReceivedAt;
+    private DateTimeOffset? _lastPdt4At;
+    private DateTimeOffset? _lastPdt7At;
+    private DateTimeOffset? _lastPdt60At;
+    private readonly Dictionary<string, string> _pdtDriverFields = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _pdtRtkFields = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _pdtNetworkFields = new(StringComparer.OrdinalIgnoreCase);
     private readonly AglxArchiveSeriesReader _aglxArchiveReader = new();
     private IReadOnlyList<AglxArchiveSegment> _aglxArchiveSegments = [];
     private CancellationTokenSource? _aglxArchiveCancellation;
@@ -1652,6 +1658,7 @@ public partial class NodesWindow : Window
             "positioning" or "rtk" => PositioningTestTab,
             "lidar" => PositioningTestTab,
             "systems" or "electronics" => SystemMonitorTab,
+            "battery" or "bms" => BatteryDiagnosticsTab,
             "analyzer" or "logs" => LogAnalysisTab,
             "history" => ErrorHistoryTab,
             _ => NodeTabs.SelectedItem
@@ -2194,6 +2201,89 @@ public partial class NodesWindow : Window
         var decoded = values.Where(item => !item.Key.Equals("reply_received", StringComparison.OrdinalIgnoreCase))
             .OrderBy(item => item.Key).Select(item => $"{item.Key}={item.Value:0.###}").Take(16).ToArray();
         return decoded.Length == 0 ? "reply received · numeric fields not decoded" : string.Join(" · ", decoded);
+    }
+
+
+    /// <summary>
+    /// Real, lossless PDT_INFO module responses from the robot. Numeric telemetry
+    /// still uses the existing typed flow. Raw states are NOT interpreted as faults,
+    /// disconnections, FIX or healthy unless firmware semantics are established.
+    /// </summary>
+    public void ApplyPdtInfoSnapshot(PdtInfoSnapshot info, DateTimeOffset time)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            _ = Dispatcher.BeginInvoke(new Action(() => ApplyPdtInfoSnapshot(info, time)));
+            return;
+        }
+        static string Value(IReadOnlyDictionary<string, string> values, string name) =>
+            values.TryGetValue(name, out var raw) && !string.IsNullOrWhiteSpace(raw) ? raw : "—";
+        static double? Numeric(IReadOnlyDictionary<string, string> values, string name) =>
+            values.TryGetValue(name, out var raw) &&
+            double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var n) &&
+            double.IsFinite(n) ? n : null;
+
+        switch (info.PdtType)
+        {
+            case 4:
+                _lastPdt4At = time;
+                _pdtDriverFields.Clear();
+                foreach (var field in info.Values) _pdtDriverFields[field.Key] = field.Value;
+                WheelDriverStatusText.Text =
+                    $"LIVE PDT_INFO 4 {time:HH:mm:ss} · моторные состояния RAW (код 1 ещё не означает PASS/FAIL)\n" +
+                    $"LF={Value(info.Values, "fl_wheel_motor_state")}  RF={Value(info.Values, "fr_wheel_motor_state")}\n" +
+                    $"LB={Value(info.Values, "bl_wheel_motor_state")}  RB={Value(info.Values, "br_wheel_motor_state")}\n" +
+                    $"lift_state={Value(info.Values, "lift_motor_state")} · lift_height={Value(info.Values, "lift_motor_height_mm")} мм";
+                CuttingDriverStatusText.Text =
+                    $"LIVE PDT_INFO 4 · cutter_motor_state={Value(info.Values, "cutter_motor_state")} RAW (групповое состояние, не два индивидуальных статуса).";
+                RefreshMotorSelfChecks(time);
+                RefreshFirmwareWheelDetails();
+                RefreshFirmwareCuttingDetails();
+                RefreshFirmwareLiftDetails();
+                break;
+            case 7:
+                _lastPdt7At = time;
+                _pdtRtkFields.Clear();
+                foreach (var field in info.Values) _pdtRtkFields[field.Key] = field.Value;
+                var header = $"PDT_INFO 7 · RX {time:HH:mm:ss} · LoRa ID {Value(info.Values, "lora_id")}\n" +
+                    $"LoRa link={Value(info.Values, "lora_connection_status")} RAW · RTK link={Value(info.Values, "rtk_connect_state")} RAW\n" +
+                    $"RTK status={Value(info.Values, "rtk_status")} RAW · rover quality={Value(info.Values, "rtk_rover_quality")} RAW · base quality={Value(info.Values, "rtk_station_quality")} RAW\n" +
+                    $"Rover satellites {Value(info.Values, "rtk_rover_stars")} · Base L1/L2 {Value(info.Values, "rtk_station_l1_stars")}/{Value(info.Values, "rtk_station_l2_stars")} · Co-view L1/L2 {Value(info.Values, "rtk_co_l1_stars")}/{Value(info.Values, "rtk_co_l2_stars")}";
+                RtkPdt7StatusText.Text = header;
+                MonitorPdt7StatusText.Text = header;
+                RtkPdt7StatusText.Foreground = (MediaBrush)FindResource("AccentBrush");
+                MonitorPdt7StatusText.Foreground = (MediaBrush)FindResource("AccentBrush");
+                break;
+            case 60:
+                _lastPdt60At = time;
+                var channels = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+                foreach (var (field, key) in new[] {
+                    ("MainL1", "agcl1"), ("MainL2", "agcl2"), ("MainL5", "agcl5") })
+                    if (Numeric(info.Values, field) is { } value)
+                        channels[key] = value;
+                RtkPdt60StatusText.Text =
+                    $"LIVE PDT_INFO 60 {time:HH:mm:ss} · MainL1={Value(info.Values, "MainL1")} · " +
+                    $"MainL2={Value(info.Values, "MainL2")} · MainL5={Value(info.Values, "MainL5")} " +
+                    (channels.Count > 0 ? "(поступили реальные значения)" : "(RAW без числового значения)");
+                RtkPdt60StatusText.Foreground = (MediaBrush)FindResource(channels.Count > 0 ? "AccentBrush" : "WarnBrush");
+                if (channels.Count > 0) ApplyAgcTelemetry(channels, time);
+                break;
+            case 8:
+            case 9:
+            case 11:
+            case 12:
+                foreach (var field in info.Values) _pdtNetworkFields[$"PDT {info.PdtType}/{field.Key}"] = field.Value;
+                ElectronicsPdtInfoText.Text = string.Join("\n",
+                    _pdtNetworkFields.OrderBy(entry => entry.Key, StringComparer.OrdinalIgnoreCase)
+                        .Select(entry => $"{entry.Key}: {entry.Value} [RAW]"));
+                break;
+            case 50:
+                ElectronicsMotorPdt50Text.Text =
+                    $"PDT_INFO 50 · {time:HH:mm:ss}: ответ получен, но на проверенном роботе motor temp/current возвращались 0 во время измерений 130/24 с ненулевыми температурами. " +
+                    "Нули PDT50 не заменяют подтверждённую LIVE телеметрию 130/24/25.";
+                break;
+        }
+        Touch(time);
     }
 
     public void ApplyBmsSnapshot(BmsSnapshot snapshot, DateTimeOffset time)
