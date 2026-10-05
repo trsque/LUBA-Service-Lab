@@ -38,6 +38,7 @@ public partial class NodesWindow : Window
     private DateTimeOffset? _lastStationIrProbeAt;
     private readonly Dictionary<string, DateTimeOffset> _lastWheelNodeSamples = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, DateTimeOffset> _lastCutterNodeSamples = new(StringComparer.OrdinalIgnoreCase);
+    private WheelMotorValidationSnapshot? _lastWheelActiveValidation;
     private DateTimeOffset? _lastBmsTelemetryAt;
     private double _cutterRunSeconds;
     private double _leftStartPeak;
@@ -572,15 +573,18 @@ public partial class NodesWindow : Window
         var pass = checks.Count(item => item.Text == "PASS");
         var fail = checks.Count(item => item.Text == "FAIL");
         var offline = checks.Count(item => item.Text == "OFFLINE");
-        var warning = checks.Count(item => item.Text == "ВНИМАНИЕ" || item.Text == "ERR RAW");
+        var rx = checks.Count(item => item.Text == "RX");
+        var warning = checks.Count(item => item.Text == "ВНИМАНИЕ" || item.Text == "ERR RAW" || item.Text == "STATE RAW");
         ConnectionChecksSummaryText.Text =
-            $"ВСЕГО {checks.Length} · PASS {pass} · FAIL {fail} · OFFLINE {offline} · ВНИМАНИЕ {warning} · НЕТ ДАННЫХ {checks.Length - pass - fail - offline - warning}";
+            $"ВСЕГО {checks.Length} · PASS {pass} · FAIL {fail} · RX {rx} · OFFLINE {offline} · ВНИМАНИЕ {warning} · НЕТ ДАННЫХ {checks.Length - pass - fail - rx - offline - warning}";
     }
 
     /// <summary>
-    /// Passive electronics self-check. Motor PASS means live response only; no motors
-    /// are started here. Native codes 26/27 flag groups, not individual sides. The
-    /// 134/4 path remains transport-unvalidated: show raw fields only on actual RX.
+    /// Passive electronics view. A driver-board telemetry field is NOT proof that a
+    /// physical motor is connected: a disconnected motor can still keep PDT_INFO 4
+    /// state=1 and can still have a channel in wheelShow. Passive motor rows therefore
+    /// show RX/RAW only. PASS/FAIL is reserved for an active wheelSet validation where
+    /// measured motion feedback is checked independently for LF/RF/LB/RB.
     /// </summary>
     private void RefreshMotorSelfChecks(DateTimeOffset now)
     {
@@ -604,6 +608,8 @@ public partial class NodesWindow : Window
         var cuttingFresh = Fresh(_lastCutterSampleAt, now);
         var extendedWheelFresh = Fresh(_lastWheelExtendedTelemetryAt, now);
         var extendedCutterFresh = Fresh(_lastCutterExtendedTelemetryAt, now);
+        var activeWheelValidation = _lastWheelActiveValidation is { } validation &&
+            (now - validation.Time).TotalSeconds is >= -2 and <= 20 ? validation : null;
 
         void Drive(System.Windows.Shapes.Ellipse dot, System.Windows.Controls.TextBlock text,
             string side, string front, string rear, string prefix)
@@ -621,14 +627,33 @@ public partial class NodesWindow : Window
                 SetConnectionInfo(dot, text, "ERR RAW", "WarnBrush",
                     evidence + " Реальный ответ 134/4: " + ExtendedFields(_latestWheelValues, prefix, "WM") +
                     "; семантика Status не подтверждена.");
+            else if (activeWheelValidation is { } active)
+            {
+                var frontPass = active.Moving.TryGetValue(front, out var fp) && fp;
+                var rearPass = active.Moving.TryGetValue(rear, out var rp) && rp;
+                SetConnectionCheck(dot, text, frontPass && rearPass,
+                    evidence + $" ACTIVE wheelSet: {front.ToUpperInvariant()}={(frontPass ? "MOVE" : "NO MOVE")}, " +
+                    $"{rear.ToUpperInvariant()}={(rearPass ? "MOVE" : "NO MOVE")}. " +
+                    "PASS здесь означает подтверждённый отклик обоих моторов этой стороны.");
+            }
+            else if (wheelFresh && frontSeen && rearSeen)
+                SetConnectionInfo(dot, text, "RX", "MutedBrush",
+                    evidence + " Плата драйвера передаёт оба канала. Это НЕ подтверждает физическое подключение моторов. " +
+                    "PDT_INFO 4 и наличие wheelShow больше не дают PASS.");
             else
-                SetConnectionCheck(dot, text, wheelFresh && frontSeen && rearSeen ? true : null,
-                    evidence + (extendedWheelFresh
-                        ? " Реальный 134/4 (RAW): " + ExtendedFields(_latestWheelValues, prefix, "WM") + "."
-                        : " Extended status: NO DATA."));
+                SetConnectionCheck(dot, text, null, evidence + " Нет свежего подтверждённого ответа обоих каналов.");
         }
         Drive(CheckLeftMotorDot, CheckLeftMotorText, "LF/LB", "lf", "lb", "l");
         Drive(CheckRightMotorDot, CheckRightMotorText, "RF/RB", "rf", "rb", "r");
+
+        string WheelDriverStateForDisplay(string wheel) => wheel.ToLowerInvariant() switch
+        {
+            "lf" => _pdtDriverFields.GetValueOrDefault("fl_wheel_motor_state") ?? "—",
+            "rf" => _pdtDriverFields.GetValueOrDefault("fr_wheel_motor_state") ?? "—",
+            "lb" => _pdtDriverFields.GetValueOrDefault("bl_wheel_motor_state") ?? "—",
+            "rb" => _pdtDriverFields.GetValueOrDefault("br_wheel_motor_state") ?? "—",
+            _ => "—"
+        };
 
         void WheelNode(System.Windows.Shapes.Ellipse dot, System.Windows.Controls.TextBlock text,
             string wheel, string controller)
@@ -647,11 +672,24 @@ public partial class NodesWindow : Window
                     detail + $"Контроллер стороны {controller}: " +
                     ExtendedFields(_latestWheelValues, controller, "WM") +
                     " (полученный 134/4, ошибка относится к стороне, не к конкретному колесу).");
+            else if (activeWheelValidation is { } active &&
+                     active.Moving.TryGetValue(wheel, out var moving))
+            {
+                active.Speeds.TryGetValue(wheel, out var speed);
+                active.PhaseCurrents.TryGetValue(wheel, out var phase);
+                SetConnectionCheck(dot, text, moving,
+                    detail + $" ACTIVE wheelSet: speed={speed:0.000}, phase={phase:0.000} RAW. " +
+                    (moving
+                        ? "Получен измеренный отклик движения этого колеса."
+                        : "Команда подана, но движение этого колеса не подтверждено."));
+            }
+            else if (fresh && valuesAvailable)
+                SetConnectionInfo(dot, text, "RX", "MutedBrush",
+                    detail + "Канал телеметрии отвечает, но мотор может быть физически отключён. " +
+                    $"PDT_INFO 4 state={WheelDriverStateForDisplay(wheel)} RAW не используется как признак подключения.");
             else
-                SetConnectionCheck(dot, text, fresh && valuesAvailable ? true : null,
-                    detail + (fresh && valuesAvailable
-                        ? "PASS = актуальные измерения, не проверка работоспособности под нагрузкой."
-                        : "NO DATA/STALE; отсутствие ответа не является аппаратным FAIL."));
+                SetConnectionCheck(dot, text, null,
+                    detail + $"PDT_INFO 4 state={WheelDriverStateForDisplay(wheel)} RAW. NO DATA/STALE.");
         }
         WheelNode(CheckLfWheelDot, CheckLfWheelText, "lf", "l");
         WheelNode(CheckLbWheelDot, CheckLbWheelText, "lb", "l");
@@ -671,11 +709,12 @@ public partial class NodesWindow : Window
                 SetConnectionInfo(dot, text, "ERR RAW", "WarnBrush",
                     evidence + " Реальный ответ 134/4: " + ExtendedFields(_latestCuttingValues, prefix, "KM") +
                     "; RAW, значение Status не интерпретировано.");
+            else if (cuttingFresh && seen)
+                SetConnectionInfo(dot, text, "RX", "MutedBrush",
+                    evidence + " RX подтверждает телеметрию контроллера, но не физическое подключение/вращение ножа. " +
+                    "Функциональный PASS возможен только во время активного knifeSet-теста.");
             else
-                SetConnectionCheck(dot, text, cuttingFresh && seen ? true : null,
-                    evidence + (extendedCutterFresh
-                        ? " Реальный 134/4 (RAW): " + ExtendedFields(_latestCuttingValues, prefix, "KM") + "."
-                        : " Extended status: NO DATA."));
+                SetConnectionCheck(dot, text, null, evidence + " NO DATA/STALE.");
         }
         Cutter(CheckLeftCutterDot, CheckLeftCutterText, "l");
         Cutter(CheckRightCutterDot, CheckRightCutterText, "r");
@@ -693,9 +732,23 @@ public partial class NodesWindow : Window
                   ? $"cutters L [{ExtendedFields(_latestCuttingValues, "l", "KM")}] / R [{ExtendedFields(_latestCuttingValues, "r", "KM")}]."
                   : "")
             : "134/4 extended motor status: NO DATA (BLE getter не подтверждён).";
-        MotorSelfCheckSummaryText.Text = $"{native}\n{extended}\nPASS для моторов означает актуальный ответ, не активный нагрузочный тест.";
+        MotorSelfCheckSummaryText.Text =
+            $"{native}\n{extended}\nПассивно: RX = отвечает контроллер. " +
+            "PASS/FAIL для колёс выдаётся только после активного wheelSet с отдельной проверкой LF/RF/LB/RB. " +
+            "PDT_INFO 4 state=1 НЕ означает, что мотор физически подключён.";
         MotorSelfCheckSummaryText.Foreground = (MediaBrush)FindResource(
             _nativeWheelSelfCheckFault || _nativeCutterSelfCheckFault ? "ErrorBrush" : "MutedBrush");
+    }
+
+    public void ApplyWheelMotorValidation(WheelMotorValidationSnapshot validation)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            _ = Dispatcher.BeginInvoke(new Action(() => ApplyWheelMotorValidation(validation)));
+            return;
+        }
+        _lastWheelActiveValidation = validation;
+        RefreshMotorSelfChecks(validation.Time);
     }
 
     private void RenderGuidedDiagnosticValues(System.Windows.Controls.TextBlock target,
@@ -5852,6 +5905,7 @@ public partial class NodesWindow : Window
         _lastStationIrProbeAt = null;
         _lastWheelNodeSamples.Clear();
         _lastCutterNodeSamples.Clear();
+        _lastWheelActiveValidation = null;
         _nativeWheelSelfCheckFault = false;
         _nativeCutterSelfCheckFault = false;
         _lastBmsTelemetryAt = null;

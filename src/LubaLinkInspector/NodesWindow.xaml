@@ -1758,7 +1758,7 @@
                             <StackPanel Margin="10,8">
                                 <WrapPanel Margin="0,0,0,8"><Button Tag="wheels" Content="Обновить wheelShow 24" Click="FirmwarePdtProbeButton_Click"/></WrapPanel>
                                 <TextBlock x:Name="WheelDriverStatusText" FontFamily="Consolas" Margin="0,0,0,8" TextWrapping="Wrap"
-                                           Foreground="{StaticResource AccentBrush}" Text="PDT_INFO 4: состояния LF / RF / LB / RB ещё не получены"/>
+                                           Foreground="{StaticResource MutedBrush}" Text="PDT_INFO 4: RAW состояния контроллера. Код 1 НЕ подтверждает подключение мотора."/>
                                 <TextBlock x:Name="FirmwareWheelDetailsText" FontFamily="Consolas" TextWrapping="Wrap"
                                            Text="LF speed / MotorPhaseCurrent / temp —&#x0a;RF speed / MotorPhaseCurrent / temp —&#x0a;LR speed / MotorPhaseCurrent / temp —&#x0a;RR speed / MotorPhaseCurrent / temp —&#x0a;WMCur = firmware-confirmed phase current. MOS/target/status/errors: N/A until transport validated"/>
                             </StackPanel>
@@ -1856,7 +1856,7 @@
                             <StackPanel Margin="10,8">
                                 <WrapPanel Margin="0,0,0,8"><Button Tag="cutting" Content="Обновить knifeShow 25" Click="FirmwarePdtProbeButton_Click"/></WrapPanel>
                                 <TextBlock x:Name="CuttingDriverStatusText" FontFamily="Consolas" Margin="0,0,0,8" TextWrapping="Wrap"
-                                           Foreground="{StaticResource AccentBrush}" Text="PDT_INFO 4: состояние режущего модуля ещё не получено; индивидуальные статусы — не подтверждены"/>
+                                           Foreground="{StaticResource MutedBrush}" Text="PDT_INFO 4: RAW состояние режущей группы; не является тестом физического подключения."/>
                                 <TextBlock x:Name="FirmwareCuttingDetailsText" FontFamily="Consolas" TextWrapping="Wrap"
                                            Text="LEFT RPM/current —&#x0a;RIGHT RPM/current —&#x0a;Extended target/phase/voltage/temp/MOS/status/errors: N/A until transport validated"/>
                             </StackPanel>
