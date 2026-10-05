@@ -190,6 +190,19 @@ public sealed record StationTemperatureSnapshot(int? Result, string Details)
     }
 }
 
+public sealed record WheelMotorValidationSnapshot(
+    DateTimeOffset Time,
+    IReadOnlyDictionary<string, double> Speeds,
+    IReadOnlyDictionary<string, double> PhaseCurrents,
+    IReadOnlyDictionary<string, bool> Moving)
+{
+    public bool AllFourMoving => new[] { "lf", "rf", "lb", "rb" }
+        .All(key => Moving.TryGetValue(key, out var value) && value);
+
+    public string MissingText => string.Join(", ", new[] { "LF", "RF", "LB", "RB" }
+        .Where(label => !Moving.TryGetValue(label.ToLowerInvariant(), out var moving) || !moving));
+}
+
 public sealed record NodeTelemetrySnapshot(string Node, IReadOnlyDictionary<string, double> Values)
 {
     public double? Value(string key) => Values.TryGetValue(key, out var value) ? value : null;
