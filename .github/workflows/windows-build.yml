@@ -43,6 +43,9 @@ jobs:
       - name: Verify v0.45 capture/RTK/BMS and direct EXE guardrails
         run: python tools/verify_live_capture.py
 
+      - name: Verify disconnected motor active-validation guardrails
+        run: python tools/verify_motor_presence.py
+
       - name: Read application version
         id: version
         shell: pwsh
