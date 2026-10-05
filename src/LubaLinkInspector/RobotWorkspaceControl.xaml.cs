@@ -231,6 +231,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         // Keep it out of the numeric-only coalescing path and update only this robot's workspace.
         _robot.PdtInfoReceived += info => _ = Dispatcher.BeginInvoke(
             new Action(() => _nodesWindow.ApplyPdtInfoSnapshot(info, DateTimeOffset.Now)));
+        _robot.WheelMotorValidationReceived += validation => _ = Dispatcher.BeginInvoke(
+            new Action(() => _nodesWindow.ApplyWheelMotorValidation(validation)));
         _robot.PerformanceStatsChanged += RobotOnPerformanceStatsChanged;
         _robot.ErrorHistoryReceived += RobotOnErrorHistoryReceived;
         _robot.ActiveErrorsChanged += RobotOnActiveErrorsChanged;
