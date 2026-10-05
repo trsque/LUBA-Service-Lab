@@ -61,6 +61,7 @@ public sealed class BleRobotClient : IAsyncDisposable
     private double _lastRightCuttingCurrent;
     private double _lastWheelSpeed;
     private double _lastWheelCurrent;
+    private WheelMotorValidationSnapshot? _lastWheelValidation;
     private TaskCompletionSource<RobotErrorHistorySnapshot>? _errorHistoryWaiter;
     private RobotErrorHistorySnapshot? _reportErrorHistoryFallback;
     private bool _errorHistoryRequestActive;
@@ -104,6 +105,11 @@ public sealed class BleRobotClient : IAsyncDisposable
         NodeTelemetrySnapshot?>? PacketReceived;
     /// <summary>Unmodified read-only PDT_INFO responses; retains string fields, versions and raw state codes.</summary>
     public event Action<PdtInfoSnapshot>? PdtInfoReceived;
+    /// <summary>
+    /// Active wheelSet verification. PASS requires measured motion feedback from
+    /// every LF/RF/LB/RB channel; PDT_INFO 4 state codes are never used as presence.
+    /// </summary>
+    public event Action<WheelMotorValidationSnapshot>? WheelMotorValidationReceived;
     public event Action<RobotErrorHistorySnapshot>? ErrorHistoryReceived;
     public event Action<RobotErrorHistorySnapshot>? ActiveErrorsChanged;
     public event Action<RobotProfile>? ProfileChanged;
@@ -1399,6 +1405,7 @@ public sealed class BleRobotClient : IAsyncDisposable
         {
             _lastWheelSpeed = 0;
             _lastWheelCurrent = 0;
+            _lastWheelValidation = null;
         }
         _wheelTestActive = true;
         try
@@ -1413,8 +1420,11 @@ public sealed class BleRobotClient : IAsyncDisposable
                 await Task.Delay(300);
                 if (await ConfirmWheelMotorsRunningAsync(CancellationToken.None)) return;
             }
+            var missing = _lastWheelValidation?.MissingText;
             throw new InvalidOperationException(
-                "Робот принял команду, но за 8 секунд wheelShow не подтвердил вращение колёсных моторов.");
+                string.IsNullOrWhiteSpace(missing)
+                    ? "Робот принял команду, но за 8 секунд wheelShow не подтвердил движение всех четырёх колёс."
+                    : $"Активная проверка колёс не пройдена. Нет подтверждённого движения: {missing}.");
         }
         catch (Exception startError)
         {
@@ -1630,34 +1640,49 @@ public sealed class BleRobotClient : IAsyncDisposable
 
     private async Task<bool> ConfirmWheelMotorsRunningAsync(CancellationToken cancellationToken)
     {
-        if (WheelMotorsAreRunning()) return true;
         try
         {
             var response = CleanResponse(await SendMessageBusAndWaitAsync(
                 LubaProtocol.CreateSafeDiagnosticRequest(SafeDiagnosticCommand.WheelMotors, NextSequence()),
-                "Проверка запуска колёс · wheelShow", 130,
+                "Проверка запуска колёс · wheelShow · LF/RF/LB/RB", 130,
                 PdtFirmwareRegistry.Wheels.TypeCommand!.Value, cancellationToken,
                 TimeSpan.FromSeconds(1.6)));
-            var speeds = new[]
+
+            const double minimumMeasuredSpeed = 0.05;
+            var speeds = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+            var currents = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+            var moving = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+            foreach (var prefix in new[] { "lf", "rf", "lb", "rb" })
             {
-                LastNamedNumber(response, "lfWMSpe"), LastNamedNumber(response, "rfWMSpe"),
-                LastNamedNumber(response, "lbWMSpe"), LastNamedNumber(response, "rbWMSpe")
-            }.Where(value => value is not null).Select(value => Math.Abs(value!.Value)).ToArray();
-            var currents = new[]
-            {
-                LastNamedNumber(response, "lfWMCur"), LastNamedNumber(response, "rfWMCur"),
-                LastNamedNumber(response, "lbWMCur"), LastNamedNumber(response, "rbWMCur")
-            }.Where(value => value is not null).Select(value => Math.Abs(value!.Value)).ToArray();
+                var speed = LastNamedNumber(response, prefix + "WMSpe");
+                var current = LastNamedNumber(response, prefix + "WMCur");
+                if (speed is not null && double.IsFinite(speed.Value))
+                    speeds[prefix] = speed.Value;
+                if (current is not null && double.IsFinite(current.Value))
+                    currents[prefix] = current.Value;
+
+                // A status code or the mere presence of fields does not prove a motor
+                // is physically connected. Require actual motion feedback during wheelSet.
+                moving[prefix] = speed is not null &&
+                                 double.IsFinite(speed.Value) &&
+                                 Math.Abs(speed.Value) >= minimumMeasuredSpeed;
+            }
+
+            var validation = new WheelMotorValidationSnapshot(
+                DateTimeOffset.Now, speeds, currents, moving);
             lock (_wheelTelemetryLock)
             {
-                if (speeds.Length > 0) _lastWheelSpeed = speeds.Max();
-                if (currents.Length > 0) _lastWheelCurrent = currents.Max();
+                _lastWheelValidation = validation;
+                _lastWheelSpeed = speeds.Count == 0 ? 0 : speeds.Values.Select(Math.Abs).Max();
+                _lastWheelCurrent = currents.Count == 0 ? 0 : currents.Values.Select(Math.Abs).Max();
             }
-            return WheelMotorsAreRunning();
+            WheelMotorValidationReceived?.Invoke(validation);
+            return validation.AllFourMoving;
         }
-        catch (InvalidOperationException error) when (error.Message.Contains("не ответил", StringComparison.OrdinalIgnoreCase))
+        catch (InvalidOperationException error) when (
+            error.Message.Contains("не ответил", StringComparison.OrdinalIgnoreCase))
         {
-            return WheelMotorsAreRunning();
+            return false;
         }
     }
 
