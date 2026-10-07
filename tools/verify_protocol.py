@@ -199,7 +199,7 @@ def check_project() -> None:
     decoder = (ROOT / "src/LubaLinkInspector/Protocol/ProtocolDecoder.cs").read_text(encoding="utf-8")
     assert "hasFirmwareNumericPayload" in decoder, "real-vs-ACK telemetry distinction missing"
     assert "allowAckOnlyTelemetry" in decoder, "ACK-only probe telemetry gate missing"
-    assert 'node is "charging_info" or "rtk_pdt" or "rain" or "tilt"' in decoder, "ACK-only allowlist missing"
+    assert 'node is "charging_info" or "charge_current_check" or "rtk_pdt" or "rain" or "tilt"' in decoder, "ACK-only allowlist missing"
     # The high-rate core streams must not be included in the ACK-only allowlist.
     ack_gate = decoder[decoder.index("var allowAckOnlyTelemetry"):decoder.index("if (allowAckOnlyTelemetry)")]
     assert '"wheel"' not in ack_gate and '"cutting"' not in ack_gate and '"lift"' not in ack_gate, \
@@ -223,6 +223,7 @@ def check_project() -> None:
     protocol = (ROOT / "src/LubaLinkInspector/Protocol/LubaProtocol.cs").read_text(encoding="utf-8")
     pdt_registry = (ROOT / "src/LubaLinkInspector/Models/PdtFirmwareRegistry.cs").read_text(encoding="utf-8")
     assert '"rtk_test", 10' in pdt_registry and '"rain", 47' in pdt_registry and '"tilt", 48' in pdt_registry
+    assert '"station_ir_alignment", 6' in pdt_registry and '"charge_current_check", 40' in pdt_registry
     assert '"station_ir", 62' in pdt_registry and '"charger_circuit", 67' in pdt_registry
     assert '"station_temperature", 68' in pdt_registry and '"chassis_angle", 92' in pdt_registry
     assert "ManualReadOnlyProbes" in pdt_registry
@@ -326,6 +327,16 @@ def check_project() -> None:
         "Passive charging-station temperature decoder is missing"
     assert "ProtoReader.Find(sys, 27)" in decoder and "DecodeErrorHistory" in decoder \
         and "FromUnixTimeSeconds" in decoder, "Robot error-history decoder is missing"
+    assert "raw.Length >= 3 && raw[0] == 2" in decoder and "TotalEventCounter: totalEventCounter" in decoder \
+        and "for (var index = 3; index + 1 < raw.Length; index += 2)" in decoder, \
+        "MamoSuite SYSTEM_ERR_CODE_ID=2 pair layout is not decoded exactly"
+    diagnostic_models = (ROOT / "src/LubaLinkInspector/Models/DiagnosticEvent.cs").read_text(encoding="utf-8")
+    assert "TotalEventCounter = null" in diagnostic_models and "BufferLength = null" in diagnostic_models, \
+        "Robot error-buffer metadata model is missing"
+    assert "ActiveErrorsList.ItemsSource = _robotNotifications" in code_behind \
+        and 'Source = "ROBOT_ERROR_HISTORY"' in code_behind \
+        and "_lastRobotErrorFingerprintAt" in code_behind, \
+        "MamoSuite-style notification journal or repeated live-error preservation is missing"
     assert 'Alias("level", "bat_level"' in decoder and 'Pick("bat_level", "level", "soc"' in decoder \
         and "level_source" in code_behind and "ResolveSoc" in code_behind, \
         "Explicit BMS SOC normalization or source arbitration is missing"
