@@ -2900,8 +2900,19 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         }
 
         var code = notification.Code ?? notification.State ?? 0;
-        var entry = new RobotErrorOccurrence(notification.Time, code, notification.Title,
-            notification.Message, "Робот", notification.Kind);
+        var definition = notification.Kind.Equals("SYS_TOAPP_ERR_CODE", StringComparison.OrdinalIgnoreCase) &&
+                         code != 0 ? ErrorCatalog.Lookup(Math.Abs(code)) : null;
+        var node = definition?.Node ?? notification.Kind switch
+        {
+            "SYS_REPORT_SELF_CHECK_STATUS" when code == 26 => "Колёсные моторы",
+            "SYS_REPORT_SELF_CHECK_STATUS" when code == 27 => "Режущая система",
+            "SYS_REPORT_SELF_CHECK_STATUS" when code is 40 or 41 or 42 => "Позиционирование",
+            _ => "Робот"
+        };
+        var entry = new RobotErrorOccurrence(notification.Time, code,
+            definition?.Name ?? notification.Title,
+            definition?.Recommendation ?? notification.Message,
+            node, notification.Kind);
         _currentRobotNotificationAlerts[notification.Kind] = entry;
 
         // MamoSuite 2.10.1 keeps repeated fault occurrences as separate timestamped rows.
