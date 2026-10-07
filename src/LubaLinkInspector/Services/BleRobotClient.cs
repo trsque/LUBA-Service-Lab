@@ -1164,56 +1164,43 @@ public sealed class BleRobotClient : IAsyncDisposable
         {
             if (!IsConnected) throw new InvalidOperationException("Робот не подключён.");
 
-            Exception? lastError = null;
-            foreach (var descriptor in PdtInfoProbeCatalog.ConnectivityCandidates)
+            var descriptor = PdtInfoProbeCatalog.ConnectivityCandidates.Single();
+            var timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var payload = LubaProtocol.CreatePdtInfoProbeRequest(
+                descriptor, NextSequence(), timestamp, out var sessionId);
+            var waiter = new TaskCompletionSource<PdtInfoSnapshot>(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+            if (!_pdtInfoWaiters.TryAdd(sessionId, waiter))
+                throw new InvalidOperationException("MamoSuite Connect Checking уже выполняется.");
+
+            try
             {
-                var timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-                var payload = LubaProtocol.CreatePdtInfoProbeRequest(
-                    descriptor, NextSequence(), timestamp, out var sessionId);
-                var waiter = new TaskCompletionSource<PdtInfoSnapshot>(
-                    TaskCreationOptions.RunContinuationsAsynchronously);
-                if (!_pdtInfoWaiters.TryAdd(sessionId, waiter))
-                    continue;
-                try
-                {
-                    StateChanged?.Invoke(
-                        $"MamoSuite Connect Checking · PDT_INFO candidate {descriptor.PdtType} · ожидание SCP_*");
-                    await SendPayloadAsync(payload,
-                        $"MamoSuite Connect Checking · read-only PDT_INFO {descriptor.PdtType}");
-                    var completed = await Task.WhenAny(
-                        waiter.Task, Task.Delay(TimeSpan.FromSeconds(2.4), cancellationToken));
-                    if (completed != waiter.Task)
-                    {
-                        lastError = new TimeoutException(
-                            $"PDT_INFO {descriptor.PdtType}: нет ответа за 2.4 с.");
-                        continue;
-                    }
+                StateChanged?.Invoke(
+                    "MamoSuite Connect Checking · PDT_INFO 54 · ожидание результата (live обычно ~5.6 с)");
+                await SendPayloadAsync(payload,
+                    "MamoSuite Connect Checking · read-only PDT_INFO 54 · live-confirmed");
 
-                    var response = await waiter.Task;
-                    var hasScp = response.Values.Keys.Any(key =>
-                                     key.StartsWith("SCP_", StringComparison.OrdinalIgnoreCase)) ||
-                                 response.RawText.Contains("SCP_", StringComparison.OrdinalIgnoreCase);
-                    if (!hasScp)
-                    {
-                        lastError = new InvalidOperationException(
-                            $"PDT_INFO {descriptor.PdtType} ответил, но это не Connectivity: {response.RawText}");
-                        continue;
-                    }
+                var completed = await Task.WhenAny(
+                    waiter.Task, Task.Delay(TimeSpan.FromSeconds(8), cancellationToken));
+                if (completed != waiter.Task)
+                    throw new TimeoutException(
+                        "Робот не ответил на MamoSuite Connect Checking / PDT_INFO 54 за 8 секунд.");
 
-                    StateChanged?.Invoke(
-                        $"MamoSuite Connect Checking · FOUND type {descriptor.PdtType} · SCP fields {response.Values.Count}");
-                    return;
-                }
-                finally
-                {
-                    _pdtInfoWaiters.TryRemove(sessionId, out _);
-                }
+                var response = await waiter.Task;
+                var hasPdtRows = response.Values.Keys.Any(key =>
+                                     key.StartsWith("PDT_", StringComparison.OrdinalIgnoreCase)) ||
+                                 response.RawText.Contains("PDT_", StringComparison.OrdinalIgnoreCase);
+                if (!hasPdtRows)
+                    throw new InvalidOperationException(
+                        $"PDT_INFO 54 ответил, но строки Connect Checking не найдены: {response.RawText}");
+
+                StateChanged?.Invoke(
+                    $"MamoSuite Connect Checking · PDT_INFO 54 · {response.Values.Count(key => key.Key.StartsWith("PDT_", StringComparison.OrdinalIgnoreCase))} rows");
             }
-
-            throw new InvalidOperationException(
-                "MamoSuite Connect Checking не найден в read-only PDT_INFO 54–59. " +
-                "RAW ответы сохранены; нужен live capture этой модели." +
-                (lastError is null ? string.Empty : $" Последний ответ: {lastError.Message}"));
+            finally
+            {
+                _pdtInfoWaiters.TryRemove(sessionId, out _);
+            }
         });
 
     public Task RequestFirmwarePdtProbeAsync(string key, CancellationToken cancellationToken = default) =>

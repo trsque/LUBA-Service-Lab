@@ -145,19 +145,14 @@ public static class PdtInfoProbeCatalog
         new("pdtinfo:51", 51, "4-wheel motor", false, "Mammotion protobuf PdtReqType", "Read-only four-wheel motor probe."),
         new("pdtinfo:52", 52, "Drop/Collect motor", false, "Mammotion protobuf PdtReqType", "Read-only drop/collect motor probe."),
         new("pdtinfo:53", 53, "Battery", true, "Mammotion Kit + MctlPdt", "Live-confirmed detailed Battery/BMS module."),
-        new("pdtinfo:54", 54, "Connectivity / Connect Checking", false,
-            "MamoSuite 2.10.1.0 AOT enum order",
-            "MamoSuite contains PDT_MOD_CONNECTIVITY after Battery=53 and before RTK_AGC=60. Type 54 is the primary read-only candidate; Service Lab can safely probe 54–59 until an SCP_* payload is found."),
+        new("pdtinfo:54", 54, "Connectivity / Connect Checking", true,
+            "Live VS57GPQ8 2026-10-07 + MamoSuite 2.10.1.0",
+            "LIVE CONFIRMED: PDT_MOD_CONNECTIVITY is PDT_INFO type 54. VS57GPQ8 returned 13 PDT_* rows after ~5.63 s: 4G/4G_HUB/WIFI/CAMERA/MCU/IMU/IR/BMS/DEVICE_RTK/LEFT_MOTOR/RIGHT_MOTOR/LORA/ENCODER."),
         new("pdtinfo:60", 60, "RTK AGC", true, "Live VSANNCF3 2026-09-30", "Confirmed MainL1/MainL2/MainL5 response 53/64/63. Show provenance independently of PDT 130/60.")
     ];
 
     public static IReadOnlyList<PdtInfoProbeDescriptor> ConnectivityCandidates { get; } =
-        Enumerable.Range(54, 6)
-            .Select(type => new PdtInfoProbeDescriptor(
-                $"connectivity:{type}", type, $"Connectivity candidate {type}", false,
-                "MamoSuite 2.10.1.0 · read-only PDT_INFO sweep",
-                "Read-only PdtInfoReq candidate. A response is accepted as Connect Checking only when it contains SCP_* fields."))
-            .ToArray();
+        All.Where(item => item.PdtType == 54).ToArray();
 
     public static PdtInfoProbeDescriptor? Find(string key) =>
         All.FirstOrDefault(item => item.Key.Equals(key, StringComparison.OrdinalIgnoreCase));

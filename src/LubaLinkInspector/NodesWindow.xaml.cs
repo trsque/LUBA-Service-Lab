@@ -240,49 +240,19 @@ public partial class NodesWindow : Window
 
     private static List<MamoSuiteConnectivityRow> CreateMamoSuiteConnectivityRows() =>
     [
-        new("Модули", "SCP_4G", "4G Module Detected"),
-        new("Модули", "SCP_WIFI", "Wi-Fi Module Detected"),
-        new("Модули", "SCP_CAMERA", "Camera Module Detected"),
-        new("Модули", "SCP_LIDAR", "LiDAR Module Detected"),
-        new("Модули", "SCP_GNSS", "GNSS Module Detected"),
-        new("Модули", "SCP_LORA", "LoRa Module Detected"),
-        new("Модули", "SCP_IMU", "IMU Module Detected"),
-
-        new("Питание", "SCP_BAT_BMS_UART_CONNECT", "BMS UART"),
-        new("Питание", "SCP_BAT_BMS_ADC_CONNECT", "BMS ADC"),
-        new("Питание", "SCP_BAT_PMU_UART_CONNECT", "PMU UART"),
-        new("Питание", "SCP_BAT_PMU2MCU_UART_CONNECT", "PMU → MCU UART"),
-        new("Питание", "SCP_CHARGE_CHIP_CONNECT", "Charging Chip / SC8815"),
-        new("Питание", "SCP_BAT_BMS_VOL", "BMS Voltage", true),
-        new("Питание", "SCP_BAT_PMU_VOL", "PMU Voltage", true),
-        new("Питание", "SCP_CHARGE_INPUT_VOL", "Charge Input Voltage", true),
-
-        new("MCU / датчики", "SCP_MCU_IMU_CONNECT", "MCU ↔ IMU"),
-        new("MCU / датчики", "SCP_BUMPER_IN_PLACE", "Front Bumper Detected"),
-        new("MCU / датчики", "SCP_KEYBOARD_CONNECT", "Keypad"),
-        new("MCU / датчики", "SCP_LED_CONNECT", "LED"),
-        new("MCU / датчики", "SCP_LED_GROUP_CONNECT", "LED Group"),
-        new("MCU / датчики", "SCP_IR_LEFT_CAPTURE_CONNECT", "Infrared Left Capture"),
-        new("MCU / датчики", "SCP_IR_RIGHT_CAPTURE_CONNECT", "Infrared Right Capture"),
-        new("MCU / датчики", "SCP_RAIN_DETECT_CONNECT", "Rain Detector"),
-        new("MCU / датчики", "SCP_ULTRASONIC_CONNECT", "Ultrasonic"),
-        new("MCU / датчики", "SCP_LEFT_FRONT_SENSOR", "Left Front Wheel Sensor"),
-        new("MCU / датчики", "SCP_RIGHT_FRONT_SENSOR", "Right Front Wheel Sensor"),
-        new("MCU / датчики", "SCP_LEFT_BEHIND_SENSOR", "Left Rear Wheel Sensor"),
-        new("MCU / датчики", "SCP_RIGHT_BEHIND_SENSOR", "Right Rear Wheel Sensor"),
-
-        new("Приводы", "SCP_MOTOR_WHEEL_CONNECT", "Drive Motors Connectivity"),
-        new("Приводы", "SCP_MOTOR_WHEEL_FRONT_CONNECT", "Front Wheel Motors"),
-        new("Приводы", "SCP_MOTOR_WHEEL_BEHIND_CONNECT", "Rear Wheel Motors"),
-        new("Приводы", "SCP_MOTOR_WHEEL_LEFT_CONNECT", "Left Wheel Motors"),
-        new("Приводы", "SCP_MOTOR_WHEEL_RIGHT_CONNECT", "Right Wheel Motors"),
-        new("Приводы", "SCP_MOTOR_CUTTER_CONNECT", "Cutter Motor"),
-        new("Приводы", "SCP_MOTOR_LIFT_CONNECT", "Lift Motor"),
-        new("Приводы", "SCP_MOTOR_COLLECT_CONNECT", "Collection Motor"),
-        new("Приводы", "SCP_MOTOR_UNLOAD_CONNECT", "Unloader Motor"),
-
-        new("Система", "SCP_MCU_LOG", "MCU Log"),
-        new("Система", "SCP_MCU_DATA", "MCU Data")
+        new("Связь", "PDT_4G", "4G"),
+        new("Связь", "PDT_4G_HUB", "4G Hub"),
+        new("Связь", "PDT_WIFI", "Wi-Fi"),
+        new("Связь", "PDT_LORA", "LoRa"),
+        new("Позиционирование", "PDT_DEVICE_RTK", "RTK / GNSS"),
+        new("Зрение", "PDT_CAMERA", "Camera"),
+        new("Зрение", "PDT_IR", "IR"),
+        new("Контроллеры", "PDT_MCU", "MCU"),
+        new("Контроллеры", "PDT_IMU", "IMU"),
+        new("Контроллеры", "PDT_BMS", "BMS"),
+        new("Приводы", "PDT_LEFT_MOTOR", "Left Motor"),
+        new("Приводы", "PDT_RIGHT_MOTOR", "Right Motor"),
+        new("Датчики", "PDT_ENCODER", "Encoder")
     ];
 
     public event Func<Task>? SyncRequested;
@@ -368,7 +338,7 @@ public partial class NodesWindow : Window
             if (_lastMamoSuiteConnectivityAt is null)
             {
                 MamoSuiteConnectivityStatusText.Text =
-                    "Ответ получен, но SCP_* поля не распознаны. RAW пакет сохранён.";
+                    "Ответ PDT_INFO 54 получен, но PDT_* строки Connect Checking не распознаны. RAW пакет сохранён.";
                 MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
             }
         }
@@ -618,23 +588,19 @@ public partial class NodesWindow : Window
     {
         string[] keys = legacyControlName switch
         {
-            "Check4GModuleText" => ["SCP_4G"],
-            "CheckWifiText" => ["SCP_WIFI"],
-            "CheckCameraText" => ["SCP_CAMERA"],
-            "CheckMcuText" => ["SCP_MCU_LOG", "SCP_MCU_DATA"],
-            "CheckImuText" => ["SCP_IMU", "SCP_MCU_IMU_CONNECT"],
-            "CheckIrSensorText" => ["SCP_IR_LEFT_CAPTURE_CONNECT", "SCP_IR_RIGHT_CAPTURE_CONNECT"],
-            "CheckLoraText" => ["SCP_LORA"],
-            "CheckBmsText" => ["SCP_BAT_BMS_UART_CONNECT"],
-            "CheckRtkText" => ["SCP_GNSS"],
-            "CheckLeftMotorText" => ["SCP_MOTOR_WHEEL_LEFT_CONNECT"],
-            "CheckRightMotorText" => ["SCP_MOTOR_WHEEL_RIGHT_CONNECT"],
-            "CheckLfWheelText" => ["SCP_LEFT_FRONT_SENSOR"],
-            "CheckLbWheelText" => ["SCP_LEFT_BEHIND_SENSOR"],
-            "CheckRfWheelText" => ["SCP_RIGHT_FRONT_SENSOR"],
-            "CheckRbWheelText" => ["SCP_RIGHT_BEHIND_SENSOR"],
-            "CheckLeftCutterText" => ["SCP_MOTOR_CUTTER_CONNECT"],
-            "CheckRightCutterText" => ["SCP_MOTOR_CUTTER_CONNECT"],
+            "Check4GModuleText" => ["PDT_4G"],
+            "Check4GHubText" => ["PDT_4G_HUB"],
+            "CheckWifiText" => ["PDT_WIFI"],
+            "CheckCameraText" => ["PDT_CAMERA"],
+            "CheckMcuText" => ["PDT_MCU"],
+            "CheckImuText" => ["PDT_IMU"],
+            "CheckIrSensorText" => ["PDT_IR"],
+            "CheckLoraText" => ["PDT_LORA"],
+            "CheckBmsText" => ["PDT_BMS"],
+            "CheckRtkText" => ["PDT_DEVICE_RTK"],
+            "CheckLeftMotorText" => ["PDT_LEFT_MOTOR"],
+            "CheckRightMotorText" => ["PDT_RIGHT_MOTOR"],
+            "CheckAs5600Text" => ["PDT_ENCODER"],
             _ => []
         };
         if (keys.Length == 0) return;
@@ -660,6 +626,7 @@ public partial class NodesWindow : Window
         if (measurementOnly) return "VALUE";
         var value = raw.Trim();
         if (value.Length == 0) return "RAW";
+        if (value.Equals("NONE", StringComparison.OrdinalIgnoreCase)) return "NONE";
 
         var lower = value.ToLowerInvariant();
         foreach (var negative in new[]
@@ -690,48 +657,38 @@ public partial class NodesWindow : Window
 
     private void ApplyMamoSuiteConnectivitySnapshot(PdtInfoSnapshot info, DateTimeOffset time)
     {
-        var reported = new Dictionary<string, (string Raw, bool FromDataState)>(StringComparer.OrdinalIgnoreCase);
+        if (info.PdtType != 54) return;
+        var reported = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var field in info.Values)
-        {
-            if (!field.Key.StartsWith("SCP_", StringComparison.OrdinalIgnoreCase)) continue;
-            reported[field.Key] = (field.Value, false);
-        }
+            if (field.Key.StartsWith("PDT_", StringComparison.OrdinalIgnoreCase))
+                reported[field.Key.ToUpperInvariant()] = field.Value;
 
         foreach (var item in info.Items ?? [])
         {
             if (string.IsNullOrWhiteSpace(item.DataMessage)) continue;
-            var match = System.Text.RegularExpressions.Regex.Match(item.DataMessage,
-                @"\b(SCP_[A-Z0-9_]+)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase |
-                                           System.Text.RegularExpressions.RegexOptions.CultureInvariant);
-            if (!match.Success) continue;
-            var key = match.Groups[1].Value.ToUpperInvariant();
-            var tail = item.DataMessage[(match.Index + match.Length)..].Trim();
-            tail = tail.TrimStart(':', '=', '-', '>', ' ');
-            if (!string.IsNullOrWhiteSpace(tail))
-                reported[key] = (tail, false);
-            else if (item.DataState is { } dataState)
-                reported[key] = ($"data_state={dataState}", true);
-            else
-                reported[key] = ("reported", true);
+            var separator = item.DataMessage.IndexOf(':');
+            if (separator <= 0) continue;
+            var key = item.DataMessage[..separator].Trim();
+            if (!key.StartsWith("PDT_", StringComparison.OrdinalIgnoreCase)) continue;
+            var value = item.DataMessage[(separator + 1)..].Trim();
+            reported[key.ToUpperInvariant()] = value;
         }
 
         if (reported.Count == 0) return;
 
         _lastMamoSuiteConnectivityAt = time;
-        _lastMamoSuiteConnectivityType = info.PdtType;
+        _lastMamoSuiteConnectivityType = 54;
 
-        // A valid direct Connect Checking response defines applicability for this robot.
-        // Missing SCP fields are N/A, not FAIL.
         foreach (var row in _mamoSuiteConnectivityRows)
         {
             row.HardwareStatus = "N/A";
-            row.HardwareRaw = "not reported for this model/config";
-            row.Source = $"PDT_INFO {info.PdtType?.ToString(CultureInfo.InvariantCulture) ?? "?"} · MamoSuite Connect Checking";
+            row.HardwareRaw = "not reported by PDT_INFO 54";
+            row.Source = "PDT_INFO 54 · MamoSuite Connect Checking · live-confirmed";
             row.HardwareUpdatedAt = time;
         }
 
-        foreach (var (key, sample) in reported)
+        foreach (var (key, raw) in reported)
         {
             if (!_mamoSuiteConnectivityByKey.TryGetValue(key, out var row))
             {
@@ -739,19 +696,15 @@ public partial class NodesWindow : Window
                 _mamoSuiteConnectivityRows.Add(row);
                 _mamoSuiteConnectivityByKey[key] = row;
             }
-
-            row.HardwareRaw = sample.Raw;
-            row.HardwareStatus = sample.FromDataState
-                ? "RAW STATE"
-                : MamoSuiteHardwareStatus(sample.Raw, row.MeasurementOnly);
-            row.Source = $"PDT_INFO {info.PdtType?.ToString(CultureInfo.InvariantCulture) ?? "?"} · MamoSuite Connect Checking";
+            row.HardwareRaw = raw;
+            row.HardwareStatus = MamoSuiteHardwareStatus(raw, row.MeasurementOnly);
+            row.Source = "PDT_INFO 54 · MamoSuite Connect Checking · live-confirmed";
             row.HardwareUpdatedAt = time;
         }
 
         MamoSuiteConnectivityGrid.Items.Refresh();
         MamoSuiteConnectivityStatusText.Text =
-            $"DIRECT CONNECT CHECK · PDT_INFO {info.PdtType?.ToString(CultureInfo.InvariantCulture) ?? "?"} · " +
-            $"SCP полей {reported.Count} · {time:HH:mm:ss}";
+            $"DIRECT CONNECT CHECK · PDT_INFO 54 · строк {reported.Count} · {time:HH:mm:ss}";
         MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource("AccentBrush");
         UpdateConnectionChecksSummary();
     }
@@ -766,11 +719,11 @@ public partial class NodesWindow : Window
             row.HardwareRaw = "—";
             row.LiveStatus = "NO DATA";
             row.LiveDetails = "—";
-            row.Source = "MamoSuite PDT_MOD_CONNECTIVITY";
+            row.Source = "MamoSuite PDT_MOD_CONNECTIVITY · PDT_INFO 54";
             row.HardwareUpdatedAt = null;
             row.LiveUpdatedAt = null;
         }
-        MamoSuiteConnectivityStatusText.Text = "Ещё не запускался · ожидается прямой SCP_* ответ робота";
+        MamoSuiteConnectivityStatusText.Text = "Ещё не запускался · ожидается MamoSuite PDT_INFO 54";
         MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource("MutedBrush");
         UpdateConnectionChecksSummary();
     }
@@ -813,11 +766,12 @@ public partial class NodesWindow : Window
         var value = _mamoSuiteConnectivityRows.Count(item => item.HardwareStatus == "VALUE");
         var raw = _mamoSuiteConnectivityRows.Count(item =>
             item.HardwareStatus is "RAW" or "RAW STATE");
+        var none = _mamoSuiteConnectivityRows.Count(item => item.HardwareStatus == "NONE");
         var notApplicable = _mamoSuiteConnectivityRows.Count(item => item.HardwareStatus == "N/A");
         var noData = _mamoSuiteConnectivityRows.Count(item => item.HardwareStatus == "NO DATA");
         var live = _mamoSuiteConnectivityRows.Count(item => item.LiveStatus != "NO DATA");
         ConnectionChecksSummaryText.Text =
-            $"HARDWARE · PASS {pass} · FAIL {fail} · VALUE {value} · RAW {raw} · N/A {notApplicable} · " +
+            $"MAMOSUITE 54 · PASS {pass} · FAIL {fail} · NONE {none} · RAW {raw} · N/A {notApplicable} · " +
             $"NO DATA {noData} · LIVE {live}/{_mamoSuiteConnectivityRows.Count}";
     }
 
@@ -2576,11 +2530,11 @@ public partial class NodesWindow : Window
             double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var n) &&
             double.IsFinite(n) ? n : null;
 
-        var containsScp = info.Values.Keys.Any(key =>
-                              key.StartsWith("SCP_", StringComparison.OrdinalIgnoreCase)) ||
-                          (info.Items?.Any(item =>
-                              item.DataMessage.Contains("SCP_", StringComparison.OrdinalIgnoreCase)) ?? false);
-        if (containsScp) ApplyMamoSuiteConnectivitySnapshot(info, time);
+        var containsConnectRows = info.PdtType == 54 &&
+            (info.Values.Keys.Any(key => key.StartsWith("PDT_", StringComparison.OrdinalIgnoreCase)) ||
+             (info.Items?.Any(item =>
+                 item.DataMessage.StartsWith("PDT_", StringComparison.OrdinalIgnoreCase)) ?? false));
+        if (containsConnectRows) ApplyMamoSuiteConnectivitySnapshot(info, time);
 
         switch (info.PdtType)
         {

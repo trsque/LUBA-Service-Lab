@@ -53,6 +53,22 @@ for payload, expected in fixtures:
     if "MainL1" in expected:
         assert (nums["MainL1"], nums["MainL2"], nums["MainL5"]) == (53, 64, 63)
 
+# Live VS57GPQ8 2026-10-07: MamoSuite Connect Checking is exactly PDT_INFO 54
+# and the response is a single PDT data container with repeated field-1 strings.
+connect_rows = [
+    "PDT_4G:FAIL", "PDT_4G_HUB:FAIL", "PDT_WIFI:PASS", "PDT_CAMERA:PASS",
+    "PDT_MCU:PASS", "PDT_IMU:PASS", "PDT_IR:NONE", "PDT_BMS:PASS",
+    "PDT_DEVICE_RTK:PASS", "PDT_LEFT_MOTOR:PASS", "PDT_RIGHT_MOTOR:PASS",
+    "PDT_LORA:PASS", "PDT_ENCODER:PASS",
+]
+assert 'messagesInItem' in reader and 'field.Number == 1' in reader, \
+    "FAIL: repeated PDT_INFO dataMsg rows can be collapsed to the first value"
+assert 'PDT_INFO 54' in service and 'TimeSpan.FromSeconds(8)' in service, \
+    "FAIL: live-confirmed Connect Checking type/timeout missing"
+for row in connect_rows:
+    key = row.split(":", 1)[0]
+    assert f'"{key}"' in window or key in reader, f"FAIL: Connect Checking row {key} is not represented"
+
 assert "actions/upload-artifact" not in build, "FAIL: exhausted Actions artifacts quota path was restored"
 assert "LubaLinkInspector.exe" in build, "FAIL: no direct EXE release upload"
 print("PASS: v0.45 lossless PDT INFO, RTK/AGC, BMS and direct EXE guardrails")
