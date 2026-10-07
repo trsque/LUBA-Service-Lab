@@ -66,6 +66,10 @@ public partial class NodesWindow : Window
     private readonly Dictionary<string, string> _pdtDriverFields = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _pdtRtkFields = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _pdtNetworkFields = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<MamoSuiteConnectivityRow> _mamoSuiteConnectivityRows = CreateMamoSuiteConnectivityRows();
+    private readonly Dictionary<string, MamoSuiteConnectivityRow> _mamoSuiteConnectivityByKey;
+    private DateTimeOffset? _lastMamoSuiteConnectivityAt;
+    private int? _lastMamoSuiteConnectivityType;
     private readonly AglxArchiveSeriesReader _aglxArchiveReader = new();
     private IReadOnlyList<AglxArchiveSegment> _aglxArchiveSegments = [];
     private CancellationTokenSource? _aglxArchiveCancellation;
@@ -234,6 +238,53 @@ public partial class NodesWindow : Window
     private DateTimeOffset? _lastLidarTelemetryAt;
     private DateTimeOffset? _lastOrientationTelemetryAt;
 
+    private static List<MamoSuiteConnectivityRow> CreateMamoSuiteConnectivityRows() =>
+    [
+        new("Модули", "SCP_4G", "4G Module Detected"),
+        new("Модули", "SCP_WIFI", "Wi-Fi Module Detected"),
+        new("Модули", "SCP_CAMERA", "Camera Module Detected"),
+        new("Модули", "SCP_LIDAR", "LiDAR Module Detected"),
+        new("Модули", "SCP_GNSS", "GNSS Module Detected"),
+        new("Модули", "SCP_LORA", "LoRa Module Detected"),
+        new("Модули", "SCP_IMU", "IMU Module Detected"),
+
+        new("Питание", "SCP_BAT_BMS_UART_CONNECT", "BMS UART"),
+        new("Питание", "SCP_BAT_BMS_ADC_CONNECT", "BMS ADC"),
+        new("Питание", "SCP_BAT_PMU_UART_CONNECT", "PMU UART"),
+        new("Питание", "SCP_BAT_PMU2MCU_UART_CONNECT", "PMU → MCU UART"),
+        new("Питание", "SCP_CHARGE_CHIP_CONNECT", "Charging Chip / SC8815"),
+        new("Питание", "SCP_BAT_BMS_VOL", "BMS Voltage", true),
+        new("Питание", "SCP_BAT_PMU_VOL", "PMU Voltage", true),
+        new("Питание", "SCP_CHARGE_INPUT_VOL", "Charge Input Voltage", true),
+
+        new("MCU / датчики", "SCP_MCU_IMU_CONNECT", "MCU ↔ IMU"),
+        new("MCU / датчики", "SCP_BUMPER_IN_PLACE", "Front Bumper Detected"),
+        new("MCU / датчики", "SCP_KEYBOARD_CONNECT", "Keypad"),
+        new("MCU / датчики", "SCP_LED_CONNECT", "LED"),
+        new("MCU / датчики", "SCP_LED_GROUP_CONNECT", "LED Group"),
+        new("MCU / датчики", "SCP_IR_LEFT_CAPTURE_CONNECT", "Infrared Left Capture"),
+        new("MCU / датчики", "SCP_IR_RIGHT_CAPTURE_CONNECT", "Infrared Right Capture"),
+        new("MCU / датчики", "SCP_RAIN_DETECT_CONNECT", "Rain Detector"),
+        new("MCU / датчики", "SCP_ULTRASONIC_CONNECT", "Ultrasonic"),
+        new("MCU / датчики", "SCP_LEFT_FRONT_SENSOR", "Left Front Wheel Sensor"),
+        new("MCU / датчики", "SCP_RIGHT_FRONT_SENSOR", "Right Front Wheel Sensor"),
+        new("MCU / датчики", "SCP_LEFT_BEHIND_SENSOR", "Left Rear Wheel Sensor"),
+        new("MCU / датчики", "SCP_RIGHT_BEHIND_SENSOR", "Right Rear Wheel Sensor"),
+
+        new("Приводы", "SCP_MOTOR_WHEEL_CONNECT", "Drive Motors Connectivity"),
+        new("Приводы", "SCP_MOTOR_WHEEL_FRONT_CONNECT", "Front Wheel Motors"),
+        new("Приводы", "SCP_MOTOR_WHEEL_BEHIND_CONNECT", "Rear Wheel Motors"),
+        new("Приводы", "SCP_MOTOR_WHEEL_LEFT_CONNECT", "Left Wheel Motors"),
+        new("Приводы", "SCP_MOTOR_WHEEL_RIGHT_CONNECT", "Right Wheel Motors"),
+        new("Приводы", "SCP_MOTOR_CUTTER_CONNECT", "Cutter Motor"),
+        new("Приводы", "SCP_MOTOR_LIFT_CONNECT", "Lift Motor"),
+        new("Приводы", "SCP_MOTOR_COLLECT_CONNECT", "Collection Motor"),
+        new("Приводы", "SCP_MOTOR_UNLOAD_CONNECT", "Unloader Motor"),
+
+        new("Система", "SCP_MCU_LOG", "MCU Log"),
+        new("Система", "SCP_MCU_DATA", "MCU Data")
+    ];
+
     public event Func<Task>? SyncRequested;
     public event Func<Task>? SnapshotRequested;
     public event Func<Task>? BatteryRequested;
@@ -269,6 +320,7 @@ public partial class NodesWindow : Window
     public event Func<Task>? StopComplexScenarioRequested;
     public event Func<GuidedDiagnosticKind, Task>? GuidedDiagnosticRequested;
     public event Func<string, Task>? FirmwarePdtProbeRequested;
+    public event Func<Task>? ConnectCheckingRequested;
     public event Func<AutoMapRunRequest, Task>? StartAutoMapRunRequested;
     public event Func<Task>? StopAutoMapRunRequested;
     public event Func<AutoMapRunVariant, Task>? ResetAutoMapRunRequested;
@@ -286,6 +338,10 @@ public partial class NodesWindow : Window
     public NodesWindow()
     {
         InitializeComponent();
+        _mamoSuiteConnectivityByKey = _mamoSuiteConnectivityRows.ToDictionary(
+            row => row.Key, StringComparer.OrdinalIgnoreCase);
+        MamoSuiteConnectivityGrid.ItemsSource = _mamoSuiteConnectivityRows;
+        UpdateConnectionChecksSummary();
         _autoMapTimer.Tick += (_, _) => UpdateAutoMapTimer();
         BuildLiftRuler();
         UpdateLiftRulerVisual(LiftHeightSlider.Value, null);
@@ -298,6 +354,33 @@ public partial class NodesWindow : Window
         TestLoraNumberBox.Text = _positioningSettings.TestLoraNumber;
         SetDischargeSessions([]);
         RefreshAnalysisHistory();
+    }
+
+    private async void RunConnectCheckingButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (ConnectCheckingRequested is null) return;
+        RunConnectCheckingButton.IsEnabled = false;
+        MamoSuiteConnectivityStatusText.Text = "MamoSuite Connect Checking · запрос read-only PDT_MOD_CONNECTIVITY…";
+        MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
+        try
+        {
+            await ConnectCheckingRequested.Invoke();
+            if (_lastMamoSuiteConnectivityAt is null)
+            {
+                MamoSuiteConnectivityStatusText.Text =
+                    "Ответ получен, но SCP_* поля не распознаны. RAW пакет сохранён.";
+                MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
+            }
+        }
+        catch (Exception error)
+        {
+            MamoSuiteConnectivityStatusText.Text = $"Connect Checking не завершён: {error.Message}";
+            MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource("ErrorBrush");
+        }
+        finally
+        {
+            RunConnectCheckingButton.IsEnabled = true;
+        }
     }
 
     private async void GuidedDiagnosticButton_Click(object sender, RoutedEventArgs e)
