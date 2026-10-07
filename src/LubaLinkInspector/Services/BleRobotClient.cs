@@ -607,6 +607,8 @@ public sealed class BleRobotClient : IAsyncDisposable
         var rawValues = new List<long>();
         int? declaredCount = null;
         int? formatVersion = null;
+        int? totalEventCounter = null;
+        int? bufferLength = null;
         var noGrowth = 0;
         var confirmedEmptyHistory = false;
         string? pdtWarning = null;
@@ -619,6 +621,9 @@ public sealed class BleRobotClient : IAsyncDisposable
             rawValues.AddRange(snapshot.RawValues);
             declaredCount ??= snapshot.DeclaredCount;
             formatVersion ??= snapshot.FormatVersion;
+            if (snapshot.TotalEventCounter is { } counter)
+                totalEventCounter = totalEventCounter is null ? counter : Math.Max(totalEventCounter.Value, counter);
+            bufferLength ??= snapshot.BufferLength;
             if (snapshot.DeclaredCount == 0 && snapshot.FormatVersion is not null && snapshot.RawValues.Count >= 2)
                 confirmedEmptyHistory = true;
             noGrowth = entries.Count == before ? noGrowth + 1 : 0;
@@ -695,7 +700,8 @@ public sealed class BleRobotClient : IAsyncDisposable
                 StateChanged?.Invoke($"ERROR HISTORY completed · id {requestId} · records {entries.Count} · declared {declaredCount?.ToString() ?? "?"}");
                 return new RobotErrorHistorySnapshot(entries.Values
                     .OrderByDescending(item => item.Time ?? DateTimeOffset.MinValue).ToArray(),
-                    declaredCount, formatVersion, rawValues);
+                    declaredCount, formatVersion, rawValues,
+                    TotalEventCounter: totalEventCounter, BufferLength: bufferLength);
             }
             var pdtDetails = string.IsNullOrWhiteSpace(pdtWarning) ? string.Empty : $" PDT: {pdtWarning}";
             throw new InvalidOperationException(
