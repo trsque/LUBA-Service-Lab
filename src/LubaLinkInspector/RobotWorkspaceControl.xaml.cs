@@ -131,6 +131,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private readonly Dictionary<string, RobotErrorOccurrence> _currentRobotNotificationAlerts = new(StringComparer.Ordinal);
     private readonly HashSet<string> _robotNotificationKeys = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _lastRobotNotificationFingerprintByKind = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, DateTimeOffset> _lastRobotErrorFingerprintAt = new(StringComparer.Ordinal);
     private readonly HashSet<string> _activeErrorNotificationKeys = new(StringComparer.Ordinal);
     private readonly Queue<RobotErrorOccurrence> _robotNotificationToastQueue = new();
     private readonly HashSet<ulong> _visibleAddresses = [];
@@ -216,7 +217,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         WorkspaceHost.Content = workspace;
         DeviceList.ItemsSource = _visibleDevices;
         PacketGrid.ItemsSource = _packets;
-        ActiveErrorsList.ItemsSource = _currentRobotAlerts;
+        // The Notifications popup is a journal, like MamoSuite Error Code Prompt:
+        // keep every robot event/occurrence, not only the currently-active set.
+        ActiveErrorsList.ItemsSource = _robotNotifications;
         BindIpBox.Text = DetectLocalIpv4() ?? "192.168.1.10";
         LogFolderBox.Text = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
             "LUBA Link Inspector", "Logs");
@@ -444,6 +447,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             _currentRobotNotificationAlerts.Clear();
             _robotNotificationKeys.Clear();
             _lastRobotNotificationFingerprintByKind.Clear();
+            _lastRobotErrorFingerprintAt.Clear();
             _activeErrorNotificationKeys.Clear();
             _unreadRobotNotifications = 0;
             ResetRobotNotificationToast();
@@ -2836,11 +2840,21 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             var merged = await MergeErrorHistoryAsync(history);
             await Dispatcher.InvokeAsync(() =>
             {
-                // Persistent history can arrive in multiple pages.  This event is only
-                // an incremental preview; the history is marked fully loaded only after
-                // RequestErrorHistoryAsync finishes all pages or confirms an empty history.
+                // Persistent history can arrive in multiple pages. Mirror every exact
+                // code+timestamp occurrence into Notifications.  Do not toast old events;
+                // live SYS_TOAPP_ERR_CODE packets still produce immediate popups.
+                foreach (var entry in history.Entries
+                             .Where(item => item.Code != 0)
+                             .OrderBy(item => item.Time ?? DateTimeOffset.MinValue))
+                    AddRobotNotification(entry with { Source = "ROBOT_ERROR_HISTORY" },
+                        showToast: false, markUnread: false);
+
                 _nodesWindow.ApplyErrorHistory(merged);
-                _nodesWindow.SetErrorHistoryStatus($"Получена часть истории · {merged.Entries.Count} записей…");
+                var counterText = history.TotalEventCounter is null
+                    ? string.Empty
+                    : $" · счётчик робота {history.TotalEventCounter}";
+                _nodesWindow.SetErrorHistoryStatus(
+                    $"Получена часть истории · {merged.Entries.Count} записей{counterText}…");
             }, System.Windows.Threading.DispatcherPriority.Background);
         }
         catch (Exception error)
@@ -2886,9 +2900,22 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private void RobotOnRobotNotificationReceived(RobotNotification notification) => _ = Dispatcher.BeginInvoke(new Action(() =>
     {
         var fingerprint = $"{notification.Code}:{notification.State}:{notification.Title}:{notification.Message}";
-        var hadPrevious = _lastRobotNotificationFingerprintByKind.TryGetValue(notification.Kind, out var previous);
-        if (hadPrevious && string.Equals(previous, fingerprint, StringComparison.Ordinal)) return;
-        _lastRobotNotificationFingerprintByKind[notification.Kind] = fingerprint;
+        if (notification.Kind == "SYS_TOAPP_ERR_CODE" && notification.Code is not null and not 0)
+        {
+            // MamoSuite records repeated occurrences of the same error code.  Debounce only
+            // transport duplicates arriving almost simultaneously; never collapse later events.
+            var errorFingerprint = $"{notification.Kind}:{fingerprint}";
+            if (_lastRobotErrorFingerprintAt.TryGetValue(errorFingerprint, out var previousAt) &&
+                notification.Time - previousAt < TimeSpan.FromMilliseconds(900))
+                return;
+            _lastRobotErrorFingerprintAt[errorFingerprint] = notification.Time;
+        }
+        else
+        {
+            var hadPrevious = _lastRobotNotificationFingerprintByKind.TryGetValue(notification.Kind, out var previous);
+            if (hadPrevious && string.Equals(previous, fingerprint, StringComparison.Ordinal)) return;
+            _lastRobotNotificationFingerprintByKind[notification.Kind] = fingerprint;
+        }
 
         // Clear/recovery packets only close the active problem. They are intentionally not shown
         // in the user notification list and do not create "отклонение снято" toast messages.
@@ -2900,8 +2927,11 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         }
 
         var code = notification.Code ?? notification.State ?? 0;
+        var node = notification.Kind == "SYS_TOAPP_ERR_CODE" && code != 0
+            ? ErrorCatalog.Lookup(Math.Abs(code)).Node
+            : "Робот";
         var entry = new RobotErrorOccurrence(notification.Time, code, notification.Title,
-            notification.Message, "Робот", notification.Kind);
+            notification.Message, node, notification.Kind);
         _currentRobotNotificationAlerts[notification.Kind] = entry;
         AddRobotNotification(entry);
         RefreshCurrentRobotAlerts();
@@ -2921,18 +2951,53 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private void AddRobotNotification(RobotErrorOccurrence entry)
+    private static string RobotNotificationKey(RobotErrorOccurrence entry) =>
+        $"{entry.Code}:{entry.RawTimestamp?.ToString() ?? entry.Time?.ToUnixTimeMilliseconds().ToString() ?? entry.Name}";
+
+    private void AddRobotNotification(RobotErrorOccurrence entry, bool showToast = true, bool markUnread = true)
     {
-        var key = $"{entry.Code}:{entry.RawTimestamp?.ToString() ?? entry.Time?.ToUnixTimeMilliseconds().ToString() ?? entry.Name}";
+        var key = RobotNotificationKey(entry);
+        if (_robotNotificationKeys.Contains(key)) return;
+
+        // A live event arrives with PC receive time; the same event can be returned moments
+        // later from the robot ring with an authoritative Unix timestamp. Reconcile those two
+        // representations without ever merging two robot-memory events that have distinct times.
+        if (entry.Time is { } incomingTime)
+        {
+            for (var index = 0; index < _robotNotifications.Count; index++)
+            {
+                var existing = _robotNotifications[index];
+                if (Math.Abs(existing.Code) != Math.Abs(entry.Code) || existing.Time is not { } existingTime) continue;
+                if (Math.Abs((existingTime - incomingTime).TotalSeconds) > 2.0) continue;
+                if (existing.RawTimestamp is not null && entry.RawTimestamp is not null) continue;
+
+                if (entry.RawTimestamp is not null && existing.RawTimestamp is null)
+                {
+                    _robotNotificationKeys.Remove(RobotNotificationKey(existing));
+                    _robotNotifications[index] = entry;
+                    _robotNotificationKeys.Add(key);
+                    if (_connectedIdentity is not null)
+                        _robotNotificationStore.Save(_connectedIdentity.StableKey, _robotNotifications);
+                    UpdateActiveErrorsHeader();
+                }
+                return;
+            }
+        }
+
         if (!_robotNotificationKeys.Add(key)) return;
         _robotNotifications.Insert(0, entry);
-        while (_robotNotifications.Count > 200) _robotNotifications.RemoveAt(_robotNotifications.Count - 1);
+        while (_robotNotifications.Count > 200)
+        {
+            var removed = _robotNotifications[^1];
+            _robotNotifications.RemoveAt(_robotNotifications.Count - 1);
+            _robotNotificationKeys.Remove(RobotNotificationKey(removed));
+        }
         if (_connectedIdentity is not null)
             _robotNotificationStore.Save(_connectedIdentity.StableKey, _robotNotifications);
-        _unreadRobotNotifications++;
+        if (markUnread) _unreadRobotNotifications++;
         _nodesWindow.RecordStressRobotError(entry);
         UpdateActiveErrorsHeader();
-        QueueRobotNotificationToast(entry);
+        if (showToast) QueueRobotNotificationToast(entry);
     }
 
     private void LoadRobotNotificationHistory()
@@ -2944,7 +3009,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                      .OrderByDescending(item => item.Time).Take(200))
         {
             _robotNotifications.Add(entry);
-            _robotNotificationKeys.Add($"{entry.Code}:{entry.RawTimestamp?.ToString() ?? entry.Time?.ToUnixTimeMilliseconds().ToString() ?? entry.Name}");
+            _robotNotificationKeys.Add(RobotNotificationKey(entry));
         }
         _unreadRobotNotifications = 0;
         UpdateActiveErrorsHeader();
@@ -3092,15 +3157,16 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private void UpdateActiveErrorsHeader()
     {
         var activeCount = _currentRobotAlerts.Count;
-        var hasUnread = _unreadRobotNotifications > 0 && activeCount > 0;
+        var journalCount = _robotNotifications.Count;
+        var hasUnread = _unreadRobotNotifications > 0;
         UnreadRobotNotificationDot.Visibility = hasUnread ? Visibility.Visible : Visibility.Collapsed;
-        ActiveIssuesBadge.Visibility = activeCount > 0 ? Visibility.Visible : Visibility.Collapsed;
-        ActiveIssuesBadgeText.Text = activeCount.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        ActiveIssuesBadge.Visibility = journalCount > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ActiveIssuesBadgeText.Text = journalCount.ToString(System.Globalization.CultureInfo.InvariantCulture);
         ActiveErrorsButtonText.Text = "Уведомления";
         ActiveErrorsButton.ToolTip = BuildRobotNotificationToolTip(hasUnread);
-        ActiveErrorsStatusText.Text = activeCount == 0
-            ? "АКТИВНЫХ УВЕДОМЛЕНИЙ НЕТ"
-            : $"Сейчас актуально: {activeCount}. Показаны только действующие предупреждения и ошибки.";
+        ActiveErrorsStatusText.Text = journalCount == 0
+            ? "УВЕДОМЛЕНИЙ ОТ РОБОТА ПОКА НЕТ"
+            : $"Событий в журнале: {journalCount} · активных сейчас: {activeCount}. Новые события сверху.";
         ActiveErrorsButton.BorderBrush = (System.Windows.Media.Brush)FindResource(activeCount > 0 ? "ErrorBrush" : "AccentBrush");
         ActiveErrorsButton.BeginAnimation(OpacityProperty, hasUnread
             ? new DoubleAnimation(1, 0.58, TimeSpan.FromMilliseconds(650))
@@ -3113,10 +3179,16 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private object BuildRobotNotificationToolTip(bool hasUnread)
     {
-        if (_currentRobotAlerts.Count == 0) return "Активных уведомлений и ошибок нет";
-        var entry = _currentRobotAlerts[0];
+        if (_robotNotifications.Count == 0 && _currentRobotAlerts.Count == 0)
+            return "Уведомлений и ошибок от робота пока нет";
+        var entry = _currentRobotAlerts.FirstOrDefault() ?? _robotNotifications.First();
         var panel = new StackPanel { MaxWidth = 440 };
-        panel.Children.Add(new TextBlock { Text = $"Активных проблем: {_currentRobotAlerts.Count}", FontWeight = FontWeights.Bold, FontSize = 14 });
+        var unreadText = hasUnread ? $" · новых: {_unreadRobotNotifications}" : string.Empty;
+        panel.Children.Add(new TextBlock
+        {
+            Text = $"Событий: {_robotNotifications.Count} · активных проблем: {_currentRobotAlerts.Count}{unreadText}",
+            FontWeight = FontWeights.Bold, FontSize = 14
+        });
         panel.Children.Add(new TextBlock
         {
             Text = entry.Name,
