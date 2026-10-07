@@ -311,6 +311,7 @@ public partial class NodesWindow : Window
         _mamoSuiteConnectivityByKey = _mamoSuiteConnectivityRows.ToDictionary(
             row => row.Key, StringComparer.OrdinalIgnoreCase);
         MamoSuiteConnectivityGrid.ItemsSource = _mamoSuiteConnectivityRows;
+        MamoSuiteConnectivityCards.ItemsSource = _mamoSuiteConnectivityRows;
         UpdateConnectionChecksSummary();
         _autoMapTimer.Tick += (_, _) => UpdateAutoMapTimer();
         BuildLiftRuler();
@@ -609,6 +610,7 @@ public partial class NodesWindow : Window
         {
             "НЕТ ДАННЫХ" => "NO DATA",
             "ВНИМАНИЕ" => "WARN",
+            "RX" => "TELEMETRY RX",
             _ => status
         };
         var now = DateTimeOffset.Now;
@@ -703,6 +705,7 @@ public partial class NodesWindow : Window
         }
 
         MamoSuiteConnectivityGrid.Items.Refresh();
+        MamoSuiteConnectivityCards.Items.Refresh();
         MamoSuiteConnectivityStatusText.Text =
             $"DIRECT CONNECT CHECK · PDT_INFO 54 · строк {reported.Count} · {time:HH:mm:ss}";
         MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource("AccentBrush");
@@ -2554,6 +2557,21 @@ public partial class NodesWindow : Window
                     $"SoC→MCU heartbeat {Value(info.Values, "soc2mcu_heart")} · collect installed {Value(info.Values, "collect_installed")} · collect motor state {Value(info.Values, "collect_motor_state")}\n" +
                     $"Ultrasonic sensors RAW: FL {Value(info.Values, "ultra_fl")} · FR {Value(info.Values, "ultra_fr")} · LEFT {Value(info.Values, "ultra_left")} · RIGHT {Value(info.Values, "ultra_right")}. " +
                     "Единицы и специальные значения дальности пока не подтверждены.";
+                UltrasonicFrontLeftText.Text = Value(info.Values, "ultra_fl");
+                UltrasonicFrontRightText.Text = Value(info.Values, "ultra_fr");
+                UltrasonicLeftText.Text = Value(info.Values, "ultra_left");
+                UltrasonicRightText.Text = Value(info.Values, "ultra_right");
+                var ultrasonicValues = new[]
+                {
+                    Value(info.Values, "ultra_fl"), Value(info.Values, "ultra_fr"),
+                    Value(info.Values, "ultra_left"), Value(info.Values, "ultra_right")
+                };
+                var ultrasonicReceived = ultrasonicValues.Count(value => value != "—");
+                UltrasonicSensorsStatusText.Text = ultrasonicReceived == 0
+                    ? "NO DATA · PDT_INFO 4 получен без ultrasonic полей"
+                    : $"TELEMETRY RX · {ultrasonicReceived}/4 каналов · {time:HH:mm:ss} · RAW";
+                UltrasonicSensorsStatusText.Foreground =
+                    (MediaBrush)FindResource(ultrasonicReceived > 0 ? "AccentBrush" : "MutedBrush");
                 RefreshMotorSelfChecks(time);
                 RefreshFirmwareWheelDetails();
                 RefreshFirmwareCuttingDetails();
@@ -2680,12 +2698,23 @@ public partial class NodesWindow : Window
             $"{Raw("protectInfo_1")}/{Raw("protectInfo_2")}";
         var soh = Num("soh", "SOH");
         BatteryCapacityText.Text =
-            $"Последняя ёмкость: {Raw("capacity", "remain_cap")} RAW\n" +
+            $"Циклы: {Raw("cycle_times", "cycles", "cycleCount")}\n" +
             $"Design capacity: {Raw("design_cap", "design_capacity")} RAW\n" +
-            $"SOH: {(soh is >= 0 and <= 100 ? Format(soh, "0.0") + " % · прибор" : "— · не вычисляется из равенства ёмкостей")}\n" +
-            $"Charge V: {Raw("charge_voltage")} RAW\n" +
-            $"Max charge/discharge I: {Raw("maxChargeCurrent")}/{Raw("maxDisChargeCurrent")} RAW\n" +
-            $"Charge flags: {Raw("charge_plug_flag")}/{Raw("charge_int_flag")} RAW";
+            $"Measured / remain: {Raw("capacity", "remain_cap")} RAW\n" +
+            $"SOH: {(soh is >= 0 and <= 100 ? Format(soh, "0.0") + " % · прибор" : "— · native SOH не подтверждён")}";
+
+        BatteryIdentityText.Text =
+            $"Profile: {_latestBmsProfile.DisplayName}\n" +
+            $"FW/HW: {Raw("softwareVer", "softwarever")}/{Raw("hardwareVer", "hardwarever")}\n" +
+            $"ChemID: {Raw("chem_id", "ChemID", "chemid")} · SocBQ: {Raw("soc_bq", "SocBQ", "socbq")}\n" +
+            $"Battery FW ID: {Raw("firmware_identify", "bat_fw_identfy", "bat_fw_identify")}";
+
+        BatteryChargeStateText.Text =
+            $"Charge state: {Raw("charge_state", "bat_charge_state")} RAW\n" +
+            $"CFET/DFET: {Raw("CFET", "cfet")}/{Raw("DFET", "dfet")} RAW\n" +
+            $"Max charge/discharge: {Raw("maxChargeCurrent")}/{Raw("maxDisChargeCurrent")} RAW\n" +
+            $"Charge V: {Raw("charge_voltage")} RAW · flags {Raw("charge_plug_flag")}/{Raw("charge_int_flag")}\n" +
+            $"AFE V/I: {Raw("afe_voltage", "AFE_Volt", "afe_volt")}/{Raw("afe_current", "AFE_Cur", "afe_cur")} RAW";
         var seconds = _lastPdt53ReceivedAt is { } detailed
             ? (time - detailed).TotalSeconds : double.PositiveInfinity;
         var detailedState = double.IsPositiveInfinity(seconds) ? "NO DATA" :

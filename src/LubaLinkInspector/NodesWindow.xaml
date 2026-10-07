@@ -914,7 +914,30 @@
                                            Text="Данные MCU, SoC, IMU, памяти и каналов связи обновляются автоматически. Карточка камер удалена: Camera ниже показывает только фактически подтверждённую связь с visual-модулем."/>
                             </StackPanel>
                         </Border>
-                        <GroupBox Header="Подтверждённые ответы модулей · PDT_INFO 8 / 9 / 11 / 12 / 50" Margin="0,0,0,10">
+                        <Border Style="{StaticResource MetricCard}" Margin="0,0,0,10">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,8">
+                                    <TextBlock Style="{StaticResource MetricTitle}" Text="ULTRASONIC SENSORS · LIVE PDT_INFO 4"/>
+                                    <TextBlock DockPanel.Dock="Right" Foreground="{StaticResource MutedBrush}" Text="RAW · единицы пока не подтверждены"/>
+                                </DockPanel>
+                                <UniformGrid Columns="4">
+                                    <Border Background="#0E1D30" CornerRadius="8" Padding="12" Margin="4">
+                                        <StackPanel><TextBlock Foreground="{StaticResource MutedBrush}" Text="FRONT LEFT"/><TextBlock x:Name="UltrasonicFrontLeftText" FontSize="21" FontWeight="Bold" Text="—"/></StackPanel>
+                                    </Border>
+                                    <Border Background="#0E1D30" CornerRadius="8" Padding="12" Margin="4">
+                                        <StackPanel><TextBlock Foreground="{StaticResource MutedBrush}" Text="FRONT RIGHT"/><TextBlock x:Name="UltrasonicFrontRightText" FontSize="21" FontWeight="Bold" Text="—"/></StackPanel>
+                                    </Border>
+                                    <Border Background="#0E1D30" CornerRadius="8" Padding="12" Margin="4">
+                                        <StackPanel><TextBlock Foreground="{StaticResource MutedBrush}" Text="LEFT"/><TextBlock x:Name="UltrasonicLeftText" FontSize="21" FontWeight="Bold" Text="—"/></StackPanel>
+                                    </Border>
+                                    <Border Background="#0E1D30" CornerRadius="8" Padding="12" Margin="4">
+                                        <StackPanel><TextBlock Foreground="{StaticResource MutedBrush}" Text="RIGHT"/><TextBlock x:Name="UltrasonicRightText" FontSize="21" FontWeight="Bold" Text="—"/></StackPanel>
+                                    </Border>
+                                </UniformGrid>
+                                <TextBlock x:Name="UltrasonicSensorsStatusText" Margin="4,6,4,0" Foreground="{StaticResource MutedBrush}" Text="NO DATA · ожидается PDT_INFO 4"/>
+                            </StackPanel>
+                        </Border>
+                        <GroupBox Header="Подтверждённые ответы модулей · PDT_INFO 8 / 9 / 11 / 12 / 50" Margin="0,0,0,10" Visibility="Collapsed">
                             <StackPanel Margin="10,8">
                                 <TextBlock Text="Показываем полные строки и числовые RAW состояния — не преобразуем IP, версии прошивок или статусы в недостоверные числовые величины."
                                            TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8"/>
@@ -933,7 +956,7 @@
                                            Text="PDT_INFO 50: показания моторов не прошли сравнительную валидацию с 130/24 и 130/25." TextWrapping="Wrap"/>
                             </StackPanel>
                         </GroupBox>
-                        <GroupBox Header="Firmware BMS · нативные поля батареи" Margin="0,0,0,10">
+                        <GroupBox Header="Firmware BMS · нативные поля батареи" Margin="0,0,0,10" Visibility="Collapsed">
                             <StackPanel Margin="10,8">
                                 <WrapPanel Margin="0" Visibility="Collapsed"><Button Tag="battery_telemetry" Content="Обновить Battery PDT 46" Click="FirmwarePdtProbeButton_Click"/></WrapPanel>
                                 <TextBlock x:Name="FirmwareBmsDetailsText" TextWrapping="Wrap" FontFamily="Consolas" FontSize="13"
@@ -960,13 +983,13 @@
                                 </Expander>
                             </StackPanel>
                         </GroupBox>
-                        <Border Style="{StaticResource MetricCard}" Margin="0,0,0,10">
+                        <Border Style="{StaticResource MetricCard}" Margin="0,0,0,10" Visibility="Collapsed">
                             <StackPanel>
                                 <TextBlock Style="{StaticResource MetricTitle}" Text="MAINTENANCE / USAGE · RIT_MAINTAIN"/>
                                 <TextBlock x:Name="MaintenanceUsageText" FontFamily="Consolas" TextWrapping="Wrap" Text="Mileage — · Work time — · Battery cycles —&#x0a;Blade used — · Blade interval —"/>
                             </StackPanel>
                         </Border>
-                        <GroupBox Header="Firmware sensors / chassis · read-only probes" Margin="0,0,0,10">
+                        <GroupBox Header="Firmware sensors / chassis · read-only probes" Margin="0,0,0,10" Visibility="Collapsed">
                             <StackPanel Margin="10,8">
                                 <WrapPanel Margin="0,0,0,8">
                                     <Button Tag="rain" Content="Rain 47" Click="FirmwarePdtProbeButton_Click"/>
@@ -1012,7 +1035,7 @@
                             <Border Style="{StaticResource MetricCard}" MinWidth="390" MaxWidth="760"><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="MCU / SOC"/><TextBlock x:Name="CommunicationDiagnosticStatusText" FontWeight="Bold" Text="Ожидание данных"/><TextBlock x:Name="CommunicationDiagnosticText" Margin="0,6,0,0" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Text="MCU Log —&#x0a;MCU Data —&#x0a;SoC Self-Check —"/></StackPanel></Border>
                             <Border Style="{StaticResource MetricCard}" MinWidth="390" MaxWidth="760"><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="IMU"/><TextBlock x:Name="ImuDiagnosticStatusText" FontWeight="Bold" Text="Ожидание данных"/><TextBlock x:Name="ImuDiagnosticText" Margin="0,6,0,0" Foreground="{StaticResource MutedBrush}" Text="Ускорения —&#x0a;гироскоп —&#x0a;температура —" TextWrapping="Wrap"/></StackPanel></Border>
                         </WrapPanel>
-                        <Border Style="{StaticResource MetricCard}" Margin="0,0,0,10">
+                        <Border Style="{StaticResource MetricCard}" Margin="0,0,0,10" Visibility="Collapsed">
                             <StackPanel>
                                 <TextBlock Style="{StaticResource MetricTitle}" Text="ПРОИЗВОДИТЕЛЬНОСТЬ ТЕЛЕМЕТРИИ"/>
                                 <TextBlock x:Name="SystemPerformanceText" Text="Пакеты/с — · UI/с — · очередь — · обработка —" TextWrapping="Wrap"/>
@@ -1020,46 +1043,55 @@
                         </Border>
                         <Border Style="{StaticResource MetricCard}" Margin="0,0,0,10">
                             <StackPanel>
-                                <DockPanel Margin="0,0,0,8">
+                                <DockPanel Margin="0,0,0,10">
                                     <StackPanel>
-                                        <TextBlock Style="{StaticResource MetricTitle}" Text="MAMOSUITE · CONNECT CHECKING"/>
-                                        <TextBlock Margin="0,3,0,0" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
-                                                   Text="HARDWARE = точный MamoSuite PDT_INFO 54 / PDT_* · LIVE / FUNCTION = отдельная телеметрия и активные тесты Service Lab."/>
+                                        <TextBlock FontSize="18" FontWeight="Bold" Text="MamoSuite · Connect Checking"/>
+                                        <TextBlock Margin="0,3,0,0" Foreground="{StaticResource MutedBrush}" Text="PDT_INFO 54 · номер узла и аппаратный статус"/>
                                     </StackPanel>
-                                    <Button x:Name="RunConnectCheckingButton" DockPanel.Dock="Right" Margin="12,0,0,0" Padding="14,7"
+                                    <Button x:Name="RunConnectCheckingButton" DockPanel.Dock="Right" Margin="16,0,0,0" Padding="16,8"
                                             Content="Запустить Connect Checking" Click="RunConnectCheckingButton_Click"
-                                            ToolTip="Read-only MamoSuite Connect Checking. Live-confirmed PDT_MOD_CONNECTIVITY = PDT_INFO 54; типичный ответ занимает около 5.6 с."/>
+                                            ToolTip="Прямой read-only тест MamoSuite. PASS — зелёный, FAIL — красный, NONE/N/A/NO DATA — жёлтый."/>
                                 </DockPanel>
-                                <DockPanel Margin="0,0,0,8">
-                                    <TextBlock x:Name="MamoSuiteConnectivityStatusText" Text="Ещё не запускался · ожидается MamoSuite PDT_INFO 54"
-                                               Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
-                                    <TextBlock x:Name="ConnectionChecksSummaryText" DockPanel.Dock="Right" HorizontalAlignment="Right"
-                                               Margin="18,0,0,0" Foreground="{StaticResource MutedBrush}"
-                                               Text="HARDWARE · PASS 0 · FAIL 0 · N/A 0 · NO DATA"/>
-                                </DockPanel>
-                                <DataGrid x:Name="MamoSuiteConnectivityGrid" AutoGenerateColumns="False" IsReadOnly="True"
-                                          HeadersVisibility="Column" CanUserAddRows="False" MinHeight="360" MaxHeight="620"
-                                          RowHeight="34" EnableRowVirtualization="True" Margin="0,0,0,6">
-                                    <DataGrid.Columns>
-                                        <DataGridTextColumn Header="Группа" Binding="{Binding Group}" Width="130"/>
-                                        <DataGridTextColumn Header="Узел MamoSuite" Binding="{Binding Name}" Width="2*"/>
-                                        <DataGridTemplateColumn Header="HARDWARE" Width="105">
-                                            <DataGridTemplateColumn.CellTemplate>
-                                                <DataTemplate><TextBlock Text="{Binding HardwareStatus}" Foreground="{Binding HardwareBrush}" FontWeight="Bold"/></DataTemplate>
-                                            </DataGridTemplateColumn.CellTemplate>
-                                        </DataGridTemplateColumn>
-                                        <DataGridTemplateColumn Header="LIVE / FUNCTION" Width="115">
-                                            <DataGridTemplateColumn.CellTemplate>
-                                                <DataTemplate><TextBlock Text="{Binding LiveStatus}" Foreground="{Binding LiveBrush}" FontWeight="SemiBold"/></DataTemplate>
-                                            </DataGridTemplateColumn.CellTemplate>
-                                        </DataGridTemplateColumn>
-                                        <DataGridTextColumn Header="RAW / доказательство" Binding="{Binding HardwareRaw}" Width="2*"/>
-                                        <DataGridTextColumn Header="Live detail" Binding="{Binding LiveDetails}" Width="2*"/>
-                                        <DataGridTextColumn Header="HW time" Binding="{Binding HardwareTimeText}" Width="75"/>
-                                    </DataGrid.Columns>
-                                </DataGrid>
-                                <TextBlock Margin="4,0,4,4" FontSize="11" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
-                                           Text="Показываются те же PDT_* результаты, которые возвращает MamoSuite: PASS / FAIL / NONE. LIVE/FUNCTION не заменяет аппаратный результат; OFFLINE сети не означает аппаратный FAIL."/>
+                                <TextBlock x:Name="MamoSuiteConnectivityStatusText" Margin="0,0,0,8"
+                                           Foreground="{StaticResource MutedBrush}" Text="Ещё не запускался · ожидается MamoSuite PDT_INFO 54"/>
+                                <TextBlock x:Name="ConnectionChecksSummaryText" Visibility="Collapsed" Text=""/>
+                                <ItemsControl x:Name="MamoSuiteConnectivityCards">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate><UniformGrid Columns="4"/></ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Background="#0E1D30" BorderBrush="#2A4261" BorderThickness="1"
+                                                    CornerRadius="10" Padding="13" Margin="5"
+                                                    ToolTip="{Binding HardwareTooltip}">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="42"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <Border Width="34" Height="34" CornerRadius="17" Background="#172A45"
+                                                            VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding NodeNumber}" HorizontalAlignment="Center"
+                                                                   VerticalAlignment="Center" FontWeight="Bold" FontSize="13"/>
+                                                    </Border>
+                                                    <StackPanel Grid.Column="1" Margin="10,0,10,0" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                                        <TextBlock Text="{Binding HardwareStatus}" Foreground="{Binding HardwareBrush}"
+                                                                   FontSize="13" FontWeight="Bold" Margin="0,3,0,0"/>
+                                                    </StackPanel>
+                                                    <Ellipse Grid.Column="2" Width="18" Height="18" Fill="{Binding HardwareBrush}"
+                                                             Stroke="#E7EEF8" StrokeThickness="1.2" VerticalAlignment="Center"/>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <DataGrid x:Name="MamoSuiteConnectivityGrid" Visibility="Collapsed" AutoGenerateColumns="False" IsReadOnly="True"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Visibility="Collapsed">
+                            <StackPanel>
                                 <TextBlock x:Name="MotorSelfCheckSummaryText" Visibility="Collapsed" Margin="4,0,4,8" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Text="Legacy live connectivity compatibility state."/>
                                 <UniformGrid Columns="2" Visibility="Collapsed">
                                     <Border Background="#0E1D30" CornerRadius="8" Padding="10" Margin="4">
@@ -1225,12 +1257,12 @@
                                 <StackPanel Grid.Column="2"><TextBlock Style="{StaticResource MetricTitle}" Text="4G / IOT"/><TextBlock x:Name="SystemCellularText" Text="RSSI —"/></StackPanel>
                             </Grid>
                         </Border>
-                        <TextBlock FontSize="18" FontWeight="Bold" Margin="2,4,0,8" Text="ТЕМПЕРАТУРЫ"/>
-                        <GroupBox Header="Температуры электроники · единая шкала °C" Margin="0,0,0,12"><controls:RealtimeChart x:Name="SystemTemperatureChart" Height="300"/></GroupBox>
-                        <TextBlock FontSize="18" FontWeight="Bold" Margin="2,4,0,8" Text="ОСТАЛЬНЫЕ ПАРАМЕТРЫ"/>
-                        <GroupBox Header="CPU, RAM и eMMC · %" Margin="0,0,0,10"><controls:RealtimeChart x:Name="SystemComputeChart" Height="260"/></GroupBox>
-                        <GroupBox Header="IMU · ускорения и гироскоп" Margin="0,0,0,10"><controls:RealtimeChart x:Name="SystemImuChart" Height="280"/></GroupBox>
-                        <GroupBox Header="Связь · Bluetooth, Wi‑Fi и 4G RSSI"><controls:RealtimeChart x:Name="SystemNetworkChart" Height="260"/></GroupBox>
+                        <TextBlock FontSize="18" FontWeight="Bold" Margin="2,4,0,8" Text="ТЕМПЕРАТУРЫ" Visibility="Collapsed"/>
+                        <GroupBox Header="Температуры электроники · единая шкала °C" Margin="0,0,0,12" Visibility="Collapsed"><controls:RealtimeChart x:Name="SystemTemperatureChart" Height="300"/></GroupBox>
+                        <TextBlock FontSize="18" FontWeight="Bold" Margin="2,4,0,8" Text="ОСТАЛЬНЫЕ ПАРАМЕТРЫ" Visibility="Collapsed"/>
+                        <GroupBox Header="CPU, RAM и eMMC · %" Margin="0,0,0,10" Visibility="Collapsed"><controls:RealtimeChart x:Name="SystemComputeChart" Height="260"/></GroupBox>
+                        <GroupBox Header="IMU · ускорения и гироскоп" Margin="0,0,0,10" Visibility="Collapsed"><controls:RealtimeChart x:Name="SystemImuChart" Height="280"/></GroupBox>
+                        <GroupBox Header="Связь · Bluetooth, Wi‑Fi и 4G RSSI" Visibility="Collapsed"><controls:RealtimeChart x:Name="SystemNetworkChart" Height="260"/></GroupBox>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -1249,17 +1281,19 @@
                                 </WrapPanel>
                             </StackPanel>
                         </Border>
-                        <UniformGrid Columns="2" Margin="0,0,0,10">
+                        <UniformGrid Columns="3" Margin="0,0,0,10">
                             <Border Style="{StaticResource MetricCard}" Margin="3">
                                 <StackPanel>
-                                    <TextBlock Style="{StaticResource MetricTitle}" Text="Пакет · основные измерения"/>
-                                    <TextBlock x:Name="BatteryOverviewText" FontFamily="Consolas" FontSize="15" TextWrapping="Wrap" Text="SOC —&#x0a;Напряжение —&#x0a;Ток —&#x0a;Мощность —&#x0a;Циклы —"/>
+                                    <TextBlock Style="{StaticResource MetricTitle}" Text="Основные параметры"/>
+                                    <TextBlock x:Name="BatteryOverviewText" FontFamily="Consolas" FontSize="15" TextWrapping="Wrap"
+                                               Text="SOC —&#x0a;Напряжение —&#x0a;Ток —&#x0a;Мощность —&#x0a;Статус —"/>
                                 </StackPanel>
                             </Border>
                             <Border Style="{StaticResource MetricCard}" Margin="3">
                                 <StackPanel>
                                     <TextBlock Style="{StaticResource MetricTitle}" Text="Ячейки и баланс"/>
-                                    <TextBlock x:Name="BatteryCellsText" FontFamily="Consolas" FontSize="15" TextWrapping="Wrap" Text="Ячейки 1–6: нет данных&#x0a;ΔV —"/>
+                                    <TextBlock x:Name="BatteryCellsText" FontFamily="Consolas" FontSize="15" TextWrapping="Wrap"
+                                               Text="Ячейки 1–6: нет данных&#x0a;Min/Max —&#x0a;ΔV —"/>
                                 </StackPanel>
                             </Border>
                             <Border Style="{StaticResource MetricCard}" Margin="3">
@@ -1270,12 +1304,27 @@
                             </Border>
                             <Border Style="{StaticResource MetricCard}" Margin="3">
                                 <StackPanel>
-                                    <TextBlock Style="{StaticResource MetricTitle}" Text="Ёмкость и заряд"/>
-                                    <TextBlock x:Name="BatteryCapacityText" FontFamily="Consolas" FontSize="14" TextWrapping="Wrap" Text="Ёмкость — · Design —&#x0a;SOH: без достоверной методики не вычисляется"/>
+                                    <TextBlock Style="{StaticResource MetricTitle}" Text="Ресурс батареи"/>
+                                    <TextBlock x:Name="BatteryCapacityText" FontFamily="Consolas" FontSize="14" TextWrapping="Wrap"
+                                               Text="Циклы —&#x0a;Design capacity —&#x0a;Measured capacity —&#x0a;SOH —"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource MetricCard}" Margin="3">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource MetricTitle}" Text="BMS · версия / идентификация"/>
+                                    <TextBlock x:Name="BatteryIdentityText" FontFamily="Consolas" FontSize="14" TextWrapping="Wrap"
+                                               Text="Profile —&#x0a;FW/HW —&#x0a;ChemID —&#x0a;Battery FW ID —"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource MetricCard}" Margin="3">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource MetricTitle}" Text="Заряд / FET / лимиты"/>
+                                    <TextBlock x:Name="BatteryChargeStateText" FontFamily="Consolas" FontSize="14" TextWrapping="Wrap"
+                                               Text="Charge state —&#x0a;CFET/DFET —&#x0a;Max charge/discharge —&#x0a;Flags —"/>
                                 </StackPanel>
                             </Border>
                         </UniformGrid>
-                        <GroupBox Header="LIVE · напряжение / ток / заряд · только реальные измерения" Margin="0,0,0,10">
+                        <GroupBox Header="LIVE · напряжение / ток / заряд · только реальные измерения" Margin="0,0,0,10" Visibility="Collapsed">
                             <controls:RealtimeChart x:Name="BatteryDiagnosticsChart" Height="340"/>
                         </GroupBox>
                         <GroupBox Header="PDT_INFO 53 · все реально полученные поля и источник">
@@ -1371,7 +1420,7 @@
 
                     <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
                         <StackPanel>
-                            <GroupBox Header="Firmware charging diagnostics · MamoSuite 2.10.1 · 6 / 9 / 40 / 62 / 67 / 68" Margin="0,0,0,10">
+                            <GroupBox Header="Firmware charging diagnostics · MamoSuite 2.10.1 · 6 / 9 / 40 / 62 / 67 / 68" Margin="0,0,0,10" Visibility="Collapsed">
                                 <StackPanel Margin="10,8">
                                     <WrapPanel Margin="0,0,0,8">
                                         <Button Tag="station_ir_alignment" Content="IR Align 6" Click="FirmwarePdtProbeButton_Click"
@@ -1799,7 +1848,7 @@
                         </Border>
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,4,0,0">
                       <StackPanel>
-                        <GroupBox Header="Firmware Wheel PDT 24 · полный live readout" Margin="0,0,0,10">
+                        <GroupBox Header="Firmware Wheel PDT 24 · полный live readout" Margin="0,0,0,10" Visibility="Collapsed">
                             <StackPanel Margin="10,8">
                                 <WrapPanel Margin="0,0,0,8"><Button Tag="wheels" Content="Обновить wheelShow 24" Click="FirmwarePdtProbeButton_Click"/></WrapPanel>
                                 <TextBlock x:Name="WheelDriverStatusText" FontFamily="Consolas" Margin="0,0,0,8" TextWrapping="Wrap"
@@ -1900,7 +1949,7 @@
                         <GroupBox Header="Firmware Cutter PDT 25 · полный live readout" Margin="0,0,0,10">
                             <StackPanel Margin="10,8">
                                 <WrapPanel Margin="0,0,0,8"><Button Tag="cutting" Content="Обновить knifeShow 25" Click="FirmwarePdtProbeButton_Click"/></WrapPanel>
-                                <TextBlock x:Name="CuttingDriverStatusText" FontFamily="Consolas" Margin="0,0,0,8" TextWrapping="Wrap"
+                                <TextBlock x:Name="CuttingDriverStatusText" Visibility="Collapsed" FontFamily="Consolas" Margin="0,0,0,8" TextWrapping="Wrap"
                                            Foreground="{StaticResource MutedBrush}" Text="PDT_INFO 4: RAW состояние режущей группы; не является тестом физического подключения."/>
                                 <TextBlock x:Name="FirmwareCuttingDetailsText" FontFamily="Consolas" TextWrapping="Wrap"
                                            Text="LEFT RPM/current —&#x0a;RIGHT RPM/current —&#x0a;Extended target/phase/voltage/temp/MOS/status/errors: N/A until transport validated"/>
@@ -2079,7 +2128,7 @@
                     </StackPanel>
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,4,0,0">
                       <StackPanel>
-                        <GroupBox Header="Firmware Lift handler · live + extended telemetry" Margin="0,0,0,10">
+                        <GroupBox Header="Firmware Lift handler · live + extended telemetry" Margin="0,0,0,10" Visibility="Collapsed">
                             <StackPanel Margin="10,8">
                                 <WrapPanel Margin="0,0,0,8"><Button Content="Обновить liftMotorShow" Click="RefreshLiftFirmwareButton_Click"/></WrapPanel>
                                 <TextBlock x:Name="FirmwareLiftDetailsText" FontFamily="Consolas" TextWrapping="Wrap"

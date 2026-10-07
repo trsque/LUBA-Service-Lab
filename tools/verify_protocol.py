@@ -389,6 +389,40 @@ def check_project() -> None:
         and '"PDT_4G_HUB"' in nodes_source and '"PDT_ENCODER"' in nodes_source \
         and "info.PdtType != 54" in nodes_source, \
         "Live PDT_INFO 54 hardware/live Connect Checking UI is missing"
+    assert 'x:Name="MamoSuiteConnectivityCards"' in nodes_xaml_source \
+        and 'Text="{Binding NodeNumber}"' in nodes_xaml_source \
+        and 'Fill="{Binding HardwareBrush}"' in nodes_xaml_source \
+        and 'ToolTip="{Binding HardwareTooltip}"' in nodes_xaml_source, \
+        "Compact three-colour MamoSuite Connect Checking cards are missing"
+    assert 'x:Name="UltrasonicFrontLeftText"' in nodes_xaml_source \
+        and 'x:Name="UltrasonicFrontRightText"' in nodes_xaml_source \
+        and 'x:Name="UltrasonicLeftText"' in nodes_xaml_source \
+        and 'x:Name="UltrasonicRightText"' in nodes_xaml_source \
+        and "UltrasonicSensorsStatusText" in nodes_source, \
+        "Dedicated ultrasonic sensor card/live mapping is missing"
+    for hidden_ui in (
+        'Header="Firmware Wheel PDT 24 · полный live readout" Margin="0,0,0,10" Visibility="Collapsed"',
+        'x:Name="CuttingDriverStatusText" Visibility="Collapsed"',
+        'Header="Firmware Lift handler · live + extended telemetry" Margin="0,0,0,10" Visibility="Collapsed"',
+        'Header="Firmware charging diagnostics · MamoSuite 2.10.1 · 6 / 9 / 40 / 62 / 67 / 68" Margin="0,0,0,10" Visibility="Collapsed"',
+        'Header="Подтверждённые ответы модулей · PDT_INFO 8 / 9 / 11 / 12 / 50" Margin="0,0,0,10" Visibility="Collapsed"',
+        'Header="Firmware BMS · нативные поля батареи" Margin="0,0,0,10" Visibility="Collapsed"',
+        'Header="Firmware sensors / chassis · read-only probes" Margin="0,0,0,10" Visibility="Collapsed"',
+        'Header="LIVE · напряжение / ток / заряд · только реальные измерения" Margin="0,0,0,10" Visibility="Collapsed"',
+    ):
+        assert hidden_ui in nodes_xaml_source, f"Requested UI cleanup missing: {hidden_ui}"
+    assert 'x:Name="BatteryIdentityText"' in nodes_xaml_source \
+        and 'x:Name="BatteryChargeStateText"' in nodes_xaml_source \
+        and "BatteryIdentityText.Text" in nodes_source \
+        and "BatteryChargeStateText.Text" in nodes_source, \
+        "Expanded battery identity/FET cards are missing"
+    for hidden_chart in (
+        'Header="Температуры электроники · единая шкала °C" Margin="0,0,0,12" Visibility="Collapsed"',
+        'Header="CPU, RAM и eMMC · %" Margin="0,0,0,10" Visibility="Collapsed"',
+        'Header="IMU · ускорения и гироскоп" Margin="0,0,0,10" Visibility="Collapsed"',
+        'Header="Связь · Bluetooth, Wi‑Fi и 4G RSSI" Visibility="Collapsed"',
+    ):
+        assert hidden_chart in nodes_xaml_source, f"Electronics chart still visible: {hidden_chart}"
     assert "using MediaColor = System.Windows.Media.Color;" in nodes_source \
         and "using MediaColorConverter = System.Windows.Media.ColorConverter;" in nodes_source \
         and "using MediaBrush = System.Windows.Media.Brush;" in nodes_source, \
