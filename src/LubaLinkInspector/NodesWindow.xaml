@@ -1332,16 +1332,22 @@
 
                     <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
                         <StackPanel>
-                            <GroupBox Header="Firmware charging diagnostics · 9 / 62 / 67 / 68" Margin="0,0,0,10">
+                            <GroupBox Header="Firmware charging diagnostics · MamoSuite 2.10.1 · 6 / 9 / 40 / 62 / 67 / 68" Margin="0,0,0,10">
                                 <StackPanel Margin="10,8">
                                     <WrapPanel Margin="0,0,0,8">
-                                        <Button Tag="charging_info" Content="Charging Info 9" Click="FirmwarePdtProbeButton_Click"/>
+                                        <Button Tag="station_ir_alignment" Content="IR Align 6" Click="FirmwarePdtProbeButton_Click"
+                                                ToolTip="MamoSuite 2.10.1: read-only 130/6 ir_test; ожидаются ir0_pass=pass и ir1_pass=pass."/>
+                                        <Button Tag="charging_info" Content="Charging Info 9" Click="FirmwarePdtProbeButton_Click"
+                                                ToolTip="MamoSuite: charger 24–28 V / ≥1.3 A; IC→battery 21–26 V / ≥1.3 A. На части прошивок приходит только ACK."/>
+                                        <Button Tag="charge_current_check" Content="Charge Check 40" Click="FirmwarePdtProbeButton_Click"
+                                                ToolTip="MamoSuite 2.10.1: read-only 130/40; успешный сервисный ответ success=1."/>
                                         <Button Tag="station_ir" Content="Station IR 62" Click="FirmwarePdtProbeButton_Click"/>
                                         <Button Tag="charger_circuit" Content="Charger Circuit 67" Click="FirmwarePdtProbeButton_Click"/>
-                                        <Button Tag="station_temperature" Content="Station Temp 68" Click="FirmwarePdtProbeButton_Click"/>
+                                        <Button Tag="station_temperature" Content="Station Temp 68" Click="FirmwarePdtProbeButton_Click"
+                                                ToolTip="MamoSuite factory service range: 20–50 °C."/>
                                     </WrapPanel>
                                     <TextBlock x:Name="FirmwareChargingDetailsText" FontFamily="Consolas" TextWrapping="Wrap"
-                                               Text="Charger/IR 130: подтвердился только ACK.&#x0a;Напряжение/ток для испытания берём из реальной телеметрии аккумулятора.&#x0a;Температура станции —"/>
+                                               Text="MamoSuite 2.10.1: IR Align 6 · Charge Check 40 · Station Temp 68.&#x0a;Charging Info 9: charger 24–28 V / ≥1.3 A · IC→battery 21–26 V / ≥1.3 A.&#x0a;Температура станции: сервисный диапазон 20–50 °C."/>
                                 </StackPanel>
                             </GroupBox>
                             <UniformGrid Columns="6" Margin="0,0,0,4">
