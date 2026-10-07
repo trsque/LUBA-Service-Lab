@@ -421,8 +421,10 @@ require(nodes_cs, r"_lastWheelNodeSamples\[prefix\] = time",
         "individual wheel sample freshness tracking is missing")
 require(nodes_cs, r"_lastCutterNodeSamples\[prefix\] = time",
         "individual cutter sample freshness tracking is missing")
-require(nodes_cs, r"if \(actualIrValues\) _lastStationIrProbeAt = time",
-        "station IR status can be promoted from ACK-only response")
+require(nodes_cs, r"if \(hasCanonicalIr\) _lastStationIrProbeAt = time",
+        "canonical MamoSuite IR6 data is not timestamped on actual ir0/ir1 RX")
+require(nodes_cs, r"SetConnectionCheck\(CheckIrSensorDot, CheckIrSensorText, irPass",
+        "IR self-check can still promote ACK-only response to PASS")
 # v0.44 four independent wheel channels and archive/BMS UI.
 for name in ("Lf", "Lb", "Rf", "Rb"):
     require(nodes_xaml, fr'x:Name="Check{name}WheelDot"',
