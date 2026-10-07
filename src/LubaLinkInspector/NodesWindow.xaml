@@ -1090,7 +1090,9 @@
                                 <DataGrid x:Name="MamoSuiteConnectivityGrid" Visibility="Collapsed" AutoGenerateColumns="False" IsReadOnly="True"/>
                             </StackPanel>
                         </Border>
-                        <TextBlock x:Name="MotorSelfCheckSummaryText" Visibility="Collapsed" Margin="4,0,4,8" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Text="Legacy live connectivity compatibility state."/>
+                        <Border Visibility="Collapsed">
+                            <StackPanel>
+                                <TextBlock x:Name="MotorSelfCheckSummaryText" Visibility="Collapsed" Margin="4,0,4,8" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Text="Legacy live connectivity compatibility state."/>
                                 <UniformGrid Columns="2" Visibility="Collapsed">
                                     <Border Background="#0E1D30" CornerRadius="8" Padding="10" Margin="4">
                                         <Grid>
