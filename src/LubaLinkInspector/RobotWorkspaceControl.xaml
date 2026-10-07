@@ -163,7 +163,7 @@
                     </Border>
                     <Button x:Name="ActiveErrorsButton" Padding="13,5" Height="44" MinWidth="154"
                             Background="#0A1424" BorderBrush="#2A4261" Foreground="#F2F6FC"
-                            Click="ActiveErrorsButton_Click" ToolTip="Только актуальные предупреждения и ошибки">
+                            Click="ActiveErrorsButton_Click" ToolTip="Журнал уведомлений и ошибок робота">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock Text="⚠" FontSize="19" Margin="0,0,7,0" VerticalAlignment="Center"/>
                             <TextBlock x:Name="ActiveErrorsButtonText" Text="Уведомления" FontSize="13.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
@@ -185,9 +185,9 @@
                     <Border Width="560" MaxHeight="460" Margin="0,7,0,0" Padding="14" CornerRadius="11"
                             Background="#101D31" BorderBrush="#FFB648" BorderThickness="1.5">
                         <StackPanel>
-                            <TextBlock FontSize="18" FontWeight="Bold" Text="Актуальные уведомления робота" />
+                            <TextBlock FontSize="18" FontWeight="Bold" Text="Уведомления и ошибки робота" />
                             <TextBlock x:Name="ActiveErrorsStatusText" Margin="0,4,0,10"
-                                       Foreground="{StaticResource MutedBrush}" Text="Активных проблем нет." />
+                                       Foreground="{StaticResource MutedBrush}" Text="Уведомлений от робота пока нет." />
                             <ListBox x:Name="ActiveErrorsList" MaxHeight="350" Background="Transparent" BorderThickness="0">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
@@ -199,8 +199,10 @@
                                                                Text="{Binding CodeText, StringFormat=Код {0}}" />
                                                     <TextBlock FontWeight="Bold" FontSize="14" Text="{Binding Name}" TextWrapping="Wrap" />
                                                 </DockPanel>
-                                                <TextBlock Margin="0,4,0,0" Foreground="{StaticResource MutedBrush}"
-                                                           Text="{Binding LocalTimeText}" />
+                                                <DockPanel Margin="0,4,0,0">
+                                                    <TextBlock Foreground="{StaticResource MutedBrush}" Text="{Binding LocalTimeText}" />
+                                                    <TextBlock Margin="10,0,0,0" Foreground="#7790AE" Text="{Binding Node, StringFormat=· {0}}" />
+                                                </DockPanel>
                                                 <TextBlock Margin="0,4,0,0" Text="{Binding Recommendation}" TextWrapping="Wrap" />
                                             </StackPanel>
                                         </Border>
@@ -232,7 +234,7 @@
                                     <TextBlock x:Name="RobotNotificationToastTitle" FontWeight="Bold" FontSize="17" Text="Уведомление робота" TextWrapping="Wrap"/>
                                 </DockPanel>
                                 <TextBlock x:Name="RobotNotificationToastMessage" Margin="0,5,0,0" Foreground="#D6E2F1" TextWrapping="Wrap" MaxHeight="58" TextTrimming="CharacterEllipsis" Text="Получено новое событие."/>
-                                <TextBlock Margin="0,7,0,0" FontSize="11" Foreground="#7790AE" Text="Нажмите, чтобы открыть актуальные уведомления"/>
+                                <TextBlock Margin="0,7,0,0" FontSize="11" Foreground="#7790AE" Text="Нажмите, чтобы открыть журнал уведомлений"/>
                             </StackPanel>
                         </Grid>
                     </Border>

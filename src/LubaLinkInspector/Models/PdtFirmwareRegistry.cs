@@ -45,8 +45,18 @@ public static class PdtFirmwareRegistry
 
     public static readonly PdtCommandDescriptor ChargingInfo = new(
         "charging_info", 9, "Charging Information", true, false, true, null,
-        "Mammotion Kit factory configs + Luba-VS 1.30.31.10 / H723",
-        "Firmware handler knows charger2ic_V/A and ic2battery_V/A, but VSANNCF3 2026-09-30 returned only ACK. Manual read-only probe only; do not auto-poll or show unavailable fields as measurements.");
+        "MamoSuite 2.10.1.0 factory config + Mammotion Kit + Luba-VS 1.30.31.10 / H723",
+        "Official service limits: charger2ic_V 24–28 V, charger2ic_A >=1.3 A, ic2battery_V 21–26 V, ic2battery_A >=1.3 A. VSANNCF3 2026-09-30 returned ACK only, so this remains manual/read-only and unavailable fields must never be shown as measurements.");
+
+    public static readonly PdtCommandDescriptor ChargingCurrentCheck = new(
+        "charge_current_check", 40, "Charging Current Check", true, true, true, null,
+        "MamoSuite 2.10.1.0 · funtion_test_config.json",
+        "Read-only service check 130/40. MamoSuite expects success=1; this is a service result flag, not a measured current.");
+
+    public static readonly PdtCommandDescriptor StationIrAlignment = new(
+        "station_ir_alignment", 6, "Charging Station IR Alignment", true, true, true, "ir_test",
+        "MamoSuite 2.10.1.0 · funtion_test_config.json",
+        "Read-only 130/6 alignment test. MamoSuite accepts ir0_pass=pass and ir1_pass=pass for the two station IR channels.");
 
     public static readonly PdtCommandDescriptor Rain = new(
         "rain", 47, "Rain sensor PDT", true, false, true, null,
@@ -70,7 +80,8 @@ public static class PdtFirmwareRegistry
 
     public static readonly PdtCommandDescriptor StationTemperature = new(
         "station_temperature", 68, "Charging Station Temperature", true, true, true, "getChargeStationTempture",
-        "Luba-VS 1.30.31.10 / H723", "68 is the canonical firmware-confirmed ID. 69 is kept only as a legacy fallback.");
+        "MamoSuite 2.10.1.0 + Luba-VS 1.30.31.10 / H723",
+        "68 is the canonical service ID; MamoSuite factory range is 20–50 °C. 69 is kept only as a legacy fallback.");
 
     public static readonly PdtCommandDescriptor ChassisAngle = new(
         "chassis_angle", 92, "Chassis Angle PDT", true, false, true, null,
@@ -83,8 +94,9 @@ public static class PdtFirmwareRegistry
 
     public static IReadOnlyList<PdtCommandDescriptor> All { get; } =
     [
-        RtkTest, Wheels, Cutting, LiftLegacy, BatteryTelemetry, ChargingInfo, Rain, Tilt, RoverAgc,
-        StationIr, ChargerCircuit, StationTemperature, ChassisAngle, Imu
+        RtkTest, Wheels, Cutting, LiftLegacy, BatteryTelemetry, StationIrAlignment, ChargingInfo,
+        ChargingCurrentCheck, Rain, Tilt, RoverAgc, StationIr, ChargerCircuit, StationTemperature,
+        ChassisAngle, Imu
     ];
 
     public static string FirmwareSummary => string.Join(" · ", All

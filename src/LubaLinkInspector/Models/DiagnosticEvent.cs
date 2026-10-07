@@ -227,7 +227,9 @@ public sealed record RobotErrorHistorySnapshot(
     IReadOnlyList<RobotErrorOccurrence> Entries,
     int? DeclaredCount,
     int? FormatVersion,
-    IReadOnlyList<long> RawValues);
+    IReadOnlyList<long> RawValues,
+    int? TotalEventCounter = null,
+    int? BufferLength = null);
 
 public enum SafeDiagnosticCommand
 {
