@@ -770,8 +770,11 @@ public static class ProtocolDecoder
         var looksLikeTiltText = sub == 48 && (decoded?.Contains("tilt", StringComparison.OrdinalIgnoreCase) == true ||
                                                     decoded?.Contains("pitch", StringComparison.OrdinalIgnoreCase) == true ||
                                                     decoded?.Contains("roll", StringComparison.OrdinalIgnoreCase) == true);
+        var isMcuDataPing = sub == 6 &&
+            decoded?.StartsWith("mcu-data:", StringComparison.OrdinalIgnoreCase) == true;
         var name = sub switch
         {
+            6 when isMcuDataPing => "MCU Data",
             6 => "Charging Station IR Alignment",
             9 => "Charging Information",
             10 => "RTK PDT Test",
@@ -810,7 +813,7 @@ public static class ProtocolDecoder
             double.TryParse(decoded?.Trim(), System.Globalization.NumberStyles.Float,
                 System.Globalization.CultureInfo.InvariantCulture, out var rawRtkMetric))
             values["raw_metric"] = rawRtkMetric;
-        if (sub == 6 && !string.IsNullOrWhiteSpace(decoded))
+        if (sub == 6 && !isMcuDataPing && !string.IsNullOrWhiteSpace(decoded))
         {
             if (Regex.IsMatch(decoded, @"\bir0_pass\s*:?\s*pass\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
                 values["ir0_pass"] = 1;
@@ -821,6 +824,7 @@ public static class ProtocolDecoder
         var looksLikeTilt = looksLikeTiltText || values.ContainsKey("tilt") || values.ContainsKey("pitch") || values.ContainsKey("roll");
         var node = sub switch
         {
+            6 when isMcuDataPing => null,
             6 => "station_ir",
             9 => "charging_info",
             10 => "rtk_pdt",
