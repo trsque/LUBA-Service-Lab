@@ -2239,14 +2239,30 @@ public partial class NodesWindow : Window
         string Row(string prefix, string label) =>
             $"{label} speed {NumericValue(_latestWheelValues, "+0.000;-0.000;0.000", prefix + "WMSpe")} m/s · " +
             $"phase {NumericValue(_latestWheelValues, "+0.000;-0.000;0.000", prefix + "WMCur")} RAW · T {NumericValue(_latestWheelValues, "0.0", prefix + "WMTemp")} °C";
+        var line = FiniteValue(_latestWheelValues, "Line");
         var wAng = FiniteValue(_latestWheelValues, "WAng");
+        var direction = _wheelCommandDirection.Contains("назад", StringComparison.OrdinalIgnoreCase) ||
+                        _wheelCommandDirection.Contains("back", StringComparison.OrdinalIgnoreCase)
+            ? "BACK" : _wheelCommandDirection.Contains("впер", StringComparison.OrdinalIgnoreCase) ||
+                       _wheelCommandDirection.Contains("forward", StringComparison.OrdinalIgnoreCase)
+                ? "FORWARD" : "IDLE/UNKNOWN";
+        bool? linePass = direction switch
+        {
+            "FORWARD" when line is not null => line is >= 0.8 and <= 1.2,
+            "BACK" when line is not null => line is >= -1.2 and <= 0.8,
+            _ => null
+        };
+        bool? angularPass = wAng is null ? null : wAng is >= -0.2 and <= 0.2;
         FirmwareWheelDetailsText.Text = string.Join("\n", new[]
         {
             Row("lf", "LF"), Row("rf", "RF"), Row("lb", "LR"), Row("rb", "RR"),
-            $"Angular drift {(wAng is null ? "—" : wAng.Value.ToString("+0.0000;-0.0000;0.0000", CultureInfo.InvariantCulture))} rad/s" +
+            $"MamoSuite 2.10 service · direction {direction} · Line {(line is null ? "—" : line.Value.ToString("+0.000;-0.000;0.000", CultureInfo.InvariantCulture))}" +
+            (linePass is null ? " · criterion waits for known test direction" : linePass.Value ? " · PASS" : " · FAIL"),
+            $"WAng {(wAng is null ? "—" : wAng.Value.ToString("+0.0000;-0.0000;0.0000", CultureInfo.InvariantCulture))} rad/s · service -0.2…+0.2" +
+            (angularPass is null ? string.Empty : angularPass.Value ? " · PASS" : " · FAIL") +
             (wAng is null ? string.Empty : $" · {wAng.Value * 180d / Math.PI:+0.00;-0.00;0.00} °/s"),
-            "LIVE CONFIRMED 130/24: WMCur = MotorPhaseCurrent; WMTemp = wheel-motor temperature.",
-            "MOS1/MOS2/MOS3 / target / status / errors remain internal-record-only until their external transport is validated."
+            "LIVE 130/24: WMCur = MotorPhaseCurrent; WMTemp = wheel-motor temperature.",
+            "Official service criteria: forward Line 0.8…1.2; backward Line -1.2…0.8; WAng -0.2…+0.2."
         });
     }
 
@@ -2261,12 +2277,17 @@ public partial class NodesWindow : Window
             return $"{label} · speed {speed} RPM · motor phase {phase} RAW" +
                    $" · target (если получен) {target} RPM · extended state {ext} RAW";
         }
+        var serviceRange = _robotProfile.HardwareCode.Contains("441", StringComparison.OrdinalIgnoreCase)
+            ? "MamoSuite profile 441: left +2800…+3200; right -3200…-2800 RPM (RAW direction)."
+            : _robotProfile.HardwareCode.Contains("430", StringComparison.OrdinalIgnoreCase)
+                ? "MamoSuite profile 430: KMSpe 2800…3200 RPM."
+                : "MamoSuite profiles 240/241: left +3400…+4000; right -4000…-3400 RPM; profile 441: ±2800…3200.";
         FirmwareCuttingDetailsText.Text =
             Row("l", "LEFT") + "\n" +
             Row("r", "RIGHT") + "\n" +
-            "Стандартная live-команда 130/25: RPM и ток фазы. " +
-            "Код PDT_INFO 4 cutter_motor_state показывает состояние всей режущей группы, " +
-            "а не отдельные статусы ножей. Температуры не подставляются из ARCHIVE.";
+            serviceRange + "\n" +
+            "Не выставляем автоматический FAIL по знаку правого RPM, пока не подтверждено, что текущий BLE-декодер сохраняет raw-направление именно как MamoSuite. " +
+            "PDT_INFO 4 cutter_motor_state — групповое состояние режущего узла.";
     }
 
     private void RefreshFirmwareLiftDetails()
@@ -2282,9 +2303,10 @@ public partial class NodesWindow : Window
         FirmwareLiftDetailsText.Text =
             $"Height {NumericValue(_latestLiftValues, "0.0", "height")} мм · 130/43 current {currentText}\n" +
             $"Lift motor state (PDT_INFO 4) {(_pdtDriverFields.TryGetValue("lift_motor_state", out var raw) ? raw : "—")} RAW\n" +
+            "MamoSuite 2.10.1 проверяет подъём по ВЫСОТЕ: цель 25 мм → допустимо 20…25; цель 70 мм → 65…70. Критерия тока в официальном тесте нет.\n" +
             "При перемещении с нулевым ответом текущий канал 130/43 не является валидированным измерителем тока. " +
             "Отдельный ток мотора подъёма нельзя рассчитывать из суммарного тока BMS без остальных потребителей.\n" +
-            "Limit / target / voltage / temperature / MOS: NO DATA, пока точный LIVE-транспорт не подтверждён.";
+            "Limit / voltage / temperature / MOS: NO DATA, пока точный LIVE-транспорт не подтверждён.";
     }
 
     private void RefreshChargingServiceCheckSummary()
