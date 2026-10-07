@@ -6241,10 +6241,10 @@ public partial class NodesWindow : Window
 
         ErrorViewAllButton.Background = _showAllRobotProblems
             ? (MediaBrush)FindResource("AccentBrush")
-            : (MediaBrush)FindResource("SurfaceBrush");
+            : System.Windows.Media.Brushes.Transparent;
         ErrorViewCodesButton.Background = !_showAllRobotProblems
             ? (MediaBrush)FindResource("AccentBrush")
-            : (MediaBrush)FindResource("SurfaceBrush");
+            : System.Windows.Media.Brushes.Transparent;
         ErrorViewAllButton.FontWeight = _showAllRobotProblems ? FontWeights.Bold : FontWeights.Normal;
         ErrorViewCodesButton.FontWeight = !_showAllRobotProblems ? FontWeights.Bold : FontWeights.Normal;
         ErrorViewModeText.Text = _showAllRobotProblems
