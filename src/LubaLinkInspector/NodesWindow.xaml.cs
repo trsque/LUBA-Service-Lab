@@ -666,10 +666,11 @@ public partial class NodesWindow : Window
                  {
                      "not detected", "not connected", "disconnected", "disconnect",
                      "offline", "missing", "abnormal", "failure", "failed", "fail",
-                     "fault", "error", "false", "ng"
+                     "fault", "error", "false"
                  })
             if (lower.Contains(negative, StringComparison.Ordinal))
                 return "FAIL";
+        if (lower == "ng") return "FAIL";
 
         foreach (var positive in new[]
                  {
