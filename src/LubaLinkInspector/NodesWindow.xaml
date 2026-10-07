@@ -774,14 +774,14 @@
                                            Text="Самостоятельный тест позиционирования: RTK FIX/FLOAT/NONE, спутники, VIO, Fusion/VSLAM и LiDAR записываются на общей временной шкале. Итог включает время первого FIX, долю FIX, потери решения и расхождения подсистем." />
                             </StackPanel>
                         </Border>
-                        <GroupBox Header="Firmware PDT · RTK/GNSS · H723 / LUBA" Margin="0" Visibility="Collapsed" Height="0">
+                        <GroupBox Header="MamoSuite 2.10 · RTK service quality · 130/10 + 130/60" Margin="0,0,0,10">
                             <StackPanel Margin="10,8">
                                 <WrapPanel Margin="0,0,0,8">
-                                    <Button Tag="rtk_test" Content="Probe RTK PDT 10" Click="FirmwarePdtProbeButton_Click"/>
+                                    <Button Tag="rtk_test" Content="C/N0 + satellites · PDT 10" Click="FirmwarePdtProbeButton_Click" Margin="0,0,8,0"/>
                                     <Button Tag="rover_agc" Content="Probe AGC PDT 60" Click="FirmwarePdtProbeButton_Click"/>
                                 </WrapPanel>
                                 <TextBlock x:Name="FirmwareRtkProbeText" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"
-                                           Text="Live VS 1.30.29.26: PDT 10 отвечает scalar ~43.7–44.1 (смысл пока TBD); Rover AGC 60 подтверждён и отдаёт AGC L1/L2/L5. L6/CN0/PPS остаются firmware-known, но transport пока не найден."/>
+                                           Text="MamoSuite 2.10.1: PDT 10 = C/N0 average + vehicle satellites. Service criteria: C/N0 ≥ 43; satellites ≥ 90. PDT 60 = AGC L1/L2/L5, expected 0…70. Ожидание live RX."/>
                             </StackPanel>
                         </GroupBox>
                         <GroupBox Header="GNSS AGC" Margin="0,0,0,10">
@@ -1332,16 +1332,21 @@
 
                     <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
                         <StackPanel>
-                            <GroupBox Header="Firmware charging diagnostics · 9 / 62 / 67 / 68" Margin="0,0,0,10">
+                            <GroupBox Header="MamoSuite 2.10 · charging / IR diagnostics · 6 / 9 / 40 / 68" Margin="0,0,0,10">
                                 <StackPanel Margin="10,8">
                                     <WrapPanel Margin="0,0,0,8">
-                                        <Button Tag="charging_info" Content="Charging Info 9" Click="FirmwarePdtProbeButton_Click"/>
-                                        <Button Tag="station_ir" Content="Station IR 62" Click="FirmwarePdtProbeButton_Click"/>
-                                        <Button Tag="charger_circuit" Content="Charger Circuit 67" Click="FirmwarePdtProbeButton_Click"/>
-                                        <Button Tag="station_temperature" Content="Station Temp 68" Click="FirmwarePdtProbeButton_Click"/>
+                                        <Button Tag="charging_info" Content="Charging Info 9" Click="FirmwarePdtProbeButton_Click" Margin="0,0,7,4"/>
+                                        <Button Tag="station_ir" Content="IR alignment 6" Click="FirmwarePdtProbeButton_Click" Margin="0,0,7,4"/>
+                                        <Button Tag="charge_current_check" Content="Charge current check 40" Click="FirmwarePdtProbeButton_Click" Margin="0,0,7,4"/>
+                                        <Button Tag="station_temperature" Content="Station Temp 68" Click="FirmwarePdtProbeButton_Click" Margin="0,0,7,4"/>
+                                        <Button Tag="station_ir_legacy" Content="IR legacy 62" Click="FirmwarePdtProbeButton_Click" Margin="0,0,7,4"/>
+                                        <Button Tag="charger_circuit" Content="Circuit legacy 67" Click="FirmwarePdtProbeButton_Click"/>
                                     </WrapPanel>
+                                    <TextBlock x:Name="ChargingServiceCheckText" FontFamily="Consolas" TextWrapping="Wrap"
+                                               Foreground="{StaticResource MutedBrush}" Margin="0,0,0,7"
+                                               Text="IR 6 — · Charge-current 40 — · Charging Info 9 —"/>
                                     <TextBlock x:Name="FirmwareChargingDetailsText" FontFamily="Consolas" TextWrapping="Wrap"
-                                               Text="Charger/IR 130: подтвердился только ACK.&#x0a;Напряжение/ток для испытания берём из реальной телеметрии аккумулятора.&#x0a;Температура станции —"/>
+                                               Text="MamoSuite 2.10.1 service criteria: IR0/IR1 PASS; charger→IC 24–28 V / ≥1.3 A; IC→Battery 21–26 V / ≥1.3 A.&#x0a;Текущая прошивка может вернуть только ACK — тогда PASS не выставляется."/>
                                 </StackPanel>
                             </GroupBox>
                             <UniformGrid Columns="6" Margin="0,0,0,4">
