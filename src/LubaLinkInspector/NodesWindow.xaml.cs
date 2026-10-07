@@ -705,6 +705,7 @@ public partial class NodesWindow : Window
         }
 
         MamoSuiteConnectivityGrid.Items.Refresh();
+        MamoSuiteConnectivityCards.Items.Refresh();
         MamoSuiteConnectivityStatusText.Text =
             $"DIRECT CONNECT CHECK · PDT_INFO 54 · строк {reported.Count} · {time:HH:mm:ss}";
         MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource("AccentBrush");
