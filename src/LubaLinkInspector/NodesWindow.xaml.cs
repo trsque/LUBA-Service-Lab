@@ -6221,7 +6221,7 @@ public partial class NodesWindow : Window
         IEnumerable<RobotErrorOccurrence> source = _persistentRobotErrorHistory.Entries;
         if (_showAllRobotProblems)
         {
-            source = source.Concat(_observedRobotEvents);
+            source = source.Concat(_observedRobotEvents.Where(IsObservedProblemEvent));
         }
         else
         {
@@ -6266,6 +6266,29 @@ public partial class NodesWindow : Window
         RobotErrorHistoryStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
         _ = PrepareAndApplyErrorHistoryAsync(viewSnapshot, version,
             _errorHistoryPreparationCancellation.Token);
+    }
+
+    private static bool IsObservedProblemEvent(RobotErrorOccurrence item)
+    {
+        var source = item.Source;
+        if (source.Contains("ERR", StringComparison.OrdinalIgnoreCase) ||
+            source.Contains("FAULT", StringComparison.OrdinalIgnoreCase) ||
+            source.Contains("ABNORMAL", StringComparison.OrdinalIgnoreCase) ||
+            source.Contains("SELF_CHECK", StringComparison.OrdinalIgnoreCase))
+            return true;
+        var text = $"{item.Name} {item.Recommendation}";
+        return text.Contains("error", StringComparison.OrdinalIgnoreCase) ||
+               text.Contains("fault", StringComparison.OrdinalIgnoreCase) ||
+               text.Contains("warning", StringComparison.OrdinalIgnoreCase) ||
+               text.Contains("overcurrent", StringComparison.OrdinalIgnoreCase) ||
+               text.Contains("overheat", StringComparison.OrdinalIgnoreCase) ||
+               text.Contains("stuck", StringComparison.OrdinalIgnoreCase) ||
+               text.Contains("ошиб", StringComparison.OrdinalIgnoreCase) ||
+               text.Contains("неисправ", StringComparison.OrdinalIgnoreCase) ||
+               text.Contains("застр", StringComparison.OrdinalIgnoreCase) ||
+               text.Contains("перегрев", StringComparison.OrdinalIgnoreCase) ||
+               text.Contains("слабый сигнал", StringComparison.OrdinalIgnoreCase) ||
+               text.Contains("STOP", StringComparison.OrdinalIgnoreCase);
     }
 
     private async Task PrepareAndApplyErrorHistoryAsync(RobotErrorHistorySnapshot history, int version,
