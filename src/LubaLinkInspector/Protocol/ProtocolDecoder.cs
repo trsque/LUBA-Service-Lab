@@ -1273,12 +1273,17 @@ public static class ProtocolDecoder
         var items = response.Where(field => field.Number == 3 && field.Bytes is { Length: > 0 })
             .Select(field => ProtoReader.ReadFields(field.Bytes!)).ToArray();
         if (items.Length == 0) return new PdtInfoSnapshot(sessionId, pdtType,
-            new Dictionary<string, string>(), string.Empty);
-        var messages = items.SelectMany(item => item)
-            .Where(field => field.Number == 1 && field.Bytes is { Length: > 0 })
-            .Select(field => field.Utf8?.Trim())
+            new Dictionary<string, string>(), string.Empty, []);
+        var itemSnapshots = items.Select(item =>
+        {
+            var message = ProtoReader.Find(item, 1)?.Utf8?.Trim() ?? string.Empty;
+            var stateRaw = ProtoReader.Find(item, 2)?.Varint;
+            var state = stateRaw is null || stateRaw > int.MaxValue ? (int?)null : (int)stateRaw.Value;
+            return new PdtInfoItemSnapshot(message, state);
+        }).Where(item => !string.IsNullOrWhiteSpace(item.DataMessage) || item.DataState is not null).ToArray();
+        var messages = itemSnapshots
+            .Select(item => item.DataMessage)
             .Where(text => !string.IsNullOrWhiteSpace(text))
-            .Cast<string>()
             .ToArray();
         var raw = string.Join(" ", messages).Trim();
         var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -1288,10 +1293,10 @@ public static class ProtocolDecoder
             @"(?<key>[A-Za-z_][A-Za-z0-9_./-]*)\s*[:=]\s*(?<value>.*?)(?=\s+[A-Za-z_][A-Za-z0-9_./-]*\s*[:=]|$)",
             RegexOptions.CultureInvariant | RegexOptions.Singleline))
             values[kv.Groups["key"].Value] = kv.Groups["value"].Value.Trim();
-        var states = items.Select(item => ProtoReader.Find(item, 2)?.Varint)
-            .Where(state => state is not null).Select(state => state!.Value).Distinct().ToArray();
+        var states = itemSnapshots.Where(item => item.DataState is not null)
+            .Select(item => item.DataState!.Value).Distinct().ToArray();
         if (states.Length > 0) values["data_state"] = string.Join(",", states);
-        return new PdtInfoSnapshot(sessionId, pdtType, values, raw);
+        return new PdtInfoSnapshot(sessionId, pdtType, values, raw, itemSnapshots);
     }
 
     private static string? ProtoCompactSummary(byte[]? bytes)
