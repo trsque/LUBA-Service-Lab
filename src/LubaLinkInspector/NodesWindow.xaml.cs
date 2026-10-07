@@ -2626,8 +2626,9 @@ public partial class NodesWindow : Window
             var values = new Dictionary<string, double> { ["station_temperature"] = temperature };
             if (_monitorRecording) MonitorTemperatureChart.AddSample(time, values);
             ChargingTemperatureHistoryChart.AddSample(time, values);
-            if (temperature > 45)
-                AddMonitorAlert("station_temperature", $"Температура станции {temperature:0.0} °C выше ожидаемого диапазона.", time);
+            if (temperature > 50)
+                AddMonitorAlert("station_temperature",
+                    $"Температура станции {temperature:0.0} °C выше сервисного диапазона MamoSuite 20–50 °C.", time);
             _latestFirmwareStationValues["station_temperature"] = temperature;
             RefreshFirmwareChargingDetails();
         }
@@ -2915,21 +2916,44 @@ public partial class NodesWindow : Window
                 if (_stressRecording) RecordStressTelemetryFrame(time, "tilt", snapshot.Values);
                 break;
             case "station_ir":
-                FirmwareStationIrText.Text = $"STATION IR 62 · {FirmwareNumericSummary(snapshot.Values)}";
-                StressFirmwareProbeText.Text = $"STATION IR 62 · {FirmwareNumericSummary(snapshot.Values)}";
+                var isAlignmentTest = snapshot.Values.ContainsKey("ir0_pass") ||
+                                      snapshot.Values.ContainsKey("ir1_pass");
+                var irLabel = isAlignmentTest ? "IR ALIGN 6" : "STATION IR 62";
+                FirmwareStationIrText.Text = $"{irLabel} · {FirmwareNumericSummary(snapshot.Values)}";
+                StressFirmwareProbeText.Text = $"{irLabel} · {FirmwareNumericSummary(snapshot.Values)}";
                 var actualIrValues = snapshot.Values.Keys.Any(key =>
                     !key.Equals("reply_received", StringComparison.OrdinalIgnoreCase) &&
                     !key.EndsWith("_reply", StringComparison.OrdinalIgnoreCase));
                 if (actualIrValues) _lastStationIrProbeAt = time;
-                SetConnectionCheck(CheckIrSensorDot, CheckIrSensorText, actualIrValues ? true : null,
-                    actualIrValues
-                        ? "LIVE: фактические числовые данные station IR PDT 62. PASS означает ответ, не испытание датчика."
-                        : "PDT 62 ответил только ACK: фактических данных IR нет.");
+                var alignmentPassed = isAlignmentTest &&
+                                      snapshot.Values.TryGetValue("ir0_pass", out var ir0) && ir0 > 0 &&
+                                      snapshot.Values.TryGetValue("ir1_pass", out var ir1) && ir1 > 0;
+                SetConnectionCheck(CheckIrSensorDot, CheckIrSensorText,
+                    isAlignmentTest ? alignmentPassed : actualIrValues ? true : null,
+                    isAlignmentTest
+                        ? alignmentPassed
+                            ? "MamoSuite 130/6: оба IR-канала станции подтвердили pass."
+                            : "MamoSuite 130/6: получен тест IR, но оба канала pass не подтверждены."
+                        : actualIrValues
+                            ? "LIVE: фактические числовые данные station IR PDT 62. PASS означает ответ, не функциональный тест."
+                            : "PDT 62 ответил только ACK: фактических данных IR нет.");
                 RefreshFirmwareChargingDetails();
                 if (_stressRecording)
                 {
                     StressElectronicsChart.AddSample(time, snapshot.Values);
                     RecordStressTelemetryFrame(time, "station_ir", snapshot.Values);
+                }
+                break;
+            case "charge_current_check":
+                var chargeCheckSuccess = snapshot.Values.TryGetValue("success", out var success) && success > 0;
+                FirmwareChargerCircuitText.Text =
+                    $"CHARGE CHECK 40 · {(chargeCheckSuccess ? "PASS · success=1" : FirmwareNumericSummary(snapshot.Values))}";
+                StressFirmwareProbeText.Text =
+                    $"CHARGE CHECK 40 · {(chargeCheckSuccess ? "PASS · success=1" : FirmwareNumericSummary(snapshot.Values))}";
+                if (_stressRecording)
+                {
+                    StressPowerChart.AddSample(time, snapshot.Values);
+                    RecordStressTelemetryFrame(time, "charge_current_check", snapshot.Values);
                 }
                 break;
             case "charging_info":
