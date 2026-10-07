@@ -199,7 +199,8 @@ def check_project() -> None:
     decoder = (ROOT / "src/LubaLinkInspector/Protocol/ProtocolDecoder.cs").read_text(encoding="utf-8")
     assert "hasFirmwareNumericPayload" in decoder, "real-vs-ACK telemetry distinction missing"
     assert "allowAckOnlyTelemetry" in decoder, "ACK-only probe telemetry gate missing"
-    assert 'node is "charging_info" or "rtk_pdt" or "rain" or "tilt"' in decoder, "ACK-only allowlist missing"
+    assert 'var allowAckOnlyTelemetry' in decoder and '"charging_info"' in decoder and '"rtk_pdt"' in decoder \
+        and '"station_ir"' in decoder and '"charge_current_check"' in decoder, "ACK-only allowlist missing"
     # The high-rate core streams must not be included in the ACK-only allowlist.
     ack_gate = decoder[decoder.index("var allowAckOnlyTelemetry"):decoder.index("if (allowAckOnlyTelemetry)")]
     assert '"wheel"' not in ack_gate and '"cutting"' not in ack_gate and '"lift"' not in ack_gate, \
@@ -223,7 +224,8 @@ def check_project() -> None:
     protocol = (ROOT / "src/LubaLinkInspector/Protocol/LubaProtocol.cs").read_text(encoding="utf-8")
     pdt_registry = (ROOT / "src/LubaLinkInspector/Models/PdtFirmwareRegistry.cs").read_text(encoding="utf-8")
     assert '"rtk_test", 10' in pdt_registry and '"rain", 47' in pdt_registry and '"tilt", 48' in pdt_registry
-    assert '"station_ir", 62' in pdt_registry and '"charger_circuit", 67' in pdt_registry
+    assert '"station_ir", 6' in pdt_registry and '"station_ir_legacy", 62' in pdt_registry \
+        and '"charge_current_check", 40' in pdt_registry and '"charger_circuit", 67' in pdt_registry
     assert '"station_temperature", 68' in pdt_registry and '"chassis_angle", 92' in pdt_registry
     assert "ManualReadOnlyProbes" in pdt_registry
     assert "MessageBusCodec.Create(" not in protocol, "Direct raw MessageBus transmission is still enabled"
