@@ -20,9 +20,9 @@ public sealed record PdtCommandDescriptor(
 public static class PdtFirmwareRegistry
 {
     public static readonly PdtCommandDescriptor RtkTest = new(
-        "rtk_test", 10, "RTK PDT Test", true, true, true, null,
-        "Luba-VS 1.30.31.10 / H723 + live VS8EKG4G capture",
-        "Empty-payload 130/10 is live-validated on FW 1.30.29.26 and returns a scalar around 43.7–44.1; exact semantic meaning is still TBD.");
+        "rtk_test", 10, "RTK C/N0 + vehicle satellites", true, true, true, null,
+        "MamoSuite 2.10.1.0 function_test_config.json + live 130/10 capture",
+        "Official service config: empty-payload 130/10; cno avg must be >=43 and car satelites >=90. Keep firmware spelling aliases but display normalized C/N0 and vehicle-satellite count.");
 
     public static readonly PdtCommandDescriptor Wheels = new(
         "wheels", 24, "Wheel PDT", true, true, true, "wheelShow",
@@ -44,9 +44,9 @@ public static class PdtFirmwareRegistry
         "Luba-VS 1.30.31.10 / H723 + Mammotion Kit", "Lightweight chassis battery report exposes bat_level, bat_voltage, bat_current, bat_charge_state and bat_fw_identfy. Detailed PDT BMS remains a separate module request.");
 
     public static readonly PdtCommandDescriptor ChargingInfo = new(
-        "charging_info", 9, "Charging Information", true, false, true, null,
-        "Mammotion Kit factory configs + Luba-VS 1.30.31.10 / H723",
-        "Firmware handler knows charger2ic_V/A and ic2battery_V/A, but VSANNCF3 2026-09-30 returned only ACK. Manual read-only probe only; do not auto-poll or show unavailable fields as measurements.");
+        "charging_info", 9, "Charging Information", true, true, true, null,
+        "MamoSuite 2.10.1.0 function_test_config.json + H723",
+        "Official service config requests empty-payload 130/9 and expects charger2ic_V 24..28 V, charger2ic_A >=1.3 A, ic2battery_V 21..26 V and ic2battery_A >=1.3 A. Some tested firmware returns ACK-only; only evaluate ranges when numeric RX exists.");
 
     public static readonly PdtCommandDescriptor Rain = new(
         "rain", 47, "Rain sensor PDT", true, false, true, null,
@@ -61,8 +61,19 @@ public static class PdtFirmwareRegistry
         "Luba-VS 1.30.31.10 / H723 + existing service transport", "L1/L2/L5 AGC flow is already implemented.");
 
     public static readonly PdtCommandDescriptor StationIr = new(
-        "station_ir", 62, "Charging Station IR PDT", true, false, true, null,
-        "Luba-VS 1.30.31.10 / H723", "Firmware confirms station IR checks; exact request text/payload is not yet transport-validated.");
+        "station_ir", 6, "Charging Station IR alignment", true, true, true, "ir_test",
+        "MamoSuite 2.10.1.0 function_test_config.json",
+        "Official LUBA service test: 130/6 data 'ir_test'; expects ir0_pass:pass and ir1_pass:pass.");
+
+    public static readonly PdtCommandDescriptor StationIrLegacy = new(
+        "station_ir_legacy", 62, "Charging Station IR PDT (legacy)", true, false, true, null,
+        "Luba-VS 1.30.31.10 / H723",
+        "Legacy firmware handler exists, but supplied live session returned ACK-only. Do not use as canonical LUBA IR alignment test.");
+
+    public static readonly PdtCommandDescriptor ChargeCurrentCheck = new(
+        "charge_current_check", 40, "Charging current functional check", true, true, true, null,
+        "MamoSuite 2.10.1.0 function_test_config.json",
+        "Official service config: empty-payload 130/40, expected success:1. Functional PASS only when success=1 is actually returned.");
 
     public static readonly PdtCommandDescriptor ChargerCircuit = new(
         "charger_circuit", 67, "Charger / Other Circuit PDT", true, false, true, null,
@@ -84,7 +95,7 @@ public static class PdtFirmwareRegistry
     public static IReadOnlyList<PdtCommandDescriptor> All { get; } =
     [
         RtkTest, Wheels, Cutting, LiftLegacy, BatteryTelemetry, ChargingInfo, Rain, Tilt, RoverAgc,
-        StationIr, ChargerCircuit, StationTemperature, ChassisAngle, Imu
+        StationIr, StationIrLegacy, ChargeCurrentCheck, ChargerCircuit, StationTemperature, ChassisAngle, Imu
     ];
 
     public static string FirmwareSummary => string.Join(" · ", All
