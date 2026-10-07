@@ -772,20 +772,40 @@ public static class ProtocolDecoder
             double.TryParse(decoded?.Trim(), System.Globalization.NumberStyles.Float,
                 System.Globalization.CultureInfo.InvariantCulture, out var rawRtkMetric))
             values["raw_metric"] = rawRtkMetric;
+        // MamoSuite 2.10.1 service tests return textual pass/fail for the canonical
+        // station IR alignment command (130/6 "ir_test"). Preserve it as boolean telemetry.
+        if (sub == 6 && !string.IsNullOrWhiteSpace(decoded))
+        {
+            foreach (var channel in new[] { "ir0_pass", "ir1_pass" })
+            {
+                var match = Regex.Match(decoded,
+                    $@"\b{Regex.Escape(channel)}\s*:\s*(?<state>pass|fail|ok|error|0|1)\b",
+                    RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+                if (match.Success)
+                {
+                    var state = match.Groups["state"].Value;
+                    values[channel] = state.Equals("pass", StringComparison.OrdinalIgnoreCase) ||
+                                      state.Equals("ok", StringComparison.OrdinalIgnoreCase) ||
+                                      state == "1" ? 1 : 0;
+                }
+            }
+        }
         AddFirmwareAliases(sub, values);
         var looksLikeTilt = looksLikeTiltText || values.ContainsKey("tilt") || values.ContainsKey("pitch") || values.ContainsKey("roll");
         var node = sub switch
         {
+            6 => "station_ir",
             9 => "charging_info",
             10 => "rtk_pdt",
             24 => "wheel",
             25 => "cutting",
+            40 => "charge_current_check",
             43 => "lift",
             47 => "rain",
             48 when looksLikeTilt => "tilt",
             48 => "lidar",
             60 => "rtk_agc",
-            62 => "station_ir",
+            62 => "station_ir_legacy",
             67 => "charger_circuit",
             68 or 69 => "station_temperature",
             92 => "chassis_angle",
@@ -819,8 +839,9 @@ public static class ProtocolDecoder
         // reply_received is useful for one-shot firmware probes that may legitimately answer
         // without numeric fields.  It must NOT be synthesized for the high-rate motor/lift
         // streams: their trailing "ok" ACK otherwise looks like a fresh empty telemetry sample.
-        var allowAckOnlyTelemetry = node is "charging_info" or "rtk_pdt" or "rain" or "tilt" or "rtk_agc" or
-            "station_ir" or "charger_circuit" or "station_temperature" or "chassis_angle" or "lidar";
+        var allowAckOnlyTelemetry = node is "station_ir" or "charging_info" or "rtk_pdt" or "charge_current_check" or
+            "rain" or "tilt" or "rtk_agc" or "station_ir_legacy" or "charger_circuit" or
+            "station_temperature" or "chassis_angle" or "lidar";
         if (allowAckOnlyTelemetry) values["reply_received"] = 1;
 
         var telemetry = type == 134 && sub == 4 && rawData is not null
@@ -1106,7 +1127,11 @@ public static class ProtocolDecoder
                 Alias("l2_satellites", "l2_satellites", "l2_sat_num", "l2_sat_count", "l2_satellite_count");
                 Alias("l5_satellites", "l5_satellites", "l5_sat_num", "l5_sat_count", "l5_satellite_count");
                 Alias("l6_satellites", "l6_satellites", "l6_sat_num", "l6_sat_count", "l6_satellite_count");
-                Alias("cn0", "cn0", "c_n0", "cno", "avg_cn0", "average_cn0");
+                Alias("cn0", "cn0", "c_n0", "cno", "avg_cn0", "average_cn0", "avg");
+                // Official MamoSuite 2.10.1 config spells this field "car satelites".
+                // ParseNumericValues sees its final token as "satelites"; normalize here.
+                Alias("car_satellites", "car_satellites", "car_satelites", "vehicle_satellites",
+                    "vehicle_satelites", "satelites", "satellites");
                 Alias("pps", "pps", "pps_count", "pps_counter");
                 break;
             case 24:
@@ -1165,6 +1190,13 @@ public static class ProtocolDecoder
                 Alias("l6_satellites", "l6_satellites", "l6_sat_num", "l6_sat_count");
                 Alias("cn0", "cn0", "c_n0", "cno", "avg_cn0");
                 Alias("pps", "pps", "pps_count", "pps_counter");
+                break;
+            case 6:
+                Alias("ir0_pass", "ir0_pass", "ir0", "left_ir_pass");
+                Alias("ir1_pass", "ir1_pass", "ir1", "right_ir_pass");
+                break;
+            case 40:
+                Alias("success", "success", "pass", "result");
                 break;
             case 62:
                 Alias("rx_ir_1", "rx_ir_1", "ir1", "station_ir_1");
