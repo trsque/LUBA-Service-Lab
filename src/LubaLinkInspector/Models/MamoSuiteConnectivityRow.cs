@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
-using System.Windows.Media;
+using MediaBrush = System.Windows.Media.Brush;
+using MediaColor = System.Windows.Media.Color;
+using MediaSolidColorBrush = System.Windows.Media.SolidColorBrush;
 
 namespace LubaLinkInspector.Models;
 
@@ -77,27 +79,27 @@ public sealed class MamoSuiteConnectivityRow : INotifyPropertyChanged
     public string HardwareTimeText => HardwareUpdatedAt?.ToLocalTime().ToString("HH:mm:ss") ?? "—";
     public string LiveTimeText => LiveUpdatedAt?.ToLocalTime().ToString("HH:mm:ss") ?? "—";
 
-    public Brush HardwareBrush => StatusBrush(HardwareStatus);
-    public Brush LiveBrush => StatusBrush(LiveStatus);
+    public MediaBrush HardwareBrush => StatusBrush(HardwareStatus);
+    public MediaBrush LiveBrush => StatusBrush(LiveStatus);
 
-    private static Brush StatusBrush(string status)
+    private static MediaBrush StatusBrush(string status)
     {
         if (status.Contains("PASS", StringComparison.OrdinalIgnoreCase) ||
             status.Contains("CONNECTED", StringComparison.OrdinalIgnoreCase) ||
             status.Contains("DETECTED", StringComparison.OrdinalIgnoreCase) ||
             status.Contains("LIVE", StringComparison.OrdinalIgnoreCase) ||
             status.Contains("VALUE", StringComparison.OrdinalIgnoreCase))
-            return new SolidColorBrush(Color.FromRgb(69, 212, 157));
+            return new MediaSolidColorBrush(MediaColor.FromRgb(69, 212, 157));
         if (status.Contains("FAIL", StringComparison.OrdinalIgnoreCase) ||
             status.Contains("FAULT", StringComparison.OrdinalIgnoreCase) ||
             status.Contains("ERROR", StringComparison.OrdinalIgnoreCase))
-            return new SolidColorBrush(Color.FromRgb(255, 100, 110));
+            return new MediaSolidColorBrush(MediaColor.FromRgb(255, 100, 110));
         if (status.Contains("WARN", StringComparison.OrdinalIgnoreCase) ||
             status.Contains("OFFLINE", StringComparison.OrdinalIgnoreCase) ||
             status.Contains("RAW", StringComparison.OrdinalIgnoreCase) ||
             status.Contains("RX", StringComparison.OrdinalIgnoreCase))
-            return new SolidColorBrush(Color.FromRgb(255, 182, 72));
-        return new SolidColorBrush(Color.FromRgb(130, 148, 170));
+            return new MediaSolidColorBrush(MediaColor.FromRgb(255, 182, 72));
+        return new MediaSolidColorBrush(MediaColor.FromRgb(130, 148, 170));
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
