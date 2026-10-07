@@ -226,9 +226,9 @@ def check_project() -> None:
     assert '"station_ir_alignment", 6' in pdt_registry and '"charge_current_check", 40' in pdt_registry
     assert '"station_ir", 62' in pdt_registry and '"charger_circuit", 67' in pdt_registry
     assert '"station_temperature", 68' in pdt_registry and '"chassis_angle", 92' in pdt_registry
-    assert '"pdtinfo:54", 54, "Connectivity / Connect Checking"' in pdt_registry \
-        and "ConnectivityCandidates" in pdt_registry and "Enumerable.Range(54, 6)" in pdt_registry, \
-        "MamoSuite read-only Connectivity probe candidates are missing"
+    assert '"pdtinfo:54", 54, "Connectivity / Connect Checking", true' in pdt_registry \
+        and "ConnectivityCandidates" in pdt_registry and "item.PdtType == 54" in pdt_registry, \
+        "Live-confirmed MamoSuite PDT_INFO 54 Connect Checking is missing"
     assert "ManualReadOnlyProbes" in pdt_registry
     assert "MessageBusCodec.Create(" not in protocol, "Direct raw MessageBus transmission is still enabled"
     assert ".Bytes(57, packet.ToArray())" in protocol, "Confirmed to_dev_msgbus wrapper is missing"
@@ -356,11 +356,12 @@ def check_project() -> None:
         and "Live/category-7 errors are deliberately not merged into persistent history" in ble_client \
         and "publishHistory = false" in ble_client, \
         "Full persistent error history can still be replaced by the short active-error report"
-    assert "RequestConnectivityCheckAsync" in ble_client and 'StartsWith("SCP_"' in ble_client \
-        and "ConnectivityCandidates" in ble_client, \
-        "MamoSuite Connect Checking read-only discovery is missing"
-    assert "PdtInfoItemSnapshot" in diagnostic_models and "itemSnapshots" in decoder, \
-        "Per-item PDT_INFO data_state needed by Connect Checking is not preserved"
+    assert "RequestConnectivityCheckAsync" in ble_client and 'StartsWith("PDT_"' in ble_client \
+        and "TimeSpan.FromSeconds(8)" in ble_client and "PDT_INFO 54" in ble_client, \
+        "Live-confirmed MamoSuite Connect Checking request/timeout is missing"
+    assert "PdtInfoItemSnapshot" in diagnostic_models and "itemSnapshots" in decoder \
+        and "SelectMany(item" in decoder and "field.Number == 1" in decoder, \
+        "Repeated PDT_INFO dataMsg rows are not preserved losslessly"
     chart = ROOT / "src/LubaLinkInspector/Controls/RealtimeChart.cs"
     chart_source = chart.read_text(encoding="utf-8") if chart.is_file() else ""
     assert chart.is_file() and "RealtimeSeriesDefinition" in chart_source, \
@@ -384,8 +385,10 @@ def check_project() -> None:
     assert 'x:Name="MamoSuiteConnectivityGrid"' in nodes_xaml_source \
         and "ApplyMamoSuiteConnectivitySnapshot" in nodes_source \
         and "ConnectCheckingRequested" in nodes_source \
-        and "UpdateMamoSuiteLiveLayer" in nodes_source, \
-        "MamoSuite hardware/live Connect Checking UI is missing"
+        and "UpdateMamoSuiteLiveLayer" in nodes_source \
+        and '"PDT_4G_HUB"' in nodes_source and '"PDT_ENCODER"' in nodes_source \
+        and "info.PdtType != 54" in nodes_source, \
+        "Live PDT_INFO 54 hardware/live Connect Checking UI is missing"
     assert "using MediaColor = System.Windows.Media.Color;" in nodes_source \
         and "using MediaColorConverter = System.Windows.Media.ColorConverter;" in nodes_source \
         and "using MediaBrush = System.Windows.Media.Brush;" in nodes_source, \
