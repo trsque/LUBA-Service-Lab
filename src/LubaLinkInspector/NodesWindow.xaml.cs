@@ -173,6 +173,9 @@ public partial class NodesWindow : Window
     private RobotSnapshot? _lastPositioningSnapshot;
     private DateTimeOffset _lastPositioningUpdatedAt = DateTimeOffset.MinValue;
     private IReadOnlyList<RobotErrorOccurrence> _errorHistoryEntries = Array.Empty<RobotErrorOccurrence>();
+    private RobotErrorHistorySnapshot _persistentRobotErrorHistory = new([], null, null, []);
+    private IReadOnlyList<RobotErrorOccurrence> _observedRobotEvents = Array.Empty<RobotErrorOccurrence>();
+    private bool _showAllRobotProblems = true;
     private IReadOnlyList<RobotErrorOccurrence> _filteredErrorHistoryEntries = Array.Empty<RobotErrorOccurrence>();
     private int _errorHistoryVersion;
     private int _visibleErrorCount;
@@ -6191,16 +6194,78 @@ public partial class NodesWindow : Window
 
     public void ApplyErrorHistory(RobotErrorHistorySnapshot history)
     {
-        // Snapshots are already materialized by the decoder/store. Keeping the immutable
-        // list reference avoids copying a potentially very large history on the WPF thread.
-        _errorHistoryEntries = history.Entries;
+        _persistentRobotErrorHistory = history;
+        RebuildRobotProblemView();
+    }
+
+    public void ApplyObservedRobotEvents(IReadOnlyList<RobotErrorOccurrence> events)
+    {
+        _observedRobotEvents = events.ToArray();
+        RebuildRobotProblemView();
+    }
+
+    private void ErrorViewAllButton_Click(object sender, RoutedEventArgs e)
+    {
+        _showAllRobotProblems = true;
+        RebuildRobotProblemView();
+    }
+
+    private void ErrorViewCodesButton_Click(object sender, RoutedEventArgs e)
+    {
+        _showAllRobotProblems = false;
+        RebuildRobotProblemView();
+    }
+
+    private void RebuildRobotProblemView()
+    {
+        IEnumerable<RobotErrorOccurrence> source = _persistentRobotErrorHistory.Entries;
+        if (_showAllRobotProblems)
+        {
+            source = source.Concat(_observedRobotEvents);
+        }
+        else
+        {
+            source = source.Concat(_observedRobotEvents.Where(item =>
+                item.Source.Equals("SYS_TOAPP_ERR_CODE", StringComparison.OrdinalIgnoreCase)));
+        }
+
+        // Keep repeated occurrences with different timestamps (service evidence), while
+        // suppressing only exact duplicates caused by the persistent/live merge.
+        _errorHistoryEntries = source
+            .GroupBy(item =>
+                $"{item.Source}|{item.Code}|{item.Time?.ToUniversalTime():O}|{item.RawTimestamp}|{item.Name}",
+                StringComparer.Ordinal)
+            .Select(group => group.First())
+            .OrderByDescending(item => item.Time ?? DateTimeOffset.MinValue)
+            .ToArray();
+
+        ErrorViewAllButton.Background = _showAllRobotProblems
+            ? (MediaBrush)FindResource("AccentBrush")
+            : (MediaBrush)FindResource("SurfaceBrush");
+        ErrorViewCodesButton.Background = !_showAllRobotProblems
+            ? (MediaBrush)FindResource("AccentBrush")
+            : (MediaBrush)FindResource("SurfaceBrush");
+        ErrorViewAllButton.FontWeight = _showAllRobotProblems ? FontWeights.Bold : FontWeights.Normal;
+        ErrorViewCodesButton.FontWeight = !_showAllRobotProblems ? FontWeights.Bold : FontWeights.Normal;
+        ErrorViewModeText.Text = _showAllRobotProblems
+            ? $"ВСЕ · память {_persistentRobotErrorHistory.Entries.Count} + наблюдавшиеся события {_observedRobotEvents.Count}"
+            : $"КОДЫ ОШИБОК · память {_persistentRobotErrorHistory.Entries.Count} + live ErrorCode";
+
+        var viewSnapshot = new RobotErrorHistorySnapshot(
+            _errorHistoryEntries,
+            _showAllRobotProblems ? null : _persistentRobotErrorHistory.DeclaredCount,
+            _persistentRobotErrorHistory.FormatVersion,
+            _persistentRobotErrorHistory.RawValues);
         var version = ++_errorHistoryVersion;
         _errorHistoryPreparationCancellation?.Cancel();
         _errorHistoryPreparationCancellation?.Dispose();
         _errorHistoryPreparationCancellation = new CancellationTokenSource();
-        RobotErrorHistoryStatusText.Text = $"Подготавливаю {history.Entries.Count} записей в фоне…";
+        RobotErrorHistoryStatusText.Text =
+            $"Подготавливаю {_errorHistoryEntries.Count} записей · " +
+            (_showAllRobotProblems ? "ВСЕ проблемы/события" : "только ErrorCode") + "…";
         RobotErrorHistoryStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
-        _ = PrepareAndApplyErrorHistoryAsync(history, version, _errorHistoryPreparationCancellation.Token);
+        _ = PrepareAndApplyErrorHistoryAsync(viewSnapshot, version,
+            _errorHistoryPreparationCancellation.Token);
     }
 
     private async Task PrepareAndApplyErrorHistoryAsync(RobotErrorHistorySnapshot history, int version,
