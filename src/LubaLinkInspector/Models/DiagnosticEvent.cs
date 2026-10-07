@@ -220,7 +220,12 @@ public sealed record RobotErrorOccurrence(
     long? RawTimestamp = null)
 {
     public string LocalTimeText => Time?.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") ?? "Время не распознано";
-    public string CodeText => Code.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    public string CodeText =>
+        Source.Equals("SYS_REPORT_SELF_CHECK_STATUS", StringComparison.OrdinalIgnoreCase) ||
+        Source.Contains("FAULT", StringComparison.OrdinalIgnoreCase) ||
+        Source.Contains("ABNORMAL", StringComparison.OrdinalIgnoreCase)
+            ? "—"
+            : Code.ToString(System.Globalization.CultureInfo.InvariantCulture);
 }
 
 public sealed record RobotErrorHistorySnapshot(
