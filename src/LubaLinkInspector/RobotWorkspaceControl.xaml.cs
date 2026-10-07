@@ -283,6 +283,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _nodesWindow.GuidedDiagnosticRequested += RunGuidedDiagnosticAsync;
         _nodesWindow.FirmwarePdtProbeRequested += key => RunUiActionAsync(
             () => _robot.RequestFirmwarePdtProbeAsync(key));
+        // Keep Connect Checking exception propagation intact so the button can show the
+        // real MamoSuite/PDT failure instead of a generic swallowed UI error.
+        _nodesWindow.ConnectCheckingRequested += () => _robot.RequestConnectivityCheckAsync();
         _nodesWindow.StartAutoMapRunRequested += StartAutoMapRunAsync;
         _nodesWindow.StopAutoMapRunRequested += StopAutoMapRunAsync;
         _nodesWindow.ResetAutoMapRunRequested += variant => _robot.ResetAutoMapRunAsync(variant);
@@ -637,6 +640,19 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 });
                 if (_robot.Profile.Capabilities.Lidar)
                     await _robot.RequestLidarHealthAsync();
+
+                // MamoSuite Connect Checking is read-only. Run it once after PDT init so
+                // the Electronics page starts with direct hardware evidence when supported.
+                try
+                {
+                    await _robot.RequestConnectivityCheckAsync();
+                }
+                catch (Exception connectivityError)
+                {
+                    await Dispatcher.InvokeAsync(() =>
+                        StatusText.Text =
+                            $"PDT активен · Connect Checking: {connectivityError.Message}");
+                }
                 return;
             }
             catch (Exception error)

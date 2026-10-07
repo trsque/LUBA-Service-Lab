@@ -1159,6 +1159,63 @@ public sealed class BleRobotClient : IAsyncDisposable
             }
         });
 
+    public Task RequestConnectivityCheckAsync(CancellationToken cancellationToken = default) =>
+        RunSerializedAsync(async () =>
+        {
+            if (!IsConnected) throw new InvalidOperationException("Робот не подключён.");
+
+            Exception? lastError = null;
+            foreach (var descriptor in PdtInfoProbeCatalog.ConnectivityCandidates)
+            {
+                var timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                var payload = LubaProtocol.CreatePdtInfoProbeRequest(
+                    descriptor, NextSequence(), timestamp, out var sessionId);
+                var waiter = new TaskCompletionSource<PdtInfoSnapshot>(
+                    TaskCreationOptions.RunContinuationsAsynchronously);
+                if (!_pdtInfoWaiters.TryAdd(sessionId, waiter))
+                    continue;
+                try
+                {
+                    StateChanged?.Invoke(
+                        $"MamoSuite Connect Checking · PDT_INFO candidate {descriptor.PdtType} · ожидание SCP_*");
+                    await SendPayloadAsync(payload,
+                        $"MamoSuite Connect Checking · read-only PDT_INFO {descriptor.PdtType}");
+                    var completed = await Task.WhenAny(
+                        waiter.Task, Task.Delay(TimeSpan.FromSeconds(2.4), cancellationToken));
+                    if (completed != waiter.Task)
+                    {
+                        lastError = new TimeoutException(
+                            $"PDT_INFO {descriptor.PdtType}: нет ответа за 2.4 с.");
+                        continue;
+                    }
+
+                    var response = await waiter.Task;
+                    var hasScp = response.Values.Keys.Any(key =>
+                                     key.StartsWith("SCP_", StringComparison.OrdinalIgnoreCase)) ||
+                                 response.RawText.Contains("SCP_", StringComparison.OrdinalIgnoreCase);
+                    if (!hasScp)
+                    {
+                        lastError = new InvalidOperationException(
+                            $"PDT_INFO {descriptor.PdtType} ответил, но это не Connectivity: {response.RawText}");
+                        continue;
+                    }
+
+                    StateChanged?.Invoke(
+                        $"MamoSuite Connect Checking · FOUND type {descriptor.PdtType} · SCP fields {response.Values.Count}");
+                    return;
+                }
+                finally
+                {
+                    _pdtInfoWaiters.TryRemove(sessionId, out _);
+                }
+            }
+
+            throw new InvalidOperationException(
+                "MamoSuite Connect Checking не найден в read-only PDT_INFO 54–59. " +
+                "RAW ответы сохранены; нужен live capture этой модели." +
+                (lastError is null ? string.Empty : $" Последний ответ: {lastError.Message}"));
+        });
+
     public Task RequestFirmwarePdtProbeAsync(string key, CancellationToken cancellationToken = default) =>
         RunSerializedAsync(async () =>
         {

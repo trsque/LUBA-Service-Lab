@@ -1020,9 +1020,48 @@
                         </Border>
                         <Border Style="{StaticResource MetricCard}" Margin="0,0,0,10">
                             <StackPanel>
-                                <DockPanel Margin="0,0,0,8"><TextBlock Style="{StaticResource MetricTitle}" Text="СОСТОЯНИЕ ПОДКЛЮЧЕНИЙ"/><TextBlock x:Name="ConnectionChecksSummaryText" DockPanel.Dock="Right" HorizontalAlignment="Right" Foreground="{StaticResource MutedBrush}" Text="ВСЕГО 19 · PASS 0 · FAIL 0 · OFFLINE 0 · ВНИМАНИЕ 0 · НЕТ ДАННЫХ 19"/></DockPanel>
-                                <TextBlock x:Name="MotorSelfCheckSummaryText" Margin="4,0,4,8" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Text="Моторные контроллеры: ожидание LIVE-данных. PASS в таблице означает подтверждённый ответ, а не испытание двигателя под нагрузкой."/>
-                                <UniformGrid Columns="2">
+                                <DockPanel Margin="0,0,0,8">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource MetricTitle}" Text="MAMOSUITE · CONNECT CHECKING"/>
+                                        <TextBlock Margin="0,3,0,0" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
+                                                   Text="HARDWARE = прямой PDT_MOD_CONNECTIVITY / SCP_* · LIVE / FUNCTION = отдельная телеметрия и активные тесты Service Lab."/>
+                                    </StackPanel>
+                                    <Button x:Name="RunConnectCheckingButton" DockPanel.Dock="Right" Margin="12,0,0,0" Padding="14,7"
+                                            Content="Запустить Connect Checking" Click="RunConnectCheckingButton_Click"
+                                            ToolTip="Read-only MamoSuite-style connectivity check. Ищет PDT_MOD_CONNECTIVITY по PDT_INFO 54–59 и принимает только ответ с SCP_* полями."/>
+                                </DockPanel>
+                                <DockPanel Margin="0,0,0,8">
+                                    <TextBlock x:Name="MamoSuiteConnectivityStatusText" Text="Ещё не запускался · ожидается прямой SCP_* ответ робота"
+                                               Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
+                                    <TextBlock x:Name="ConnectionChecksSummaryText" DockPanel.Dock="Right" HorizontalAlignment="Right"
+                                               Margin="18,0,0,0" Foreground="{StaticResource MutedBrush}"
+                                               Text="HARDWARE · PASS 0 · FAIL 0 · N/A 0 · NO DATA"/>
+                                </DockPanel>
+                                <DataGrid x:Name="MamoSuiteConnectivityGrid" AutoGenerateColumns="False" IsReadOnly="True"
+                                          HeadersVisibility="Column" CanUserAddRows="False" MinHeight="360" MaxHeight="620"
+                                          RowHeight="34" EnableRowVirtualization="True" Margin="0,0,0,6">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Группа" Binding="{Binding Group}" Width="130"/>
+                                        <DataGridTextColumn Header="Узел MamoSuite" Binding="{Binding Name}" Width="2*"/>
+                                        <DataGridTemplateColumn Header="HARDWARE" Width="105">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate><TextBlock Text="{Binding HardwareStatus}" Foreground="{Binding HardwareBrush}" FontWeight="Bold"/></DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTemplateColumn Header="LIVE / FUNCTION" Width="115">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate><TextBlock Text="{Binding LiveStatus}" Foreground="{Binding LiveBrush}" FontWeight="SemiBold"/></DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTextColumn Header="RAW / доказательство" Binding="{Binding HardwareRaw}" Width="2*"/>
+                                        <DataGridTextColumn Header="Live detail" Binding="{Binding LiveDetails}" Width="2*"/>
+                                        <DataGridTextColumn Header="HW time" Binding="{Binding HardwareTimeText}" Width="75"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <TextBlock Margin="4,0,4,4" FontSize="11" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
+                                           Text="Отсутствующее SCP_* поле после успешного Connect Checking = N/A для этой конфигурации, а не FAIL. OFFLINE сети не означает неисправность модуля."/>
+                                <TextBlock x:Name="MotorSelfCheckSummaryText" Visibility="Collapsed" Margin="4,0,4,8" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Text="Legacy live connectivity compatibility state."/>
+                                <UniformGrid Columns="2" Visibility="Collapsed">
                                     <Border Background="#0E1D30" CornerRadius="8" Padding="10" Margin="4">
                                         <Grid>
                                             <Grid.ColumnDefinitions><ColumnDefinition Width="22"/><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="120"/></Grid.ColumnDefinitions>
