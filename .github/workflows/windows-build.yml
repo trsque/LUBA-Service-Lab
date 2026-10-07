@@ -43,6 +43,9 @@ jobs:
       - name: Verify v0.45 capture/RTK/BMS and direct EXE guardrails
         run: python tools/verify_live_capture.py
 
+      - name: Verify MamoSuite 2.10 error and service-test guardrails
+        run: python tools/verify_mamosuite_2_10.py
+
       - name: Verify disconnected motor active-validation guardrails
         run: python tools/verify_motor_presence.py
 
