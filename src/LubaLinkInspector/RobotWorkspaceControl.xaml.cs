@@ -2988,7 +2988,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _robotNotifications.Insert(0, entry);
         while (_robotNotifications.Count > 200)
         {
-            var removed = _robotNotifications[^1];
+            var removed = _robotNotifications[_robotNotifications.Count - 1];
             _robotNotifications.RemoveAt(_robotNotifications.Count - 1);
             _robotNotificationKeys.Remove(RobotNotificationKey(removed));
         }
