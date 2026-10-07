@@ -37,7 +37,14 @@ public sealed class MamoSuiteConnectivityRow : INotifyPropertyChanged
     public string HardwareStatus
     {
         get => _hardwareStatus;
-        set { if (_hardwareStatus == value) return; _hardwareStatus = value; OnPropertyChanged(); OnPropertyChanged(nameof(HardwareBrush)); }
+        set
+        {
+            if (_hardwareStatus == value) return;
+            _hardwareStatus = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HardwareBrush));
+            OnPropertyChanged(nameof(HardwareTooltip));
+        }
     }
 
     public string HardwareRaw
@@ -79,6 +86,34 @@ public sealed class MamoSuiteConnectivityRow : INotifyPropertyChanged
     public string HardwareTimeText => HardwareUpdatedAt?.ToLocalTime().ToString("HH:mm:ss") ?? "—";
     public string LiveTimeText => LiveUpdatedAt?.ToLocalTime().ToString("HH:mm:ss") ?? "—";
 
+    public string NodeNumber => Key.ToUpperInvariant() switch
+    {
+        "PDT_4G" => "01",
+        "PDT_4G_HUB" => "02",
+        "PDT_WIFI" => "03",
+        "PDT_LORA" => "04",
+        "PDT_DEVICE_RTK" => "05",
+        "PDT_CAMERA" => "06",
+        "PDT_IR" => "07",
+        "PDT_MCU" => "08",
+        "PDT_IMU" => "09",
+        "PDT_BMS" => "10",
+        "PDT_LEFT_MOTOR" => "11",
+        "PDT_RIGHT_MOTOR" => "12",
+        "PDT_ENCODER" => "13",
+        _ => "—"
+    };
+
+    public string HardwareTooltip => HardwareStatus.ToUpperInvariant() switch
+    {
+        "PASS" => "PASS · MamoSuite PDT_INFO 54 подтвердил узел.",
+        "FAIL" => "FAIL · MamoSuite PDT_INFO 54 сообщил ошибку узла.",
+        "NONE" => "NONE · робот вернул NONE. Это не равно FAIL.",
+        "N/A" => "N/A · этот узел не был представлен в ответе данной конфигурации.",
+        "NO DATA" => "NO DATA · Connect Checking ещё не дал результата.",
+        _ => $"{HardwareStatus} · исходное значение сохранено в диагностическом логе."
+    };
+
     public MediaBrush HardwareBrush => StatusBrush(HardwareStatus);
     public MediaBrush LiveBrush => StatusBrush(LiveStatus);
 
@@ -94,12 +129,9 @@ public sealed class MamoSuiteConnectivityRow : INotifyPropertyChanged
             status.Contains("FAULT", StringComparison.OrdinalIgnoreCase) ||
             status.Contains("ERROR", StringComparison.OrdinalIgnoreCase))
             return new MediaSolidColorBrush(MediaColor.FromRgb(255, 100, 110));
-        if (status.Contains("WARN", StringComparison.OrdinalIgnoreCase) ||
-            status.Contains("OFFLINE", StringComparison.OrdinalIgnoreCase) ||
-            status.Contains("RAW", StringComparison.OrdinalIgnoreCase) ||
-            status.Contains("RX", StringComparison.OrdinalIgnoreCase))
-            return new MediaSolidColorBrush(MediaColor.FromRgb(255, 182, 72));
-        return new MediaSolidColorBrush(MediaColor.FromRgb(130, 148, 170));
+        // Connect Checking uses a three-colour service indication:
+        // green = PASS, red = FAIL, yellow = unresolved/not-applicable/no-data.
+        return new MediaSolidColorBrush(MediaColor.FromRgb(255, 182, 72));
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
