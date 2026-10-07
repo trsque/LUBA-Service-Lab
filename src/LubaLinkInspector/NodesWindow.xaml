@@ -2569,7 +2569,82 @@
                 </ScrollViewer>
             </TabItem>
 
-            <TabItem x:Name="LogAnalysisTab" Header="Анализ логов">
+                        <TabItem x:Name="AiDiagnosticsTab" Header="AI диагностика">
+                <Grid Margin="10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <Border Background="#10273A" BorderBrush="#7C5CFF" BorderThickness="1"
+                            CornerRadius="11" Padding="16" Margin="0,0,0,12">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock FontSize="23" FontWeight="Bold" Text="AI Diagnostics · Mammotion / LUBA"/>
+                                <TextBlock Margin="0,5,0,0" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
+                                           Text="Полный анализ выполняет GPT-5.6 Sol. Приложение передаёт реальные live-данные или выбранный архив; AI самостоятельно ищет события, корреляции и root cause."/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Margin="18,0,0,0" VerticalAlignment="Center">
+                                <TextBlock x:Name="AiApiConfigurationText" HorizontalAlignment="Right" FontWeight="SemiBold" Text="Проверка API…"/>
+                                <TextBlock x:Name="AiUsageText" Margin="0,4,0,0" HorizontalAlignment="Right"
+                                           Foreground="{StaticResource MutedBrush}" Text="Tokens —"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <UniformGrid Grid.Row="1" Columns="2" Margin="0,0,0,12">
+                        <Button x:Name="AnalyzeConnectedRobotWithAiButton" MinHeight="86" Margin="4"
+                                Background="#173E35" BorderBrush="{StaticResource AccentBrush}" BorderThickness="1"
+                                FontSize="17" FontWeight="Bold"
+                                Content="🤖  АНАЛИЗИРОВАТЬ ПОДКЛЮЧЁННОГО РОБОТА"
+                                Click="AnalyzeConnectedRobotWithAiButton_Click"/>
+                        <Button x:Name="AnalyzeArchiveWithAiButton" MinHeight="86" Margin="4"
+                                Background="#242F52" BorderBrush="#7C8CFF" BorderThickness="1"
+                                FontSize="17" FontWeight="Bold"
+                                Content="📦  ВЫБРАТЬ АРХИВ ДЛЯ АНАЛИЗА"
+                                Click="AnalyzeArchiveWithAiButton_Click"/>
+                    </UniformGrid>
+
+                    <Border Grid.Row="2" Background="#0E1A2C" BorderBrush="#2A4261" BorderThickness="1"
+                            CornerRadius="10" Padding="12" Margin="0,0,0,12">
+                        <Grid>
+                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                            <Grid Grid.Row="0" Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock x:Name="AiStatusText" FontWeight="Bold" Foreground="{StaticResource AccentBrush}"
+                                               Text="Готов к анализу"/>
+                                    <TextBlock x:Name="AiSourceText" Margin="0,3,0,0" Foreground="{StaticResource MutedBrush}"
+                                               Text="Источник не выбран" TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <ProgressBar x:Name="AiProgressBar" Grid.Column="1" Width="170" Height="8"
+                                             Margin="18,0,0,0" VerticalAlignment="Center" IsIndeterminate="False" Visibility="Collapsed"/>
+                            </Grid>
+                            <TextBox x:Name="AiTranscriptTextBox" Grid.Row="1" MinHeight="420"
+                                     IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
+                                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                     FontFamily="Segoe UI" FontSize="14" Padding="12"
+                                     Background="#0A1525" BorderBrush="#253C59"
+                                     Text="Здесь появится полный AI-отчёт. После анализа можно продолжать диалог с AI по этому же роботу или архиву."/>
+                        </Grid>
+                    </Border>
+
+                    <Grid Grid.Row="3">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <TextBox x:Name="AiQuestionTextBox" MinHeight="48" Padding="10,8" TextWrapping="Wrap"
+                                 AcceptsReturn="True" VerticalScrollBarVisibility="Auto"
+                                 ToolTip="Задайте дополнительный вопрос по текущему AI-анализу."
+                                 IsEnabled="False"/>
+                        <Button x:Name="AiAskButton" Grid.Column="1" Margin="10,0,0,0" Padding="22,9"
+                                MinWidth="150" Content="Спросить AI" IsEnabled="False" Click="AiAskButton_Click"/>
+                    </Grid>
+                </Grid>
+            </TabItem>
+
+<TabItem x:Name="LogAnalysisTab" Header="Анализ логов">
                 <Grid Margin="10">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />

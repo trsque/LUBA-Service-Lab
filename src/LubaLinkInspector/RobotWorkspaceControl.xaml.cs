@@ -379,7 +379,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         (NavSystemsButton, "▦", "Электроника"),
         (NavBatteryButton, "▰", "Аккумулятор"),
         (NavErrorsButton, "⚠", "Ошибки робота"),
-        (NavLogsButton, "▤", "Анализ логов")
+        (NavLogsButton, "✦", "AI диагностика")
     ];
 
     private void MenuToggleButton_Click(object sender, RoutedEventArgs e)

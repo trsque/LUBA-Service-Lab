@@ -306,7 +306,7 @@
                                 Style="{StaticResource NavigationButtonStyle}" Click="WorkspaceNavigationButton_Click" />
                         <Button x:Name="NavErrorsButton" Tag="history" Content="⚠  Ошибки робота"
                                 Style="{StaticResource NavigationButtonStyle}" Click="WorkspaceNavigationButton_Click" />
-                        <Button x:Name="NavLogsButton" Tag="logs" Content="▤  Анализ логов"
+                        <Button x:Name="NavLogsButton" Tag="ai" Content="✦  AI диагностика"
                                 Style="{StaticResource NavigationButtonStyle}" Click="WorkspaceNavigationButton_Click" />
                     </StackPanel>
                 </DockPanel>
