@@ -423,6 +423,36 @@ def check_project() -> None:
         'Header="Связь · Bluetooth, Wi‑Fi и 4G RSSI" Visibility="Collapsed"',
     ):
         assert hidden_chart in nodes_xaml_source, f"Electronics chart still visible: {hidden_chart}"
+    ai_service = (ROOT / "src/LubaLinkInspector/Services/OpenAiDiagnosticsService.cs").read_text(encoding="utf-8")
+    ai_prompt = (ROOT / "src/LubaLinkInspector/Services/AiDiagnosticPrompt.cs").read_text(encoding="utf-8")
+    ai_secret = (ROOT / "src/LubaLinkInspector/Services/OpenAiBuildSecrets.cs").read_text(encoding="utf-8")
+    workflow = (ROOT / ".github/workflows/windows-build.yml").read_text(encoding="utf-8")
+    assert 'x:Name="AiDiagnosticsTab"' in nodes_xaml_source \
+        and 'x:Name="AnalyzeConnectedRobotWithAiButton"' in nodes_xaml_source \
+        and 'x:Name="AnalyzeArchiveWithAiButton"' in nodes_xaml_source \
+        and 'x:Name="AiTranscriptTextBox"' in nodes_xaml_source \
+        and 'x:Name="AiAskButton"' in nodes_xaml_source, \
+        "AI Diagnostics UI is missing"
+    assert "BuildConnectedRobotAiSnapshot" in nodes_source \
+        and "RunConnectedRobotAnalysisAsync" in nodes_source \
+        and "RunInitialArchiveAnalysisAsync" in nodes_source \
+        and "ContinueConversationAsync" in nodes_source, \
+        "AI Diagnostics connected/archive/chat workflow is incomplete"
+    assert 'public const string Model = "gpt-5.6-sol"' in ai_service \
+        and '"responses"' in ai_service and '"conversations"' in ai_service \
+        and '"code_interpreter"' in ai_service and '"user_data"' in ai_service, \
+        "OpenAI Responses API / Code Interpreter integration is incomplete"
+    assert "NONE не равно FAIL" in ai_prompt and "OFFLINE" in ai_prompt \
+        and "4G/IR/Charging" in ai_prompt and "Root cause ranking" in ai_prompt, \
+        "Mammotion AI diagnostic guardrails are incomplete"
+    assert "__OPENAI_API_KEY__" in ai_secret \
+        and "secrets.OPENAI_API_KEY" in workflow and "OpenAiBuildSecrets.cs" in workflow, \
+        "Build-time embedded OpenAI API key path is missing"
+    workspace_xaml = (ROOT / "src/LubaLinkInspector/RobotWorkspaceControl.xaml").read_text(encoding="utf-8")
+    workspace_source = (ROOT / "src/LubaLinkInspector/RobotWorkspaceControl.xaml.cs").read_text(encoding="utf-8")
+    assert 'Tag="ai" Content="✦  AI диагностика"' in workspace_xaml \
+        and '(NavLogsButton, "✦", "AI диагностика")' in workspace_source, \
+        "AI Diagnostics navigation entry is missing"
     assert "using MediaColor = System.Windows.Media.Color;" in nodes_source \
         and "using MediaColorConverter = System.Windows.Media.ColorConverter;" in nodes_source \
         and "using MediaBrush = System.Windows.Media.Brush;" in nodes_source, \
