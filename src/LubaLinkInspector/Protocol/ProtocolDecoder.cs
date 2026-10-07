@@ -1274,13 +1274,26 @@ public static class ProtocolDecoder
             .Select(field => ProtoReader.ReadFields(field.Bytes!)).ToArray();
         if (items.Length == 0) return new PdtInfoSnapshot(sessionId, pdtType,
             new Dictionary<string, string>(), string.Empty, []);
-        var itemSnapshots = items.Select(item =>
+        // MamoSuite groups all dataMsg strings inside one PDT data container as
+        // repeated field 1 values. Keep every repeated message; using ProtoReader.Find
+        // here would silently keep only the first row (for Connect Checking that was PDT_4G).
+        var itemSnapshots = items.SelectMany(item =>
         {
-            var message = ProtoReader.Find(item, 1)?.Utf8?.Trim() ?? string.Empty;
             var stateRaw = ProtoReader.Find(item, 2)?.Varint;
             var state = stateRaw is null || stateRaw > int.MaxValue ? (int?)null : (int)stateRaw.Value;
-            return new PdtInfoItemSnapshot(message, state);
-        }).Where(item => !string.IsNullOrWhiteSpace(item.DataMessage) || item.DataState is not null).ToArray();
+            var messagesInItem = item
+                .Where(field => field.Number == 1 && field.Bytes is { Length: > 0 })
+                .Select(field => field.Utf8?.Trim() ?? string.Empty)
+                .Where(message => !string.IsNullOrWhiteSpace(message))
+                .ToArray();
+            if (messagesInItem.Length == 0)
+                return state is null
+                    ? Array.Empty<PdtInfoItemSnapshot>()
+                    : [new PdtInfoItemSnapshot(string.Empty, state)];
+            return messagesInItem
+                .Select(message => new PdtInfoItemSnapshot(message, state))
+                .ToArray();
+        }).ToArray();
         var messages = itemSnapshots
             .Select(item => item.DataMessage)
             .Where(text => !string.IsNullOrWhiteSpace(text))
