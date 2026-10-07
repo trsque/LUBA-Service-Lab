@@ -212,10 +212,11 @@ public static class ProtocolDecoder
         {
             var code = Int(ProtoReader.ReadFields(errorBytes), 1);
             var definition = code is null ? null : ErrorCatalog.Lookup(Math.Abs(code.Value));
-            var title = code == 0 ? "Ошибки сброшены" : "Ошибка робота";
+            var title = code == 0 ? "Ошибки сброшены"
+                : definition?.Name ?? $"Ошибка робота {Math.Abs(code ?? 0)}";
             var message = code == 0 ? "Робот подтвердил отсутствие текущего кода ошибки"
                 : definition is null ? $"Код: {code?.ToString() ?? "—"}"
-                : $"{definition.Name} · код {Math.Abs(code!.Value)}";
+                : $"{definition.Recommendation} · код {Math.Abs(code!.Value)}";
             result.Add(new RobotNotification(DateTimeOffset.Now, "SYS_TOAPP_ERR_CODE", title, message, code));
         }
 
@@ -273,10 +274,45 @@ public static class ProtocolDecoder
         var raw = ReadErrorHistoryValues(historyBytes);
         var occurrences = new Dictionary<(int Code, long Timestamp), RobotErrorOccurrence>();
 
-        // Firmware generations use pair, triplet and nested packed layouts. Instead of
-        // assuming that every entry starts after a three-value header, locate every
-        // plausible code next to a plausible Unix timestamp. This keeps the full history
-        // returned by LUBA 2 and LUBA 3 and discards only exact code+time duplicates.
+        // MamoSuite / Mammotion systemUpdateBuf type 2 is the persistent error ring:
+        // [0]=2 (SYSTEM_ERR_CODE_ID), [1]=buffer length, [2]=cumulative event counter,
+        // then repeated [error code, Unix timestamp seconds] pairs.
+        // Parse this authoritative layout first so header/counter values can never be
+        // mistaken for errors.  Repeated equal codes at different timestamps are kept.
+        if (raw.Length >= 3 && raw[0] == 2)
+        {
+            for (var index = 3; index + 1 < raw.Length; index += 2)
+            {
+                var signedCode = NormalizeSignedErrorCode(raw[index]);
+                var rawTimestamp = raw[index + 1];
+                if (signedCode is null || (signedCode.Value == 0 && rawTimestamp == 0)) continue;
+                var code = Math.Abs(signedCode.Value);
+                var timestamp = NormalizeErrorTimestamp(rawTimestamp);
+                var definition = ErrorCatalog.Lookup(code);
+                var key = (code, rawTimestamp == 0 ? -(index + 1L) : rawTimestamp);
+                occurrences.TryAdd(key, new RobotErrorOccurrence(timestamp, code,
+                    definition.Name, definition.Recommendation, definition.Node,
+                    timestamp is null ? "Robot memory · timestamp format not recognized" : "Robot memory",
+                    timestamp is null ? null : rawTimestamp));
+            }
+
+            var exactEntries = occurrences.Values
+                .OrderByDescending(item => item.Time ?? DateTimeOffset.MinValue)
+                .ThenBy(item => item.Code)
+                .ToArray();
+            var bufferLength = raw[1] is >= 0 and <= 100_000 ? (int)raw[1] : (int?)null;
+            var totalEventCounter = raw[2] is >= 0 and <= int.MaxValue ? (int)raw[2] : (int?)null;
+            // The counter is cumulative and can exceed the rolling buffer size, so it must
+            // never be used as the expected number of rows. Zero is, however, an explicit
+            // confirmation that the robot has no stored events.
+            int? declaredCount = totalEventCounter == 0 ? 0 : null;
+            return new RobotErrorHistorySnapshot(exactEntries, declaredCount, 2, raw,
+                TotalEventCounter: totalEventCounter, BufferLength: bufferLength);
+        }
+
+        // Compatibility fallback for firmware generations with pair/triplet/nested layouts.
+        // Locate plausible error codes next to plausible timestamps and preserve unknown-time
+        // records instead of silently dropping future layouts.
         for (var codeIndex = 0; codeIndex < raw.Length; codeIndex++)
         {
             var signedCode = NormalizeSignedErrorCode(raw[codeIndex]);
@@ -315,8 +351,8 @@ public static class ProtocolDecoder
             .ThenBy(item => item.Code)
             .ToArray();
         int? formatVersion = raw.Length > 0 && raw[0] is >= 0 and <= 10 ? (int)raw[0] : null;
-        int? declaredCount = raw.Length > 1 && raw[1] is >= 0 and <= 100_000 ? (int)raw[1] : null;
-        return new RobotErrorHistorySnapshot(entries, declaredCount, formatVersion, raw);
+        int? fallbackDeclaredCount = raw.Length > 1 && raw[1] is >= 0 and <= 100_000 ? (int)raw[1] : null;
+        return new RobotErrorHistorySnapshot(entries, fallbackDeclaredCount, formatVersion, raw);
     }
 
     private static long[] ReadErrorHistoryValues(byte[] historyBytes)
@@ -339,18 +375,18 @@ public static class ProtocolDecoder
             }
 
             if (field.WireType != 2 || field.Bytes is not { Length: > 0 }) continue;
-            // LUBA 2 stores a packed list, while LUBA 3 can nest an entry message
-            // (code, timestamp, flags). Read both forms and remove only exact
-            // code/timestamp duplicates at the final stage.
-            var nested = ProtoReader.ReadFields(field.Bytes);
-            if (nested.Count > 0 && nested.All(item => item.Number is > 0 and < 128))
-                CollectHistoryValues(field.Bytes, values, depth + 1);
+            // repeated int64 update_buf_data is normally a packed field #1. Parse it once.
+            // Only non-#1 length-delimited fields are treated as possible nested messages.
             if (field.Number == 1)
             {
                 var offset = 0;
                 while (TryReadPackedVarint(field.Bytes, ref offset, out var value))
                     values.Add(unchecked((long)value));
+                continue;
             }
+            var nested = ProtoReader.ReadFields(field.Bytes);
+            if (nested.Count > 0 && nested.All(item => item.Number is > 0 and < 128))
+                CollectHistoryValues(field.Bytes, values, depth + 1);
         }
     }
 
@@ -736,10 +772,12 @@ public static class ProtocolDecoder
                                                     decoded?.Contains("roll", StringComparison.OrdinalIgnoreCase) == true);
         var name = sub switch
         {
+            6 => "Charging Station IR Alignment",
             9 => "Charging Information",
             10 => "RTK PDT Test",
             24 => "Колёсные моторы",
             25 => "Режущие моторы",
+            40 => "Charging Current Check",
             43 => "Механизм подъёма",
             46 => "Батарея",
             47 => "Rain sensor PDT",
@@ -772,14 +810,23 @@ public static class ProtocolDecoder
             double.TryParse(decoded?.Trim(), System.Globalization.NumberStyles.Float,
                 System.Globalization.CultureInfo.InvariantCulture, out var rawRtkMetric))
             values["raw_metric"] = rawRtkMetric;
+        if (sub == 6 && !string.IsNullOrWhiteSpace(decoded))
+        {
+            if (Regex.IsMatch(decoded, @"\bir0_pass\s*:?\s*pass\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+                values["ir0_pass"] = 1;
+            if (Regex.IsMatch(decoded, @"\bir1_pass\s*:?\s*pass\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+                values["ir1_pass"] = 1;
+        }
         AddFirmwareAliases(sub, values);
         var looksLikeTilt = looksLikeTiltText || values.ContainsKey("tilt") || values.ContainsKey("pitch") || values.ContainsKey("roll");
         var node = sub switch
         {
+            6 => "station_ir",
             9 => "charging_info",
             10 => "rtk_pdt",
             24 => "wheel",
             25 => "cutting",
+            40 => "charge_current_check",
             43 => "lift",
             47 => "rain",
             48 when looksLikeTilt => "tilt",
@@ -819,7 +866,7 @@ public static class ProtocolDecoder
         // reply_received is useful for one-shot firmware probes that may legitimately answer
         // without numeric fields.  It must NOT be synthesized for the high-rate motor/lift
         // streams: their trailing "ok" ACK otherwise looks like a fresh empty telemetry sample.
-        var allowAckOnlyTelemetry = node is "charging_info" or "rtk_pdt" or "rain" or "tilt" or "rtk_agc" or
+        var allowAckOnlyTelemetry = node is "charging_info" or "charge_current_check" or "rtk_pdt" or "rain" or "tilt" or "rtk_agc" or
             "station_ir" or "charger_circuit" or "station_temperature" or "chassis_angle" or "lidar";
         if (allowAckOnlyTelemetry) values["reply_received"] = 1;
 
@@ -1093,6 +1140,10 @@ public static class ProtocolDecoder
 
         switch (sub)
         {
+            case 6:
+                Alias("ir0_pass", "ir0_pass", "ir0", "left_ir_pass");
+                Alias("ir1_pass", "ir1_pass", "ir1", "right_ir_pass");
+                break;
             case 9:
                 Alias("charger_voltage", "charger2ic_V", "charger2ic_v", "charger_to_ic_voltage");
                 Alias("charger_current", "charger2ic_A", "charger2ic_a", "charger_to_ic_current");
@@ -1140,6 +1191,9 @@ public static class ProtocolDecoder
                 Alias("rKMTemp", "right_knife_temperature", "right_knife_motor_temperature", "right_motor_temperature");
                 Alias("lKMTargetSpe", "left_knife_target_speed", "left_target_rpm");
                 Alias("rKMTargetSpe", "right_knife_target_speed", "right_target_rpm");
+                break;
+            case 40:
+                Alias("success", "success", "result", "pass");
                 break;
             case 43:
                 Alias("height", "height", "lift_height", "knife_height");
