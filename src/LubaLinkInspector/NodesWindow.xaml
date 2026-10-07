@@ -1043,10 +1043,16 @@
                                     <DataGrid.Columns>
                                         <DataGridTextColumn Header="Группа" Binding="{Binding Group}" Width="130"/>
                                         <DataGridTextColumn Header="Узел MamoSuite" Binding="{Binding Name}" Width="2*"/>
-                                        <DataGridTextColumn Header="HARDWARE" Binding="{Binding HardwareStatus}" Width="105"
-                                                            ElementStyle="{StaticResource MamoSuiteHardwareCellStyle}"/>
-                                        <DataGridTextColumn Header="LIVE / FUNCTION" Binding="{Binding LiveStatus}" Width="115"
-                                                            ElementStyle="{StaticResource MamoSuiteLiveCellStyle}"/>
+                                        <DataGridTemplateColumn Header="HARDWARE" Width="105">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate><TextBlock Text="{Binding HardwareStatus}" Foreground="{Binding HardwareBrush}" FontWeight="Bold"/></DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTemplateColumn Header="LIVE / FUNCTION" Width="115">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate><TextBlock Text="{Binding LiveStatus}" Foreground="{Binding LiveBrush}" FontWeight="SemiBold"/></DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
                                         <DataGridTextColumn Header="RAW / доказательство" Binding="{Binding HardwareRaw}" Width="2*"/>
                                         <DataGridTextColumn Header="Live detail" Binding="{Binding LiveDetails}" Width="2*"/>
                                         <DataGridTextColumn Header="HW time" Binding="{Binding HardwareTimeText}" Width="75"/>
