@@ -399,7 +399,7 @@ public partial class NodesWindow : Window
             return;
         }
 
-        var dialog = new OpenFileDialog
+        var dialog = new Microsoft.Win32.OpenFileDialog
         {
             Title = "Выберите сервисный архив или лог для AI-анализа",
             Filter = "Service archives (*.zip;*.zst;*.tar)|*.zip;*.zst;*.tar|Logs (*.jsonl;*.log;*.txt;*.json;*.csv)|*.jsonl;*.log;*.txt;*.json;*.csv|All files (*.*)|*.*",
@@ -524,7 +524,7 @@ public partial class NodesWindow : Window
                 pdt_info_53 = _lastPdt53ReceivedAt,
                 pdt_info_60 = _lastPdt60At,
                 connect_checking = _lastMamoSuiteConnectivityAt,
-                positioning = _lastPositioningUpdatedAt == DateTimeOffset.MinValue ? null : _lastPositioningUpdatedAt
+                positioning = _lastPositioningUpdatedAt == DateTimeOffset.MinValue ? (DateTimeOffset?)null : _lastPositioningUpdatedAt
             },
             system = new
             {
