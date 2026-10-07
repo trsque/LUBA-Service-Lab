@@ -36,6 +36,9 @@ public partial class NodesWindow : Window
     private bool _nativeCutterSelfCheckFault;
     private DateTimeOffset? _lastNativeMotorSelfCheckAt;
     private DateTimeOffset? _lastStationIrProbeAt;
+    private string _lastStationIrServiceText = "IR 6 —";
+    private string _lastChargeCurrentServiceText = "Charge-current 40 —";
+    private string _lastChargingInfoServiceText = "Charging Info 9 —";
     private readonly Dictionary<string, DateTimeOffset> _lastWheelNodeSamples = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, DateTimeOffset> _lastCutterNodeSamples = new(StringComparer.OrdinalIgnoreCase);
     private WheelMotorValidationSnapshot? _lastWheelActiveValidation;
@@ -2284,6 +2287,14 @@ public partial class NodesWindow : Window
             "Limit / target / voltage / temperature / MOS: NO DATA, пока точный LIVE-транспорт не подтверждён.";
     }
 
+    private void RefreshChargingServiceCheckSummary()
+    {
+        ChargingServiceCheckText.Text =
+            _lastStationIrServiceText + "\n" +
+            _lastChargeCurrentServiceText + "\n" +
+            _lastChargingInfoServiceText;
+    }
+
     private void RefreshFirmwareChargingDetails()
     {
         // On the tested H723, 130/9, 130/62 and 130/67 may return ACK-only.
@@ -2882,8 +2893,26 @@ public partial class NodesWindow : Window
             case "rtk_pdt":
             case "rtk_agc":
                 if (snapshot.Node == "rtk_agc") ApplyAgcTelemetry(snapshot.Values, time);
+                if (snapshot.Node == "rtk_pdt")
+                {
+                    var cno = snapshot.Value("cn0");
+                    var carSatellites = snapshot.Value("car_satellites");
+                    bool? servicePass = cno is not null && carSatellites is not null
+                        ? cno >= 43 && carSatellites >= 90
+                        : null;
+                    FirmwareRtkProbeText.Text =
+                        $"LIVE 130/10 · {time:HH:mm:ss} · C/N0 avg {(cno is null ? "—" : cno.Value.ToString("0.0", CultureInfo.InvariantCulture))} dB-Hz " +
+                        $"(service ≥43) · vehicle satellites {(carSatellites is null ? "—" : carSatellites.Value.ToString("0", CultureInfo.InvariantCulture))} (service ≥90) · " +
+                        (servicePass is null ? "INCOMPLETE / RAW" : servicePass.Value ? "PASS criteria" : "FAIL criteria");
+                    FirmwareRtkProbeText.Foreground = (MediaBrush)FindResource(servicePass switch
+                    {
+                        true => "AccentBrush",
+                        false => "ErrorBrush",
+                        _ => "WarnBrush"
+                    });
+                }
                 var firmwareSat = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
-                foreach (var pair in new[] { ("l1_satellites", "fw_l1"), ("l2_satellites", "fw_l2"), ("l5_satellites", "fw_l5"), ("l6_satellites", "fw_l6") })
+                foreach (var pair in new[] { ("l1_satellites", "fw_l1"), ("l2_satellites", "fw_l2"), ("l5_satellites", "fw_l5"), ("l6_satellites", "fw_l6"), ("car_satellites", "fw_vehicle_total") })
                     if (snapshot.Values.TryGetValue(pair.Item1, out var sat)) firmwareSat[pair.Item2] = sat;
                 if (firmwareSat.Count > 0)
                 {
@@ -2918,27 +2947,67 @@ public partial class NodesWindow : Window
                 if (_stressRecording) RecordStressTelemetryFrame(time, "tilt", snapshot.Values);
                 break;
             case "station_ir":
-                FirmwareStationIrText.Text = $"STATION IR 62 · {FirmwareNumericSummary(snapshot.Values)}";
-                StressFirmwareProbeText.Text = $"STATION IR 62 · {FirmwareNumericSummary(snapshot.Values)}";
-                var actualIrValues = snapshot.Values.Keys.Any(key =>
-                    !key.Equals("reply_received", StringComparison.OrdinalIgnoreCase) &&
-                    !key.EndsWith("_reply", StringComparison.OrdinalIgnoreCase));
-                if (actualIrValues) _lastStationIrProbeAt = time;
-                SetConnectionCheck(CheckIrSensorDot, CheckIrSensorText, actualIrValues ? true : null,
-                    actualIrValues
-                        ? "LIVE: фактические числовые данные station IR PDT 62. PASS означает ответ, не испытание датчика."
-                        : "PDT 62 ответил только ACK: фактических данных IR нет.");
-                RefreshFirmwareChargingDetails();
+                var ir0 = snapshot.Value("ir0_pass");
+                var ir1 = snapshot.Value("ir1_pass");
+                var hasCanonicalIr = ir0 is not null || ir1 is not null;
+                bool? irPass = ir0 is not null && ir1 is not null
+                    ? ir0 >= 0.5 && ir1 >= 0.5
+                    : null;
+                _lastStationIrServiceText = hasCanonicalIr
+                    ? $"IR 6 · IR0 {(ir0 >= 0.5 ? "PASS" : "FAIL")} · IR1 {(ir1 >= 0.5 ? "PASS" : "FAIL")} · RX {time:HH:mm:ss}"
+                    : $"IR 6 · ACK only / no ir0_pass, ir1_pass · {time:HH:mm:ss}";
+                FirmwareStationIrText.Text = _lastStationIrServiceText;
+                StressFirmwareProbeText.Text = _lastStationIrServiceText;
+                if (hasCanonicalIr) _lastStationIrProbeAt = time;
+                SetConnectionCheck(CheckIrSensorDot, CheckIrSensorText, irPass,
+                    irPass is true
+                        ? "MamoSuite 2.10.1 canonical 130/6 ir_test: IR0 PASS + IR1 PASS."
+                        : irPass is false
+                            ? "MamoSuite 2.10.1 canonical 130/6 ir_test returned a failed IR channel."
+                            : "130/6 replied without both canonical ir0_pass/ir1_pass fields; functional PASS is not claimed.");
+                RefreshChargingServiceCheckSummary();
                 if (_stressRecording)
                 {
                     StressElectronicsChart.AddSample(time, snapshot.Values);
                     RecordStressTelemetryFrame(time, "station_ir", snapshot.Values);
                 }
                 break;
+            case "station_ir_legacy":
+                FirmwareStationIrText.Text = $"IR LEGACY 62 · {FirmwareNumericSummary(snapshot.Values)}";
+                StressFirmwareProbeText.Text = FirmwareStationIrText.Text;
+                // 62 remains a legacy probe. An ACK or arbitrary numeric RX is not the
+                // MamoSuite 2.10 IR alignment PASS criterion and does not overwrite IR6.
+                if (_stressRecording) RecordStressTelemetryFrame(time, "station_ir_legacy", snapshot.Values);
+                break;
+            case "charge_current_check":
+                var chargeFunctional = snapshot.Value("success");
+                bool? chargeCheckPass = chargeFunctional is null ? null : chargeFunctional >= 0.5;
+                _lastChargeCurrentServiceText = chargeFunctional is null
+                    ? $"Charge-current 40 · ACK/no success field · {time:HH:mm:ss}"
+                    : $"Charge-current 40 · success={chargeFunctional:0} · {(chargeCheckPass == true ? "PASS" : "FAIL")} · {time:HH:mm:ss}";
+                RefreshChargingServiceCheckSummary();
+                StressFirmwareProbeText.Text = _lastChargeCurrentServiceText;
+                if (_stressRecording) RecordStressTelemetryFrame(time, "charge_current_check", snapshot.Values);
+                break;
             case "charging_info":
                 foreach (var item in snapshot.Values) _latestFirmwareChargerValues[item.Key] = item.Value;
-                FirmwareChargerCircuitText.Text = $"CHARGING INFO 9 · {FirmwareNumericSummary(snapshot.Values)}";
-                StressFirmwareProbeText.Text = $"CHARGING INFO 9 · {FirmwareNumericSummary(snapshot.Values)}";
+                var chargerV = snapshot.Value("charger_voltage");
+                var chargerA = snapshot.Value("charger_current");
+                var batteryV = snapshot.Value("ic_battery_voltage");
+                var batteryA = snapshot.Value("ic_battery_current");
+                var hasChargingLoop = chargerV is not null || chargerA is not null || batteryV is not null || batteryA is not null;
+                var completeChargingLoop = chargerV is not null && chargerA is not null && batteryV is not null && batteryA is not null;
+                var chargingLoopPass = completeChargingLoop &&
+                    chargerV is >= 24 and <= 28 && chargerA >= 1.3 &&
+                    batteryV is >= 21 and <= 26 && batteryA >= 1.3;
+                _lastChargingInfoServiceText = !hasChargingLoop
+                    ? $"Charging Info 9 · ACK only · {time:HH:mm:ss}"
+                    : $"Charging Info 9 · charger→IC {chargerV?.ToString("0.00", CultureInfo.InvariantCulture) ?? "—"} V / {chargerA?.ToString("0.00", CultureInfo.InvariantCulture) ?? "—"} A · " +
+                      $"IC→battery {batteryV?.ToString("0.00", CultureInfo.InvariantCulture) ?? "—"} V / {batteryA?.ToString("0.00", CultureInfo.InvariantCulture) ?? "—"} A · " +
+                      (completeChargingLoop ? chargingLoopPass ? "PASS criteria" : "FAIL criteria" : "INCOMPLETE");
+                FirmwareChargerCircuitText.Text = _lastChargingInfoServiceText;
+                StressFirmwareProbeText.Text = _lastChargingInfoServiceText;
+                RefreshChargingServiceCheckSummary();
                 RefreshFirmwareChargingDetails();
                 if (_stressRecording)
                 {
@@ -2948,8 +3017,8 @@ public partial class NodesWindow : Window
                 break;
             case "charger_circuit":
                 foreach (var item in snapshot.Values) _latestFirmwareChargerValues[item.Key] = item.Value;
-                FirmwareChargerCircuitText.Text = $"CHARGER 67 · {FirmwareNumericSummary(snapshot.Values)}";
-                StressFirmwareProbeText.Text = $"CHARGER 67 · {FirmwareNumericSummary(snapshot.Values)}";
+                FirmwareChargerCircuitText.Text = $"CHARGER LEGACY 67 · {FirmwareNumericSummary(snapshot.Values)}";
+                StressFirmwareProbeText.Text = FirmwareChargerCircuitText.Text;
                 RefreshFirmwareChargingDetails();
                 if (_stressRecording)
                 {
