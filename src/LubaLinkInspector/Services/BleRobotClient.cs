@@ -1298,9 +1298,11 @@ public sealed class BleRobotClient : IAsyncDisposable
 
                 if (test.RepeatUntilSatisfied)
                 {
-                    var budgetSeconds = test.Risk == MamoSuiteTestRisk.MotionHazard
-                        ? Math.Max(6, Math.Min(8, test.Get.TimeoutSeconds * 3))
-                        : Math.Max(8, test.Get.TimeoutSeconds * 6);
+                    var budgetSeconds = test.Key.StartsWith("lift_", StringComparison.OrdinalIgnoreCase)
+                        ? 25
+                        : test.Risk == MamoSuiteTestRisk.MotionHazard
+                            ? Math.Max(8, Math.Min(14, test.Get.TimeoutSeconds * 4))
+                            : Math.Max(8, test.Get.TimeoutSeconds * 6);
                     var deadline = DateTimeOffset.UtcNow.AddSeconds(budgetSeconds);
                     while (DateTimeOffset.UtcNow < deadline && !MamoSuiteRulesSatisfied(test.Rules, raw, values))
                     {
@@ -1451,6 +1453,10 @@ public sealed class BleRobotClient : IAsyncDisposable
         if (rules.Count == 0) return true;
         var evidenceParts = MamoSuiteEvidenceParts(rawParts).ToArray();
         var raw = string.Join(Environment.NewLine, evidenceParts);
+        if (raw.Contains("rain test fail", StringComparison.OrdinalIgnoreCase) ||
+            raw.Contains("ULTRA_RESULT:FAIL", StringComparison.OrdinalIgnoreCase) ||
+            raw.Contains("UltrasonicTest:FAIL", StringComparison.OrdinalIgnoreCase))
+            return false;
         var missing = false;
 
         foreach (var rule in rules)
