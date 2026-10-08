@@ -1,0 +1,114 @@
+"""Static guardrails for MamoSuite 2.10.1.0 service integration."""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "src" / "LubaLinkInspector"
+
+catalog = (SRC / "Models" / "MamoSuite210Catalog.cs").read_text(encoding="utf-8")
+protocol = (SRC / "Protocol" / "LubaProtocol.cs").read_text(encoding="utf-8")
+ble = (SRC / "Services" / "BleRobotClient.cs").read_text(encoding="utf-8")
+api = (SRC / "Services" / "MammotionOpenApiClient.cs").read_text(encoding="utf-8")
+nodes_xaml = (SRC / "NodesWindow.xaml").read_text(encoding="utf-8")
+nodes_cs = (SRC / "NodesWindow.xaml.cs").read_text(encoding="utf-8")
+workspace_xaml = (SRC / "RobotWorkspaceControl.xaml").read_text(encoding="utf-8")
+workspace_cs = (SRC / "RobotWorkspaceControl.xaml.cs").read_text(encoding="utf-8")
+profile = (SRC / "Models" / "RobotProfile.cs").read_text(encoding="utf-8")
+
+def require(content: str, token: str, message: str) -> None:
+    if token not in content:
+        raise SystemExit(f"FAIL: {message}: missing {token}")
+
+# Dedicated UI / navigation.
+for token in (
+    'x:Name="MamoSuiteLabTab"',
+    'x:Name="MamoSuiteTestsGrid"',
+    'x:Name="MamoSuiteModulesGrid"',
+    'x:Name="MamoSuiteScpGrid"',
+    'x:Name="MamoSuiteQcGrid"',
+    'x:Name="MamoSuiteEndpointsGrid"',
+    'x:Name="MamoSuiteRunSafeButton"',
+):
+    require(nodes_xaml, token, "MamoSuite Service Lab UI incomplete")
+require(workspace_xaml, 'x:Name="NavMamoSuiteButton" Tag="mamosuite"', "MamoSuite navigation button missing")
+require(workspace_cs, '(NavMamoSuiteButton, "⌬", "MamoSuite 2.10")', "MamoSuite navigation registry missing")
+require(nodes_cs, '"mamosuite" or "factory" => MamoSuiteLabTab', "MamoSuite route missing")
+
+# Context-aware command identity: target/receiver must be preserved.
+require(protocol, "CreateMamoSuiteServiceRequest", "target-aware service request builder missing")
+require(protocol, "step.Receiver", "MamoSuite receiver is not part of request identity")
+require(catalog, 'new(130, 110, 13, "gap_angle: %d"', "LiDAR 130/110 target 13 mapping missing")
+require(catalog, 'new(130, 110, 1, "knifeShow"', "sub-cutter 130/110 target 1 mapping missing")
+if 'Dictionary<byte, string>' in catalog or 'SubCommandMeaning' in catalog:
+    raise SystemExit("FAIL: MamoSuite commands must not collapse to a global sub-command meaning map")
+
+# Official MamoSuite test evidence.
+for token in (
+    'new(130, 10, 1, null, 13)',
+    'Ge("cno avg", 43)',
+    'Ge("car satelites", 90)',
+    'new(130, 0, 1, null, 2)',
+    'Contains("bumper_FL:0")',
+    'Contains("bumper_FR:1")',
+    'new(130, 41, 1, "0 100 10 80 60 70", 15)',
+    'new(130, 41, 1, "1 100 10 80 60 70", 15)',
+    'new(130, 41, 1, "3 100 10 80 60 70", 15)',
+    'new(130, 42, 1, "1 0 1000 1 90 60 70 60 70 0 500 60 70", 25)',
+    'Contains("UltrasonicTest:PASS")',
+    'new(130, 47, 1, "rainSet 1", 20)',
+    'Range("rain", 0, 0.8)',
+    'Done: new(130, 47, 1, "rainSet 0", 3)',
+    'new(130, 92, 1, "roll", 10)',
+    'new(130, 92, 1, "pitch", 10)',
+    'Done: new(130, 92, 1, "off_check", 3)',
+    'new(130, 95, 1, null, 10)',
+    'Contains("lift_trigger_num: 1")',
+    'Set: new(130, 80, 1, "keySet", 3)',
+    'Done: new(130, 80, 1, "keyClr", 3)',
+):
+    require(catalog, token, "MamoSuite factory test mapping incomplete")
+
+# Motion hazards must be explicit and not wired into fast polling.
+require(catalog, 'MamoSuiteTestRisk.MotionHazard', "motion hazard classification missing")
+require(nodes_cs, 'new TestConfirmationDialog(test.Label', "motion test confirmation missing")
+if '"ultra_1000"' in nodes_cs[nodes_cs.find("RunElectronicsFastProbeTickAsync"):
+                                nodes_cs.find("RunElectronicsProbeAsync")]:
+    raise SystemExit("FAIL: ultrasonic 1000-cycle motion test entered automatic electronics polling")
+require(nodes_xaml, 'Tag="ultra_1000" Content="1000 циклов ⚠"', "ultrasonic hazard quick test missing")
+
+# Full symbol/reference catalog.
+for token in (
+    '"PDT_BMS_BAK"', '"PDT_BMS_MAIN"', '"PDT_CHARGE_IC"', '"PDT_FRONT_BUMPER"',
+    '"PDT_INFO_REQ"', '"PDT_LIDAR"', '"PDT_LIDAR_FUNC"', '"PDT_PMU"', '"PDT_SC8815"',
+    '"SCP_BAT_BMS_ADC_CONNECT"', '"SCP_BAT_PMU2MCU_UART_CONNECT"',
+    '"SCP_CHARGE_CHIP_CONNECT"', '"SCP_CHARGE_INPUT_VOL"',
+    '"QC_APP_TEST_CNO_ROVER"', '"QC_APP_TEST_MAX"', '"QC_APP_TEST_STATIC_OBSTACLE_DETECTION"',
+):
+    require(catalog, token, "MamoSuite discovery catalog incomplete")
+
+# Read-only server probing and mutation boundary.
+require(api, "ProbeMamoSuiteReadEndpointAsync", "MamoSuite read endpoint probe missing")
+require(api, 'Status.Equals("READ PROBE"', "server endpoint safety gate missing")
+for token in ('path.Contains("unbind"', 'path.Contains("upgrade"', 'path.Contains("upload"'):
+    require(catalog, token, "mutating endpoint is not catalog-only guarded")
+require(nodes_xaml, "CATALOG ONLY", "server mutation boundary is not visible in UI")
+
+# LUBA 4 / battery references.
+for token in (
+    'new("137", "LUBA 4 AWD 3000", 30, 100, 1.2, 1.2, 24, 39)',
+    'new("138", "LUBA 4 AWD 5000", 30, 100, 1.2, 1.2, 24, 39)',
+    'new("139", "LUBA 4 AWD 10000", 25, 80, 1.2, 1.2, 32, 48)',
+    'new("143", "LUBA 4 Pro AWD 3000", 35, 95, 1.2, 1.2, 24, 39)',
+    '"HM442-9.4AH"',
+):
+    require(catalog, token, "APK-derived product/battery reference missing")
+require(profile, "bool IsLuba4", "LUBA 4 generation flag missing")
+require(profile, "9.4", "HM442 9.4 Ah capacity knowledge missing")
+
+# Execution/results.
+require(ble, "RunMamoSuiteServiceTestAsync", "MamoSuite executor missing")
+require(ble, "MamoSuiteRulesSatisfied", "MamoSuite verdict engine missing")
+require(ble, "finally", "cleanup guard missing from executor")
+require(nodes_cs, "MamoSuiteTestRequested", "MamoSuite UI event missing")
+require(workspace_cs, "RunMamoSuiteServiceTestAsync", "MamoSuite BLE executor not wired")
+
+print("PASS: MamoSuite 2.10 model-aware service catalog, safety boundaries and UI wiring verified")
