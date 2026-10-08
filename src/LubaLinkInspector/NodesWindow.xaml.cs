@@ -22,6 +22,7 @@ public partial class NodesWindow : Window
 {
     private readonly LogAnalysisService _logAnalysis = new();
     private readonly OpenAiDiagnosticsService _aiDiagnostics = new();
+    private readonly AiArchivePackagingService _aiArchivePackaging = new();
     private CancellationTokenSource? _aiCancellation;
     private string? _aiConversationId;
     private readonly List<string> _aiFileIds = [];
@@ -305,7 +306,8 @@ public partial class NodesWindow : Window
     public event Action? ChooseLogFolderRequested;
     public event Func<Task>? DownloadLogsRequested;
     public event Func<Task>? DownloadAndAnalyzeLogsRequested;
-    public event Func<Task<string?>>? DownloadRobotArchiveForAiRequested;
+    public event Func<IProgress<AiWorkflowProgress>, Task<string?>>? DownloadRobotArchiveForAiRequested;
+    public event Func<IProgress<AiWorkflowProgress>, Task<string?>>? ExportRobotArchiveRequested;
     public event Func<DischargeLoadOptions, Task>? StartDischargeLoadRequested;
     public event Func<double, Task>? DischargeWheelSpeedChanged;
     public event Func<Task>? StopDischargeLoadRequested;
@@ -605,24 +607,32 @@ public partial class NodesWindow : Window
             return;
         }
 
+        var progress = new Progress<AiWorkflowProgress>(ApplyAiWorkflowProgress);
         try
         {
-            SetAiBusy(true, "Выгружаю сервисный архив непосредственно из подключённого LUBA…");
+            ResetAiWorkflowProgress();
+            SetAiBusy(true, "Подготавливаю выгрузку сервисного архива…");
+            ApplyAiWorkflowProgress(new AiWorkflowProgress(2, "ПОДГОТОВКА",
+                "Подключённый робот · запускаю получение полного сервисного архива"));
             AiSourceText.Text = $"Подключённый робот · {_robotIdentity.RobotName} · {_robotIdentity.ProductName}";
-            var path = await DownloadRobotArchiveForAiRequested.Invoke();
+            var path = await DownloadRobotArchiveForAiRequested.Invoke(progress);
             if (string.IsNullOrWhiteSpace(path))
             {
                 AiStatusText.Text = "Архив не получен · AI-запрос не запускался · токены не расходованы.";
                 AiStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
+                ApplyAiWorkflowProgress(new AiWorkflowProgress(0, "ОТМЕНЕНО",
+                    "Архив из робота не получен"));
                 return;
             }
 
             await RunAiArchiveAnalysisAsync(path,
-                $"Подключённый робот · {_robotIdentity.RobotName} · {_robotIdentity.ProductName}");
+                $"Подключённый робот · {_robotIdentity.RobotName} · {_robotIdentity.ProductName}", progress);
         }
         catch (OperationCanceledException) when (_aiCancellation?.IsCancellationRequested == true)
         {
             AiStatusText.Text = "AI-анализ отменён пользователем.";
+            ApplyAiWorkflowProgress(new AiWorkflowProgress(AiProgressBar.Value, "ОТМЕНЕНО",
+                "Операция остановлена пользователем"));
         }
         catch (OperationCanceledException error)
         {
@@ -650,19 +660,24 @@ public partial class NodesWindow : Window
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
             Title = "Выберите сервисный архив или лог для AI-анализа",
-            Filter = "Service archives (*.zip;*.zst;*.tar)|*.zip;*.zst;*.tar|Logs (*.jsonl;*.log;*.txt;*.json;*.csv)|*.jsonl;*.log;*.txt;*.json;*.csv|All files (*.*)|*.*",
+            Filter = "Service archives (*.zip;*.zst;*.tar;*.gz)|*.zip;*.zst;*.tar;*.gz|Logs (*.jsonl;*.log;*.txt;*.json;*.csv)|*.jsonl;*.log;*.txt;*.json;*.csv|All files (*.*)|*.*",
             CheckFileExists = true,
             Multiselect = false
         };
         if (dialog.ShowDialog(this) != true) return;
 
+        var progress = new Progress<AiWorkflowProgress>(ApplyAiWorkflowProgress);
         try
         {
-            await RunAiArchiveAnalysisAsync(dialog.FileName, $"Архив · {Path.GetFileName(dialog.FileName)}");
+            ResetAiWorkflowProgress();
+            await RunAiArchiveAnalysisAsync(dialog.FileName,
+                $"Архив · {Path.GetFileName(dialog.FileName)}", progress);
         }
         catch (OperationCanceledException) when (_aiCancellation?.IsCancellationRequested == true)
         {
             AiStatusText.Text = "AI-анализ отменён пользователем.";
+            ApplyAiWorkflowProgress(new AiWorkflowProgress(AiProgressBar.Value, "ОТМЕНЕНО",
+                "Операция остановлена пользователем"));
         }
         catch (OperationCanceledException error)
         {
@@ -679,7 +694,48 @@ public partial class NodesWindow : Window
         }
     }
 
-    private async Task RunAiArchiveAnalysisAsync(string path, string sourceLabel)
+    private async void ExportRobotArchiveButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (ExportRobotArchiveRequested is null)
+        {
+            ShowAiError(new InvalidOperationException("Выгрузка архива из подключённого робота недоступна."));
+            return;
+        }
+
+        var progress = new Progress<AiWorkflowProgress>(ApplyAiWorkflowProgress);
+        try
+        {
+            ResetAiWorkflowProgress();
+            SetAiBusy(true, "Выберите папку для сохранения архива…");
+            ApplyAiWorkflowProgress(new AiWorkflowProgress(1, "ВЫБОР ПАПКИ",
+                "Выберите папку назначения для полного сервисного архива"));
+            var path = await ExportRobotArchiveRequested.Invoke(progress);
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                ApplyAiWorkflowProgress(new AiWorkflowProgress(0, "ОТМЕНЕНО",
+                    "Папка не выбрана или выгрузка отменена"));
+                AiStatusText.Text = "Выгрузка архива отменена.";
+                return;
+            }
+
+            ApplyAiWorkflowProgress(new AiWorkflowProgress(100, "АРХИВ СОХРАНЁН",
+                path));
+            AiStatusText.Text = $"Архив сохранён: {Path.GetFileName(path)}";
+            AiStatusText.Foreground = (MediaBrush)FindResource("AccentBrush");
+            AiSourceText.Text = path;
+        }
+        catch (Exception error)
+        {
+            ShowAiError(error);
+        }
+        finally
+        {
+            SetAiBusy(false, AiStatusText.Text);
+        }
+    }
+
+    private async Task RunAiArchiveAnalysisAsync(
+        string path, string sourceLabel, IProgress<AiWorkflowProgress> progress)
     {
         var info = new FileInfo(path);
         if (!info.Exists || info.Length <= 0)
@@ -689,16 +745,29 @@ public partial class NodesWindow : Window
         _aiCurrentSourceName = info.Name;
         var startedAt = DateTimeOffset.Now;
         var cancellationToken = await StartNewAiSessionAsync(sourceLabel);
-        AiSourceText.Text = $"{sourceLabel}\nАрхив: {info.Name} · {FormatAiBytes(info.Length)}";
-        SetAiBusy(true, $"Загружаю сервисный архив {info.Name} в AI…");
+        AiSourceText.Text = $"{sourceLabel}\nИсходный архив: {info.Name} · {FormatAiBytes(info.Length)}";
 
-        var progress = new Progress<string>(status => AiStatusText.Text = status);
-        var fileId = await _aiDiagnostics.UploadDiagnosticFileAsync(path, progress, cancellationToken);
-        _aiFileIds.Add(fileId);
+        await using var package = await _aiArchivePackaging.PrepareAsync(path, progress, cancellationToken);
+        var packageBytes = package.Parts.Sum(part => part.SizeBytes);
+        AiSourceText.Text =
+            $"{sourceLabel}\nИсходный архив: {info.Name} · {FormatAiBytes(info.Length)}\n" +
+            $"AI-пакет: {package.Parts.Count} частей · {FormatAiBytes(packageBytes)} · " +
+            $"файлов {package.IncludedFileCount}/{package.SourceFileCount} · дублей удалено {package.DuplicateFileCount}";
 
-        SetAiBusy(true, "GPT-5.6 Sol распаковывает и исследует сервисный архив…");
+        for (var index = 0; index < package.Parts.Count; index++)
+        {
+            var part = package.Parts[index];
+            var fileId = await _aiDiagnostics.UploadDiagnosticFileAsync(
+                part.Path, progress, index + 1, package.Parts.Count, cancellationToken);
+            _aiFileIds.Add(fileId);
+        }
+
+        progress.Report(new AiWorkflowProgress(70, "ЗАГРУЗКА ЗАВЕРШЕНА",
+            $"Все {package.Parts.Count} частей переданы в OpenAI · начинаю полный анализ"));
         var result = await _aiDiagnostics.RunInitialArchiveAnalysisAsync(
-            _aiConversationId!, _aiFileIds, info.Name, cancellationToken);
+            _aiConversationId!, _aiFileIds,
+            $"{info.Name} · {package.Parts.Count} AI parts · original {FormatAiBytes(info.Length)}",
+            progress, cancellationToken);
         var elapsed = DateTimeOffset.Now - startedAt;
         ShowAiResult(result, replaceTranscript: true, elapsed, info.Length);
         SaveAiUsageRecord("archive_analysis", result, elapsed, info.Name, info.Length);
@@ -718,6 +787,8 @@ public partial class NodesWindow : Window
         {
             var cancellationToken = _aiCancellation?.Token ?? CancellationToken.None;
             SetAiBusy(true, "AI анализирует дополнительный вопрос в контексте текущего архива…");
+            ApplyAiWorkflowProgress(new AiWorkflowProgress(82, "ДОПОЛНИТЕЛЬНЫЙ AI-ЗАПРОС",
+                "Анализирую вопрос с сохранённым контекстом текущего архива", true));
             var result = await _aiDiagnostics.ContinueConversationAsync(
                 _aiConversationId, question, _aiFileIds, cancellationToken);
             var elapsed = DateTimeOffset.Now - startedAt;
@@ -726,6 +797,8 @@ public partial class NodesWindow : Window
             UpdateAiUsage(result, elapsed, _aiCurrentSourceBytes);
             SaveAiUsageRecord("follow_up", result, elapsed, _aiCurrentSourceName ?? "conversation",
                 _aiCurrentSourceBytes);
+            ApplyAiWorkflowProgress(new AiWorkflowProgress(100, "ГОТОВО",
+                $"Дополнительный ответ получен · {FormatAiDuration(elapsed)}"));
             AiStatusText.Text = "Ответ получен · контекст анализа сохранён";
         }
         catch (OperationCanceledException) when (_aiCancellation?.IsCancellationRequested == true)
@@ -765,6 +838,8 @@ public partial class NodesWindow : Window
         AiUsageText.Text = "Tokens —";
         AiSourceText.Text = source;
         SetAiBusy(true, "Создаю AI-сессию…");
+        ApplyAiWorkflowProgress(new AiWorkflowProgress(23, "AI-СЕССИЯ",
+            "Создаю новую OpenAI Conversation…", true));
         _aiConversationId = await _aiDiagnostics.CreateConversationAsync(_aiCancellation.Token);
         return _aiCancellation.Token;
     }
@@ -780,6 +855,10 @@ public partial class NodesWindow : Window
             ? "Полный AI-анализ завершён · Code Interpreter использован"
             : "Полный AI-анализ завершён";
         AiStatusText.Foreground = (MediaBrush)FindResource("AccentBrush");
+        ApplyAiWorkflowProgress(new AiWorkflowProgress(100, "ГОТОВО",
+            elapsed is { } duration
+                ? $"Полный сервисный отчёт сформирован · {FormatAiDuration(duration)}"
+                : "Полный сервисный отчёт сформирован"));
     }
 
     private void UpdateAiUsage(AiResponseResult result, TimeSpan? elapsed = null, long? archiveBytes = null)
@@ -834,15 +913,41 @@ public partial class NodesWindow : Window
         }
     }
 
+    private void ResetAiWorkflowProgress()
+    {
+        AiProgressPanel.Visibility = Visibility.Visible;
+        AiProgressBar.IsIndeterminate = false;
+        AiProgressBar.Value = 0;
+        AiProgressPercentText.Text = "0%";
+        AiStageText.Text = "ПОДГОТОВКА";
+        AiProgressDetailText.Text = "Запуск…";
+    }
+
+    private void ApplyAiWorkflowProgress(AiWorkflowProgress update)
+    {
+        AiProgressPanel.Visibility = Visibility.Visible;
+        AiProgressBar.IsIndeterminate = update.IsIndeterminate;
+        if (!update.IsIndeterminate || update.ClampedPercent > AiProgressBar.Value)
+            AiProgressBar.Value = update.ClampedPercent;
+        AiProgressPercentText.Text = $"{update.ClampedPercent:0}%";
+        AiStageText.Text = update.Stage;
+        AiProgressDetailText.Text = update.Detail;
+        AiStatusText.Text = update.Stage;
+        AiStatusText.Foreground = (MediaBrush)FindResource(
+            update.Stage.Contains("ОШИБ", StringComparison.OrdinalIgnoreCase) ? "ErrorBrush" :
+            update.Stage.Contains("ОТМЕН", StringComparison.OrdinalIgnoreCase) ? "WarnBrush" :
+            update.ClampedPercent >= 100 ? "AccentBrush" : "WarnBrush");
+    }
+
     private void SetAiBusy(bool busy, string status)
     {
         _aiBusy = busy;
         AnalyzeConnectedRobotWithAiButton.IsEnabled = !busy;
         AnalyzeArchiveWithAiButton.IsEnabled = !busy;
+        ExportRobotArchiveButton.IsEnabled = !busy;
         AiQuestionTextBox.IsEnabled = !busy && !string.IsNullOrWhiteSpace(_aiConversationId);
         AiAskButton.IsEnabled = !busy && !string.IsNullOrWhiteSpace(_aiConversationId);
-        AiProgressBar.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
-        AiProgressBar.IsIndeterminate = busy;
+        if (busy) AiProgressPanel.Visibility = Visibility.Visible;
         if (!string.IsNullOrWhiteSpace(status)) AiStatusText.Text = status;
         AiStatusText.Foreground = (MediaBrush)FindResource(busy ? "WarnBrush" : "AccentBrush");
     }
@@ -860,6 +965,11 @@ public partial class NodesWindow : Window
     {
         AiStatusText.Text = $"AI ERROR · {error.Message}";
         AiStatusText.Foreground = (MediaBrush)FindResource("ErrorBrush");
+        AiProgressPanel.Visibility = Visibility.Visible;
+        AiProgressBar.IsIndeterminate = false;
+        AiStageText.Text = "AI ERROR";
+        AiProgressDetailText.Text = error.Message;
+        AiProgressPercentText.Text = $"{AiProgressBar.Value:0}%";
         if (!AiTranscriptTextBox.Text.Contains(error.Message, StringComparison.Ordinal))
             AiTranscriptTextBox.AppendText($"\n\nAI ERROR:\n{error.Message}");
     }
