@@ -34,6 +34,7 @@ public sealed record RobotProfile(
 {
     public string DisplayName => $"{ProductName} · {HardwareCode}";
     public bool IsLuba3 => Generation >= 3;
+    public bool IsLuba4 => Generation >= 4;
     public bool IsMini => ProductName.Contains("MINI", StringComparison.OrdinalIgnoreCase) ||
                           HardwareCode.Contains("MINI", StringComparison.OrdinalIgnoreCase);
 }
@@ -94,11 +95,14 @@ public static class RobotProfileCatalog
                 };
         }
 
+        var isLuba4 = productName?.Contains("LUBA 4", StringComparison.OrdinalIgnoreCase) == true;
         var isLuba3 = productName?.Contains("LUBA 3", StringComparison.OrdinalIgnoreCase) == true;
         var isMini = productName?.Contains("MINI", StringComparison.OrdinalIgnoreCase) == true;
+        var (liftMin, liftMax) = ResolveMamoSuiteLiftRange(productName, isMini);
         return Profile(hardwareProfile?.Trim() ?? "UNKNOWN", productName?.Trim() ?? "Unknown product",
-            isLuba3 ? 3 : isMini ? 2 : 0, 25, 70,
-            isLuba3 || isMini ? "knifeSet 1" : "knifeSet 1 3000", isLuba3, false);
+            isLuba4 ? 4 : isLuba3 ? 3 : isMini ? 2 : 0, liftMin, liftMax,
+            isLuba4 || isLuba3 || isMini ? "knifeSet 1" : "knifeSet 1 3000",
+            isLuba4 || isLuba3, false);
     }
 
     /// <summary>
@@ -137,6 +141,19 @@ public static class RobotProfileCatalog
         return text;
     }
 
+    private static (int Min, int Max) ResolveMamoSuiteLiftRange(string? productName, bool isMini)
+    {
+        var text = productName ?? string.Empty;
+        if (text.Contains("LUBA 4 Pro AWD 3000", StringComparison.OrdinalIgnoreCase)) return (35, 95);
+        if (text.Contains("LUBA 4 AWD 10000", StringComparison.OrdinalIgnoreCase)) return (25, 80);
+        if (text.Contains("LUBA 4 AWD 3000", StringComparison.OrdinalIgnoreCase) ||
+            text.Contains("LUBA 4 AWD 5000", StringComparison.OrdinalIgnoreCase)) return (30, 100);
+        if (text.Contains("LUBA 3", StringComparison.OrdinalIgnoreCase) && text.EndsWith("H", StringComparison.OrdinalIgnoreCase))
+            return (55, 100);
+        if (isMini) return (20, 65);
+        return (25, 70);
+    }
+
     private static RobotProfile Profile(string code, string product, int generation, int minimum, int maximum,
         string cuttingStartCommand, bool lidar, bool extended) => new(code, product, generation, minimum, maximum,
         cuttingStartCommand,
@@ -153,7 +170,7 @@ public static class BatterySpecificationCatalog
 {
     private const double SixCellNominalVoltage = 21.6;
     private const double SixCellMaximumVoltage = 25.2;
-    private static readonly double[] KnownCapacities = [2.4, 4.5, 6.1, 9.0, 9.6, 12.0, 15.0];
+    private static readonly double[] KnownCapacities = [2.4, 4.5, 6.1, 9.0, 9.4, 9.6, 12.0, 15.0];
 
     public static BatterySpecification Resolve(string? productName, string? hardwareProfile,
         double? designCapacityAh = null)
@@ -166,14 +183,16 @@ public static class BatterySpecificationCatalog
               text.Contains("LUBA2", StringComparison.OrdinalIgnoreCase) ||
               text.Contains("HM02", StringComparison.OrdinalIgnoreCase)
                 ? 9.6
-                : text.Contains("HM441", StringComparison.OrdinalIgnoreCase)
-                    ? 12.0
-                    : text.Contains("MINI", StringComparison.OrdinalIgnoreCase)
-                        ? 4.5
-                        : 6.1;
+                : text.Contains("HM442", StringComparison.OrdinalIgnoreCase)
+                    ? 9.4
+                    : text.Contains("HM441", StringComparison.OrdinalIgnoreCase)
+                        ? 12.0
+                        : text.Contains("MINI", StringComparison.OrdinalIgnoreCase)
+                            ? 4.5
+                            : 6.1;
         var source = designCapacityAh is > 1 and < 30
-            ? "BMS design_cap + каталог Mammotion Kit 4.7.1"
-            : "Каталог профилей Mammotion Kit 4.7.1";
+            ? "BMS design_cap + каталог Mammotion Kit 4.7.1 / MamoSuite 2.10.1.0"
+            : "Каталог профилей Mammotion Kit 4.7.1 / MamoSuite 2.10.1.0";
         return new BatterySpecification(
             $"6S {capacity:0.#} Ah",
             SixCellMaximumVoltage,
