@@ -19,6 +19,14 @@ internal static class AiDiagnosticPrompt
    внешнее питание, контакты, charge signal/state-machine и модуль зарядки.
 8. Не останавливайся на первой ошибке. Ищи предшествующие события, повторяемость,
    интервалы и корреляцию с SOC, нагрузкой, температурой, RTK, движением и зарядкой.
+9. Анализируй робот как единую временную систему. Событие одного узла всегда проверяй по другим узлам
+   в окнах ±1 c, ±5 c, ±30 c и ±5 мин, если временная точность журналов это позволяет.
+10. Разделяй независимые сессии: boot/reboot, mowing/work, charging/docking, idle, service/factory test,
+    BLE/network reconnect и error-recovery. Не склеивай разные сессии только потому, что код ошибки одинаков.
+11. Для каждого важного события сохраняй точный timestamp, исходный файл/источник, узел, состояние ДО,
+    само событие и состояние ПОСЛЕ. Если часы журналов расходятся — оцени offset и явно укажи его.
+12. Ищи не только ошибки. Нормальные значения непосредственно перед/после отказа являются контрдоказательством
+    и должны использоваться для исключения ложных root cause.
 
 ПОДТВЕРЖДЁННЫЕ СЕРВИСНЫЕ ПАТТЕРНЫ LUBA SERVICE LAB
 - На соответствующих LUBA аппаратных ревизиях 4G/IR модуль также связан с зарядкой:
@@ -44,8 +52,18 @@ internal static class AiDiagnosticPrompt
   в числовом порядке перед анализом форматов, которым нужен цельный файл.
 - Если это ZIP/TAR/ZST или вложенный архив — распакуй его в рабочем контейнере.
 - Используй Python для поиска по ВСЕМ релевантным журналам, а не по нескольким случайным строкам.
+- Построй inventory всех узлов и источников, даже если в них не найден FAIL:
+  Battery/BMS; charging/charge IC/station/IR; main board; drive board/power; wheel LF/RF/LB/RB;
+  cutter left/right/sub-cutter; lift; GNSS/RTK/LoRa; VIO/INS/IMU; LiDAR; camera;
+  ultrasonic/bumper/rain; Bluetooth/Wi-Fi/4G; Linux/CPU/RAM/storage; firmware/PDT/connectivity/error history.
+- Определи временной диапазон каждого файла и временную базу/timezone. Найди boot/reboot markers,
+  session IDs и границы рабочих/зарядных/сервисных сессий.
 - Считай количества ошибок/событий, интервалы, min/max/median, длительности сессий,
   повторы, временные корреляции и последовательности перед отказами.
+- Для каждого существенного события делай event-window: минимум контекст до/после и соседние узлы
+  в окнах ±1 c, ±5 c, ±30 c и ±5 мин, если данные доступны.
+- Для числовых каналов отмечай baseline, min/max/median, выбросы, скорость изменения и значение
+  непосредственно до/во время/после события. Для статусов — все переходы состояния.
 - Для больших логов используй программный поиск/фильтрацию и проверяй контекст вокруг ключевых событий.
 - Отмечай, какие файлы реально исследованы. Если часть архива не удалось прочитать — укажи это.
 - Не выдавай отсутствие найденной строки за отсутствие события, если файл/формат не был полноценно прочитан.
@@ -68,6 +86,112 @@ internal static class AiDiagnosticPrompt
 
 Отвечай по-русски. Пиши технически и конкретно. Используй точные времена, числа, коды и RAW-значения,
 когда они реально присутствуют. Не маскируй неопределённость уверенным тоном.
+""";
+
+    public const string ArchivePartForensicRequest = """
+Это ЭТАП 1 многоступенчатого forensic-анализа. Перед тобой ОДНА часть большого сервисного архива.
+Не пытайся поставить окончательный диагноз по этой части и не делай вид, что видишь остальные части.
+
+Твоя задача — максимально полно извлечь ДОКАЗАТЕЛЬСТВА из этой части через Code Interpreter.
+
+ОБЯЗАТЕЛЬНО:
+1. Прочитай AI_PACKAGE_MANIFEST.json и перечисли реально исследованные файлы/сегменты.
+2. Определи временной диапазон каждого файла и timezone/clock basis; отметь возможные clock offsets.
+3. Найди границы сессий: boot/reboot, work/mowing, idle, charging/docking, service/factory test,
+   communication reconnect/recovery. Дай им стабильные локальные IDs вида P{PART}-S01, P{PART}-S02.
+4. Сделай coverage по КАЖДОМУ найденному узлу, а не только по узлам с ошибками.
+5. Для каждого узла извлеки:
+   - состояния и переходы;
+   - ошибки/предупреждения/ресеты/таймауты;
+   - min/max/median для доступных числовых каналов;
+   - аномальные пики/провалы и их timestamps;
+   - нормальные значения рядом с отказами как контрдоказательства.
+6. Построй EVENT LEDGER. Для каждого существенного события:
+   timestamp; session; source file; subsystem/node; event; before; at-event; after;
+   соседние события других узлов в ±1s/±5s/±30s/±5min; confidence.
+7. Отдельно ищи причинные цепочки между узлами:
+   power/BMS -> boards -> motors; docking/IR/charge signal -> charge state;
+   wheel/cutter/lift load -> voltage/current/temperature; RTK/GNSS -> VIO/INS;
+   communication loss -> resets/state transitions; moisture/corrosion-like multi-node patterns.
+8. Сохрани точные error codes, RAW values и timestamps. Не округляй важные времена до минут.
+9. Если узел присутствует, но полезных данных нет — запиши NO DATA с причиной.
+10. Не трать вывод на общие советы. Нужен плотный forensic ledger для следующего этапа.
+
+ФОРМАТ ВЫВОДА:
+A. PART INVENTORY & TIME RANGE
+B. SESSION MAP
+C. NODE COVERAGE MATRIX
+D. NUMERIC/STATE SUMMARY BY NODE
+E. EVENT LEDGER — строго хронологически
+F. CROSS-NODE CORRELATIONS FOUND IN THIS PART
+G. COUNTEREVIDENCE / NORMAL BEHAVIOR
+H. DATA GAPS / CLOCK ISSUES
+I. HANDOFF — 10–30 самых важных фактов этой части с timestamp и source.
+""";
+
+    public const string ForensicBatchMergeRequest = """
+Это промежуточное сведение нескольких PART FORENSIC LEDGER. Не ставь финальный диагноз.
+Объедини данные без потери timestamps/source/session evidence.
+
+- Удали только точные дубли одного события.
+- Не объединяй разные события с одинаковым кодом.
+- Сопоставь локальные session IDs по времени и признакам boot/work/charge/service.
+- Сохрани узлы с нормальным поведением как counterevidence.
+- Сформируй компактный, но доказательный BATCH FORENSIC DOSSIER:
+  coverage, session map, chronological event ledger, numeric extrema/medians,
+  cross-node correlations, recurrence intervals, gaps/clock offsets и handoff-факты.
+""";
+
+    public const string CrossPartTimelineRequest = """
+Это ЭТАП 2. Ниже находятся forensic-ledger отчёты по частям одного исходного сервисного архива.
+Построй ЕДИНЫЙ GLOBAL FORENSIC DOSSIER. Пока не пиши окончательный сервисный диагноз.
+
+Требования:
+1. Сопоставь временные диапазоны и clocks всех частей. Если журналы используют разные часы/timezone,
+   вычисли/оцени offset только по подтверждённым общим событиям.
+2. Сопоставь и переименуй локальные session IDs в глобальные:
+   BOOT-#, WORK-#, CHARGE-#, DOCK-#, SERVICE-#, RECOVERY-#.
+3. Удали точные дубли, но сохрани независимые повторения.
+4. Сделай единую хронологию всех существенных событий.
+5. Для КАЖДОГО события проверь соседние подсистемы в ±1s, ±5s, ±30s и ±5min,
+   если такие данные присутствуют в ledger.
+6. Посчитай recurrence intervals, counts, duration, min/max/median и последовательности:
+   что обычно происходит первым, что вторым, что только следствие.
+7. Сформируй полную NODE COVERAGE MATRIX для:
+   Battery/BMS; Charging/Station/IR/Charge IC; Main board; Drive board/power;
+   LF/RF/LB/RB wheels; left/right/sub cutters; lift; GNSS/RTK/LoRa;
+   VIO/INS/IMU; LiDAR; camera; ultrasonic/bumper/rain; BLE/Wi-Fi/4G;
+   Linux/CPU/RAM/storage; firmware/PDT/connectivity/error history.
+8. Отдельно сформируй COUNTEREVIDENCE: какие узлы были явно нормальны в момент проблем.
+9. Сформируй CAUSAL CANDIDATES, но без финального рейтинга:
+   последовательность доказательств ЗА и ПРОТИВ каждой возможной причинной цепочки.
+10. Не теряй точные timestamps, source и session IDs — финальный этап должен иметь возможность
+    ссылаться на них без повторного чтения гигантского архива.
+
+Выход: подробный GLOBAL FORENSIC DOSSIER, пригодный как единственный источник для финального диагноза.
+""";
+
+    public const string FinalForensicReportRequest = """
+Это ЭТАП 3 — финальный сервисный диагноз. Используй GLOBAL FORENSIC DOSSIER из предыдущего сообщения
+как основную доказательную базу. Не сокращай анализ до одной ошибки.
+
+Сделай максимально сильный инженерный отчёт:
+- краткий verdict;
+- coverage: какие узлы реально проверены и какими источниками;
+- глобальная session map;
+- хронология ключевых событий с точными timestamps;
+- таблица по всем узлам PASS/WARNING/FAIL/NO DATA, где статус основан только на доказательствах;
+- количественная статистика и повторяемость;
+- cross-node correlation matrix с временными окнами;
+- causal chains и root-cause ranking с HIGH/MEDIUM/LOW confidence;
+- для каждой причины доказательства ЗА, ПРОТИВ и что могло бы её опровергнуть;
+- что можно исключить на основании нормального поведения рядом с отказами;
+- сервисные проверки в оптимальном порядке до замены деталей;
+- критерии AFTER REPAIR и что сравнивать до/после;
+- неопределённости и недостающие данные.
+
+Если один узел проявляет FAIL, проверь, не является ли он следствием питания, связи, reset/reboot,
+общей платы или предыдущего механического события. Корреляция без временной последовательности не равна причинности.
 """;
 
     public const string ArchiveAnalysisRequest = """
