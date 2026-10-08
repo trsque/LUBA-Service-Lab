@@ -752,25 +752,96 @@ public partial class NodesWindow : Window
         AiSourceText.Text =
             $"{sourceLabel}\nИсходный архив: {info.Name} · {FormatAiBytes(info.Length)}\n" +
             $"AI-пакет: {package.Parts.Count} частей · {FormatAiBytes(packageBytes)} · " +
-            $"файлов {package.IncludedFileCount}/{package.SourceFileCount} · дублей удалено {package.DuplicateFileCount}";
+            $"файлов {package.IncludedFileCount}/{package.SourceFileCount} · дублей удалено {package.DuplicateFileCount}\n" +
+            $"Режим: последовательный анализ 1 часть → evidence digest → следующая часть → финальный синтез";
 
+        var partDigests = new List<string>(package.Parts.Count);
+        var partResults = new List<AiResponseResult>(package.Parts.Count);
+        var partStep = 44d / Math.Max(1, package.Parts.Count);
+
+        // IMPORTANT: never attach the whole multi-part archive to one Responses request.
+        // v0.52.0 proved that 12 parts / ~791 MiB can exceed the organization's TPM window
+        // even though each individual file is under the API file-size limit.
         for (var index = 0; index < package.Parts.Count; index++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var part = package.Parts[index];
-            var fileId = await _aiDiagnostics.UploadDiagnosticFileAsync(
-                part.Path, progress, index + 1, package.Parts.Count, cancellationToken);
-            _aiFileIds.Add(fileId);
+            var partStart = 45 + index * partStep;
+            var uploadDone = partStart + partStep * 0.20;
+            var analysisPoint = partStart + partStep * 0.30;
+            string? fileId = null;
+            var partStartedAt = DateTimeOffset.Now;
+            try
+            {
+                fileId = await _aiDiagnostics.UploadDiagnosticFileAsync(
+                    part.Path, progress, index + 1, package.Parts.Count,
+                    partStart, uploadDone, cancellationToken);
+
+                progress.Report(new AiWorkflowProgress(analysisPoint,
+                    $"АНАЛИЗ ЧАСТИ {index + 1}/{package.Parts.Count}",
+                    $"{Path.GetFileName(part.Path)} · GPT-5.6 Sol исследует только эту часть", true));
+
+                var partResult = await _aiDiagnostics.AnalyzeArchivePartAsync(
+                    fileId,
+                    $"{info.Name} · {Path.GetFileName(part.Path)}",
+                    index + 1, package.Parts.Count,
+                    progress, analysisPoint, cancellationToken);
+                partResults.Add(partResult);
+                partDigests.Add(partResult.Text);
+
+                var partElapsed = DateTimeOffset.Now - partStartedAt;
+                SaveAiUsageRecord($"archive_part_{index + 1:D2}", partResult, partElapsed,
+                    Path.GetFileName(part.Path), part.SizeBytes);
+
+                var runningInput = partResults.Sum(item => item.InputTokens ?? 0);
+                var runningOutput = partResults.Sum(item => item.OutputTokens ?? 0);
+                var runningTotal = partResults.Sum(item => item.TotalTokens ?? 0);
+                AiUsageText.Text =
+                    $"Parts {index + 1}/{package.Parts.Count} · Tokens so far {runningTotal:N0} · " +
+                    $"in {runningInput:N0} · out {runningOutput:N0}";
+
+                progress.Report(new AiWorkflowProgress(
+                    45 + (index + 1) * partStep,
+                    $"ЧАСТЬ {index + 1}/{package.Parts.Count} ГОТОВА",
+                    $"Evidence digest получен · {FormatAiDuration(partElapsed)} · " +
+                    $"tokens {(partResult.TotalTokens ?? 0):N0}"));
+            }
+            finally
+            {
+                // The raw part is no longer needed once its evidence digest exists.
+                // Delete it immediately so follow-up/final synthesis cannot accidentally
+                // re-attach all heavy parts and recreate the TPM failure.
+                if (!string.IsNullOrWhiteSpace(fileId))
+                    await _aiDiagnostics.DeleteFileBestEffortAsync(fileId);
+            }
         }
 
-        progress.Report(new AiWorkflowProgress(70, "ЗАГРУЗКА ЗАВЕРШЕНА",
-            $"Все {package.Parts.Count} частей переданы в OpenAI · начинаю полный анализ"));
-        var result = await _aiDiagnostics.RunInitialArchiveAnalysisAsync(
-            _aiConversationId!, _aiFileIds,
-            $"{info.Name} · {package.Parts.Count} AI parts · original {FormatAiBytes(info.Length)}",
-            progress, cancellationToken);
+        progress.Report(new AiWorkflowProgress(90, "ВСЕ ЧАСТИ ПРОАНАЛИЗИРОВАНЫ",
+            $"{partDigests.Count}/{package.Parts.Count} evidence digest · готовлю общий синтез"));
+
+        var synthesisStartedAt = DateTimeOffset.Now;
+        var finalResult = await _aiDiagnostics.SynthesizeArchiveAnalysisAsync(
+            _aiConversationId!,
+            $"{info.Name} · {package.Parts.Count} sequential AI parts · original {FormatAiBytes(info.Length)}",
+            partDigests, progress, cancellationToken);
+        var synthesisElapsed = DateTimeOffset.Now - synthesisStartedAt;
+        SaveAiUsageRecord("archive_synthesis", finalResult, synthesisElapsed, info.Name, info.Length);
+
+        var totalInput = partResults.Sum(item => item.InputTokens ?? 0) + (finalResult.InputTokens ?? 0);
+        var totalOutput = partResults.Sum(item => item.OutputTokens ?? 0) + (finalResult.OutputTokens ?? 0);
+        var totalTokens = partResults.Sum(item => item.TotalTokens ?? 0) + (finalResult.TotalTokens ?? 0);
+        var aggregateResult = finalResult with
+        {
+            InputTokens = totalInput,
+            OutputTokens = totalOutput,
+            TotalTokens = totalTokens,
+            UsedCodeInterpreter = partResults.Any(item => item.UsedCodeInterpreter) ||
+                                  finalResult.UsedCodeInterpreter
+        };
+
         var elapsed = DateTimeOffset.Now - startedAt;
-        ShowAiResult(result, replaceTranscript: true, elapsed, info.Length);
-        SaveAiUsageRecord("archive_analysis", result, elapsed, info.Name, info.Length);
+        ShowAiResult(aggregateResult, replaceTranscript: true, elapsed, info.Length);
+        SaveAiUsageRecord("archive_analysis_total", aggregateResult, elapsed, info.Name, info.Length);
     }
 
     private async void AiAskButton_Click(object sender, RoutedEventArgs e)
