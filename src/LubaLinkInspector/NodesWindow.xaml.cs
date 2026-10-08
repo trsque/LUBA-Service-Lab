@@ -3187,21 +3187,28 @@ public partial class NodesWindow : Window
                     $"SoC→MCU heartbeat {Value(info.Values, "soc2mcu_heart")} · collect installed {Value(info.Values, "collect_installed")} · collect motor state {Value(info.Values, "collect_motor_state")}\n" +
                     $"Ultrasonic sensors RAW: FL {Value(info.Values, "ultra_fl")} · FR {Value(info.Values, "ultra_fr")} · LEFT {Value(info.Values, "ultra_left")} · RIGHT {Value(info.Values, "ultra_right")}. " +
                     "Единицы и специальные значения дальности пока не подтверждены.";
-                UltrasonicFrontLeftText.Text = Value(info.Values, "ultra_fl");
-                UltrasonicFrontRightText.Text = Value(info.Values, "ultra_fr");
-                UltrasonicLeftText.Text = Value(info.Values, "ultra_left");
-                UltrasonicRightText.Text = Value(info.Values, "ultra_right");
+                static string UltrasonicDisplay(string rawValue) =>
+                    rawValue == "65535" ? "65535 RAW" : rawValue;
                 var ultrasonicValues = new[]
                 {
                     Value(info.Values, "ultra_fl"), Value(info.Values, "ultra_fr"),
                     Value(info.Values, "ultra_left"), Value(info.Values, "ultra_right")
                 };
+                UltrasonicFrontLeftText.Text = UltrasonicDisplay(ultrasonicValues[0]);
+                UltrasonicFrontRightText.Text = UltrasonicDisplay(ultrasonicValues[1]);
+                UltrasonicLeftText.Text = UltrasonicDisplay(ultrasonicValues[2]);
+                UltrasonicRightText.Text = UltrasonicDisplay(ultrasonicValues[3]);
                 var ultrasonicReceived = ultrasonicValues.Count(value => value != "—");
+                var maxRaw = ultrasonicValues.Count(value => value == "65535");
                 UltrasonicSensorsStatusText.Text = ultrasonicReceived == 0
                     ? "NO DATA · PDT_INFO 4 получен без ultrasonic полей"
-                    : $"TELEMETRY RX · {ultrasonicReceived}/4 каналов · {time:HH:mm:ss} · RAW";
+                    : maxRaw == ultrasonicReceived
+                        ? $"RX {ultrasonicReceived}/4 · все каналы = 65535 RAW · это специальное/предельное значение, НЕ отображается как дистанция"
+                        : $"TELEMETRY RX · {ultrasonicReceived}/4 каналов · {time:HH:mm:ss} · RAW" +
+                          (maxRaw > 0 ? $" · 65535 RAW на {maxRaw} каналах" : string.Empty);
                 UltrasonicSensorsStatusText.Foreground =
-                    (MediaBrush)FindResource(ultrasonicReceived > 0 ? "AccentBrush" : "MutedBrush");
+                    (MediaBrush)FindResource(maxRaw > 0 ? "WarnBrush" :
+                        ultrasonicReceived > 0 ? "AccentBrush" : "MutedBrush");
                 RefreshMotorSelfChecks(time);
                 RefreshFirmwareWheelDetails();
                 RefreshFirmwareCuttingDetails();
