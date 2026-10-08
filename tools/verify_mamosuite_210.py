@@ -22,6 +22,7 @@ def require(content: str, token: str, message: str) -> None:
 for token in (
     'x:Name="MamoSuiteLabTab"',
     'x:Name="MamoSuiteTestsGrid"',
+    'x:Name="MamoSuiteFunctionConfigGrid"',
     'x:Name="MamoSuiteModulesGrid"',
     'x:Name="MamoSuiteScpGrid"',
     'x:Name="MamoSuiteQcGrid"',
@@ -32,6 +33,9 @@ for token in (
 require(workspace_xaml, 'x:Name="NavMamoSuiteButton" Tag="mamosuite"', "MamoSuite navigation button missing")
 require(workspace_cs, '(NavMamoSuiteButton, "⌬", "MamoSuite 2.10")', "MamoSuite navigation registry missing")
 require(nodes_cs, '"mamosuite" or "factory" => MamoSuiteLabTab', "MamoSuite route missing")
+if catalog.count('("') < 51:
+    raise SystemExit("FAIL: MamoSuite function-test source catalog appears incomplete")
+require(catalog, '"ultrasonic_thousand"', "51-entry function config source catalog missing")
 
 # Context-aware command identity: target/receiver must be preserved.
 require(protocol, "CreateMamoSuiteServiceRequest", "target-aware service request builder missing")
