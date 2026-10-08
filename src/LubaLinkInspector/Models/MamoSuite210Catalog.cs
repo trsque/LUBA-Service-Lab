@@ -628,7 +628,11 @@ public static class MamoSuite210Catalog
                                  path.Contains("upgrade", StringComparison.OrdinalIgnoreCase) ||
                                  path.Contains("upload", StringComparison.OrdinalIgnoreCase) ||
                                  path.Contains("feedback", StringComparison.OrdinalIgnoreCase) ||
-                                 path.Contains("report", StringComparison.OrdinalIgnoreCase);
+                                 path.Contains("report", StringComparison.OrdinalIgnoreCase) ||
+                                 path.Contains("stream/subscription", StringComparison.OrdinalIgnoreCase) ||
+                                 path.Contains("/token", StringComparison.OrdinalIgnoreCase) ||
+                                 path.Contains("maintenance", StringComparison.OrdinalIgnoreCase) ||
+                                 path.Contains("device-test-result", StringComparison.OrdinalIgnoreCase);
             return new MamoSuiteReferenceItem("AFTERSALE API", path,
                 unsafeMutation ? "CATALOG ONLY" : "READ PROBE",
                 unsafeMutation
