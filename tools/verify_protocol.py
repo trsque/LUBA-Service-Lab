@@ -454,7 +454,7 @@ def check_project() -> None:
         and "RunAiArchiveAnalysisAsync" in nodes_source \
         and "AiArchivePackagingService" in nodes_source \
         and "ApplyAiWorkflowProgress" in nodes_source \
-        and "RunInitialArchiveAnalysisAsync" in nodes_source \
+        and "RunForensicArchiveAnalysisAsync" in nodes_source \
         and "ContinueConversationAsync" in nodes_source \
         and "BuildConnectedRobotAiSnapshot" not in nodes_source \
         and "RunConnectedRobotAnalysisAsync" not in nodes_source, \
