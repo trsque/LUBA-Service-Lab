@@ -434,28 +434,44 @@ def check_project() -> None:
     ):
         assert hidden_chart in nodes_xaml_source, f"Electronics chart still visible: {hidden_chart}"
     ai_service = (ROOT / "src/LubaLinkInspector/Services/OpenAiDiagnosticsService.cs").read_text(encoding="utf-8")
+    ai_packager = (ROOT / "src/LubaLinkInspector/Services/AiArchivePackagingService.cs").read_text(encoding="utf-8")
     ai_prompt = (ROOT / "src/LubaLinkInspector/Services/AiDiagnosticPrompt.cs").read_text(encoding="utf-8")
     ai_secret = (ROOT / "src/LubaLinkInspector/Services/OpenAiBuildSecrets.cs").read_text(encoding="utf-8")
     workflow = (ROOT / ".github/workflows/windows-build.yml").read_text(encoding="utf-8")
     assert 'x:Name="AiDiagnosticsTab"' in nodes_xaml_source \
         and 'x:Name="AnalyzeConnectedRobotWithAiButton"' in nodes_xaml_source \
         and 'x:Name="AnalyzeArchiveWithAiButton"' in nodes_xaml_source \
+        and 'x:Name="ExportRobotArchiveButton"' in nodes_xaml_source \
+        and 'x:Name="AiProgressPanel"' in nodes_xaml_source \
+        and 'x:Name="AiStageText"' in nodes_xaml_source \
+        and 'x:Name="AiProgressPercentText"' in nodes_xaml_source \
+        and 'x:Name="AiProgressDetailText"' in nodes_xaml_source \
         and 'x:Name="AiTranscriptTextBox"' in nodes_xaml_source \
         and 'x:Name="AiAskButton"' in nodes_xaml_source, \
-        "AI Diagnostics UI is missing"
+        "AI Diagnostics staged-progress/export UI is missing"
     assert "DownloadRobotArchiveForAiRequested" in nodes_source \
+        and "ExportRobotArchiveRequested" in nodes_source \
         and "RunAiArchiveAnalysisAsync" in nodes_source \
+        and "AiArchivePackagingService" in nodes_source \
+        and "ApplyAiWorkflowProgress" in nodes_source \
         and "RunInitialArchiveAnalysisAsync" in nodes_source \
         and "ContinueConversationAsync" in nodes_source \
         and "BuildConnectedRobotAiSnapshot" not in nodes_source \
         and "RunConnectedRobotAnalysisAsync" not in nodes_source, \
-        "AI Diagnostics must use a downloaded robot archive instead of a live snapshot"
+        "AI Diagnostics must use chunked downloaded archives with staged progress instead of a live snapshot"
     assert 'public const string Model = "gpt-5.6-sol"' in ai_service \
         and '"responses"' in ai_service and '"conversations"' in ai_service \
         and '"code_interpreter"' in ai_service and '"user_data"' in ai_service \
         and '["background"] = true' in ai_service \
-        and "WaitForBackgroundResponseAsync" in ai_service, \
-        "OpenAI Responses API / background Code Interpreter integration is incomplete"
+        and "Timeout.InfiniteTimeSpan" in ai_service \
+        and "WaitForBackgroundResponseAsync" in ai_service \
+        and "AiWorkflowProgress" in ai_service, \
+        "OpenAI Responses API / background Code Interpreter staged integration is incomplete"
+    assert "AI_PACKAGE_MANIFEST.json" in ai_packager \
+        and "DesiredPartCount" in ai_packager and "MaxPartTarget" in ai_packager \
+        and "__segments" in ai_packager and "exact duplicate" in ai_packager \
+        and "480 * MiB" in ai_packager, \
+        "AI archive repackaging/chunking guardrails are incomplete"
     assert 'Header="PDT_INFO 53 · все реально полученные поля и источник"' not in nodes_xaml_source \
         and 'x:Name="BatteryRawGrid"' not in nodes_xaml_source \
         and 'x:Name="BatteryRawStatusText"' not in nodes_xaml_source, \
