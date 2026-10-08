@@ -895,6 +895,14 @@ public partial class NodesWindow : Window
         }
     }
 
+    private async void MamoSuiteQuickTestButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not WpfButton button || button.Tag is not string key) return;
+        var test = MamoSuite210Catalog.Find(key);
+        if (test is null) return;
+        await RunMamoSuiteUiTestAsync(test);
+    }
+
     private async void UltrasonicRefreshButton_Click(object sender, RoutedEventArgs e) =>
         await RunElectronicsProbeAsync("pdtinfo:4", automatic: false);
 
