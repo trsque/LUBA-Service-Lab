@@ -752,20 +752,17 @@ public partial class NodesWindow : Window
         AiSourceText.Text =
             $"{sourceLabel}\nИсходный архив: {info.Name} · {FormatAiBytes(info.Length)}\n" +
             $"AI-пакет: {package.Parts.Count} частей · {FormatAiBytes(packageBytes)} · " +
-            $"файлов {package.IncludedFileCount}/{package.SourceFileCount} · дублей удалено {package.DuplicateFileCount}";
+            $"файлов {package.IncludedFileCount}/{package.SourceFileCount} · дублей удалено {package.DuplicateFileCount}\n" +
+            "Режим: forensic по частям → session/time merge → cross-node correlation → финальный диагноз";
 
-        for (var index = 0; index < package.Parts.Count; index++)
-        {
-            var part = package.Parts[index];
-            var fileId = await _aiDiagnostics.UploadDiagnosticFileAsync(
-                part.Path, progress, index + 1, package.Parts.Count, cancellationToken);
-            _aiFileIds.Add(fileId);
-        }
+        progress.Report(new AiWorkflowProgress(45, "FORENSIC PIPELINE",
+            $"{package.Parts.Count} частей · каждая будет проанализирована отдельно, затем сведена по времени/сессиям"));
 
-        progress.Report(new AiWorkflowProgress(70, "ЗАГРУЗКА ЗАВЕРШЕНА",
-            $"Все {package.Parts.Count} частей переданы в OpenAI · начинаю полный анализ"));
-        var result = await _aiDiagnostics.RunInitialArchiveAnalysisAsync(
-            _aiConversationId!, _aiFileIds,
+        // Do not attach all large parts to one response: that caused a single huge TPM request.
+        // Each part is uploaded, forensically indexed and deleted from OpenAI separately.
+        // Only the compact global forensic dossier enters the final conversation.
+        var result = await _aiDiagnostics.RunForensicArchiveAnalysisAsync(
+            _aiConversationId!, package.Parts,
             $"{info.Name} · {package.Parts.Count} AI parts · original {FormatAiBytes(info.Length)}",
             progress, cancellationToken);
         var elapsed = DateTimeOffset.Now - startedAt;
@@ -789,8 +786,10 @@ public partial class NodesWindow : Window
             SetAiBusy(true, "AI анализирует дополнительный вопрос в контексте текущего архива…");
             ApplyAiWorkflowProgress(new AiWorkflowProgress(82, "ДОПОЛНИТЕЛЬНЫЙ AI-ЗАПРОС",
                 "Анализирую вопрос с сохранённым контекстом текущего архива", true));
+            // Follow-up uses the final forensic dossier already stored in the main conversation.
+            // Re-attaching every raw archive part would recreate the original TPM spike.
             var result = await _aiDiagnostics.ContinueConversationAsync(
-                _aiConversationId, question, _aiFileIds, cancellationToken);
+                _aiConversationId, question, Array.Empty<string>(), cancellationToken);
             var elapsed = DateTimeOffset.Now - startedAt;
             AiTranscriptTextBox.AppendText(result.Text);
             AiTranscriptTextBox.ScrollToEnd();
