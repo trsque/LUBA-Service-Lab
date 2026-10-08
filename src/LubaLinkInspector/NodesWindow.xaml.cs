@@ -26,7 +26,16 @@ public partial class NodesWindow : Window
     private string? _aiConversationId;
     private readonly List<string> _aiFileIds = [];
     private bool _aiBusy;
+    private long _aiCurrentSourceBytes;
+    private string? _aiCurrentSourceName;
     private string? _capturePath;
+    private readonly System.Windows.Threading.DispatcherTimer _electronicsFastProbeTimer = new()
+    {
+        Interval = TimeSpan.FromMilliseconds(450)
+    };
+    private bool _electronicsFastProbeBusy;
+    private bool _electronicsFastProbeBumperTurn;
+    private DateTimeOffset? _lastBumperProbeAt;
     private readonly DiagnosticRunStore _diagnosticRuns = new();
     private readonly WarrantyStore _warrantyStore = new();
     private readonly PositioningTestSettingsStore _positioningSettingsStore = new();
@@ -284,6 +293,7 @@ public partial class NodesWindow : Window
     public event Action? ChooseLogFolderRequested;
     public event Func<Task>? DownloadLogsRequested;
     public event Func<Task>? DownloadAndAnalyzeLogsRequested;
+    public event Func<Task<string?>>? DownloadRobotArchiveForAiRequested;
     public event Func<DischargeLoadOptions, Task>? StartDischargeLoadRequested;
     public event Func<double, Task>? DischargeWheelSpeedChanged;
     public event Func<Task>? StopDischargeLoadRequested;
@@ -321,6 +331,7 @@ public partial class NodesWindow : Window
         MamoSuiteConnectivityCards.ItemsSource = _mamoSuiteConnectivityRows;
         UpdateConnectionChecksSummary();
         _autoMapTimer.Tick += (_, _) => UpdateAutoMapTimer();
+        _electronicsFastProbeTimer.Tick += async (_, _) => await RunElectronicsFastProbeTickAsync();
         BuildLiftRuler();
         UpdateLiftRulerVisual(LiftHeightSlider.Value, null);
         // The old overview remains only as a compatibility container for bound fields;
@@ -345,41 +356,35 @@ public partial class NodesWindow : Window
             ShowAiConfigurationError();
             return;
         }
-
-        var hasLiveData = _lastBmsTelemetryAt is not null || _lastMamoSuiteConnectivityAt is not null ||
-                          _lastPositioningSnapshot is not null || _latestWheelValues.Count > 0 ||
-                          _latestCuttingValues.Count > 0 || _latestLiftValues.Count > 0;
-        if (!hasLiveData)
+        if (DownloadRobotArchiveForAiRequested is null)
         {
-            MessageBox.Show(WpfApplication.Current.MainWindow ?? this,
-                "Нет live-данных робота. Подключите LUBA по BLE и дождитесь телеметрии.",
-                "AI Diagnostics", MessageBoxButton.OK, MessageBoxImage.Information);
+            ShowAiError(new InvalidOperationException("Выгрузка сервисного архива подключённого робота недоступна."));
             return;
         }
 
         try
         {
-            var cancellationToken = await StartNewAiSessionAsync(
-                $"Подключённый робот · {_robotIdentity.RobotName} · {_robotIdentity.ProductName}");
-            SetAiBusy(true, "Подготавливаю live diagnostic snapshot…");
-
-            var capture = ResolveCurrentCaptureForAi();
-            if (capture is not null)
+            SetAiBusy(true, "Выгружаю сервисный архив непосредственно из подключённого LUBA…");
+            AiSourceText.Text = $"Подключённый робот · {_robotIdentity.RobotName} · {_robotIdentity.ProductName}";
+            var path = await DownloadRobotArchiveForAiRequested.Invoke();
+            if (string.IsNullOrWhiteSpace(path))
             {
-                var progress = new Progress<string>(status => AiStatusText.Text = status);
-                var fileId = await _aiDiagnostics.UploadDiagnosticFileAsync(capture, progress, cancellationToken);
-                _aiFileIds.Add(fileId);
-                AiSourceText.Text += $"\n+ текущий capture: {Path.GetFileName(capture)}";
+                AiStatusText.Text = "Архив не получен · AI-запрос не запускался · токены не расходованы.";
+                AiStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
+                return;
             }
 
-            SetAiBusy(true, "GPT-5.6 Sol анализирует подключённого робота…");
-            var result = await _aiDiagnostics.RunConnectedRobotAnalysisAsync(
-                _aiConversationId!, BuildConnectedRobotAiSnapshot(), _aiFileIds, cancellationToken);
-            ShowAiResult(result, replaceTranscript: true);
+            await RunAiArchiveAnalysisAsync(path,
+                $"Подключённый робот · {_robotIdentity.RobotName} · {_robotIdentity.ProductName}");
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (_aiCancellation?.IsCancellationRequested == true)
         {
-            AiStatusText.Text = "AI-анализ отменён.";
+            AiStatusText.Text = "AI-анализ отменён пользователем.";
+        }
+        catch (OperationCanceledException error)
+        {
+            ShowAiError(new TimeoutException(
+                "AI-запрос был прерван без команды пользователя. Проверьте соединение и повторите попытку.", error));
         }
         catch (Exception error)
         {
@@ -410,20 +415,16 @@ public partial class NodesWindow : Window
 
         try
         {
-            var cancellationToken = await StartNewAiSessionAsync($"Архив · {Path.GetFileName(dialog.FileName)}");
-            SetAiBusy(true, "Подготавливаю архив для AI…");
-            var progress = new Progress<string>(status => AiStatusText.Text = status);
-            var fileId = await _aiDiagnostics.UploadDiagnosticFileAsync(dialog.FileName, progress, cancellationToken);
-            _aiFileIds.Add(fileId);
-
-            SetAiBusy(true, "GPT-5.6 Sol распаковывает и исследует архив…");
-            var result = await _aiDiagnostics.RunInitialArchiveAnalysisAsync(
-                _aiConversationId!, _aiFileIds, Path.GetFileName(dialog.FileName), cancellationToken);
-            ShowAiResult(result, replaceTranscript: true);
+            await RunAiArchiveAnalysisAsync(dialog.FileName, $"Архив · {Path.GetFileName(dialog.FileName)}");
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (_aiCancellation?.IsCancellationRequested == true)
         {
-            AiStatusText.Text = "AI-анализ отменён.";
+            AiStatusText.Text = "AI-анализ отменён пользователем.";
+        }
+        catch (OperationCanceledException error)
+        {
+            ShowAiError(new TimeoutException(
+                "AI-запрос был прерван без команды пользователя. Проверьте соединение и повторите попытку.", error));
         }
         catch (Exception error)
         {
@@ -435,6 +436,31 @@ public partial class NodesWindow : Window
         }
     }
 
+    private async Task RunAiArchiveAnalysisAsync(string path, string sourceLabel)
+    {
+        var info = new FileInfo(path);
+        if (!info.Exists || info.Length <= 0)
+            throw new InvalidOperationException("Сервисный архив отсутствует или пуст. AI-запрос не запущен.");
+
+        _aiCurrentSourceBytes = info.Length;
+        _aiCurrentSourceName = info.Name;
+        var startedAt = DateTimeOffset.Now;
+        var cancellationToken = await StartNewAiSessionAsync(sourceLabel);
+        AiSourceText.Text = $"{sourceLabel}\nАрхив: {info.Name} · {FormatAiBytes(info.Length)}";
+        SetAiBusy(true, $"Загружаю сервисный архив {info.Name} в AI…");
+
+        var progress = new Progress<string>(status => AiStatusText.Text = status);
+        var fileId = await _aiDiagnostics.UploadDiagnosticFileAsync(path, progress, cancellationToken);
+        _aiFileIds.Add(fileId);
+
+        SetAiBusy(true, "GPT-5.6 Sol распаковывает и исследует сервисный архив…");
+        var result = await _aiDiagnostics.RunInitialArchiveAnalysisAsync(
+            _aiConversationId!, _aiFileIds, info.Name, cancellationToken);
+        var elapsed = DateTimeOffset.Now - startedAt;
+        ShowAiResult(result, replaceTranscript: true, elapsed, info.Length);
+        SaveAiUsageRecord("archive_analysis", result, elapsed, info.Name, info.Length);
+    }
+
     private async void AiAskButton_Click(object sender, RoutedEventArgs e)
     {
         var question = AiQuestionTextBox.Text.Trim();
@@ -443,22 +469,31 @@ public partial class NodesWindow : Window
         AiQuestionTextBox.Clear();
         AiTranscriptTextBox.AppendText($"\n\n────────────────────────────────\nВЫ:\n{question}\n\nAI:\n");
         AiTranscriptTextBox.ScrollToEnd();
+        var startedAt = DateTimeOffset.Now;
 
         try
         {
             var cancellationToken = _aiCancellation?.Token ?? CancellationToken.None;
-            SetAiBusy(true, "AI анализирует дополнительный вопрос в контексте текущего робота/архива…");
+            SetAiBusy(true, "AI анализирует дополнительный вопрос в контексте текущего архива…");
             var result = await _aiDiagnostics.ContinueConversationAsync(
                 _aiConversationId, question, _aiFileIds, cancellationToken);
+            var elapsed = DateTimeOffset.Now - startedAt;
             AiTranscriptTextBox.AppendText(result.Text);
             AiTranscriptTextBox.ScrollToEnd();
-            UpdateAiUsage(result);
+            UpdateAiUsage(result, elapsed, _aiCurrentSourceBytes);
+            SaveAiUsageRecord("follow_up", result, elapsed, _aiCurrentSourceName ?? "conversation",
+                _aiCurrentSourceBytes);
             AiStatusText.Text = "Ответ получен · контекст анализа сохранён";
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (_aiCancellation?.IsCancellationRequested == true)
         {
-            AiTranscriptTextBox.AppendText("[запрос отменён]");
-            AiStatusText.Text = "AI-запрос отменён.";
+            AiTranscriptTextBox.AppendText("[запрос отменён пользователем]");
+            AiStatusText.Text = "AI-запрос отменён пользователем.";
+        }
+        catch (OperationCanceledException error)
+        {
+            AiTranscriptTextBox.AppendText("[соединение с AI прервано]");
+            ShowAiError(new TimeoutException("Соединение с AI было прервано без команды пользователя.", error));
         }
         catch (Exception error)
         {
@@ -491,133 +526,69 @@ public partial class NodesWindow : Window
         return _aiCancellation.Token;
     }
 
-    private string BuildConnectedRobotAiSnapshot()
-    {
-        var recentErrors = _errorHistoryEntries.TakeLast(750).ToArray();
-        var connectChecking = _mamoSuiteConnectivityRows.Select(row => new
-        {
-            row.NodeNumber,
-            row.Name,
-            HardwareStatus = row.HardwareStatus,
-            Raw = row.HardwareRaw,
-            HardwareTime = row.HardwareUpdatedAt
-        }).ToArray();
-
-        var payload = new
-        {
-            schema = "luba_service_lab.ai_snapshot.v1",
-            captured_at = DateTimeOffset.Now,
-            robot = new
-            {
-                _robotIdentity.RobotName,
-                _robotIdentity.ProductName,
-                _robotIdentity.HardwareProfile,
-                _robotIdentity.SerialNumber,
-                Profile = _robotProfile.DisplayName,
-                _robotProfile.Generation
-            },
-            freshness = new
-            {
-                bms = _lastBmsTelemetryAt,
-                pdt_info_4 = _lastPdt4At,
-                pdt_info_7 = _lastPdt7At,
-                pdt_info_53 = _lastPdt53ReceivedAt,
-                pdt_info_60 = _lastPdt60At,
-                connect_checking = _lastMamoSuiteConnectivityAt,
-                positioning = _lastPositioningUpdatedAt == DateTimeOffset.MinValue ? (DateTimeOffset?)null : _lastPositioningUpdatedAt
-            },
-            system = new
-            {
-                status = _lastRobotSystemStatus,
-                charge_state = _lastChargeState,
-                signed_bms_current = _lastSignedBmsCurrent,
-                active_errors = _activeErrorCount
-            },
-            mamosuite_connect_checking = connectChecking,
-            battery_bms_raw = _latestBmsRawValues,
-            battery_bms_numeric = _latestBmsValues,
-            battery_profile = _latestBmsProfile.DisplayName,
-            wheels = _latestWheelValues,
-            wheels_raw = _latestWheelRawValues,
-            cutting = _latestCuttingValues,
-            lift = _latestLiftValues,
-            driver_board_pdt4 = _pdtDriverFields,
-            rtk_module_pdt7 = _pdtRtkFields,
-            network_modules = _pdtNetworkFields,
-            charger_firmware = _latestFirmwareChargerValues,
-            station_firmware = _latestFirmwareStationValues,
-            positioning = _lastPositioningSnapshot,
-            temperatures = new
-            {
-                battery = _lastBatteryTemperature,
-                station = _lastStationTemperature,
-                lidar = _lastLidarTemperature,
-                cpu = _lastCpuTemperature,
-                imu = _lastImuTemperature
-            },
-            radio = new
-            {
-                bluetooth_rssi = _lastMonitorBluetoothRssi,
-                wifi_rssi = _lastMonitorWifiRssi,
-                cellular_rssi = _lastMonitorCellularRssi,
-                lora_number = _liveLoraClientNumber,
-                lora_source = _liveLoraSource,
-                agcl1 = _lastAgcL1,
-                agcl2 = _lastAgcL2,
-                agcl5 = _lastAgcL5
-            },
-            recent_error_history = recentErrors,
-            recent_charging_samples = _liveChargingSamples.TakeLast(500).ToArray(),
-            discharge_events = _dischargeEvents.TakeLast(250).ToArray(),
-            notes = new[]
-            {
-                "Snapshot contains only values actually received/retained by Service Lab.",
-                "RAW fields keep their original semantics; missing values are not synthesized.",
-                "A current capture file is also attached when one is available."
-            }
-        };
-
-        return JsonSerializer.Serialize(payload, new JsonSerializerOptions
-        {
-            WriteIndented = true
-        });
-    }
-
-    private string? ResolveCurrentCaptureForAi()
-    {
-        if (string.IsNullOrWhiteSpace(_capturePath)) return null;
-        try
-        {
-            if (File.Exists(_capturePath)) return _capturePath;
-            if (!Directory.Exists(_capturePath)) return null;
-            return Directory.EnumerateFiles(_capturePath, "*", SearchOption.TopDirectoryOnly)
-                .Where(path => new FileInfo(path).Length > 0)
-                .OrderByDescending(path => File.GetLastWriteTimeUtc(path))
-                .FirstOrDefault();
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
-    private void ShowAiResult(AiResponseResult result, bool replaceTranscript)
+    private void ShowAiResult(AiResponseResult result, bool replaceTranscript,
+        TimeSpan? elapsed = null, long? archiveBytes = null)
     {
         if (replaceTranscript) AiTranscriptTextBox.Text = result.Text;
         else AiTranscriptTextBox.AppendText(result.Text);
         AiTranscriptTextBox.ScrollToEnd();
-        UpdateAiUsage(result);
+        UpdateAiUsage(result, elapsed, archiveBytes);
         AiStatusText.Text = result.UsedCodeInterpreter
             ? "Полный AI-анализ завершён · Code Interpreter использован"
             : "Полный AI-анализ завершён";
         AiStatusText.Foreground = (MediaBrush)FindResource("AccentBrush");
     }
 
-    private void UpdateAiUsage(AiResponseResult result)
+    private void UpdateAiUsage(AiResponseResult result, TimeSpan? elapsed = null, long? archiveBytes = null)
     {
-        AiUsageText.Text = result.TotalTokens is { } total
+        var usage = result.TotalTokens is { } total
             ? $"Tokens {total:N0} · in {(result.InputTokens ?? 0):N0} · out {(result.OutputTokens ?? 0):N0}"
             : "Tokens: API не вернул usage";
+        var prefix = string.Join(" · ", new[]
+        {
+            archiveBytes is > 0 ? $"Archive {FormatAiBytes(archiveBytes.Value)}" : null,
+            elapsed is { } duration ? $"time {FormatAiDuration(duration)}" : null
+        }.Where(value => value is not null));
+        AiUsageText.Text = string.IsNullOrWhiteSpace(prefix) ? usage : $"{prefix} · {usage}";
+    }
+
+    private static string FormatAiBytes(long bytes) =>
+        bytes >= 1024L * 1024 * 1024 ? $"{bytes / (1024d * 1024 * 1024):0.00} GiB" :
+        bytes >= 1024L * 1024 ? $"{bytes / (1024d * 1024):0.0} MiB" :
+        bytes >= 1024 ? $"{bytes / 1024d:0.0} KiB" : $"{bytes} B";
+
+    private static string FormatAiDuration(TimeSpan elapsed) =>
+        elapsed.TotalHours >= 1 ? elapsed.ToString(@"h\:mm\:ss", CultureInfo.InvariantCulture) :
+        elapsed.ToString(@"m\:ss", CultureInfo.InvariantCulture);
+
+    private static void SaveAiUsageRecord(string kind, AiResponseResult result, TimeSpan elapsed,
+        string sourceName, long sourceBytes)
+    {
+        try
+        {
+            var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "LUBA Service Lab", "AI");
+            Directory.CreateDirectory(directory);
+            var record = JsonSerializer.Serialize(new
+            {
+                time = DateTimeOffset.Now,
+                kind,
+                model = OpenAiDiagnosticsService.Model,
+                source = sourceName,
+                source_bytes = sourceBytes,
+                elapsed_seconds = Math.Round(elapsed.TotalSeconds, 1),
+                input_tokens = result.InputTokens,
+                output_tokens = result.OutputTokens,
+                total_tokens = result.TotalTokens,
+                code_interpreter = result.UsedCodeInterpreter,
+                response_id = result.ResponseId
+            });
+            File.AppendAllText(Path.Combine(directory, "usage.jsonl"), record + Environment.NewLine);
+        }
+        catch
+        {
+            // Usage logging must never turn a successful AI diagnosis into a UI failure.
+        }
     }
 
     private void SetAiBusy(bool busy, string status)
@@ -691,6 +662,79 @@ public partial class NodesWindow : Window
         finally
         {
             button.IsEnabled = true;
+        }
+    }
+
+    private async void UltrasonicRefreshButton_Click(object sender, RoutedEventArgs e) =>
+        await RunElectronicsProbeAsync("pdtinfo:4", automatic: false);
+
+    private async void FrontBumperRefreshButton_Click(object sender, RoutedEventArgs e) =>
+        await RunElectronicsProbeAsync("pdtinfo:5", automatic: false);
+
+    private void ElectronicsFastPollCheckBox_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!IsInitialized) return;
+        var enabled = UltrasonicAutoPollCheckBox.IsChecked == true ||
+                      FrontBumperAutoPollCheckBox.IsChecked == true;
+        if (enabled)
+        {
+            if (!_electronicsFastProbeTimer.IsEnabled) _electronicsFastProbeTimer.Start();
+            _ = RunElectronicsFastProbeTickAsync();
+        }
+        else
+        {
+            _electronicsFastProbeTimer.Stop();
+        }
+    }
+
+    private async Task RunElectronicsFastProbeTickAsync()
+    {
+        if (_electronicsFastProbeBusy || FirmwarePdtProbeRequested is null) return;
+        var ultrasonic = UltrasonicAutoPollCheckBox.IsChecked == true;
+        var bumper = FrontBumperAutoPollCheckBox.IsChecked == true;
+        if (!ultrasonic && !bumper)
+        {
+            _electronicsFastProbeTimer.Stop();
+            return;
+        }
+
+        string key;
+        if (ultrasonic && bumper)
+        {
+            _electronicsFastProbeBumperTurn = !_electronicsFastProbeBumperTurn;
+            key = _electronicsFastProbeBumperTurn ? "pdtinfo:5" : "pdtinfo:4";
+        }
+        else
+        {
+            key = bumper ? "pdtinfo:5" : "pdtinfo:4";
+        }
+        await RunElectronicsProbeAsync(key, automatic: true);
+    }
+
+    private async Task RunElectronicsProbeAsync(string key, bool automatic)
+    {
+        if (_electronicsFastProbeBusy || FirmwarePdtProbeRequested is null) return;
+        _electronicsFastProbeBusy = true;
+        var isBumper = key.Equals("pdtinfo:5", StringComparison.OrdinalIgnoreCase);
+        var button = isBumper ? FrontBumperRefreshButton : UltrasonicRefreshButton;
+        if (!automatic) button.IsEnabled = false;
+        var status = isBumper ? FrontBumperStatusText : UltrasonicSensorsStatusText;
+        status.Text = automatic ? "АВТООПРОС ВКЛ · ожидание свежего ответа…" : "Ручной опрос · ожидание свежего ответа…";
+        status.Foreground = (MediaBrush)FindResource("WarnBrush");
+        try
+        {
+            await FirmwarePdtProbeRequested.Invoke(key);
+            // ApplyPdtInfoSnapshot writes the authoritative RX timestamp and RAW data.
+        }
+        catch (Exception error)
+        {
+            status.Text = $"NO DATA · опрос не выполнен: {error.Message}";
+            status.Foreground = (MediaBrush)FindResource("MutedBrush");
+        }
+        finally
+        {
+            if (!automatic) button.IsEnabled = true;
+            _electronicsFastProbeBusy = false;
         }
     }
 
@@ -2901,6 +2945,27 @@ public partial class NodesWindow : Window
                 RefreshFirmwareCuttingDetails();
                 RefreshFirmwareLiftDetails();
                 break;
+            case 5:
+                _lastBumperProbeAt = time;
+                var bumperFields = info.Values
+                    .Where(item => !item.Key.Equals("reply_received", StringComparison.OrdinalIgnoreCase))
+                    .Select(item => $"{item.Key}={item.Value}")
+                    .ToArray();
+                var bumperItems = info.Items?
+                    .Where(item => !string.IsNullOrWhiteSpace(item.DataMessage))
+                    .Select(item => item.DataMessage.Trim())
+                    .ToArray() ?? [];
+                var bumperRaw = bumperFields.Length > 0 ? string.Join(" · ", bumperFields) :
+                    bumperItems.Length > 0 ? string.Join(" · ", bumperItems) :
+                    string.IsNullOrWhiteSpace(info.RawText) ? "—" : info.RawText.Trim();
+                FrontBumperRawText.Text = bumperRaw;
+                var bumperHasData = bumperRaw != "—";
+                FrontBumperStatusText.Text = bumperHasData
+                    ? $"TELEMETRY RX · {time:HH:mm:ss} · RAW · семантика состояния не додумывается"
+                    : $"NO DATA · ответ получен {time:HH:mm:ss}, но полей состояния нет";
+                FrontBumperStatusText.Foreground =
+                    (MediaBrush)FindResource(bumperHasData ? "AccentBrush" : "MutedBrush");
+                break;
             case 7:
                 _lastPdt7At = time;
                 _pdtRtkFields.Clear();
@@ -3044,16 +3109,10 @@ public partial class NodesWindow : Window
         var detailedState = double.IsPositiveInfinity(seconds) ? "NO DATA" :
             seconds > 45 ? "STALE" : "LIVE";
         BatterySourceText.Text =
-            $"BMS 46: обновлено {time:HH:mm:ss}; detailed PDT_INFO 53: {detailedState}" +
+            $"Быстрый BMS: обновлено {time:HH:mm:ss}; подробный BMS: {detailedState}" +
             (_lastPdt53ReceivedAt is { } last ? $" · {last:HH:mm:ss}" : "") +
-            ". Значения из 46 и 53 объединены только при фактическом получении; " +
-            "RAW шкалы и флаги не считаются физическими величинами без проверки.";
-        BatteryRawGrid.ItemsSource = FirmwareBmsGroupedGrid.ItemsSource;
-        BatteryRawStatusText.Text = double.IsPositiveInfinity(seconds)
-            ? "PDT_INFO 53: NO DATA. Некоторые поля могут происходить из облегчённого BMS 46."
-            : $"PDT_INFO 53: {detailedState} · {_detailedBmsFieldKeys.Count} полей после нормализации · полный RAW список ниже.";
-        BatteryRawStatusText.Foreground =
-            (MediaBrush)FindResource(detailedState == "LIVE" ? "AccentBrush" : "MutedBrush");
+            ". Полезные подтверждённые параметры подробного ответа распределены по карточкам выше; " +
+            "неподтверждённые RAW поля остаются только во внутреннем capture.";
 
         // Chart only the values in the current actual RX packet. Never append a cached
         // value as if it were freshly sampled.
@@ -6443,14 +6502,22 @@ public partial class NodesWindow : Window
         _latestBmsRawValues.Clear();
         _detailedBmsFieldKeys.Clear();
         _lastPdt53ReceivedAt = null;
+        _lastBumperProbeAt = null;
+        _electronicsFastProbeTimer.Stop();
+        _electronicsFastProbeBusy = false;
+        UltrasonicAutoPollCheckBox.IsChecked = false;
+        FrontBumperAutoPollCheckBox.IsChecked = false;
+        UltrasonicFrontLeftText.Text = UltrasonicFrontRightText.Text =
+            UltrasonicLeftText.Text = UltrasonicRightText.Text = "—";
+        UltrasonicSensorsStatusText.Text = "NO DATA · ожидается ответ";
+        FrontBumperRawText.Text = "—";
+        FrontBumperStatusText.Text = "NO DATA · нажмите «Повторить опрос» или включите автоопрос";
         FirmwareBmsGroupedGrid.ItemsSource = null;
         FirmwareBmsSourceText.Text = "PDT_INFO 53: NO DATA";
         ElectronicsDriverBoardText.Text = "DriverBoard: NO DATA";
         ElectronicsPdtInfoText.Text = "Network / IMU / Camera: NO DATA";
         ElectronicsMotorPdt50Text.Text = "PDT_INFO 50: NO DATA; comparison with PDT 130/24 is required.";
-        BatteryRawGrid.ItemsSource = null;
         BatterySourceText.Text = "NO DATA · подключите робота";
-        BatteryRawStatusText.Text = "NO DATA · PDT_INFO 53 ещё не получен";
         BatteryOverviewText.Text = "Нет актуальных данных";
         BatteryCellsText.Text = "Нет актуальных данных";
         BatteryProtectionText.Text = "Нет актуальных данных";
