@@ -939,7 +939,11 @@
                                             Click="UltrasonicRefreshButton_Click" Margin="0,0,12,0"/>
                                     <CheckBox x:Name="UltrasonicAutoPollCheckBox" Content="Автоматический быстрый опрос"
                                               VerticalAlignment="Center" Checked="ElectronicsFastPollCheckBox_Changed"
-                                              Unchecked="ElectronicsFastPollCheckBox_Changed"/>
+                                              Unchecked="ElectronicsFastPollCheckBox_Changed" Margin="0,0,18,0"/>
+                                    <Button Tag="ultra_left" Content="MamoSuite LEFT" Click="MamoSuiteQuickTestButton_Click" Margin="0,0,6,0"/>
+                                    <Button Tag="ultra_mid" Content="MID" Click="MamoSuiteQuickTestButton_Click" Margin="0,0,6,0"/>
+                                    <Button Tag="ultra_right" Content="RIGHT" Click="MamoSuiteQuickTestButton_Click" Margin="0,0,6,0"/>
+                                    <Button Tag="ultra_1000" Content="1000 циклов ⚠" Click="MamoSuiteQuickTestButton_Click"/>
                                 </WrapPanel>
                                 <TextBlock x:Name="UltrasonicSensorsStatusText" Margin="4,6,4,0" Foreground="{StaticResource MutedBrush}" Text="NO DATA · ожидается ответ"/>
                             </StackPanel>
@@ -962,7 +966,10 @@
                                             Click="FrontBumperRefreshButton_Click" Margin="0,0,12,0"/>
                                     <CheckBox x:Name="FrontBumperAutoPollCheckBox" Content="Автоматический быстрый опрос"
                                               VerticalAlignment="Center" Checked="ElectronicsFastPollCheckBox_Changed"
-                                              Unchecked="ElectronicsFastPollCheckBox_Changed"/>
+                                              Unchecked="ElectronicsFastPollCheckBox_Changed" Margin="0,0,18,0"/>
+                                    <Button Tag="bumper_left" Content="MamoSuite LEFT" Click="MamoSuiteQuickTestButton_Click" Margin="0,0,6,0"/>
+                                    <Button Tag="bumper_center" Content="CENTER" Click="MamoSuiteQuickTestButton_Click" Margin="0,0,6,0"/>
+                                    <Button Tag="bumper_right" Content="RIGHT" Click="MamoSuiteQuickTestButton_Click"/>
                                 </WrapPanel>
                                 <TextBlock x:Name="FrontBumperStatusText" Margin="4,6,4,0"
                                            Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
