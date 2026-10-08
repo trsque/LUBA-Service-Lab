@@ -522,6 +522,23 @@ public static class MamoSuite210Catalog
         }.Select(item => new MamoSuiteReferenceItem("FUNCTION CONFIG", item.Key, item.Status,
             item.Command + " · source: funtion_test_config.json")).ToArray();
 
+    public static IReadOnlyList<MamoSuiteReferenceItem> FactoryPoolReferences { get; } =
+        new[]
+        {
+            "1 · Buzzer Test",
+            "2 · LED CHECK TEST",
+            "3 · IMU Test",
+            "4 · Wheel / Pump Motor",
+            "5 · Sensors Test",
+            "6 · Hall Test",
+            "7 · Button Test",
+            "8 · Communication / PPS",
+            "9 · Trash Basket Hall Test",
+            "10 · Charge Info"
+        }.Select(name => new MamoSuiteReferenceItem("FUNCTION GROUP POOL", name, "UNMAPPED",
+            "Подтверждено в function_test_group_pool.json. Не запускается, пока семейство/transport не сопоставлены с текущим роботом."))
+        .ToArray();
+
     public static IReadOnlyList<MamoSuiteReferenceItem> ReferenceModules { get; } =
         new[]
         {
@@ -623,6 +640,7 @@ public static class MamoSuite210Catalog
 
     public static string BuildReferenceSummary() =>
         $"MamoSuite 2.10.1.0 · runnable tests {Tests.Count} · function config {FunctionConfigReferences.Count} · " +
-        $"PDT modules {ReferenceModules.Count} · service checkpoints {ServiceCheckPoints.Count} · QC IDs {QcTests.Count} · " +
+        $"PDT modules {ReferenceModules.Count} · pool groups {FactoryPoolReferences.Count} · " +
+        $"service checkpoints {ServiceCheckPoints.Count} · QC IDs {QcTests.Count} · " +
         $"after-sale endpoints {AfterSaleEndpoints.Count} · battery curves {BatteryCurveProfiles.Count}";
 }
