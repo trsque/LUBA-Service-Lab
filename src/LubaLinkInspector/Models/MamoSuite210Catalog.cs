@@ -612,6 +612,7 @@ public static class MamoSuite210Catalog
             "/aftersale/repair-tools/device-test-result",
             "/aftersale/repair-tools/maintenance",
             "/aftersale/repair-tools/list",
+            "/aftersale/repair-tools/list/",
             "/aftersale/repair-tools/page",
             "/aftersale/repair-tools/report",
             "/aftersale/repair-tools/feedback",
