@@ -114,6 +114,16 @@ if "HeaderLora" in main_xaml or "LoRaStatus" in main_xaml:
     raise SystemExit("FAIL: obsolete LoRa header indication remains")
 
 require(nodes_xaml, r'Header="GNSS AGC"', "compact live AGCL card missing")
+require(nodes_xaml, r'x:Name="ExportRobotArchiveButton"', "AI robot-archive export button missing")
+require(nodes_xaml, r'x:Name="AiProgressPanel"', "AI staged progress panel missing")
+require(nodes_xaml, r'x:Name="AiStageText"', "AI stage label missing")
+require(nodes_xaml, r'x:Name="AiProgressPercentText"', "AI percent label missing")
+require(nodes_xaml, r'x:Name="AiProgressDetailText"', "AI progress detail missing")
+require(nodes_cs, r'ExportRobotArchiveButton_Click', "AI archive export handler missing")
+require(nodes_cs, r'ApplyAiWorkflowProgress', "AI progress dispatcher missing")
+require(main_cs, r'ExportRobotArchiveWithFolderChoiceAsync', "workspace archive folder picker missing")
+require(main_cs, r'_activeAiArchiveProgress', "AI download progress bridge missing")
+
 require(nodes_xaml, r'controls:TelemetryProgressBar x:Name="AgcL1Bar"', "reliable AGCL progress bar missing")
 require(nodes_xaml, r'controls:TelemetryProgressBar x:Name="MonitorSchemeAgcL1Bar"', "Field Monitor reliable AGCL bar missing")
 require(nodes_xaml, r'Content="↻"', "round manual AGCL refresh button missing")
