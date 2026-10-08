@@ -454,19 +454,28 @@ def check_project() -> None:
         and "RunAiArchiveAnalysisAsync" in nodes_source \
         and "AiArchivePackagingService" in nodes_source \
         and "ApplyAiWorkflowProgress" in nodes_source \
-        and "RunInitialArchiveAnalysisAsync" in nodes_source \
-        and "ContinueConversationAsync" in nodes_source \
+        and "AnalyzeArchivePartAsync" in nodes_source \
+        and "SynthesizeArchiveAnalysisAsync" in nodes_source \
+        and "partDigests" in nodes_source \
+        and "DeleteFileBestEffortAsync(fileId)" in nodes_source \
+        and "_aiFileIds.Add(fileId)" not in nodes_source \
         and "BuildConnectedRobotAiSnapshot" not in nodes_source \
         and "RunConnectedRobotAnalysisAsync" not in nodes_source, \
-        "AI Diagnostics must use chunked downloaded archives with staged progress instead of a live snapshot"
+        "AI Diagnostics must analyze repacked archives sequentially and synthesize digests instead of attaching all heavy parts"
     assert 'public const string Model = "gpt-5.6-sol"' in ai_service \
         and '"responses"' in ai_service and '"conversations"' in ai_service \
         and '"code_interpreter"' in ai_service and '"user_data"' in ai_service \
         and '["background"] = true' in ai_service \
         and "Timeout.InfiniteTimeSpan" in ai_service \
         and "WaitForBackgroundResponseAsync" in ai_service \
+        and "AnalyzeArchivePartAsync" in ai_service \
+        and "SynthesizeArchiveAnalysisAsync" in ai_service \
+        and "CreateResponseWithRetryAsync" in ai_service \
+        and "OpenAiRateLimitException" in ai_service \
+        and "TPM LIMIT · ОЖИДАНИЕ" in ai_service \
+        and "ParseRetryAfter" in ai_service \
         and "AiWorkflowProgress" in ai_service, \
-        "OpenAI Responses API / background Code Interpreter staged integration is incomplete"
+        "OpenAI sequential Responses / automatic TPM retry integration is incomplete"
     assert "AI_PACKAGE_MANIFEST.json" in ai_packager \
         and "DesiredPartCount" in ai_packager and "MaxPartTarget" in ai_packager \
         and "__segments" in ai_packager and "exact duplicate" in ai_packager \
