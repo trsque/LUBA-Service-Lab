@@ -355,6 +355,7 @@ public partial class NodesWindow : Window
 
     private void InitializeMamoSuiteLab()
     {
+        MamoSuiteFunctionConfigGrid.ItemsSource = MamoSuite210Catalog.FunctionConfigReferences;
         MamoSuiteModulesGrid.ItemsSource = MamoSuite210Catalog.ReferenceModules;
         MamoSuiteScpGrid.ItemsSource = MamoSuite210Catalog.ServiceCheckPoints;
         MamoSuiteQcGrid.ItemsSource = MamoSuite210Catalog.QcTests;
