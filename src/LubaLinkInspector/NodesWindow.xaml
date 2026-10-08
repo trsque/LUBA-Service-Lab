@@ -1381,6 +1381,16 @@
                         <Expander Header="Каталог модулей / service-check / QC из MamoSuite 2.10" IsExpanded="False"
                                   Margin="0,0,0,12">
                             <TabControl Margin="0,8,0,0" MinHeight="280">
+                                <TabItem Header="Function config (51)">
+                                    <DataGrid x:Name="MamoSuiteFunctionConfigGrid" IsReadOnly="True" AutoGenerateColumns="False"
+                                              CanUserAddRows="False">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="ID" Binding="{Binding Name}" Width="220"/>
+                                            <DataGridTextColumn Header="Статус" Binding="{Binding Status}" Width="120"/>
+                                            <DataGridTextColumn Header="Команда / источник" Binding="{Binding Notes}" Width="*"/>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                </TabItem>
                                 <TabItem Header="PDT modules">
                                     <DataGrid x:Name="MamoSuiteModulesGrid" IsReadOnly="True" AutoGenerateColumns="False"
                                               CanUserAddRows="False">
