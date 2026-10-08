@@ -533,7 +533,8 @@ def check_project() -> None:
         "Manual detailed-BMS refresh does not force the fallback discovery path"
     assert 'BmsBwCd6S5P' in pdt_registry and 'Bw6S5PLuba3' in pdt_registry, \
         "Live LUBA 3 BW 6S5P BMS identity is not recognized"
-    assert 'Tag="detailed_bms"' in nodes_xaml and 'Tag="pdtinfo:53" Content="Обновить подробный BMS"' not in nodes_xaml, \
+    battery_xaml = (ROOT / "src/LubaLinkInspector/NodesWindow.xaml").read_text(encoding="utf-8")
+    assert 'Tag="detailed_bms"' in battery_xaml and 'Tag="pdtinfo:53" Content="Обновить подробный BMS"' not in battery_xaml, \
         "Battery UI still bypasses the LUBA 3 detailed-BMS fallback"
     assert "65535 RAW" in nodes_source and "НЕ отображается как дистанция" in nodes_source, \
         "Ultrasonic 65535 sentinel can still be shown as a physical distance"
