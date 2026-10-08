@@ -472,6 +472,27 @@ def check_project() -> None:
         and "__segments" in ai_packager and "exact duplicate" in ai_packager \
         and "480 * MiB" in ai_packager, \
         "AI archive repackaging/chunking guardrails are incomplete"
+    assert "RunForensicArchiveAnalysisAsync" in ai_service \
+        and "ArchivePartForensicRequest" in ai_prompt \
+        and "CrossPartTimelineRequest" in ai_prompt \
+        and "FinalForensicReportRequest" in ai_prompt \
+        and "ForensicBatchMergeRequest" in ai_prompt, \
+        "Multi-stage forensic AI pipeline is incomplete"
+    assert "PART={index + 1}/{parts.Count}" in ai_service \
+        and "GLOBAL FORENSIC DOSSIER" in ai_service \
+        and "partReports.Chunk(6)" in ai_service \
+        and "partReports.Sum(text => text.Length) > 340_000" in ai_service, \
+        "Forensic part analysis / hierarchical timeline reduction is missing"
+    assert "IsRateLimit" in ai_service and "ParseRetryDelay" in ai_service \
+        and "TPM ЛИМИТ · ОЖИДАНИЕ" in ai_service and "maxAttempts = 8" in ai_service, \
+        "OpenAI TPM automatic backoff/retry is missing"
+    assert "±1 c, ±5 c, ±30 c и ±5 мин" in ai_prompt \
+        and "SESSION MAP" in ai_prompt and "NODE COVERAGE MATRIX" in ai_prompt \
+        and "COUNTEREVIDENCE" in ai_prompt, \
+        "Forensic time/session/node-correlation prompt is incomplete"
+    assert "Array.Empty<string>()" in nodes_source, \
+        "AI follow-up still reattaches raw archive parts and can recreate the TPM spike"
+
     assert 'Header="PDT_INFO 53 · все реально полученные поля и источник"' not in nodes_xaml_source \
         and 'x:Name="BatteryRawGrid"' not in nodes_xaml_source \
         and 'x:Name="BatteryRawStatusText"' not in nodes_xaml_source, \
