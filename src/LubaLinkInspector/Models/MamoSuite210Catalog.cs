@@ -112,6 +112,14 @@ public sealed record MamoSuiteModelProfile(
     int PathSpaceMin,
     int PathSpaceMax);
 
+public sealed record MamoSuiteBatteryCurveInfo(
+    string Name,
+    int PointCount,
+    double RawXMin,
+    double RawXMax,
+    double RawYMin,
+    double RawYMax);
+
 /// <summary>
 /// Directly transcribed from MamoSuite 2.10.1.0 embedded service configuration.
 /// The target/receiver is part of the command identity: the same 130/x sub-command
@@ -632,11 +640,25 @@ public static class MamoSuite210Catalog
         new("144", "LUBA 4 Pro AWD 3000", 35, 95, 1.2, 1.2, 24, 39)
     ];
 
-    public static IReadOnlyList<string> BatteryCurveProfiles { get; } =
+    public static IReadOnlyList<MamoSuiteBatteryCurveInfo> BatteryCurves { get; } =
     [
-        "HM02-4.5AH", "HM02-9.6Ah", "HM430-4.5Ah", "HM430-6.1Ah", "HM441-12Ah", "HM441-15Ah",
-        "HM442-9.4AH", "MN230-2.4Ah", "MN230-4.5Ah", "MN230-6.1Ah", "MN241-4.5Ah", "MN241-9Ah", "MN241-k-9Ah"
+        new("HM02-4.5AH", 100, 0, 5540, 5, 97),
+        new("HM02-9.6Ah", 100, 0, 12784, 6, 98),
+        new("HM430-4.5Ah", 100, 0, 8996, 6, 100),
+        new("HM430-6.1Ah", 100, 0, 12658, 2, 100),
+        new("HM441-12Ah", 100, 0, 16236, 4, 99),
+        new("HM441-15Ah", 100, 0, 18956, 7, 99),
+        new("HM442-9.4AH", 100, 0, 7470, 9, 100),
+        new("MN230-2.4Ah", 100, 0, 5138, 12, 100),
+        new("MN230-4.5Ah", 100, 0, 10692, 2, 100),
+        new("MN230-6.1Ah", 100, 0, 15282, 2, 100),
+        new("MN241-4.5Ah", 100, 0, 7548, 2, 97),
+        new("MN241-9Ah", 100, 0, 15122, 3, 97),
+        new("MN241-k-9Ah", 100, 0, 12972, 3, 99)
     ];
+
+    public static IReadOnlyList<string> BatteryCurveProfiles { get; } =
+        BatteryCurves.Select(curve => curve.Name).ToArray();
 
     public static string BuildReferenceSummary() =>
         $"MamoSuite 2.10.1.0 · runnable tests {Tests.Count} · function config {FunctionConfigReferences.Count} · " +
