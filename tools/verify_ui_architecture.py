@@ -88,7 +88,16 @@ require(main_xaml, r'x:Name="ActiveErrorsPopup"', "active error popup missing")
 require(shell_cs, r'Title = \$"LUBA Service Lab v', "application name/version is not moved to the native window title")
 require(main_xaml, r'x:Name="ServerAccountPopup"', "official server-login panel missing")
 require(main_xaml, r'x:Name="ServerStatusGlyph"', "compact cloud server status is missing")
-require(main_xaml, r'x:Name="UnreadRobotNotificationDot"', "unread robot notification dot is missing")
+require(main_xaml, r'x:Name="ActiveIssuesBadge"[^>]*Width="32"[^>]*Height="32"[^>]*CornerRadius="16"',
+        "round unread notification badge is missing")
+if "UnreadRobotNotificationDot" in main_xaml:
+    raise SystemExit("FAIL: obsolete unread notification dot remains")
+require(main_cs, r'WorkspaceUnreadErrors => _unreadRobotNotifications',
+        "workspace unread counter still tracks active problems instead of unread notifications")
+require(main_cs, r'_unreadRobotNotifications = 0;[\s\S]{0,260}UpdateActiveErrorsHeader\(\);[\s\S]{0,160}ActiveErrorsPopup\.IsOpen = true',
+        "opening notifications does not mark current notifications as read")
+require(main_xaml, r'x:Name="NavigationScrollViewer"[^>]*VerticalScrollBarVisibility="Auto"',
+        "left workspace navigation is not vertically scrollable")
 require(main_xaml, r'<RowDefinition Height="82"\s*/>', "expanded fixed-height robot status row missing")
 require(main_xaml, r'Height="74"', "expanded robot status panel height missing")
 require(main_xaml, r'<Grid Height="60" VerticalAlignment="Center">',

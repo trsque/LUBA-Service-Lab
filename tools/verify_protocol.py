@@ -398,11 +398,21 @@ def check_project() -> None:
         and 'x:Name="UltrasonicFrontRightText"' in nodes_xaml_source \
         and 'x:Name="UltrasonicLeftText"' in nodes_xaml_source \
         and 'x:Name="UltrasonicRightText"' in nodes_xaml_source \
+        and 'x:Name="UltrasonicRefreshButton"' in nodes_xaml_source \
+        and 'x:Name="UltrasonicAutoPollCheckBox"' in nodes_xaml_source \
+        and "UltrasonicRefreshButton_Click" in nodes_source \
+        and "RunElectronicsFastProbeTickAsync" in nodes_source \
         and "UltrasonicSensorsStatusText" in nodes_source, \
-        "Dedicated ultrasonic sensor card/live mapping is missing"
+        "Dedicated ultrasonic sensor service check / fast polling is missing"
+    assert 'x:Name="FrontBumperRawText"' in nodes_xaml_source \
+        and 'x:Name="FrontBumperRefreshButton"' in nodes_xaml_source \
+        and 'x:Name="FrontBumperAutoPollCheckBox"' in nodes_xaml_source \
+        and "FrontBumperRefreshButton_Click" in nodes_source \
+        and 'case 5:' in nodes_source, \
+        "Front bumper service check / fast polling is missing"
     for hidden_ui in (
         'Header="Firmware Wheel PDT 24 · полный live readout" Margin="0,0,0,10" Visibility="Collapsed"',
-        'x:Name="CuttingDriverStatusText" Visibility="Collapsed"',
+        'Header="Firmware Cutter PDT 25 · полный live readout" Margin="0,0,0,10" Visibility="Collapsed"',
         'Header="Firmware Lift handler · live + extended telemetry" Margin="0,0,0,10" Visibility="Collapsed"',
         'Header="Firmware charging diagnostics · MamoSuite 2.10.1 · 6 / 9 / 40 / 62 / 67 / 68" Margin="0,0,0,10" Visibility="Collapsed"',
         'Header="Подтверждённые ответы модулей · PDT_INFO 8 / 9 / 11 / 12 / 50" Margin="0,0,0,10" Visibility="Collapsed"',
@@ -433,15 +443,23 @@ def check_project() -> None:
         and 'x:Name="AiTranscriptTextBox"' in nodes_xaml_source \
         and 'x:Name="AiAskButton"' in nodes_xaml_source, \
         "AI Diagnostics UI is missing"
-    assert "BuildConnectedRobotAiSnapshot" in nodes_source \
-        and "RunConnectedRobotAnalysisAsync" in nodes_source \
+    assert "DownloadRobotArchiveForAiRequested" in nodes_source \
+        and "RunAiArchiveAnalysisAsync" in nodes_source \
         and "RunInitialArchiveAnalysisAsync" in nodes_source \
-        and "ContinueConversationAsync" in nodes_source, \
-        "AI Diagnostics connected/archive/chat workflow is incomplete"
+        and "ContinueConversationAsync" in nodes_source \
+        and "BuildConnectedRobotAiSnapshot" not in nodes_source \
+        and "RunConnectedRobotAnalysisAsync" not in nodes_source, \
+        "AI Diagnostics must use a downloaded robot archive instead of a live snapshot"
     assert 'public const string Model = "gpt-5.6-sol"' in ai_service \
         and '"responses"' in ai_service and '"conversations"' in ai_service \
-        and '"code_interpreter"' in ai_service and '"user_data"' in ai_service, \
-        "OpenAI Responses API / Code Interpreter integration is incomplete"
+        and '"code_interpreter"' in ai_service and '"user_data"' in ai_service \
+        and '["background"] = true' in ai_service \
+        and "WaitForBackgroundResponseAsync" in ai_service, \
+        "OpenAI Responses API / background Code Interpreter integration is incomplete"
+    assert 'Header="PDT_INFO 53 · все реально полученные поля и источник"' not in nodes_xaml_source \
+        and 'x:Name="BatteryRawGrid"' not in nodes_xaml_source \
+        and 'x:Name="BatteryRawStatusText"' not in nodes_xaml_source, \
+        "Battery UI still exposes the raw PDT_INFO 53 block"
     assert "NONE не равно FAIL" in ai_prompt and "OFFLINE" in ai_prompt \
         and "4G/IR/Charging" in ai_prompt and "Root cause ranking" in ai_prompt, \
         "Mammotion AI diagnostic guardrails are incomplete"

@@ -33,7 +33,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     public bool? WorkspaceVioHealthy => _workspaceVioStatus is null ? null : _workspaceVioStatus == 2;
     public bool? WorkspaceLidarHealthy => _workspaceLidarHealthy;
     public bool? WorkspaceRtkHealthy => _lastRtkStatus is null ? null : _lastRtkStatus == 4;
-    public int WorkspaceUnreadErrors => _currentRobotAlerts.Count;
+    public int WorkspaceUnreadErrors => _unreadRobotNotifications;
     public bool WorkspaceBusy => _stressTestCancellation is not null || _complexScenarioCancellation is not null ||
                                  _cuttersStartedByApp || _wheelsStartedByApp || _liftCycleCancellation is not null ||
                                  _dischargeLiftTask is not null || _autoMapLoraChanged;
@@ -270,6 +270,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _nodesWindow.ChooseLogFolderRequested += ChooseLogFolderFromNodes;
         _nodesWindow.DownloadLogsRequested += DownloadLogsFromNodesAsync;
         _nodesWindow.DownloadAndAnalyzeLogsRequested += DownloadAndAnalyzeConnectedRobotAsync;
+        _nodesWindow.DownloadRobotArchiveForAiRequested += DownloadRobotArchiveForAiAsync;
         _nodesWindow.StartDischargeLoadRequested += StartDischargeLoadAsync;
         _nodesWindow.DischargeWheelSpeedChanged += UpdateDischargeWheelSpeedAsync;
         _nodesWindow.StopDischargeLoadRequested += StopDischargeLoadAsync;
@@ -281,8 +282,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _nodesWindow.StartComplexScenarioRequested += StartComplexScenarioAsync;
         _nodesWindow.StopComplexScenarioRequested += StopComplexScenarioAsync;
         _nodesWindow.GuidedDiagnosticRequested += RunGuidedDiagnosticAsync;
-        _nodesWindow.FirmwarePdtProbeRequested += key => RunUiActionAsync(
-            () => _robot.RequestFirmwarePdtProbeAsync(key));
+        // Manual/automatic electronics probes need the real task result so the UI can
+        // distinguish RX, timeout and disconnect without reporting a false success.
+        _nodesWindow.FirmwarePdtProbeRequested += key => _robot.RequestFirmwarePdtProbeAsync(key);
         // Keep Connect Checking exception propagation intact so the button can show the
         // real MamoSuite/PDT failure instead of a generic swallowed UI error.
         _nodesWindow.ConnectCheckingRequested += () => _robot.RequestConnectivityCheckAsync();
@@ -2304,6 +2306,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         await _nodesWindow.AnalyzeSourceAsync(path);
     }
 
+    private Task<string?> DownloadRobotArchiveForAiAsync() =>
+        DownloadLogsAsync(_nodesWindow.BindIp, _nodesWindow.LogFolder, false);
+
     private async Task<string?> DownloadLogsAsync(string bindIp, string logFolder, bool showCompletion = true)
     {
         if (!_robot.IsConnected)
@@ -3175,9 +3180,10 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         var activeCount = _currentRobotAlerts.Count;
         var journalCount = _robotNotifications.Count;
         var hasUnread = _unreadRobotNotifications > 0;
-        UnreadRobotNotificationDot.Visibility = hasUnread ? Visibility.Visible : Visibility.Collapsed;
-        ActiveIssuesBadge.Visibility = journalCount > 0 ? Visibility.Visible : Visibility.Collapsed;
-        ActiveIssuesBadgeText.Text = journalCount.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        ActiveIssuesBadge.Visibility = hasUnread ? Visibility.Visible : Visibility.Collapsed;
+        ActiveIssuesBadgeText.Text = _unreadRobotNotifications > 99
+            ? "99+"
+            : _unreadRobotNotifications.ToString(System.Globalization.CultureInfo.InvariantCulture);
         ActiveErrorsButtonText.Text = "Уведомления";
         ActiveErrorsButton.ToolTip = BuildRobotNotificationToolTip(hasUnread);
         ActiveErrorsStatusText.Text = journalCount == 0
@@ -3185,7 +3191,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             : $"Событий в журнале: {journalCount} · активных сейчас: {activeCount}. Новые события сверху.";
         ActiveErrorsButton.BorderBrush = (System.Windows.Media.Brush)FindResource(activeCount > 0 ? "ErrorBrush" : "AccentBrush");
         ActiveErrorsButton.BeginAnimation(OpacityProperty, hasUnread
-            ? new DoubleAnimation(1, 0.58, TimeSpan.FromMilliseconds(650))
+            ? new DoubleAnimation(1, 0.72, TimeSpan.FromMilliseconds(650))
               { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever }
             : null);
         if (!hasUnread) ActiveErrorsButton.Opacity = 1;

@@ -917,7 +917,7 @@
                         <Border Style="{StaticResource MetricCard}" Margin="0,0,0,10">
                             <StackPanel>
                                 <DockPanel Margin="0,0,0,8">
-                                    <TextBlock Style="{StaticResource MetricTitle}" Text="ULTRASONIC SENSORS · LIVE PDT_INFO 4"/>
+                                    <TextBlock Style="{StaticResource MetricTitle}" Text="ULTRASONIC SENSORS"/>
                                     <TextBlock DockPanel.Dock="Right" Foreground="{StaticResource MutedBrush}" Text="RAW · единицы пока не подтверждены"/>
                                 </DockPanel>
                                 <UniformGrid Columns="4">
@@ -934,7 +934,39 @@
                                         <StackPanel><TextBlock Foreground="{StaticResource MutedBrush}" Text="RIGHT"/><TextBlock x:Name="UltrasonicRightText" FontSize="21" FontWeight="Bold" Text="—"/></StackPanel>
                                     </Border>
                                 </UniformGrid>
-                                <TextBlock x:Name="UltrasonicSensorsStatusText" Margin="4,6,4,0" Foreground="{StaticResource MutedBrush}" Text="NO DATA · ожидается PDT_INFO 4"/>
+                                <WrapPanel Margin="4,8,4,0">
+                                    <Button x:Name="UltrasonicRefreshButton" Content="Повторить опрос"
+                                            Click="UltrasonicRefreshButton_Click" Margin="0,0,12,0"/>
+                                    <CheckBox x:Name="UltrasonicAutoPollCheckBox" Content="Автоматический быстрый опрос"
+                                              VerticalAlignment="Center" Checked="ElectronicsFastPollCheckBox_Changed"
+                                              Unchecked="ElectronicsFastPollCheckBox_Changed"/>
+                                </WrapPanel>
+                                <TextBlock x:Name="UltrasonicSensorsStatusText" Margin="4,6,4,0" Foreground="{StaticResource MutedBrush}" Text="NO DATA · ожидается ответ"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource MetricCard}" Margin="0,0,0,10">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,8">
+                                    <TextBlock Style="{StaticResource MetricTitle}" Text="FRONT BUMPER · SERVICE CHECK"/>
+                                    <TextBlock DockPanel.Dock="Right" Foreground="{StaticResource MutedBrush}" Text="READ-ONLY · RAW"/>
+                                </DockPanel>
+                                <Border Background="#0E1D30" CornerRadius="8" Padding="12" Margin="4">
+                                    <StackPanel>
+                                        <TextBlock Foreground="{StaticResource MutedBrush}" Text="ТЕКУЩИЙ ОТВЕТ"/>
+                                        <TextBlock x:Name="FrontBumperRawText" FontFamily="Consolas" FontSize="15"
+                                                   FontWeight="SemiBold" TextWrapping="Wrap" Text="—"/>
+                                    </StackPanel>
+                                </Border>
+                                <WrapPanel Margin="4,8,4,0">
+                                    <Button x:Name="FrontBumperRefreshButton" Content="Повторить опрос"
+                                            Click="FrontBumperRefreshButton_Click" Margin="0,0,12,0"/>
+                                    <CheckBox x:Name="FrontBumperAutoPollCheckBox" Content="Автоматический быстрый опрос"
+                                              VerticalAlignment="Center" Checked="ElectronicsFastPollCheckBox_Changed"
+                                              Unchecked="ElectronicsFastPollCheckBox_Changed"/>
+                                </WrapPanel>
+                                <TextBlock x:Name="FrontBumperStatusText" Margin="4,6,4,0"
+                                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
+                                           Text="NO DATA · нажмите «Повторить опрос» или включите автоопрос"/>
                             </StackPanel>
                         </Border>
                         <GroupBox Header="Подтверждённые ответы модулей · PDT_INFO 8 / 9 / 11 / 12 / 50" Margin="0,0,0,10" Visibility="Collapsed">
@@ -1274,10 +1306,10 @@
                             <StackPanel>
                                 <TextBlock FontSize="23" FontWeight="Bold" Text="Аккумулятор · полная диагностика BMS"/>
                                 <TextBlock x:Name="BatterySourceText" Margin="0,6,0,0" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
-                                           Text="NO DATA · после подключения обновите PDT_INFO 53. RAW значения никогда не заменяются расчётными без маркировки."/>
+                                           Text="NO DATA · после подключения обновите подробные данные BMS. Полезные параметры распределяются по карточкам ниже."/>
                                 <WrapPanel Margin="0,12,0,0">
-                                    <Button Tag="pdtinfo:53" Content="Обновить подробный BMS 53" Click="FirmwarePdtProbeButton_Click" Margin="0,0,8,0"/>
-                                    <Button Tag="battery_telemetry" Content="Быстрая батарея 46" Click="FirmwarePdtProbeButton_Click"/>
+                                    <Button Tag="pdtinfo:53" Content="Обновить подробный BMS" Click="FirmwarePdtProbeButton_Click" Margin="0,0,8,0"/>
+                                    <Button Tag="battery_telemetry" Content="Быстрая батарея" Click="FirmwarePdtProbeButton_Click"/>
                                 </WrapPanel>
                             </StackPanel>
                         </Border>
@@ -1326,21 +1358,6 @@
                         </UniformGrid>
                         <GroupBox Header="LIVE · напряжение / ток / заряд · только реальные измерения" Margin="0,0,0,10" Visibility="Collapsed">
                             <controls:RealtimeChart x:Name="BatteryDiagnosticsChart" Height="340"/>
-                        </GroupBox>
-                        <GroupBox Header="PDT_INFO 53 · все реально полученные поля и источник">
-                            <StackPanel Margin="8">
-                                <TextBlock x:Name="BatteryRawStatusText" Margin="0,0,0,6" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Text="NO DATA · получение подробного ответа ещё не подтверждено"/>
-                                <DataGrid x:Name="BatteryRawGrid" IsReadOnly="True" AutoGenerateColumns="False"
-                                          MinHeight="240" MaxHeight="480" EnableRowVirtualization="True"
-                                          HeadersVisibility="Column" CanUserAddRows="False">
-                                    <DataGrid.Columns>
-                                        <DataGridTextColumn Header="Группа" Binding="{Binding Category}" Width="115"/>
-                                        <DataGridTextColumn Header="Параметр" Binding="{Binding Name}" Width="2*"/>
-                                        <DataGridTextColumn Header="RAW значение" Binding="{Binding RawValue}" Width="1.4*"/>
-                                        <DataGridTextColumn Header="Источник" Binding="{Binding Source}" Width="130"/>
-                                    </DataGrid.Columns>
-                                </DataGrid>
-                            </StackPanel>
                         </GroupBox>
                     </StackPanel>
                 </ScrollViewer>
@@ -1946,7 +1963,7 @@
                         </Border>
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,4,0,0">
                       <StackPanel>
-                        <GroupBox Header="Firmware Cutter PDT 25 · полный live readout" Margin="0,0,0,10">
+                        <GroupBox Header="Firmware Cutter PDT 25 · полный live readout" Margin="0,0,0,10" Visibility="Collapsed">
                             <StackPanel Margin="10,8">
                                 <WrapPanel Margin="0,0,0,8"><Button Tag="cutting" Content="Обновить knifeShow 25" Click="FirmwarePdtProbeButton_Click"/></WrapPanel>
                                 <TextBlock x:Name="CuttingDriverStatusText" Visibility="Collapsed" FontFamily="Consolas" Margin="0,0,0,8" TextWrapping="Wrap"
@@ -2585,7 +2602,7 @@
                             <StackPanel>
                                 <TextBlock FontSize="23" FontWeight="Bold" Text="AI Diagnostics · Mammotion / LUBA"/>
                                 <TextBlock Margin="0,5,0,0" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
-                                           Text="Полный анализ выполняет GPT-5.6 Sol. Приложение передаёт реальные live-данные или выбранный архив; AI самостоятельно ищет события, корреляции и root cause."/>
+                                           Text="Полный анализ выполняет GPT-5.6 Sol. Для подключённого робота приложение сначала выгружает сервисный архив из самого LUBA и только затем передаёт архив AI. Live snapshot в AI не отправляется."/>
                             </StackPanel>
                             <StackPanel Grid.Column="1" Margin="18,0,0,0" VerticalAlignment="Center">
                                 <TextBlock x:Name="AiApiConfigurationText" HorizontalAlignment="Right" FontWeight="SemiBold" Text="Проверка API…"/>

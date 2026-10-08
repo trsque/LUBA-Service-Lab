@@ -34,8 +34,7 @@ internal sealed class OpenAiDiagnosticsService
     {
         EnsureConfigured();
         using var request = CreateJsonRequest(HttpMethod.Post, "conversations", new JsonObject());
-        using var response = await Http.SendAsync(request, cancellationToken);
-        var root = await ReadJsonAsync(response, cancellationToken);
+        var root = await SendJsonAsync(request, HttpCompletionOption.ResponseContentRead, cancellationToken);
         return root["id"]?.GetValue<string>() ??
                throw new InvalidOperationException("OpenAI Conversations API не вернул conversation id.");
     }
@@ -65,8 +64,7 @@ internal sealed class OpenAiDiagnosticsService
         using var request = new HttpRequestMessage(HttpMethod.Post, "files");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _apiKey);
         request.Content = form;
-        using var response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-        var root = await ReadJsonAsync(response, cancellationToken);
+        var root = await SendJsonAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         var fileId = root["id"]?.GetValue<string>() ??
                      throw new InvalidOperationException("OpenAI Files API не вернул file id.");
         progress?.Report($"Файл загружен · {info.Name}");
@@ -134,12 +132,26 @@ internal sealed class OpenAiDiagnosticsService
             },
             ["tool_choice"] = "auto",
             ["max_output_tokens"] = 24000,
+            ["background"] = true,
             ["store"] = true
         };
 
-        using var request = CreateJsonRequest(HttpMethod.Post, "responses", body);
-        using var response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-        var root = await ReadJsonAsync(response, cancellationToken);
+        string? responseId = null;
+        JsonObject root;
+        try
+        {
+            using var request = CreateJsonRequest(HttpMethod.Post, "responses", body);
+            root = await SendJsonAsync(request, HttpCompletionOption.ResponseContentRead, cancellationToken);
+            responseId = root["id"]?.GetValue<string>() ??
+                         throw new InvalidOperationException("OpenAI Responses API не вернул response id.");
+            root = await WaitForBackgroundResponseAsync(responseId, root, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            if (!string.IsNullOrWhiteSpace(responseId))
+                await CancelResponseBestEffortAsync(responseId);
+            throw;
+        }
 
         var text = ExtractOutputText(root);
         if (string.IsNullOrWhiteSpace(text))
@@ -148,11 +160,69 @@ internal sealed class OpenAiDiagnosticsService
         var usage = root["usage"] as JsonObject;
         return new AiResponseResult(
             text.Trim(),
-            root["id"]?.GetValue<string>(),
+            responseId,
             TryInt(usage?["input_tokens"]),
             TryInt(usage?["output_tokens"]),
             TryInt(usage?["total_tokens"]),
             OutputUsedCodeInterpreter(root));
+    }
+
+    private async Task<JsonObject> WaitForBackgroundResponseAsync(
+        string responseId, JsonObject initial, CancellationToken cancellationToken)
+    {
+        var root = initial;
+        while (true)
+        {
+            var status = root["status"]?.GetValue<string>()?.ToLowerInvariant();
+            if (status is null && !string.IsNullOrWhiteSpace(ExtractOutputText(root))) return root;
+            if (status == "completed") return root;
+            if (status is not ("queued" or "in_progress"))
+            {
+                var apiError = root["error"]?["message"]?.GetValue<string>();
+                var incomplete = root["incomplete_details"]?["reason"]?.GetValue<string>();
+                var detail = !string.IsNullOrWhiteSpace(apiError) ? apiError :
+                    !string.IsNullOrWhiteSpace(incomplete) ? incomplete : "без дополнительного описания";
+                throw new InvalidOperationException(
+                    $"OpenAI background response завершился со статусом {status ?? "unknown"}: {detail}");
+            }
+
+            await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);
+            using var request = new HttpRequestMessage(
+                HttpMethod.Get, $"responses/{Uri.EscapeDataString(responseId)}");
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _apiKey);
+            root = await SendJsonAsync(request, HttpCompletionOption.ResponseContentRead, cancellationToken);
+        }
+    }
+
+    private async Task CancelResponseBestEffortAsync(string responseId)
+    {
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            using var request = new HttpRequestMessage(
+                HttpMethod.Post, $"responses/{Uri.EscapeDataString(responseId)}/cancel");
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _apiKey);
+            using var response = await Http.SendAsync(request, timeout.Token);
+        }
+        catch
+        {
+            // Cancellation is best effort; the UI cancellation must not be blocked by cleanup.
+        }
+    }
+
+    private static async Task<JsonObject> SendJsonAsync(
+        HttpRequestMessage request, HttpCompletionOption completionOption, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var response = await Http.SendAsync(request, completionOption, cancellationToken);
+            return await ReadJsonAsync(response, cancellationToken);
+        }
+        catch (TaskCanceledException error) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new TimeoutException(
+                "OpenAI API не ответил в пределах сетевого таймаута. Запрос не был отменён пользователем.", error);
+        }
     }
 
     private HttpRequestMessage CreateJsonRequest(HttpMethod method, string path, JsonNode body)
