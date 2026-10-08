@@ -558,10 +558,9 @@ public partial class NodesWindow : Window
         MamoSuiteRunSafeButton.IsEnabled = !busy;
         MamoSuiteTestsGrid.IsEnabled = !busy;
         MamoSuiteEndpointBox.IsEnabled = !busy;
-        if (!busy) MamoSuiteEndpointBox_SelectionChanged(this,
-            new System.Windows.Controls.SelectionChangedEventArgs(
-                System.Windows.Controls.Primitives.Selector.SelectionChangedEvent, [], []));
-        else MamoSuiteProbeEndpointButton.IsEnabled = false;
+        MamoSuiteProbeEndpointButton.IsEnabled = !busy &&
+            MamoSuiteEndpointBox.SelectedItem is MamoSuiteReferenceItem endpoint &&
+            endpoint.Status.Equals("READ PROBE", StringComparison.OrdinalIgnoreCase);
         if (!string.IsNullOrWhiteSpace(status)) MamoSuiteRunStatusText.Text = status;
     }
 
