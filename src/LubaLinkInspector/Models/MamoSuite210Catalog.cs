@@ -465,6 +465,63 @@ public static class MamoSuite210Catalog
     public static MamoSuiteServiceTestDescriptor? Find(string key) =>
         Tests.FirstOrDefault(test => test.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
 
+    public static IReadOnlyList<MamoSuiteReferenceItem> FunctionConfigReferences { get; } =
+        new (string Key, string Command, string Status)[]
+        {
+            ("sat_cno", "130/10 · target 1", "RUNNABLE"),
+            ("rover_agc", "130/60 agc 1 5 · target 1", "EXISTING"),
+            ("x3_speaker", "SET 130/8 · target 13", "CATALOG ONLY"),
+            ("buzzer", "SET/DONE 130/3 buzzer 1/0 · target 1", "CATALOG ONLY"),
+            ("all_key", "130/0 + 130/80 keySet/keyClr · target 1", "RUNNABLE"),
+            ("safe_key", "130/0 + 130/80 keySet/keyClr · target 1", "RUNNABLE"),
+            ("x3_fan", "130/41 data 1 · target 13", "CATALOG ONLY"),
+            ("rain", "130/47 rainSet 1/0 · target 1", "RUNNABLE"),
+            ("bumper_left", "130/0 · target 1", "RUNNABLE"),
+            ("bumper_right", "130/0 · target 1", "RUNNABLE"),
+            ("bumper_mid", "130/0 · target 1", "RUNNABLE"),
+            ("cutter_240_241", "130/25 knifeSet/knifeShow · target 1", "SCOPED"),
+            ("cutter_430", "130/25 knifeSet/knifeShow · target 1", "SCOPED"),
+            ("cutter_441", "130/25 knifeSet/knifeShow · target 1", "SCOPED"),
+            ("wheel_forward", "130/24 wheelSet 1 0 / wheelShow · target 1", "RUNNABLE"),
+            ("wheel_back", "130/24 wheelSet -1 0 / wheelShow · target 1", "RUNNABLE"),
+            ("lift_motor_down_25", "130/43 liftMotorSet 25 · target 1", "SCOPED"),
+            ("lift_motor_down_20", "130/43 liftMotorSet 20 · target 1", "SCOPED"),
+            ("lift_motor_up_70", "130/43 liftMotorSet 70 · target 1", "SCOPED"),
+            ("lift_motor_up_65", "130/43 liftMotorSet 65 · target 1", "SCOPED"),
+            ("ultrasonic_port_1", "130/41 · target 1", "RUNNABLE"),
+            ("ultrasonic_port_2", "130/41 · target 1", "RUNNABLE"),
+            ("ultrasonic_port_3", "130/41 · target 1", "RUNNABLE"),
+            ("ultrasonic_thousand", "130/42 · target 1 · WHEELS MOVE", "MOTION"),
+            ("open_4g", "131/4 data 1 · target 15", "CATALOG ONLY"),
+            ("check_4g", "130/26 + 130/9 · target 13", "CATALOG ONLY"),
+            ("close_4g", "131/5 data 1 · target 15", "CATALOG ONLY"),
+            ("battery_led", "130/81 · target 1 · manual visual verdict", "CATALOG ONLY"),
+            ("red_led", "130/20 pwmLedSet 1 · target 1", "CATALOG ONLY"),
+            ("red_led_230", "130/49 mainLedSet 1 0 / 0 0 · target 1", "CATALOG ONLY"),
+            ("blue_led", "130/20 pwmLedSet 3 · target 1", "CATALOG ONLY"),
+            ("blue_led_230", "130/49 mainLedSet 1 2 / 0 2 · target 1", "CATALOG ONLY"),
+            ("green_led", "130/20 pwmLedSet 2 · target 1", "CATALOG ONLY"),
+            ("green_led_230", "130/49 mainLedSet 1 1 / 0 1 · target 1", "CATALOG ONLY"),
+            ("camera_led", "SET/DONE 130/40 · target 13", "CATALOG ONLY"),
+            ("soc_led", "SET/DONE 130/50 socLedSet · target 1", "CATALOG ONLY"),
+            ("check_led", "130/81 · target 1 · manual visual verdict", "CATALOG ONLY"),
+            ("main_led", "SET 130/49 mainLedSet 1 0 · target 1", "CATALOG ONLY"),
+            ("lift_key", "130/0 + 130/80 keySet/keyClr · target 1", "RUNNABLE"),
+            ("lift_key_230", "130/95 + 130/80 keySet/keyClr · target 1", "SCOPED"),
+            ("wiper_motor", "130/30 · target 13", "CATALOG ONLY"),
+            ("collecter", "130/22 collectGrassSet/Show · target 1", "CATALOG ONLY"),
+            ("drop_grass_rise", "130/21 dropGrassRise · target 1", "CATALOG ONLY"),
+            ("drop_grass_down", "130/21 dropGrassDown · target 1", "CATALOG ONLY"),
+            ("charge_info", "130/9 · target 1", "RUNNABLE"),
+            ("charge_station_tempture", "130/68 getChargeStationTempture · target 1", "RUNNABLE"),
+            ("charge_current", "130/40 · target 1", "SCOPED"),
+            ("ir_left", "130/6 ir_test · target 1", "RUNNABLE"),
+            ("ir_right", "130/6 ir_test · target 1", "RUNNABLE"),
+            ("aging_check_roll", "130/92 roll/off_check · target 1", "RUNNABLE"),
+            ("aging_check_pitch", "130/92 pitch/off_check · target 1", "RUNNABLE")
+        }.Select(item => new MamoSuiteReferenceItem("FUNCTION CONFIG", item.Key, item.Status,
+            item.Command + " · source: funtion_test_config.json")).ToArray();
+
     public static IReadOnlyList<MamoSuiteReferenceItem> ReferenceModules { get; } =
         new[]
         {
@@ -565,7 +622,7 @@ public static class MamoSuite210Catalog
     ];
 
     public static string BuildReferenceSummary() =>
-        $"MamoSuite 2.10.1.0 · runnable tests {Tests.Count} · PDT modules {ReferenceModules.Count} · " +
-        $"service checkpoints {ServiceCheckPoints.Count} · QC IDs {QcTests.Count} · " +
+        $"MamoSuite 2.10.1.0 · runnable tests {Tests.Count} · function config {FunctionConfigReferences.Count} · " +
+        $"PDT modules {ReferenceModules.Count} · service checkpoints {ServiceCheckPoints.Count} · QC IDs {QcTests.Count} · " +
         $"after-sale endpoints {AfterSaleEndpoints.Count} · battery curves {BatteryCurveProfiles.Count}";
 }
