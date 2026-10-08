@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using LubaLinkInspector.Models;
 
 namespace LubaLinkInspector.Services;
@@ -44,7 +45,7 @@ internal sealed class OpenAiDiagnosticsService
 
     public async Task<string> UploadDiagnosticFileAsync(
         string path, IProgress<AiWorkflowProgress>? progress, int partIndex, int partCount,
-        CancellationToken cancellationToken)
+        double startPercent, double endPercent, CancellationToken cancellationToken)
     {
         EnsureConfigured();
         var info = new FileInfo(path);
@@ -54,8 +55,7 @@ internal sealed class OpenAiDiagnosticsService
             throw new InvalidOperationException(
                 "Подготовленная AI-часть больше 500 MiB. Перепаковщик должен был разделить её автоматически.");
 
-        var startPercent = 45 + (partIndex - 1) * 25d / Math.Max(1, partCount);
-        progress?.Report(new AiWorkflowProgress(startPercent, "ЗАГРУЗКА В AI",
+        progress?.Report(new AiWorkflowProgress(startPercent, "ЗАГРУЗКА ЧАСТИ В AI",
             $"Часть {partIndex}/{partCount} · {info.Name} · {FormatBytes(info.Length)}", true));
 
         using var form = new MultipartFormDataContent();
@@ -74,35 +74,100 @@ internal sealed class OpenAiDiagnosticsService
         var root = await SendJsonAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         var fileId = root["id"]?.GetValue<string>() ??
                      throw new InvalidOperationException("OpenAI Files API не вернул file id.");
-        progress?.Report(new AiWorkflowProgress(
-            45 + partIndex * 25d / Math.Max(1, partCount),
-            "ЗАГРУЗКА В AI",
-            $"Часть {partIndex}/{partCount} загружена · {info.Name}"));
+        progress?.Report(new AiWorkflowProgress(endPercent, "ЧАСТЬ ЗАГРУЖЕНА",
+            $"Часть {partIndex}/{partCount} передана в OpenAI · начинаю её анализ"));
         return fileId;
+    }
+
+    public async Task<AiResponseResult> AnalyzeArchivePartAsync(
+        string fileId, string sourceName, int partIndex, int partCount,
+        IProgress<AiWorkflowProgress>? progress, double progressPercent,
+        CancellationToken cancellationToken)
+    {
+        var conversationId = await CreateConversationWithRetryAsync(progress, progressPercent, cancellationToken);
+        var prompt = $"""
+Ты анализируешь ЧАСТЬ {partIndex}/{partCount} большого сервисного архива Mammotion/LUBA.
+Источник: {sourceName}
+
+Эта часть была автоматически перепакована LUBA Service Lab. Внутри есть AI_PACKAGE_MANIFEST.json.
+Исследуй ТОЛЬКО приложенную сейчас часть максимально глубоко через Code Interpreter.
+Это промежуточный проход: НЕ пытайся выдать окончательный диагноз всего робота и не выдумывай данные,
+которых нет в этой части.
+
+Сформируй плотный EVIDENCE DIGEST для последующего общего синтеза:
+1. Какие файлы этой части реально прочитаны/распакованы и их временной диапазон.
+2. Ошибки/события: коды, точные времена, количества, повторяемость и интервалы.
+3. Важная телеметрия: min/max/median/выбросы и моменты изменения, где это возможно.
+4. Контекст перед/после ключевых событий и последовательности состояний.
+5. Наблюдения по Battery/BMS, Charging, Main/Drive board, Wheels, Cutters, Lift,
+   RTK/GNSS/LoRa, VIO/IMU/LiDAR/Camera/Ultrasonic, 4G/Wi-Fi/Bluetooth.
+6. Подтверждённые корреляции внутри этой части.
+7. Что выглядит подозрительно, но пока является только гипотезой.
+8. Какие файлы/сегменты этой части не удалось полноценно прочитать.
+9. В конце дай раздел MACHINE-READABLE FACTS: короткие строки факт/время/значение/источник.
+
+Сохраняй точные числа, коды, timestamp и RAW-значения. Избегай длинных общих объяснений.
+Цель — компактный, но доказательный промежуточный отчёт, который можно объединить с другими частями.
+""";
+        return await CreateResponseWithRetryAsync(
+            conversationId, prompt, [fileId], cancellationToken, progress,
+            reasoningEffort: "medium", maxOutputTokens: 6000, useCodeInterpreter: true,
+            progressStage: $"АНАЛИЗ ЧАСТИ {partIndex}/{partCount}", progressPercent: progressPercent);
+    }
+
+    public Task<AiResponseResult> SynthesizeArchiveAnalysisAsync(
+        string conversationId, string sourceName, IReadOnlyList<string> partDigests,
+        IProgress<AiWorkflowProgress>? progress, CancellationToken cancellationToken)
+    {
+        var digestText = string.Join("\n\n", partDigests.Select((digest, index) =>
+            $"================ PART {index + 1}/{partDigests.Count} EVIDENCE DIGEST ================\n{digest}"));
+        var prompt = $"""
+{AiDiagnosticPrompt.ArchiveAnalysisRequest}
+
+Источник Service Lab: {sourceName}
+Исходный большой архив был последовательно проанализирован частями. Ниже находятся доказательные
+EVIDENCE DIGEST каждого прохода. Сырые тяжёлые ZIP-части намеренно НЕ прикреплены к финальному запросу,
+чтобы не превышать TPM. Считай все digest единым набором свидетельств одного архива.
+
+ОБЯЗАТЕЛЬНО:
+- сопоставь события между частями по timestamp и коду;
+- объединяй одинаковые события/ошибки, не считай их дважды только из-за границы частей;
+- отделяй факты от промежуточных гипотез;
+- если части противоречат друг другу, явно укажи конфликт;
+- дай один полный финальный сервисный отчёт по стандартной структуре LUBA Service Lab.
+
+{digestText}
+""";
+        return CreateResponseWithRetryAsync(
+            conversationId, prompt, [], cancellationToken, progress,
+            reasoningEffort: "high", maxOutputTokens: 24000, useCodeInterpreter: false,
+            progressStage: "СИНТЕЗ ИТОГОВОГО ОТЧЁТА", progressPercent: 94);
     }
 
     public Task<AiResponseResult> RunInitialArchiveAnalysisAsync(
         string conversationId, IReadOnlyList<string> fileIds, string sourceName,
         IProgress<AiWorkflowProgress>? progress, CancellationToken cancellationToken) =>
-        CreateResponseAsync(conversationId,
-            $"{AiDiagnosticPrompt.ArchiveAnalysisRequest}\n\n" +
-            $"Источник Service Lab: {sourceName}\n" +
-            $"Источник мог быть перепакован в несколько ZIP-частей. В каждой части есть AI_PACKAGE_MANIFEST.json. " +
-            $"Обязательно исследуй ВСЕ прикреплённые части как единый сервисный архив. " +
-            $"Если в __segments есть сегменты одного исходного файла — при необходимости склей их в числовом порядке перед разбором.",
-            fileIds, cancellationToken, progress);
+        CreateResponseWithRetryAsync(conversationId,
+            $"{AiDiagnosticPrompt.ArchiveAnalysisRequest}\n\nИсточник Service Lab: {sourceName}",
+            fileIds, cancellationToken, progress,
+            reasoningEffort: "high", maxOutputTokens: 24000, useCodeInterpreter: true,
+            progressStage: "AI АНАЛИЗИРУЕТ АРХИВ", progressPercent: 78);
 
     public Task<AiResponseResult> RunConnectedRobotAnalysisAsync(
         string conversationId, string diagnosticSnapshotJson,
         IReadOnlyList<string> supportingFileIds, CancellationToken cancellationToken) =>
-        CreateResponseAsync(conversationId,
+        CreateResponseWithRetryAsync(conversationId,
             $"{AiDiagnosticPrompt.ConnectedRobotAnalysisRequest}\n\nLIVE DIAGNOSTIC SNAPSHOT JSON:\n{diagnosticSnapshotJson}",
-            supportingFileIds, cancellationToken, null);
+            supportingFileIds, cancellationToken, null,
+            reasoningEffort: "high", maxOutputTokens: 24000, useCodeInterpreter: true,
+            progressStage: "AI АНАЛИЗИРУЕТ", progressPercent: 78);
 
     public Task<AiResponseResult> ContinueConversationAsync(
         string conversationId, string userMessage, IReadOnlyList<string> fileIds,
         CancellationToken cancellationToken) =>
-        CreateResponseAsync(conversationId, userMessage, fileIds, cancellationToken, null);
+        CreateResponseWithRetryAsync(conversationId, userMessage, fileIds, cancellationToken, null,
+            reasoningEffort: "high", maxOutputTokens: 16000, useCodeInterpreter: fileIds.Count > 0,
+            progressStage: "AI ОТВЕЧАЕТ", progressPercent: 82);
 
     public async Task DeleteFileBestEffortAsync(string fileId)
     {
@@ -119,15 +184,54 @@ internal sealed class OpenAiDiagnosticsService
         }
     }
 
-    private async Task<AiResponseResult> CreateResponseAsync(
+    private async Task<string> CreateConversationWithRetryAsync(
+        IProgress<AiWorkflowProgress>? progress, double progressPercent,
+        CancellationToken cancellationToken)
+    {
+        const int maxAttempts = 8;
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return await CreateConversationAsync(cancellationToken);
+            }
+            catch (OpenAiRateLimitException error) when (attempt < maxAttempts)
+            {
+                await WaitForRateLimitAsync(error, attempt, maxAttempts, progressPercent, progress, cancellationToken);
+            }
+        }
+    }
+
+    private async Task<AiResponseResult> CreateResponseWithRetryAsync(
         string conversationId, string input, IReadOnlyList<string> fileIds,
-        CancellationToken cancellationToken, IProgress<AiWorkflowProgress>? progress)
+        CancellationToken cancellationToken, IProgress<AiWorkflowProgress>? progress,
+        string reasoningEffort, int maxOutputTokens, bool useCodeInterpreter,
+        string progressStage, double progressPercent)
+    {
+        const int maxAttempts = 8;
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return await CreateResponseOnceAsync(
+                    conversationId, input, fileIds, cancellationToken, progress,
+                    reasoningEffort, maxOutputTokens, useCodeInterpreter,
+                    progressStage, progressPercent);
+            }
+            catch (OpenAiRateLimitException error) when (attempt < maxAttempts)
+            {
+                await WaitForRateLimitAsync(error, attempt, maxAttempts, progressPercent, progress, cancellationToken);
+            }
+        }
+    }
+
+    private async Task<AiResponseResult> CreateResponseOnceAsync(
+        string conversationId, string input, IReadOnlyList<string> fileIds,
+        CancellationToken cancellationToken, IProgress<AiWorkflowProgress>? progress,
+        string reasoningEffort, int maxOutputTokens, bool useCodeInterpreter,
+        string progressStage, double progressPercent)
     {
         EnsureConfigured();
-
-        var container = new JsonObject { ["type"] = "auto" };
-        if (fileIds.Count > 0)
-            container["file_ids"] = JsonSerializer.SerializeToNode(fileIds);
 
         var body = new JsonObject
         {
@@ -135,32 +239,42 @@ internal sealed class OpenAiDiagnosticsService
             ["instructions"] = AiDiagnosticPrompt.SystemInstructions,
             ["conversation"] = conversationId,
             ["input"] = input,
-            ["reasoning"] = new JsonObject { ["effort"] = "high" },
-            ["tools"] = new JsonArray
+            ["reasoning"] = new JsonObject { ["effort"] = reasoningEffort },
+            ["max_output_tokens"] = maxOutputTokens,
+            ["background"] = true,
+            ["store"] = true
+        };
+
+        if (useCodeInterpreter)
+        {
+            var container = new JsonObject { ["type"] = "auto" };
+            if (fileIds.Count > 0)
+                container["file_ids"] = JsonSerializer.SerializeToNode(fileIds);
+            body["tools"] = new JsonArray
             {
                 new JsonObject
                 {
                     ["type"] = "code_interpreter",
                     ["container"] = container
                 }
-            },
-            ["tool_choice"] = "auto",
-            ["max_output_tokens"] = 24000,
-            ["background"] = true,
-            ["store"] = true
-        };
+            };
+            body["tool_choice"] = "auto";
+        }
 
         string? responseId = null;
         JsonObject root;
         try
         {
             using var request = CreateJsonRequest(HttpMethod.Post, "responses", body);
-            progress?.Report(new AiWorkflowProgress(72, "ЗАПУСК AI-АНАЛИЗА",
-                $"Передаю GPT-5.6 Sol {fileIds.Count} частей…", true));
+            progress?.Report(new AiWorkflowProgress(progressPercent, progressStage,
+                useCodeInterpreter
+                    ? $"GPT-5.6 Sol · Code Interpreter · файлов {fileIds.Count}"
+                    : "GPT-5.6 Sol · объединяю промежуточные доказательства", true));
             root = await SendJsonAsync(request, HttpCompletionOption.ResponseContentRead, cancellationToken);
             responseId = root["id"]?.GetValue<string>() ??
                          throw new InvalidOperationException("OpenAI Responses API не вернул response id.");
-            root = await WaitForBackgroundResponseAsync(responseId, root, progress, cancellationToken);
+            root = await WaitForBackgroundResponseAsync(
+                responseId, root, progress, progressStage, progressPercent, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -185,48 +299,51 @@ internal sealed class OpenAiDiagnosticsService
 
     private async Task<JsonObject> WaitForBackgroundResponseAsync(
         string responseId, JsonObject initial, IProgress<AiWorkflowProgress>? progress,
-        CancellationToken cancellationToken)
+        string progressStage, double progressPercent, CancellationToken cancellationToken)
     {
         var root = initial;
         var started = DateTimeOffset.Now;
-        var pollCount = 0;
         while (true)
         {
             var status = root["status"]?.GetValue<string>()?.ToLowerInvariant();
-            if (status is null && !string.IsNullOrWhiteSpace(ExtractOutputText(root)))
-            {
-                progress?.Report(new AiWorkflowProgress(96, "ФОРМИРОВАНИЕ ОТЧЁТА",
-                    "AI завершил вычисления · собираю итоговый сервисный отчёт"));
-                return root;
-            }
-            if (status == "completed")
-            {
-                progress?.Report(new AiWorkflowProgress(96, "ФОРМИРОВАНИЕ ОТЧЁТА",
-                    "AI завершил вычисления · собираю итоговый сервисный отчёт"));
-                return root;
-            }
+            if (status is null && !string.IsNullOrWhiteSpace(ExtractOutputText(root))) return root;
+            if (status == "completed") return root;
             if (status is not ("queued" or "in_progress"))
             {
                 var apiError = root["error"]?["message"]?.GetValue<string>();
                 var incomplete = root["incomplete_details"]?["reason"]?.GetValue<string>();
                 var detail = !string.IsNullOrWhiteSpace(apiError) ? apiError :
                     !string.IsNullOrWhiteSpace(incomplete) ? incomplete : "без дополнительного описания";
+                if (LooksLikeRateLimit(detail))
+                    throw new OpenAiRateLimitException(detail, ParseRetryAfter(detail));
                 throw new InvalidOperationException(
                     $"OpenAI background response завершился со статусом {status ?? "unknown"}: {detail}");
             }
 
-            pollCount++;
             var elapsed = DateTimeOffset.Now - started;
-            var activityPercent = Math.Min(94, 78 + pollCount * 0.35);
-            progress?.Report(new AiWorkflowProgress(activityPercent,
-                status == "queued" ? "AI В ОЧЕРЕДИ" : "AI АНАЛИЗИРУЕТ АРХИВ",
-                $"Статус OpenAI: {status} · прошло {FormatDuration(elapsed)}", true));
+            progress?.Report(new AiWorkflowProgress(progressPercent, progressStage,
+                $"OpenAI: {status} · прошло {FormatDuration(elapsed)}", true));
             await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);
             using var request = new HttpRequestMessage(
                 HttpMethod.Get, $"responses/{Uri.EscapeDataString(responseId)}");
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _apiKey);
             root = await SendJsonAsync(request, HttpCompletionOption.ResponseContentRead, cancellationToken);
         }
+    }
+
+    private static async Task WaitForRateLimitAsync(
+        OpenAiRateLimitException error, int attempt, int maxAttempts,
+        double progressPercent, IProgress<AiWorkflowProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        var delay = error.RetryAfter <= TimeSpan.Zero ? TimeSpan.FromSeconds(5) : error.RetryAfter;
+        delay += TimeSpan.FromMilliseconds(800);
+        if (delay < TimeSpan.FromSeconds(2)) delay = TimeSpan.FromSeconds(2);
+        if (delay > TimeSpan.FromMinutes(2)) delay = TimeSpan.FromMinutes(2);
+
+        progress?.Report(new AiWorkflowProgress(progressPercent, "TPM LIMIT · ОЖИДАНИЕ",
+            $"OpenAI временно достиг лимита tokens/minute · повтор {attempt + 1}/{maxAttempts} через {delay.TotalSeconds:0.0} с", true));
+        await Task.Delay(delay, cancellationToken);
     }
 
     private async Task CancelResponseBestEffortAsync(string responseId)
@@ -281,6 +398,11 @@ internal sealed class OpenAiDiagnosticsService
                 message = $"HTTP {(int)response.StatusCode} {response.ReasonPhrase}";
             if (response.StatusCode == HttpStatusCode.Unauthorized)
                 message = "API key OpenAI отклонён. Проверьте OPENAI_API_KEY и пересоберите приложение.";
+            if (response.StatusCode == HttpStatusCode.TooManyRequests || LooksLikeRateLimit(message))
+            {
+                var retry = response.Headers.RetryAfter?.Delta ?? ParseRetryAfter(message);
+                throw new OpenAiRateLimitException(message, retry);
+            }
             throw new InvalidOperationException($"OpenAI API: {message}");
         }
 
@@ -313,6 +435,28 @@ internal sealed class OpenAiDiagnosticsService
     {
         if (node is null) return null;
         try { return node.GetValue<int>(); } catch { return null; }
+    }
+
+    private static bool LooksLikeRateLimit(string? message) =>
+        !string.IsNullOrWhiteSpace(message) &&
+        (message.Contains("rate limit", StringComparison.OrdinalIgnoreCase) ||
+         message.Contains("tokens per min", StringComparison.OrdinalIgnoreCase) ||
+         message.Contains("TPM", StringComparison.OrdinalIgnoreCase));
+
+    private static TimeSpan ParseRetryAfter(string? message)
+    {
+        if (string.IsNullOrWhiteSpace(message)) return TimeSpan.FromSeconds(5);
+        var match = Regex.Match(message,
+            @"try\s+again\s+in\s+(?<value>\d+(?:\.\d+)?)\s*(?<unit>ms|s|sec|seconds?)",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        if (!match.Success ||
+            !double.TryParse(match.Groups["value"].Value,
+                System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out var value))
+            return TimeSpan.FromSeconds(5);
+        return match.Groups["unit"].Value.StartsWith("m", StringComparison.OrdinalIgnoreCase)
+            ? TimeSpan.FromMilliseconds(value)
+            : TimeSpan.FromSeconds(value);
     }
 
     private void EnsureConfigured()
@@ -349,3 +493,8 @@ internal sealed record AiResponseResult(
     int? OutputTokens,
     int? TotalTokens,
     bool UsedCodeInterpreter);
+
+internal sealed class OpenAiRateLimitException(string message, TimeSpan retryAfter) : Exception(message)
+{
+    public TimeSpan RetryAfter { get; } = retryAfter;
+}
