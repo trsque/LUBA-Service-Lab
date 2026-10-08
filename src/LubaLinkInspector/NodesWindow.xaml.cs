@@ -901,6 +901,16 @@ public partial class NodesWindow : Window
         var test = MamoSuite210Catalog.Find(key);
         if (test is null) return;
         await RunMamoSuiteUiTestAsync(test);
+        if (key.StartsWith("ultra_", StringComparison.OrdinalIgnoreCase))
+        {
+            UltrasonicSensorsStatusText.Text = MamoSuiteRunStatusText.Text;
+            UltrasonicSensorsStatusText.Foreground = MamoSuiteRunStatusText.Foreground;
+        }
+        else if (key.StartsWith("bumper_", StringComparison.OrdinalIgnoreCase))
+        {
+            FrontBumperStatusText.Text = MamoSuiteRunStatusText.Text;
+            FrontBumperStatusText.Foreground = MamoSuiteRunStatusText.Foreground;
+        }
     }
 
     private async void UltrasonicRefreshButton_Click(object sender, RoutedEventArgs e) =>
