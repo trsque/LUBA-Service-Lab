@@ -141,6 +141,13 @@ public static class LubaProtocol
         return CreateWrappedMessageBusRequest(130, descriptor.TypeCommand.Value, MainController, text, sequence);
     }
 
+    public static byte[] CreateMamoSuiteServiceRequest(MamoSuiteCommandStep step, uint sequence)
+    {
+        if (step.Command is < 0 or > 255)
+            throw new ArgumentOutOfRangeException(nameof(step), "MamoSuite command must fit one byte.");
+        return CreateWrappedMessageBusRequest(step.Command, step.SubCommand, step.Receiver, step.Data, sequence);
+    }
+
     public static byte[] CreatePdtInfoProbeRequest(PdtInfoProbeDescriptor descriptor, uint sequence,
         long timestampMilliseconds, out string sessionId)
     {

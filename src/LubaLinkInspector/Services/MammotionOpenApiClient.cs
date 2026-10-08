@@ -41,6 +41,11 @@ public sealed record MammotionRemoteRobotProfile(
     string DeviceName,
     IReadOnlyDictionary<string, string> Values);
 
+public sealed record MamoSuiteEndpointProbeResult(
+    string Path,
+    DateTimeOffset Time,
+    string RawJson);
+
 /// <summary>
 /// Авторизация и чтение карточки текущего устройства через after-sale контур Mammotion Kit.
 /// Запросы выполняются только для точного BLE-имени подключённого робота.
@@ -213,9 +218,14 @@ public sealed class MammotionServiceClient : IDisposable
 
         using var identity = await TryServiceRequestAsync(DeviceIdentityPath, body, token);
         using var warranty = await TryServiceRequestAsync(DeviceWarrantyPath, body, token);
+        using var activeTime = await TryServiceRequestAsync(DeviceActiveTimePath, body, token);
+        using var bindStatus = await TryServiceRequestAsync(DeviceBindStatusPath, body, token);
         var roots = new[] { detail.RootElement, identity?.RootElement ?? default,
-            warranty?.RootElement ?? default };
+            warranty?.RootElement ?? default, activeTime?.RootElement ?? default,
+            bindStatus?.RootElement ?? default };
         var warrantyRoots = new[] { warranty?.RootElement ?? default };
+        var activeRoots = new[] { activeTime?.RootElement ?? default };
+        var bindRoots = new[] { bindStatus?.RootElement ?? default };
         var rawModel = FindFirstText(roots, "productModelName", "productModel", "modelName",
             "deviceModel", "model", "deviceTypeName", "productName");
         var start = FindFirstDate(warrantyRoots, "startTime", "warrantyStart", "warrantyStartDate",
@@ -244,11 +254,35 @@ public sealed class MammotionServiceClient : IDisposable
             ["Гарантия · Start Date"] = start?.ToLocalTime().ToString("dd.MM.yyyy") ?? "—",
             ["Гарантия · End Date"] = end?.ToLocalTime().ToString("dd.MM.yyyy") ?? "—",
             ["Гарантия · Количество дней осталось до конца"] = daysRemaining?.ToString(CultureInfo.InvariantCulture) ?? "—",
-            ["Гарантия · Статус"] = warrantyStatus
+            ["Гарантия · Статус"] = warrantyStatus,
+            ["MamoSuite · Activation Time"] =
+                FindFirstDate(activeRoots, "activeTime", "activationTime", "activateTime", "time")?.ToLocalTime()
+                    .ToString("dd.MM.yyyy HH:mm") ??
+                FindFirstText(activeRoots, "activeTime", "activationTime", "activateTime", "time") ?? "—",
+            ["MamoSuite · Bind Status"] =
+                FindFirstText(bindRoots, "bindStatus", "status", "bindState", "bound", "isBind") ?? "—"
         };
         var profile = new MammotionRemoteRobotProfile(deviceName, values);
         RemoteProfileCache[NormalizeDeviceName(deviceName)] = profile;
         return profile;
+    }
+
+    public async Task<MamoSuiteEndpointProbeResult> ProbeMamoSuiteReadEndpointAsync(
+        string exactDeviceName, string path, CancellationToken token = default)
+    {
+        if (string.IsNullOrWhiteSpace(exactDeviceName))
+            throw new InvalidOperationException("Device Name робота не определён.");
+        var endpoint = MamoSuite210Catalog.AfterSaleEndpoints.FirstOrDefault(item =>
+            item.Name.Equals(path, StringComparison.OrdinalIgnoreCase)) ??
+            throw new InvalidOperationException("Endpoint отсутствует в каталоге MamoSuite 2.10.1.0.");
+        if (!endpoint.Status.Equals("READ PROBE", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException(
+                "Этот endpoint оставлен CATALOG ONLY: Service Lab не вызывает потенциально изменяющие серверные операции.");
+
+        var body = new Dictionary<string, object?> { ["deviceName"] = exactDeviceName.Trim() };
+        using var document = await SendServiceRequestAsync(path, body, token);
+        return new MamoSuiteEndpointProbeResult(path, DateTimeOffset.Now,
+            document.RootElement.GetRawText());
     }
 
     private async Task<JsonDocument> SendServiceRequestAsync(string path, IReadOnlyDictionary<string, object?> body,

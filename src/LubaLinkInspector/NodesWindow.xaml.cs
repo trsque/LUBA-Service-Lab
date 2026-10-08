@@ -36,6 +36,8 @@ public partial class NodesWindow : Window
     private bool _electronicsFastProbeBusy;
     private bool _electronicsFastProbeBumperTurn;
     private DateTimeOffset? _lastBumperProbeAt;
+    private bool _mamoSuiteBusy;
+    private CancellationTokenSource? _mamoSuiteCancellation;
     private readonly DiagnosticRunStore _diagnosticRuns = new();
     private readonly WarrantyStore _warrantyStore = new();
     private readonly PositioningTestSettingsStore _positioningSettingsStore = new();
@@ -307,6 +309,8 @@ public partial class NodesWindow : Window
     public event Func<Task>? StopComplexScenarioRequested;
     public event Func<GuidedDiagnosticKind, Task>? GuidedDiagnosticRequested;
     public event Func<string, Task>? FirmwarePdtProbeRequested;
+    public event Func<string, CancellationToken, Task<MamoSuiteServiceTestResult>>? MamoSuiteTestRequested;
+    public event Func<string, CancellationToken, Task<MamoSuiteEndpointProbeResult>>? MamoSuiteEndpointProbeRequested;
     public event Func<Task>? ConnectCheckingRequested;
     public event Func<AutoMapRunRequest, Task>? StartAutoMapRunRequested;
     public event Func<Task>? StopAutoMapRunRequested;
@@ -346,6 +350,235 @@ public partial class NodesWindow : Window
         AiApiConfigurationText.Text = _aiDiagnostics.ConfigurationStatus;
         AiApiConfigurationText.Foreground = (MediaBrush)FindResource(
             _aiDiagnostics.IsConfigured ? "AccentBrush" : "WarnBrush");
+        InitializeMamoSuiteLab();
+    }
+
+    private void InitializeMamoSuiteLab()
+    {
+        MamoSuiteFunctionConfigGrid.ItemsSource = MamoSuite210Catalog.FunctionConfigReferences;
+        MamoSuiteFactoryPoolGrid.ItemsSource = MamoSuite210Catalog.FactoryPoolReferences;
+        MamoSuiteModulesGrid.ItemsSource = MamoSuite210Catalog.ReferenceModules;
+        MamoSuiteScpGrid.ItemsSource = MamoSuite210Catalog.ServiceCheckPoints;
+        MamoSuiteQcGrid.ItemsSource = MamoSuite210Catalog.QcTests;
+        MamoSuiteEndpointsGrid.ItemsSource = MamoSuite210Catalog.AfterSaleEndpoints;
+        MamoSuiteEndpointBox.ItemsSource = MamoSuite210Catalog.AfterSaleEndpoints;
+        MamoSuiteCatalogSummaryText.Text = MamoSuite210Catalog.BuildReferenceSummary();
+        MamoSuiteLuba4ProfilesText.Text = string.Join(Environment.NewLine,
+            MamoSuite210Catalog.Luba4Profiles.Select(profile =>
+                $"{profile.InternalModel} · {profile.Product} · lift {profile.LiftMinMm}–{profile.LiftMaxMm} mm · " +
+                $"work/cut max {profile.WorkSpeedMax:0.0}/{profile.CuttingSpeedMax:0.0} m/s · path {profile.PathSpaceMin}–{profile.PathSpaceMax}"));
+        MamoSuiteBatteryCurvesText.Text = string.Join(Environment.NewLine,
+            MamoSuite210Catalog.BatteryCurves.Select(curve =>
+                $"{curve.Name} · {curve.PointCount} points · RAW X {curve.RawXMin:0}…{curve.RawXMax:0} · " +
+                $"RAW Y {curve.RawYMin:0}…{curve.RawYMax:0}"));
+        RefreshMamoSuiteCatalog();
+    }
+
+    private void RefreshMamoSuiteCatalog()
+    {
+        if (!IsInitialized || MamoSuiteTestsGrid is null) return;
+        var compatibleOnly = MamoSuiteCompatibleOnlyCheckBox.IsChecked == true;
+        var tests = MamoSuite210Catalog.Tests
+            .Where(test => !compatibleOnly || test.AppliesTo(_robotProfile))
+            .OrderBy(test => test.Group, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(test => test.Label, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        MamoSuiteTestsGrid.ItemsSource = tests;
+        MamoSuiteProfileText.Text =
+            $"Профиль: {_robotProfile.DisplayName} · generation {_robotProfile.Generation} · " +
+            $"совместимых тестов {MamoSuite210Catalog.Tests.Count(test => test.AppliesTo(_robotProfile))}/{MamoSuite210Catalog.Tests.Count}";
+        if (MamoSuiteTestsGrid.SelectedItem is null && tests.Length > 0)
+            MamoSuiteTestsGrid.SelectedIndex = 0;
+    }
+
+    private void MamoSuiteFilterChanged(object sender, RoutedEventArgs e) => RefreshMamoSuiteCatalog();
+
+    private void MamoSuiteRefreshCatalogButton_Click(object sender, RoutedEventArgs e) =>
+        RefreshMamoSuiteCatalog();
+
+    private void MamoSuiteEndpointBox_SelectionChanged(object sender,
+        System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (MamoSuiteProbeEndpointButton is null) return;
+        MamoSuiteProbeEndpointButton.IsEnabled =
+            MamoSuiteEndpointBox.SelectedItem is MamoSuiteReferenceItem item &&
+            item.Status.Equals("READ PROBE", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private async void MamoSuiteProbeEndpointButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_mamoSuiteBusy || MamoSuiteEndpointProbeRequested is null ||
+            MamoSuiteEndpointBox.SelectedItem is not MamoSuiteReferenceItem item) return;
+        if (!item.Status.Equals("READ PROBE", StringComparison.OrdinalIgnoreCase))
+        {
+            MessageBox.Show(WpfApplication.Current.MainWindow ?? this,
+                "Этот endpoint оставлен CATALOG ONLY: приложение не будет вызывать потенциально изменяющую серверную операцию.",
+                "MamoSuite 2.10", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        SetMamoSuiteBusy(true, $"AFTER-SALE · {item.Name}…");
+        _mamoSuiteCancellation?.Cancel();
+        _mamoSuiteCancellation?.Dispose();
+        _mamoSuiteCancellation = new CancellationTokenSource();
+        try
+        {
+            var result = await MamoSuiteEndpointProbeRequested.Invoke(item.Name, _mamoSuiteCancellation.Token);
+            MamoSuiteEndpointResultText.Text = PrettyJson(result.RawJson);
+            MamoSuiteRunStatusText.Text = $"AFTER-SALE RX · {item.Name} · {result.Time:HH:mm:ss}";
+            MamoSuiteRunStatusText.Foreground = (MediaBrush)FindResource("AccentBrush");
+        }
+        catch (Exception error)
+        {
+            MamoSuiteEndpointResultText.Text = error.Message;
+            MamoSuiteRunStatusText.Text = $"AFTER-SALE ERROR · {error.Message}";
+            MamoSuiteRunStatusText.Foreground = (MediaBrush)FindResource("ErrorBrush");
+        }
+        finally
+        {
+            SetMamoSuiteBusy(false, MamoSuiteRunStatusText.Text);
+        }
+    }
+
+    private async void MamoSuiteRunSelectedButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (MamoSuiteTestsGrid.SelectedItem is MamoSuiteServiceTestDescriptor test)
+            await RunMamoSuiteUiTestAsync(test);
+    }
+
+    private async void MamoSuiteRunSafeButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_mamoSuiteBusy || MamoSuiteTestRequested is null) return;
+        var tests = MamoSuite210Catalog.Tests
+            .Where(test => test.AppliesTo(_robotProfile) && test.Risk == MamoSuiteTestRisk.ReadOnly)
+            .ToArray();
+        if (tests.Length == 0) return;
+
+        _mamoSuiteCancellation?.Cancel();
+        _mamoSuiteCancellation?.Dispose();
+        _mamoSuiteCancellation = new CancellationTokenSource();
+        SetMamoSuiteBusy(true, $"READ-ONLY пакет · {tests.Length} тестов…");
+        var report = new List<string>();
+        try
+        {
+            foreach (var test in tests)
+            {
+                MamoSuiteRunStatusText.Text = $"READ-ONLY · {test.Label}…";
+                try
+                {
+                    var result = await MamoSuiteTestRequested.Invoke(test.Key, _mamoSuiteCancellation.Token);
+                    report.Add($"{result.StatusText,-4} · {test.Label}\n{result.Summary}\n{result.Raw}");
+                }
+                catch (Exception error)
+                {
+                    report.Add($"ERROR · {test.Label}\n{error.Message}");
+                }
+            }
+            MamoSuiteResultText.Text = string.Join("\n\n────────────────────────\n\n", report);
+            MamoSuiteRunStatusText.Text = $"READ-ONLY пакет завершён · {tests.Length} тестов";
+            MamoSuiteRunStatusText.Foreground = (MediaBrush)FindResource("AccentBrush");
+        }
+        finally
+        {
+            SetMamoSuiteBusy(false, MamoSuiteRunStatusText.Text);
+        }
+    }
+
+    private async Task RunMamoSuiteUiTestAsync(MamoSuiteServiceTestDescriptor test)
+    {
+        if (_mamoSuiteBusy || MamoSuiteTestRequested is null) return;
+        if (!test.AppliesTo(_robotProfile))
+        {
+            MessageBox.Show(WpfApplication.Current.MainWindow ?? this,
+                $"Тест {test.Label} относится к scope {test.Scope}, текущий профиль: {_robotProfile.DisplayName}.",
+                "MamoSuite 2.10", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        if (test.Risk == MamoSuiteTestRisk.MotionHazard)
+        {
+            var confirmation = new TestConfirmationDialog(test.Label,
+                test.UserInstruction ??
+                "MamoSuite помечает этот сценарий как тест с движением исполнительных механизмов.", true)
+            {
+                Owner = WpfApplication.Current.MainWindow ?? this
+            };
+            if (confirmation.ShowDialog() != true) return;
+        }
+        else if (test.Risk == MamoSuiteTestRisk.ManualInteraction &&
+                 !string.IsNullOrWhiteSpace(test.UserInstruction))
+        {
+            var proceed = MessageBox.Show(WpfApplication.Current.MainWindow ?? this,
+                test.UserInstruction + "\n\nНажмите OK и выполните действие во время опроса.",
+                test.Label, MessageBoxButton.OKCancel, MessageBoxImage.Information);
+            if (proceed != MessageBoxResult.OK) return;
+        }
+
+        _mamoSuiteCancellation?.Cancel();
+        _mamoSuiteCancellation?.Dispose();
+        _mamoSuiteCancellation = new CancellationTokenSource();
+        SetMamoSuiteBusy(true, $"MamoSuite · {test.Label}…");
+        try
+        {
+            var result = await MamoSuiteTestRequested.Invoke(test.Key, _mamoSuiteCancellation.Token);
+            ShowMamoSuiteResult(result);
+        }
+        catch (OperationCanceledException)
+        {
+            MamoSuiteRunStatusText.Text = "MamoSuite тест отменён.";
+            MamoSuiteRunStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
+        }
+        catch (Exception error)
+        {
+            MamoSuiteRunStatusText.Text = $"MamoSuite ERROR · {error.Message}";
+            MamoSuiteRunStatusText.Foreground = (MediaBrush)FindResource("ErrorBrush");
+            MamoSuiteResultText.Text = error.ToString();
+        }
+        finally
+        {
+            SetMamoSuiteBusy(false, MamoSuiteRunStatusText.Text);
+        }
+    }
+
+    private void ShowMamoSuiteResult(MamoSuiteServiceTestResult result)
+    {
+        MamoSuiteRunStatusText.Text =
+            $"{result.StatusText} · {result.Label} · {result.Time:HH:mm:ss}";
+        MamoSuiteRunStatusText.Foreground = (MediaBrush)FindResource(result.Passed switch
+        {
+            true => "AccentBrush",
+            false => "ErrorBrush",
+            null => "WarnBrush"
+        });
+        var values = result.Values.Count == 0 ? "Values: —" :
+            "Values: " + string.Join(" · ", result.Values.Select(item => $"{item.Key}={item.Value}"));
+        MamoSuiteResultText.Text = $"{result.Summary}\n{values}\n\nRAW:\n{result.Raw}";
+    }
+
+    private void SetMamoSuiteBusy(bool busy, string status)
+    {
+        _mamoSuiteBusy = busy;
+        MamoSuiteRunSelectedButton.IsEnabled = !busy;
+        MamoSuiteRunSafeButton.IsEnabled = !busy;
+        MamoSuiteTestsGrid.IsEnabled = !busy;
+        MamoSuiteEndpointBox.IsEnabled = !busy;
+        MamoSuiteProbeEndpointButton.IsEnabled = !busy &&
+            MamoSuiteEndpointBox.SelectedItem is MamoSuiteReferenceItem endpoint &&
+            endpoint.Status.Equals("READ PROBE", StringComparison.OrdinalIgnoreCase);
+        if (!string.IsNullOrWhiteSpace(status)) MamoSuiteRunStatusText.Text = status;
+    }
+
+    private static string PrettyJson(string raw)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(raw);
+            return JsonSerializer.Serialize(document.RootElement, new JsonSerializerOptions { WriteIndented = true });
+        }
+        catch
+        {
+            return raw;
+        }
     }
 
 
@@ -662,6 +895,24 @@ public partial class NodesWindow : Window
         finally
         {
             button.IsEnabled = true;
+        }
+    }
+
+    private async void MamoSuiteQuickTestButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not WpfButton button || button.Tag is not string key) return;
+        var test = MamoSuite210Catalog.Find(key);
+        if (test is null) return;
+        await RunMamoSuiteUiTestAsync(test);
+        if (key.StartsWith("ultra_", StringComparison.OrdinalIgnoreCase))
+        {
+            UltrasonicSensorsStatusText.Text = MamoSuiteRunStatusText.Text;
+            UltrasonicSensorsStatusText.Foreground = MamoSuiteRunStatusText.Foreground;
+        }
+        else if (key.StartsWith("bumper_", StringComparison.OrdinalIgnoreCase))
+        {
+            FrontBumperStatusText.Text = MamoSuiteRunStatusText.Text;
+            FrontBumperStatusText.Foreground = MamoSuiteRunStatusText.Foreground;
         }
     }
 
@@ -2284,6 +2535,7 @@ public partial class NodesWindow : Window
             "positioning" or "rtk" => PositioningTestTab,
             "lidar" => PositioningTestTab,
             "systems" or "electronics" => SystemMonitorTab,
+            "mamosuite" or "factory" => MamoSuiteLabTab,
             "battery" or "bms" => BatteryDiagnosticsTab,
             "ai" or "logs" => AiDiagnosticsTab,
             "analyzer" => LogAnalysisTab,
@@ -6432,6 +6684,7 @@ public partial class NodesWindow : Window
         }
         _robotIdentity = identity;
         _robotProfile = profile;
+        RefreshMamoSuiteCatalog();
         _liveLoraClientNumber = null;
         _liveLoraSource = null;
         PositioningLoraText.Text = "НОМЕР НЕ ПОЛУЧЕН";

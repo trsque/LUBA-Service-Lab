@@ -20,9 +20,9 @@ public sealed record PdtCommandDescriptor(
 public static class PdtFirmwareRegistry
 {
     public static readonly PdtCommandDescriptor RtkTest = new(
-        "rtk_test", 10, "RTK PDT Test", true, true, true, null,
-        "Luba-VS 1.30.31.10 / H723 + live VS8EKG4G capture",
-        "Empty-payload 130/10 is live-validated on FW 1.30.29.26 and returns a scalar around 43.7–44.1; exact semantic meaning is still TBD.");
+        "rtk_test", 10, "GNSS Satellite C/N0", true, true, true, null,
+        "MamoSuite 2.10.1.0 + Luba-VS 1.30.31.10 / H723 + live VS8EKG4G capture",
+        "MamoSuite names 130/10 'Signal-to-noise ratio of satellite search'. Factory rules: cno avg >= 43 and car satelites >= 90. Earlier live scalar ~43.7–44.1 is therefore C/N0 evidence, not an unknown RTK scalar.");
 
     public static readonly PdtCommandDescriptor Wheels = new(
         "wheels", 24, "Wheel PDT", true, true, true, "wheelShow",
@@ -60,7 +60,8 @@ public static class PdtFirmwareRegistry
 
     public static readonly PdtCommandDescriptor Rain = new(
         "rain", 47, "Rain sensor PDT", true, false, true, null,
-        "Luba-VS 1.30.31.10 / H723", "ADC/voltage diagnostics found; request payload not yet transport-validated.");
+        "MamoSuite 2.10.1.0 + Luba-VS 1.30.31.10 / H723",
+        "MamoSuite test is stateful: 130/47 rainSet 1, evaluate rain in 0..0.8, then rainSet 0. It is implemented only through the cleanup-aware MamoSuite runner, not as a generic one-shot probe.");
 
     public static readonly PdtCommandDescriptor Tilt = new(
         "tilt", 48, "Tilt PDT", true, false, true, null,
@@ -85,7 +86,8 @@ public static class PdtFirmwareRegistry
 
     public static readonly PdtCommandDescriptor ChassisAngle = new(
         "chassis_angle", 92, "Chassis Angle PDT", true, false, true, null,
-        "Luba-VS 1.30.31.10 / H723", "Pitch/roll/off-check handler confirmed; transport payload still being mapped.");
+        "MamoSuite 2.10.1.0 + Luba-VS 1.30.31.10 / H723",
+        "MamoSuite confirms 130/92 roll and pitch tests with factory range 4..15 and off_check cleanup. Implemented through the model-aware MamoSuite runner.");
 
     public static readonly PdtCommandDescriptor Imu = new(
         "imu", 4, "IMU telemetry (type 128)", true, true, true, null,

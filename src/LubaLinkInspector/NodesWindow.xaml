@@ -939,7 +939,11 @@
                                             Click="UltrasonicRefreshButton_Click" Margin="0,0,12,0"/>
                                     <CheckBox x:Name="UltrasonicAutoPollCheckBox" Content="Автоматический быстрый опрос"
                                               VerticalAlignment="Center" Checked="ElectronicsFastPollCheckBox_Changed"
-                                              Unchecked="ElectronicsFastPollCheckBox_Changed"/>
+                                              Unchecked="ElectronicsFastPollCheckBox_Changed" Margin="0,0,18,0"/>
+                                    <Button Tag="ultra_left" Content="MamoSuite LEFT" Click="MamoSuiteQuickTestButton_Click" Margin="0,0,6,0"/>
+                                    <Button Tag="ultra_mid" Content="MID" Click="MamoSuiteQuickTestButton_Click" Margin="0,0,6,0"/>
+                                    <Button Tag="ultra_right" Content="RIGHT" Click="MamoSuiteQuickTestButton_Click" Margin="0,0,6,0"/>
+                                    <Button Tag="ultra_1000" Content="1000 циклов ⚠" Click="MamoSuiteQuickTestButton_Click"/>
                                 </WrapPanel>
                                 <TextBlock x:Name="UltrasonicSensorsStatusText" Margin="4,6,4,0" Foreground="{StaticResource MutedBrush}" Text="NO DATA · ожидается ответ"/>
                             </StackPanel>
@@ -962,7 +966,10 @@
                                             Click="FrontBumperRefreshButton_Click" Margin="0,0,12,0"/>
                                     <CheckBox x:Name="FrontBumperAutoPollCheckBox" Content="Автоматический быстрый опрос"
                                               VerticalAlignment="Center" Checked="ElectronicsFastPollCheckBox_Changed"
-                                              Unchecked="ElectronicsFastPollCheckBox_Changed"/>
+                                              Unchecked="ElectronicsFastPollCheckBox_Changed" Margin="0,0,18,0"/>
+                                    <Button Tag="bumper_left" Content="MamoSuite LEFT" Click="MamoSuiteQuickTestButton_Click" Margin="0,0,6,0"/>
+                                    <Button Tag="bumper_center" Content="CENTER" Click="MamoSuiteQuickTestButton_Click" Margin="0,0,6,0"/>
+                                    <Button Tag="bumper_right" Content="RIGHT" Click="MamoSuiteQuickTestButton_Click"/>
                                 </WrapPanel>
                                 <TextBlock x:Name="FrontBumperStatusText" Margin="4,6,4,0"
                                            Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
@@ -1295,6 +1302,164 @@
                         <GroupBox Header="CPU, RAM и eMMC · %" Margin="0,0,0,10" Visibility="Collapsed"><controls:RealtimeChart x:Name="SystemComputeChart" Height="260"/></GroupBox>
                         <GroupBox Header="IMU · ускорения и гироскоп" Margin="0,0,0,10" Visibility="Collapsed"><controls:RealtimeChart x:Name="SystemImuChart" Height="280"/></GroupBox>
                         <GroupBox Header="Связь · Bluetooth, Wi‑Fi и 4G RSSI" Visibility="Collapsed"><controls:RealtimeChart x:Name="SystemNetworkChart" Height="260"/></GroupBox>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem x:Name="MamoSuiteLabTab" Header="MamoSuite 2.10">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="12">
+                    <StackPanel>
+                        <Border Background="#10273A" BorderBrush="#7C5CFF" BorderThickness="1" CornerRadius="10"
+                                Padding="16" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock FontSize="23" FontWeight="Bold" Text="MamoSuite 2.10 · Service Lab"/>
+                                <TextBlock x:Name="MamoSuiteCatalogSummaryText" Margin="0,6,0,0"
+                                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
+                                           Text="Каталог MamoSuite загружается…"/>
+                                <TextBlock x:Name="MamoSuiteProfileText" Margin="0,4,0,0"
+                                           Foreground="{StaticResource AccentBrush}" FontWeight="SemiBold"
+                                           Text="Профиль: —"/>
+                                <WrapPanel Margin="0,12,0,0">
+                                    <CheckBox x:Name="MamoSuiteCompatibleOnlyCheckBox"
+                                              Content="Показывать только совместимые с текущим профилем"
+                                              IsChecked="True" VerticalAlignment="Center"
+                                              Checked="MamoSuiteFilterChanged" Unchecked="MamoSuiteFilterChanged"
+                                              Margin="0,0,16,0"/>
+                                    <Button Content="Обновить список" Click="MamoSuiteRefreshCatalogButton_Click"
+                                            Margin="0,0,8,0"/>
+                                    <Button x:Name="MamoSuiteRunSelectedButton" Content="Запустить выбранный тест"
+                                            Click="MamoSuiteRunSelectedButton_Click" Margin="0,0,8,0"/>
+                                    <Button x:Name="MamoSuiteRunSafeButton" Content="Запустить все READ-ONLY"
+                                            Click="MamoSuiteRunSafeButton_Click"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <DataGrid x:Name="MamoSuiteTestsGrid" IsReadOnly="True" AutoGenerateColumns="False"
+                                  MinHeight="300" MaxHeight="520" CanUserAddRows="False"
+                                  SelectionMode="Single" SelectionUnit="FullRow" Margin="0,0,0,12">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Группа" Binding="{Binding Group}" Width="115"/>
+                                <DataGridTextColumn Header="Тест" Binding="{Binding Label}" Width="2*"/>
+                                <DataGridTextColumn Header="Risk" Binding="{Binding RiskText}" Width="90"/>
+                                <DataGridTextColumn Header="Команда" Binding="{Binding CommandText}" Width="1.4*"/>
+                                <DataGridTextColumn Header="Ожидание" Binding="{Binding ExpectedText}" Width="2*"/>
+                                <DataGridTextColumn Header="Scope" Binding="{Binding Scope}" Width="120"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+
+                        <Border Style="{StaticResource MetricCard}" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource MetricTitle}" Text="РЕЗУЛЬТАТ ТЕСТА"/>
+                                <TextBlock x:Name="MamoSuiteRunStatusText" FontSize="16" FontWeight="Bold"
+                                           Foreground="{StaticResource AccentBrush}" Text="Готов к тесту"/>
+                                <TextBox x:Name="MamoSuiteResultText" Margin="0,8,0,0" MinHeight="170"
+                                         IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True"
+                                         VerticalScrollBarVisibility="Auto" FontFamily="Consolas"
+                                         Text="Выберите тест. Для MANUAL приложение покажет инструкцию; MOTION требует отдельного подтверждения безопасности."/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource MetricCard}" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource MetricTitle}" Text="AFTER-SALE API · READ-ONLY / DISCOVERY"/>
+                                <TextBlock Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
+                                           Text="MamoSuite 2.10 содержит больше after-sale endpoint'ов. Service Lab разрешает экспериментальный запрос только для read-oriented путей; unbind/upgrade/upload/report остаются CATALOG ONLY."/>
+                                <WrapPanel Margin="0,8,0,0">
+                                    <ComboBox x:Name="MamoSuiteEndpointBox" Width="480" DisplayMemberPath="Name"
+                                              SelectionChanged="MamoSuiteEndpointBox_SelectionChanged"/>
+                                    <Button x:Name="MamoSuiteProbeEndpointButton" Content="Проверить endpoint"
+                                            Click="MamoSuiteProbeEndpointButton_Click" Margin="10,0,0,0"/>
+                                </WrapPanel>
+                                <TextBox x:Name="MamoSuiteEndpointResultText" Margin="0,8,0,0" MinHeight="110"
+                                         IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True"
+                                         VerticalScrollBarVisibility="Auto" FontFamily="Consolas"
+                                         Text="Endpoint ещё не проверялся."/>
+                            </StackPanel>
+                        </Border>
+
+                        <Expander Header="Каталог модулей / service-check / QC из MamoSuite 2.10" IsExpanded="False"
+                                  Margin="0,0,0,12">
+                            <TabControl Margin="0,8,0,0" MinHeight="280">
+                                <TabItem Header="Function config (51)">
+                                    <DataGrid x:Name="MamoSuiteFunctionConfigGrid" IsReadOnly="True" AutoGenerateColumns="False"
+                                              CanUserAddRows="False">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="ID" Binding="{Binding Name}" Width="220"/>
+                                            <DataGridTextColumn Header="Статус" Binding="{Binding Status}" Width="120"/>
+                                            <DataGridTextColumn Header="Команда / источник" Binding="{Binding Notes}" Width="*"/>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                </TabItem>
+                                <TabItem Header="Factory pool">
+                                    <DataGrid x:Name="MamoSuiteFactoryPoolGrid" IsReadOnly="True" AutoGenerateColumns="False"
+                                              CanUserAddRows="False">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="Группа" Binding="{Binding Name}" Width="230"/>
+                                            <DataGridTextColumn Header="Статус" Binding="{Binding Status}" Width="120"/>
+                                            <DataGridTextColumn Header="Примечание" Binding="{Binding Notes}" Width="*"/>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                </TabItem>
+                                <TabItem Header="PDT modules">
+                                    <DataGrid x:Name="MamoSuiteModulesGrid" IsReadOnly="True" AutoGenerateColumns="False"
+                                              CanUserAddRows="False">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="Имя" Binding="{Binding Name}" Width="220"/>
+                                            <DataGridTextColumn Header="Статус" Binding="{Binding Status}" Width="130"/>
+                                            <DataGridTextColumn Header="Примечание" Binding="{Binding Notes}" Width="*"/>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                </TabItem>
+                                <TabItem Header="SCP">
+                                    <DataGrid x:Name="MamoSuiteScpGrid" IsReadOnly="True" AutoGenerateColumns="False"
+                                              CanUserAddRows="False">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="Service Check Point" Binding="{Binding Name}" Width="260"/>
+                                            <DataGridTextColumn Header="Статус" Binding="{Binding Status}" Width="130"/>
+                                            <DataGridTextColumn Header="Примечание" Binding="{Binding Notes}" Width="*"/>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                </TabItem>
+                                <TabItem Header="QC">
+                                    <DataGrid x:Name="MamoSuiteQcGrid" IsReadOnly="True" AutoGenerateColumns="False"
+                                              CanUserAddRows="False">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="QC ID" Binding="{Binding Name}" Width="280"/>
+                                            <DataGridTextColumn Header="Статус" Binding="{Binding Status}" Width="120"/>
+                                            <DataGridTextColumn Header="Примечание" Binding="{Binding Notes}" Width="*"/>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                </TabItem>
+                                <TabItem Header="After-sale endpoints">
+                                    <DataGrid x:Name="MamoSuiteEndpointsGrid" IsReadOnly="True" AutoGenerateColumns="False"
+                                              CanUserAddRows="False">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="Path" Binding="{Binding Name}" Width="2*"/>
+                                            <DataGridTextColumn Header="Статус" Binding="{Binding Status}" Width="130"/>
+                                            <DataGridTextColumn Header="Примечание" Binding="{Binding Notes}" Width="2*"/>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                </TabItem>
+                            </TabControl>
+                        </Expander>
+
+                        <UniformGrid Columns="2">
+                            <Border Style="{StaticResource MetricCard}" Margin="0,0,6,0">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource MetricTitle}" Text="LUBA 4 · ПРОФИЛИ ИЗ APK"/>
+                                    <TextBlock x:Name="MamoSuiteLuba4ProfilesText" FontFamily="Consolas" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource MetricCard}" Margin="6,0,0,0">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource MetricTitle}" Text="BATTERY CURVE PROFILES"/>
+                                    <TextBlock x:Name="MamoSuiteBatteryCurvesText" FontFamily="Consolas" TextWrapping="Wrap"/>
+                                    <TextBlock Margin="0,6,0,0" Foreground="{StaticResource WarnBrush}" TextWrapping="Wrap"
+                                               Text="Кривые сохранены как reference knowledge. Ось X не превращается в физическую величину, пока её семантика не подтверждена."/>
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
