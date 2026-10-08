@@ -20,12 +20,17 @@ for label, content, token in [
     ("RTK", window, 'case 7:'),
     ("AGC", window, 'case 60:'),
     ("battery", window, "RefreshBatteryDiagnosticCards"),
-    ("battery raw UI", markup, 'x:Name="BatteryRawGrid"'),
+    ("battery distributed cards", markup, 'x:Name="BatteryIdentityText"'),
     ("four wheel statuses", markup, 'x:Name="WheelDriverStatusText"'),
     ("cutting group", markup, 'x:Name="CuttingDriverStatusText"'),
     ("direct EXE", build, "gh release upload"),
 ]:
     assert token in content, f"FAIL: {label} missing {token}"
+
+assert 'x:Name="BatteryRawGrid"' not in markup and 'x:Name="BatteryRawStatusText"' not in markup, \
+    "FAIL: obsolete visible PDT_INFO 53 raw Battery block remains"
+assert 'Header="Firmware Cutter PDT 25 · полный live readout" Margin="0,0,0,10" Visibility="Collapsed"' in markup, \
+    "FAIL: Firmware Cutter PDT 25 technical panel is visible"
 
 # Mirror the source's WHOLE-VALUE-only numeric rule. Dotted versions/IP hex and
 # free-form text must never become fake telemetry numeric 868, 17016 or 0.
