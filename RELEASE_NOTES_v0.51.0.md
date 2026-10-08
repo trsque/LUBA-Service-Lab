@@ -5,14 +5,17 @@
 This release turns the reverse-engineered MamoSuite 2.10.1.0 service configuration into a model-aware test laboratory. Command identity now preserves command, sub-command, receiver/target, payload and product scope instead of assuming that every `130/x` means the same thing on every mower.
 
 ### Runnable MamoSuite tests
+- Complete 51-entry `funtion_test_config.json` source catalog is preserved in the UI. Safe/known mappings are runnable; unresolved or potentially mutating entries stay CATALOG ONLY until their model scope is proven.
+- The separate `function_test_group_pool.json` is also retained as an UNMAPPED reference instead of guessing that its reused command IDs belong to current LUBA generations.
 - GNSS satellite C/N0: 130/10, factory rules `cno avg >= 43` and `car satelites >= 90`.
 - Front bumper left/right/center transition tests using official 130/0 fields.
-- Per-port ultrasonic service tests using 130/41 and official MamoSuite payloads.
-- 1000-cycle ultrasonic durability test using 130/42. This remains a separate MOTION test and is never part of automatic polling.
+- Per-port ultrasonic service tests using 130/41. MamoSuite contains two source variants: tuned payloads in `funtion_test_config.json` and generic 60–70 cm payloads in `funtion_test_group.json`; Service Lab preserves both instead of silently reconciling them.
+- 1000-cycle ultrasonic durability test using 130/42, with both source variants retained. This remains a separate MOTION test and is never part of automatic polling.
 - Rain sensor test using 130/47 with `rainSet 1`, MamoSuite range 0..0.8 and guaranteed `rainSet 0` cleanup.
 - Chassis roll/pitch service tests using 130/92 with 4..15 factory range and `off_check` cleanup.
 - 230-family lift safety trigger test with `keySet -> 130/95 -> keyClr`.
-- Charging information/status, station temperature and station IR service tests.
+- Charging information/status, station temperature and station IR service tests. Both MamoSuite charge-limit variants are retained: the stricter function-config limits and the wider function-group limits.
+- Button/safety-key/lift-trigger transition tests plus MamoSuite factory wheel, cutter and lift-motion checks with source thresholds.
 - Model-scoped LiDAR sleep, EEPROM, temperature, PPS/sync, zero-angle and UART tests for the HM431 / 232 / HM442 / HM432 flows found in the APK.
 - HM432 sub-cutter test is represented separately from LiDAR despite reusing 130/110, because its receiver and payload are different.
 
@@ -32,7 +35,7 @@ This release turns the reverse-engineered MamoSuite 2.10.1.0 service configurati
 - Full service-check point (SCP) catalog.
 - Full QC test identifier catalog.
 - After-sale endpoint catalog with read-probe vs catalog-only separation.
-- Battery curve profile names from the APK are retained as reference data; their X-axis physical semantics remain deliberately unassigned until live validation.
+- Battery curve profiles from the APK retain their 100-point count and RAW X/Y extents as reference metadata; their X-axis physical semantics remain deliberately unassigned until live validation.
 
 ### Product profiles
 - Embedded LUBA 4 AWD 3000 / 5000 / 10000 and LUBA 4 Pro AWD 3000 profiles are represented as APK-derived service reference profiles.
