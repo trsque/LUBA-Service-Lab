@@ -30,6 +30,8 @@ public sealed class BleRobotClient : IAsyncDisposable
         _mamoSuiteResponseCollectors = new();
     private readonly ConcurrentDictionary<string, TaskCompletionSource<AgcSnapshot>> _agcWaiters = new();
     private readonly ConcurrentDictionary<string, TaskCompletionSource<PdtInfoSnapshot>> _pdtInfoWaiters = new();
+    private TaskCompletionSource<BmsSnapshot>? _detailedBmsWaiter;
+    private bool _detailedBmsTransportUnavailable;
     private readonly SemaphoreSlim _agcGate = new(1, 1);
     private readonly Channel<byte[]> _incomingPayloads = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions
     {
@@ -191,6 +193,8 @@ public sealed class BleRobotClient : IAsyncDisposable
                 _wheelTestActive = false;
                 _autoMapRunActive = false;
                 _autoMapRunVariant = null;
+                _detailedBmsTransportUnavailable = false;
+                Interlocked.Exchange(ref _detailedBmsWaiter, null)?.TrySetCanceled();
                 StateChanged?.Invoke($"Подключено: {_device.Name} · FF02 активен");
                 ConnectionChanged?.Invoke(true, $"Подключено: {_device.Name}");
                 return;
@@ -436,6 +440,8 @@ public sealed class BleRobotClient : IAsyncDisposable
         _agcWaiters.Clear();
         foreach (var waiter in _pdtInfoWaiters.Values) waiter.TrySetCanceled();
         _pdtInfoWaiters.Clear();
+        Interlocked.Exchange(ref _detailedBmsWaiter, null)?.TrySetCanceled();
+        _detailedBmsTransportUnavailable = false;
         foreach (var waiter in _messageBusWaiters.Values)
             waiter.TrySetCanceled();
         _messageBusWaiters.Clear();
@@ -1133,12 +1139,13 @@ public sealed class BleRobotClient : IAsyncDisposable
 
     public async Task RequestAutomaticDetailedBmsPollAsync(CancellationToken cancellationToken)
     {
+        // Live VA32XZEJ (LUBA 3, 2026-10-08) ACKs type-53 but does not return pdt_data.
+        // Once that transport is proven unavailable, stop spamming it from the background loop.
+        if (_detailedBmsTransportUnavailable) return;
         await _operationGate.WaitAsync(cancellationToken);
         try
         {
-            // Detailed PDT BMS contains battery/BQ/MOS temperatures, cell voltages,
-            // capacity and protection fields that are absent from the lightweight report.
-            await RequestBmsDiagnosticCoreAsync(cancellationToken);
+            await RequestBmsDiagnosticCoreAsync(cancellationToken, forceDetailedProbe: false);
         }
         finally
         {
@@ -1212,6 +1219,13 @@ public sealed class BleRobotClient : IAsyncDisposable
     public Task RequestFirmwarePdtProbeAsync(string key, CancellationToken cancellationToken = default) =>
         RunSerializedAsync(async () =>
         {
+            if (key.Equals("detailed_bms", StringComparison.OrdinalIgnoreCase))
+            {
+                _detailedBmsTransportUnavailable = false;
+                await RequestBmsDiagnosticCoreAsync(cancellationToken, forceDetailedProbe: true);
+                return;
+            }
+
             if (PdtInfoProbeCatalog.Find(key) is { } infoDescriptor)
             {
                 var timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -1835,36 +1849,83 @@ public sealed class BleRobotClient : IAsyncDisposable
             _ => "Безопасный диагностический запрос"
         });
 
-    private async Task RequestBmsDiagnosticCoreAsync(CancellationToken cancellationToken)
+    private async Task RequestBmsDiagnosticCoreAsync(
+        CancellationToken cancellationToken, bool forceDetailedProbe = false)
     {
         await SendPayloadAsync(LubaProtocol.CreateRegularBatteryRequest(NextSequence()),
             "Запрос стандартной телеметрии батареи");
         await Task.Delay(180, cancellationToken);
-        if (_readOnlyFieldMode)
-        {
-            // The type-252 battery item is a read-only service-bridge request. Captures from
-            // Mammotion Kit 4.7 and LUBA 3 show that it remains available while a mowing
-            // task is active and returns the temperatures/cells missing from cmd 130/46.
-            // It does not require enabling PDT and does not alter the current robot task.
-            await SendPayloadAsync(LubaProtocol.CreateSafeDiagnosticRequest(
-                    SafeDiagnosticCommand.Battery, NextSequence()),
-                "Полевое чтение подробного BMS без включения PDT");
-            StateChanged?.Invoke("Полевое наблюдение: запрошены BMS, температуры и ячейки без включения PDT");
+
+        if (_detailedBmsTransportUnavailable && !forceDetailedProbe)
             return;
+
+        if (!_readOnlyFieldMode)
+        {
+            try
+            {
+                await EnsurePdtModeCoreAsync(cancellationToken);
+            }
+            catch (InvalidOperationException error)
+            {
+                StateChanged?.Invoke(
+                    $"Расширенный BMS недоступен; используется стандартная телеметрия 130/46: {error.Message}");
+                return;
+            }
         }
+
+        var waiter = new TaskCompletionSource<BmsSnapshot>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        Interlocked.Exchange(ref _detailedBmsWaiter, waiter)?.TrySetCanceled();
+
         try
         {
-            await EnsurePdtModeCoreAsync(cancellationToken);
+            await SendPayloadAsync(
+                LubaProtocol.CreateSafeDiagnosticRequest(SafeDiagnosticCommand.Battery, NextSequence()),
+                _readOnlyFieldMode
+                    ? "Полевое чтение подробного BMS без включения PDT"
+                    : "Запрос батареи / BMS внутри PDT");
+
+            var completed = await Task.WhenAny(
+                waiter.Task, Task.Delay(TimeSpan.FromSeconds(1.6), cancellationToken));
+            if (completed == waiter.Task)
+            {
+                var detailed = await waiter.Task;
+                _detailedBmsTransportUnavailable = false;
+                StateChanged?.Invoke(
+                    $"Подробный BMS LIVE · {detailed.Values.Count} полей · {detailed.SessionId}");
+                return;
+            }
+
+            // LUBA 3 VA32XZEJ accepts PDT_MOD_BATTERY / 53 but replies only with the
+            // request/session echo.  Try the legacy enum spelling Battrey/type 2 once:
+            // it is the only other read-only battery PDT_INFO id present in MamoSuite.
+            if (_profile.Generation >= 3)
+            {
+                var legacy = await TryLegacyBatteryPdtInfoAsync(cancellationToken);
+                if (legacy is not null)
+                {
+                    _detailedBmsTransportUnavailable = false;
+                    StateChanged?.Invoke(
+                        $"LUBA 3 BMS fallback LIVE · PDT_INFO 2 · {legacy.Values.Count} полей");
+                    return;
+                }
+
+                _detailedBmsTransportUnavailable = true;
+                StateChanged?.Invoke(
+                    "LUBA 3: PDT_INFO 53 подтверждает запрос, но не отдаёт pdt_data; " +
+                    "PDT_INFO 2 также не дал подробных полей. Фоновый detailed-BMS отключён для этой BLE-сессии; " +
+                    "используются реальные 130/46 + Charging Info 130/9.");
+                return;
+            }
+
+            StateChanged?.Invoke(
+                "Подробный BMS не ответил данными; стандартная телеметрия 130/46 остаётся активной.");
         }
-        catch (InvalidOperationException error)
+        finally
         {
-            StateChanged?.Invoke($"Расширенный BMS недоступен; используется стандартная телеметрия: {error.Message}");
-            return;
+            Interlocked.CompareExchange(ref _detailedBmsWaiter, null, waiter);
         }
-        await SendPayloadAsync(
-            LubaProtocol.CreateSafeDiagnosticRequest(SafeDiagnosticCommand.Battery, NextSequence()),
-            "Запрос батареи / BMS внутри PDT");
-        await Task.Delay(500, cancellationToken);
+
         if (_profile.Capabilities.Lidar)
         {
             await SendPayloadAsync(LubaProtocol.CreateLidarHealthRequest(NextSequence()),
@@ -1872,68 +1933,75 @@ public sealed class BleRobotClient : IAsyncDisposable
         }
     }
 
-    private async Task EnsurePdtModeCoreAsync(CancellationToken cancellationToken,
-        bool allowFieldObservation = false, bool forceVerify = false)
+    private async Task<BmsSnapshot?> TryLegacyBatteryPdtInfoAsync(CancellationToken cancellationToken)
     {
-        if (_readOnlyFieldMode && !allowFieldObservation)
-            throw new InvalidOperationException(
-                "Робот находится в режиме полевого наблюдения «Только чтение». Остановите рабочее задание перед сервисным управлением.");
-        if (_pdtModeActive && !forceVerify) return;
+        var descriptor = PdtInfoProbeCatalog.Find("pdtinfo:2");
+        if (descriptor is null) return null;
 
-        string? current = null;
+        var timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var payload = LubaProtocol.CreatePdtInfoProbeRequest(
+            descriptor, NextSequence(), timestamp, out var sessionId);
+        var waiter = new TaskCompletionSource<PdtInfoSnapshot>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        if (!_pdtInfoWaiters.TryAdd(sessionId, waiter)) return null;
         try
         {
-            current = await SendMessageBusAndWaitAsync(
-                LubaProtocol.CreatePdtModeStatusRequest(NextSequence()), "Проверка сервисного режима PDT",
-                83, 2, cancellationToken);
+            await SendPayloadAsync(payload,
+                "LUBA 3 detailed-BMS fallback · PDT_INFO 2 · read-only discovery");
+            var completed = await Task.WhenAny(
+                waiter.Task, Task.Delay(TimeSpan.FromSeconds(2.5), cancellationToken));
+            if (completed != waiter.Task) return null;
+
+            var info = await waiter.Task;
+            var normalized = NormalizePdtInfoBattery(info);
+            if (normalized is null) return null;
+
+            var item = new DiagnosticEvent(DateTimeOffset.Now, "RX",
+                "LUBA 3 detailed BMS fallback · PDT_INFO 2", string.Empty, info.RawText);
+            PacketReceived?.Invoke(item, null, normalized, null, null);
+            return normalized;
         }
-        catch (InvalidOperationException)
+        finally
         {
-            // HM442 and some newer firmwares do not answer the first status query
-            // until the enable command has established the service context.
+            _pdtInfoWaiters.TryRemove(sessionId, out _);
         }
-        if (string.Equals(current?.Trim(), "pdt", StringComparison.OrdinalIgnoreCase))
+    }
+
+    private static BmsSnapshot? NormalizePdtInfoBattery(PdtInfoSnapshot info)
+    {
+        var values = new Dictionary<string, string>(info.Values, StringComparer.OrdinalIgnoreCase);
+        void Alias(string canonical, params string[] aliases)
         {
-            _pdtModeActive = true;
-            return;
+            if (values.ContainsKey(canonical)) return;
+            foreach (var alias in aliases)
+                if (values.TryGetValue(alias, out var value) && !string.IsNullOrWhiteSpace(value))
+                {
+                    values[canonical] = value;
+                    return;
+                }
         }
 
-        string? acknowledgement = null;
-        try
-        {
-            acknowledgement = await SendMessageBusAndWaitAsync(
-                LubaProtocol.CreatePdtModeRequest(true, NextSequence()), "Включение сервисного режима PDT",
-                83, 1, cancellationToken);
-        }
-        catch (InvalidOperationException)
-        {
-            // If the acknowledgement is omitted, verify the actual mode below.
-        }
+        Alias("level", "bat_level", "soc", "battery_level", "battery_percent");
+        Alias("voltage", "bat_voltage", "pack_voltage", "PackVol", "battery_voltage");
+        Alias("current", "bat_current", "pack_current", "battery_current");
+        Alias("temperature", "bat_temperature", "battery_temperature", "bms_temperature", "Temp", "temp");
+        Alias("bq_temperature", "bq_temperature", "BQTemp", "bq_temp");
+        Alias("mos_temperature", "mos_temperature", "MOSTemp", "mos_temp");
+        Alias("cycle_times", "cycle_times", "Cycle", "cycle_count");
+        Alias("soh", "soh", "SOH", "state_of_health");
+        Alias("design_cap", "design_cap", "DesignCap", "design_capacity");
+        Alias("firmware_identify", "bat_fw_identfy", "bat_fw_identify", "battery_fw_identify");
 
-        if (string.Equals(acknowledgement?.Trim(), "OK", StringComparison.OrdinalIgnoreCase))
-        {
-            await Task.Delay(700, cancellationToken);
-            _pdtModeActive = true;
-            return;
-        }
-
-        try
-        {
-            current = await SendMessageBusAndWaitAsync(
-                LubaProtocol.CreatePdtModeStatusRequest(NextSequence()), "Контрольная проверка режима PDT",
-                83, 2, cancellationToken);
-        }
-        catch (InvalidOperationException)
-        {
-            current = null;
-        }
-        if (string.Equals(current?.Trim(), "pdt", StringComparison.OrdinalIgnoreCase))
-        {
-            _pdtModeActive = true;
-            return;
-        }
-        throw new InvalidOperationException(
-            $"Робот не подтвердил PDT (ответ: {acknowledgement ?? current ?? "нет ответа"}).");
+        var useful = values.Keys.Any(key =>
+            key.Contains("bat", StringComparison.OrdinalIgnoreCase) ||
+            key.Contains("cell", StringComparison.OrdinalIgnoreCase) ||
+            key.Contains("vol", StringComparison.OrdinalIgnoreCase) ||
+            key.Contains("current", StringComparison.OrdinalIgnoreCase) ||
+            key.Contains("temp", StringComparison.OrdinalIgnoreCase) ||
+            key.Contains("capacity", StringComparison.OrdinalIgnoreCase) ||
+            key.Contains("cycle", StringComparison.OrdinalIgnoreCase) ||
+            key.Equals("soh", StringComparison.OrdinalIgnoreCase));
+        return useful ? new BmsSnapshot($"pdt_info_{info.PdtType}_{info.SessionId}", values) : null;
     }
 
     private async Task<string?> SendMessageBusAndWaitAsync(byte[] payload, string summary, int type,
@@ -2303,6 +2371,10 @@ public sealed class BleRobotClient : IAsyncDisposable
                     .Select(key => Math.Abs(wheel.Value(key) ?? 0)).Max();
             }
         }
+        if (decoded.Bms is { } decodedBms &&
+            decodedBms.SessionId.StartsWith("bat_req_", StringComparison.OrdinalIgnoreCase))
+            Volatile.Read(ref _detailedBmsWaiter)?.TrySetResult(decodedBms);
+
         var item = new DiagnosticEvent(DateTimeOffset.Now, "RX", decoded.Summary,
             Convert.ToHexString(payload), decoded.Text);
         PacketReceived?.Invoke(item, decoded.Snapshot, decoded.Bms, decoded.StationTemperature, decoded.Telemetry);
