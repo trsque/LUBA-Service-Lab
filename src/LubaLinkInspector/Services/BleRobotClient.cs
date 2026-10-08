@@ -1367,6 +1367,14 @@ public sealed class BleRobotClient : IAsyncDisposable
                     return false;
                 continue;
             }
+            if (rule.Kind == MamoSuiteRuleKind.Exact)
+            {
+                if (string.IsNullOrWhiteSpace(rule.Text) ||
+                    !rawParts.Any(part => string.Equals(part.Trim(), rule.Text.Trim(),
+                        StringComparison.OrdinalIgnoreCase)))
+                    return false;
+                continue;
+            }
 
             var numeric = MamoSuiteNumber(raw, rule.Field);
             if (numeric is null || !double.IsFinite(numeric.Value)) return false;
