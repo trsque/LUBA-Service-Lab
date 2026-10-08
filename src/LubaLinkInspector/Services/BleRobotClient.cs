@@ -1246,6 +1246,171 @@ public sealed class BleRobotClient : IAsyncDisposable
             StateChanged?.Invoke($"Firmware PDT RX {descriptor.TypeCommand} · {descriptor.DisplayName} · {CleanResponse(response)}");
         });
 
+    public async Task<MamoSuiteServiceTestResult> RunMamoSuiteServiceTestAsync(
+        string key, CancellationToken cancellationToken = default)
+    {
+        var test = MamoSuite210Catalog.Find(key) ??
+            throw new InvalidOperationException($"Неизвестный MamoSuite 2.10 test: {key}");
+        if (!test.AppliesTo(_profile))
+            throw new InvalidOperationException(
+                $"{test.Label} не относится к текущему профилю {_profile.DisplayName}. Scope: {test.Scope}.");
+
+        await _operationGate.WaitAsync(cancellationToken);
+        try
+        {
+            await EnsurePdtModeCoreAsync(cancellationToken, allowFieldObservation: true);
+            var raw = new List<string>();
+            var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+            try
+            {
+                if (test.Set is not null)
+                {
+                    var setRx = await SendMamoSuiteStepAsync(test, test.Set, "SET", cancellationToken);
+                    if (!string.IsNullOrWhiteSpace(setRx)) raw.Add($"SET: {setRx}");
+                }
+
+                if (test.RepeatUntilSatisfied)
+                {
+                    var deadline = DateTimeOffset.UtcNow.AddSeconds(Math.Max(8, test.Get.TimeoutSeconds * 6));
+                    while (DateTimeOffset.UtcNow < deadline && !MamoSuiteRulesSatisfied(test.Rules, raw, values))
+                    {
+                        try
+                        {
+                            var rx = await SendMamoSuiteStepAsync(test,
+                                test.Get with { TimeoutSeconds = Math.Min(1.2, test.Get.TimeoutSeconds) },
+                                "GET", cancellationToken);
+                            if (!string.IsNullOrWhiteSpace(rx))
+                            {
+                                raw.Add(rx);
+                                MergeMamoSuiteValues(rx, values);
+                            }
+                        }
+                        catch (InvalidOperationException error) when (
+                            error.Message.Contains("не ответил", StringComparison.OrdinalIgnoreCase))
+                        {
+                            // Manual transition tests intentionally keep polling while the technician
+                            // presses/releases the switch or bumper.
+                        }
+                        await Task.Delay(120, cancellationToken);
+                    }
+                }
+                else
+                {
+                    var rx = await SendMamoSuiteStepAsync(test, test.Get, "GET", cancellationToken);
+                    if (!string.IsNullOrWhiteSpace(rx))
+                    {
+                        raw.Add(rx);
+                        MergeMamoSuiteValues(rx, values);
+                    }
+                }
+            }
+            finally
+            {
+                if (test.Done is not null)
+                {
+                    try
+                    {
+                        var doneRx = await SendMamoSuiteStepAsync(test, test.Done, "DONE",
+                            CancellationToken.None);
+                        if (!string.IsNullOrWhiteSpace(doneRx)) raw.Add($"DONE: {doneRx}");
+                    }
+                    catch (Exception cleanupError)
+                    {
+                        raw.Add($"DONE ERROR: {cleanupError.Message}");
+                    }
+                }
+            }
+
+            var joined = string.Join(Environment.NewLine, raw);
+            var passed = test.Rules.Count == 0 ? (bool?)null :
+                MamoSuiteRulesSatisfied(test.Rules, raw, values);
+            var summary = passed switch
+            {
+                true => $"PASS · {test.ExpectedText}",
+                false => $"FAIL / не подтверждено · ожидалось: {test.ExpectedText}",
+                null => "RX · RAW ответ получен, автоматический verdict не задан"
+            };
+            StateChanged?.Invoke(
+                $"MamoSuite 2.10 · {test.Label} · {summary} · target={test.Get.Receiver} · {test.Get.Command}/{test.Get.SubCommand}");
+            return new MamoSuiteServiceTestResult(test.Key, test.Label, passed, DateTimeOffset.Now,
+                summary, joined, values);
+        }
+        finally
+        {
+            _operationGate.Release();
+        }
+    }
+
+    private async Task<string> SendMamoSuiteStepAsync(MamoSuiteServiceTestDescriptor test,
+        MamoSuiteCommandStep step, string phase, CancellationToken cancellationToken)
+    {
+        var response = await SendMessageBusAndWaitAsync(
+            LubaProtocol.CreateMamoSuiteServiceRequest(step, NextSequence()),
+            $"MamoSuite 2.10 · {test.Key} · {phase} · {step.DisplayText}",
+            step.Command, step.SubCommand, cancellationToken,
+            TimeSpan.FromSeconds(step.TimeoutSeconds));
+        return CleanResponse(response);
+    }
+
+    private static bool MamoSuiteRulesSatisfied(IReadOnlyList<MamoSuiteRule> rules,
+        IReadOnlyList<string> rawParts, IDictionary<string, string> values)
+    {
+        if (rules.Count == 0) return true;
+        var raw = string.Join(Environment.NewLine, rawParts);
+        foreach (var rule in rules)
+        {
+            if (rule.Kind == MamoSuiteRuleKind.Contains)
+            {
+                if (string.IsNullOrWhiteSpace(rule.Text) ||
+                    !raw.Contains(rule.Text, StringComparison.OrdinalIgnoreCase))
+                    return false;
+                continue;
+            }
+
+            var numeric = MamoSuiteNumber(raw, rule.Field);
+            if (numeric is null || !double.IsFinite(numeric.Value)) return false;
+            values[rule.Field ?? "value"] = numeric.Value.ToString("0.###", CultureInfo.InvariantCulture);
+            var ok = rule.Kind switch
+            {
+                MamoSuiteRuleKind.Range => rule.A is not null && rule.B is not null &&
+                                           numeric.Value >= Math.Min(rule.A.Value, rule.B.Value) &&
+                                           numeric.Value <= Math.Max(rule.A.Value, rule.B.Value),
+                MamoSuiteRuleKind.GreaterOrEqual => rule.A is not null && numeric.Value >= rule.A.Value,
+                MamoSuiteRuleKind.Greater => rule.A is not null && numeric.Value > rule.A.Value,
+                MamoSuiteRuleKind.NotEqual => rule.A is not null && Math.Abs(numeric.Value - rule.A.Value) > 0.000001,
+                _ => false
+            };
+            if (!ok) return false;
+        }
+        return true;
+    }
+
+    private static double? MamoSuiteNumber(string response, string? field)
+    {
+        if (!string.IsNullOrWhiteSpace(field))
+        {
+            var named = LastNamedNumber(response, field);
+            if (named is not null) return named;
+        }
+
+        var matches = Regex.Matches(response, @"[-+]?\d+(?:\.\d+)?",
+            RegexOptions.CultureInvariant);
+        if (matches.Count == 1 &&
+            double.TryParse(matches[0].Value, NumberStyles.Float, CultureInfo.InvariantCulture,
+                out var single))
+            return single;
+        return null;
+    }
+
+    private static void MergeMamoSuiteValues(string response, IDictionary<string, string> values)
+    {
+        foreach (Match match in Regex.Matches(response,
+                     @"(?<key>[A-Za-z][A-Za-z0-9_ ]*)\s*:\s*(?<value>[-+]?\d+(?:\.\d+)?)",
+                     RegexOptions.CultureInvariant))
+            values[match.Groups["key"].Value.Trim()] = match.Groups["value"].Value;
+    }
+
     public Task RequestLidarModelAsync() => RunSerializedAsync(() => SendPayloadAsync(
         LubaProtocol.CreateLidarModelRequest(NextSequence()), "Запрос модели LiDAR"));
 
