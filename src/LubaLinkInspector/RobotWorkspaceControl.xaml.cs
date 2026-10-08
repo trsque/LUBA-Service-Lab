@@ -285,6 +285,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         // Manual/automatic electronics probes need the real task result so the UI can
         // distinguish RX, timeout and disconnect without reporting a false success.
         _nodesWindow.FirmwarePdtProbeRequested += key => _robot.RequestFirmwarePdtProbeAsync(key);
+        _nodesWindow.MamoSuiteTestRequested += (key, token) =>
+            _robot.RunMamoSuiteServiceTestAsync(key, token);
+        _nodesWindow.MamoSuiteEndpointProbeRequested += ProbeMamoSuiteEndpointAsync;
         // Keep Connect Checking exception propagation intact so the button can show the
         // real MamoSuite/PDT failure instead of a generic swallowed UI error.
         _nodesWindow.ConnectCheckingRequested += () => _robot.RequestConnectivityCheckAsync();
@@ -303,6 +306,16 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         UpdateConnectionHealth();
         HighlightNavigation("monitor");
         Loaded += RobotWorkspaceControl_Loaded;
+    }
+
+    private async Task<MamoSuiteEndpointProbeResult> ProbeMamoSuiteEndpointAsync(
+        string path, CancellationToken cancellationToken)
+    {
+        var deviceName = _connectedDevice?.Name ?? _connectedIdentity?.RobotName;
+        if (string.IsNullOrWhiteSpace(deviceName))
+            throw new InvalidOperationException("Сначала подключите робота по BLE.");
+        return await _mammotionService.ProbeMamoSuiteReadEndpointAsync(
+            deviceName, path, cancellationToken);
     }
 
     private async Task StartAutoMapRunAsync(AutoMapRunRequest request)
@@ -379,6 +392,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         (NavLiftButton, "↕", "Тест подъёма"),
         (NavPositioningButton, "⌖", "Тест RTK / VIO / LiDAR"),
         (NavSystemsButton, "▦", "Электроника"),
+        (NavMamoSuiteButton, "⌬", "MamoSuite 2.10"),
         (NavBatteryButton, "▰", "Аккумулятор"),
         (NavErrorsButton, "⚠", "Ошибки робота"),
         (NavLogsButton, "✦", "AI диагностика")
