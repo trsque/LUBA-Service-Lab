@@ -51,7 +51,8 @@ internal sealed class OpenAiDiagnosticsService
         if (!info.Exists) throw new FileNotFoundException("Файл анализа не найден.", path);
         if (info.Length == 0) throw new InvalidOperationException("Выбранный файл пуст.");
         if (info.Length > 500L * 1024 * 1024)
-            throw new InvalidOperationException("Архив больше 500 MiB. Для API выберите более компактный сервисный архив.");
+            throw new InvalidOperationException(
+                "Подготовленная AI-часть больше 500 MiB. Перепаковщик должен был разделить её автоматически.");
 
         var startPercent = 45 + (partIndex - 1) * 25d / Math.Max(1, partCount);
         progress?.Report(new AiWorkflowProgress(startPercent, "ЗАГРУЗКА В AI",
