@@ -23,6 +23,7 @@ for token in (
     'x:Name="MamoSuiteLabTab"',
     'x:Name="MamoSuiteTestsGrid"',
     'x:Name="MamoSuiteFunctionConfigGrid"',
+    'x:Name="MamoSuiteFactoryPoolGrid"',
     'x:Name="MamoSuiteModulesGrid"',
     'x:Name="MamoSuiteScpGrid"',
     'x:Name="MamoSuiteQcGrid"',
@@ -36,6 +37,7 @@ require(nodes_cs, '"mamosuite" or "factory" => MamoSuiteLabTab', "MamoSuite rout
 if catalog.count('("') < 51:
     raise SystemExit("FAIL: MamoSuite function-test source catalog appears incomplete")
 require(catalog, '"ultrasonic_thousand"', "51-entry function config source catalog missing")
+require(catalog, '"10 · Charge Info"', "MamoSuite function group pool catalog missing")
 
 # Context-aware command identity: target/receiver must be preserved.
 require(protocol, "CreateMamoSuiteServiceRequest", "target-aware service request builder missing")
