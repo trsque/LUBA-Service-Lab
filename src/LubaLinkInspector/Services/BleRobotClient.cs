@@ -23,6 +23,11 @@ public sealed class BleRobotClient : IAsyncDisposable
     private readonly SemaphoreSlim _writeGate = new(1, 1);
     private readonly ConcurrentDictionary<(int Type, int SubCommand), TaskCompletionSource<string?>>
         _messageBusWaiters = new();
+    // MamoSuite service replies are often multipart: an empty ACK arrives first and the
+    // actual factory-test data follows later. Keep a target-aware collector alongside the
+    // legacy first-response waiter so normal telemetry paths are not changed.
+    private readonly ConcurrentDictionary<(int Type, int SubCommand, int Sender), ConcurrentQueue<string>>
+        _mamoSuiteResponseCollectors = new();
     private readonly ConcurrentDictionary<string, TaskCompletionSource<AgcSnapshot>> _agcWaiters = new();
     private readonly ConcurrentDictionary<string, TaskCompletionSource<PdtInfoSnapshot>> _pdtInfoWaiters = new();
     private readonly SemaphoreSlim _agcGate = new(1, 1);
@@ -434,6 +439,7 @@ public sealed class BleRobotClient : IAsyncDisposable
         foreach (var waiter in _messageBusWaiters.Values)
             waiter.TrySetCanceled();
         _messageBusWaiters.Clear();
+        _mamoSuiteResponseCollectors.Clear();
         lock (_errorHistoryLock)
         {
             _errorHistoryWaiter?.TrySetCanceled();
@@ -1266,38 +1272,45 @@ public sealed class BleRobotClient : IAsyncDisposable
             {
                 if (test.Set is not null)
                 {
-                    var setRx = await SendMamoSuiteStepAsync(test, test.Set, "SET", cancellationToken);
+                    var setRx = await SendMamoSuiteControlStepAsync(test, test.Set, "SET", cancellationToken);
                     if (!string.IsNullOrWhiteSpace(setRx)) raw.Add($"SET: {setRx}");
+
+                    // Live VA32XZEJ (2026-10-08) proved that SET->GET->DONE in the same
+                    // ~100 ms window samples the actuator before it can move. Give motion
+                    // commands a short physical settling interval before the first read.
+                    if (test.Risk == MamoSuiteTestRisk.MotionHazard)
+                        await Task.Delay(350, cancellationToken);
                 }
 
                 if (test.RepeatUntilSatisfied)
                 {
-                    var deadline = DateTimeOffset.UtcNow.AddSeconds(Math.Max(8, test.Get.TimeoutSeconds * 6));
+                    var budgetSeconds = test.Risk == MamoSuiteTestRisk.MotionHazard
+                        ? Math.Max(6, Math.Min(8, test.Get.TimeoutSeconds * 3))
+                        : Math.Max(8, test.Get.TimeoutSeconds * 6);
+                    var deadline = DateTimeOffset.UtcNow.AddSeconds(budgetSeconds);
                     while (DateTimeOffset.UtcNow < deadline && !MamoSuiteRulesSatisfied(test.Rules, raw, values))
                     {
-                        try
+                        var getTimeout = test.Get with
                         {
-                            var rx = await SendMamoSuiteStepAsync(test,
-                                test.Get with { TimeoutSeconds = Math.Min(1.2, test.Get.TimeoutSeconds) },
-                                "GET", cancellationToken);
-                            if (!string.IsNullOrWhiteSpace(rx))
-                            {
-                                raw.Add(rx);
-                                MergeMamoSuiteValues(rx, values);
-                            }
-                        }
-                        catch (InvalidOperationException error) when (
-                            error.Message.Contains("не ответил", StringComparison.OrdinalIgnoreCase))
+                            TimeoutSeconds = Math.Min(
+                                test.Risk == MamoSuiteTestRisk.ManualInteraction ? 1.2 : 0.9,
+                                test.Get.TimeoutSeconds)
+                        };
+                        var rx = await CollectMamoSuiteGetAsync(test, getTimeout, cancellationToken);
+                        if (!string.IsNullOrWhiteSpace(rx))
                         {
-                            // Manual transition tests intentionally keep polling while the technician
-                            // presses/releases the switch or bumper.
+                            raw.Add(rx);
+                            MergeMamoSuiteValues(rx, values);
                         }
-                        await Task.Delay(120, cancellationToken);
+                        if (!MamoSuiteRulesSatisfied(test.Rules, raw, values))
+                            await Task.Delay(120, cancellationToken);
                     }
                 }
                 else
                 {
-                    var rx = await SendMamoSuiteStepAsync(test, test.Get, "GET", cancellationToken);
+                    // Do not complete on the first ACK. Some factory tests (IR, rain,
+                    // ultrasonic, chassis angle, C/N0) deliver the useful payload later.
+                    var rx = await CollectMamoSuiteGetAsync(test, test.Get, cancellationToken);
                     if (!string.IsNullOrWhiteSpace(rx))
                     {
                         raw.Add(rx);
@@ -1311,7 +1324,7 @@ public sealed class BleRobotClient : IAsyncDisposable
                 {
                     try
                     {
-                        var doneRx = await SendMamoSuiteStepAsync(test, test.Done, "DONE",
+                        var doneRx = await SendMamoSuiteControlStepAsync(test, test.Done, "DONE",
                             CancellationToken.None);
                         if (!string.IsNullOrWhiteSpace(doneRx)) raw.Add($"DONE: {doneRx}");
                     }
@@ -1324,12 +1337,15 @@ public sealed class BleRobotClient : IAsyncDisposable
 
             var joined = string.Join(Environment.NewLine, raw);
             var passed = test.Rules.Count == 0 ? (bool?)null :
-                MamoSuiteRulesSatisfied(test.Rules, raw, values);
+                MamoSuiteRulesVerdict(test.Rules, raw, values);
+            var hasGetEvidence = MamoSuiteEvidenceParts(raw).Any();
             var summary = passed switch
             {
                 true => $"PASS · {test.ExpectedText}",
-                false => $"FAIL / не подтверждено · ожидалось: {test.ExpectedText}",
-                null => "RX · RAW ответ получен, автоматический verdict не задан"
+                false => $"FAIL · получен ответ вне заводского критерия: {test.ExpectedText}",
+                null when hasGetEvidence =>
+                    $"INCONCLUSIVE · ответ получен, но полный критерий не подтверждён: {test.ExpectedText}",
+                null => $"NO DATA · полезный ответ не получен · ожидалось: {test.ExpectedText}"
             };
             StateChanged?.Invoke(
                 $"MamoSuite 2.10 · {test.Label} · {summary} · target={test.Get.Receiver} · {test.Get.Command}/{test.Get.SubCommand}");
@@ -1342,7 +1358,7 @@ public sealed class BleRobotClient : IAsyncDisposable
         }
     }
 
-    private async Task<string> SendMamoSuiteStepAsync(MamoSuiteServiceTestDescriptor test,
+    private async Task<string> SendMamoSuiteControlStepAsync(MamoSuiteServiceTestDescriptor test,
         MamoSuiteCommandStep step, string phase, CancellationToken cancellationToken)
     {
         var response = await SendMessageBusAndWaitAsync(
@@ -1353,31 +1369,127 @@ public sealed class BleRobotClient : IAsyncDisposable
         return CleanResponse(response);
     }
 
+    private async Task<string> CollectMamoSuiteGetAsync(MamoSuiteServiceTestDescriptor test,
+        MamoSuiteCommandStep step, CancellationToken cancellationToken)
+    {
+        var key = (step.Command, (int)step.SubCommand, step.Receiver);
+        var queue = new ConcurrentQueue<string>();
+        if (!_mamoSuiteResponseCollectors.TryAdd(key, queue))
+            throw new InvalidOperationException(
+                $"Уже выполняется MamoSuite collector {step.Command}/{step.SubCommand} target {step.Receiver}.");
+
+        try
+        {
+            await SendPayloadAsync(
+                LubaProtocol.CreateMamoSuiteServiceRequest(step, NextSequence()),
+                $"MamoSuite 2.10 · {test.Key} · GET · {step.DisplayText}");
+
+            var deadline = DateTimeOffset.UtcNow.AddSeconds(step.TimeoutSeconds);
+            var lastCount = 0;
+            DateTimeOffset? lastUsefulDataAt = null;
+            while (DateTimeOffset.UtcNow < deadline)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var count = queue.Count;
+                if (count != lastCount)
+                {
+                    lastCount = count;
+                    lastUsefulDataAt = DateTimeOffset.UtcNow;
+                    var snapshot = queue.ToArray();
+                    var scratchValues = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                    if (MamoSuiteRulesSatisfied(test.Rules, snapshot, scratchValues))
+                        break;
+                }
+
+                // Manual switch/bumper/rain/angle tests need the whole interaction window.
+                // Read-only and motion telemetry can finish after the multipart response
+                // has been quiet long enough to consider it complete.
+                if (test.Risk != MamoSuiteTestRisk.ManualInteraction &&
+                    lastUsefulDataAt is { } last &&
+                    DateTimeOffset.UtcNow - last >= TimeSpan.FromMilliseconds(280))
+                    break;
+
+                await Task.Delay(50, cancellationToken);
+            }
+
+            return string.Join(Environment.NewLine, queue.ToArray());
+        }
+        finally
+        {
+            _mamoSuiteResponseCollectors.TryRemove(key, out _);
+        }
+    }
+
+    private static IEnumerable<string> MamoSuiteEvidenceParts(IReadOnlyList<string> rawParts) =>
+        rawParts.Where(part =>
+            !string.IsNullOrWhiteSpace(part) &&
+            !part.StartsWith("SET:", StringComparison.OrdinalIgnoreCase) &&
+            !part.StartsWith("DONE:", StringComparison.OrdinalIgnoreCase) &&
+            !part.StartsWith("DONE ERROR:", StringComparison.OrdinalIgnoreCase));
+
     private static bool MamoSuiteRulesSatisfied(IReadOnlyList<MamoSuiteRule> rules,
+        IReadOnlyList<string> rawParts, IDictionary<string, string> values) =>
+        MamoSuiteRulesVerdict(rules, rawParts, values) == true;
+
+    private static bool? MamoSuiteRulesVerdict(IReadOnlyList<MamoSuiteRule> rules,
         IReadOnlyList<string> rawParts, IDictionary<string, string> values)
     {
         if (rules.Count == 0) return true;
-        var raw = string.Join(Environment.NewLine, rawParts);
+        var evidenceParts = MamoSuiteEvidenceParts(rawParts).ToArray();
+        var raw = string.Join(Environment.NewLine, evidenceParts);
+        var missing = false;
+
         foreach (var rule in rules)
         {
             if (rule.Kind == MamoSuiteRuleKind.Contains)
             {
-                if (string.IsNullOrWhiteSpace(rule.Text) ||
-                    !raw.Contains(rule.Text, StringComparison.OrdinalIgnoreCase))
-                    return false;
+                if (!string.IsNullOrWhiteSpace(rule.Text) &&
+                    raw.Contains(rule.Text, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                missing = true;
                 continue;
             }
+
             if (rule.Kind == MamoSuiteRuleKind.Exact)
             {
-                if (string.IsNullOrWhiteSpace(rule.Text) ||
-                    !rawParts.Any(part => string.Equals(part.Trim(), rule.Text.Trim(),
+                if (string.IsNullOrWhiteSpace(rule.Text))
+                {
+                    missing = true;
+                    continue;
+                }
+                if (evidenceParts.Any(part => string.Equals(part.Trim(), rule.Text.Trim(),
                         StringComparison.OrdinalIgnoreCase)))
+                    continue;
+                if (evidenceParts.Length == 0)
+                {
+                    missing = true;
+                    continue;
+                }
+                return false;
+            }
+
+            if (rule.Kind == MamoSuiteRuleKind.FieldEquals)
+            {
+                var fieldValue = MamoSuiteTextValue(raw, rule.Field);
+                if (fieldValue is null)
+                {
+                    missing = true;
+                    continue;
+                }
+                values[rule.Field ?? "value"] = fieldValue;
+                if (!string.Equals(fieldValue.Trim(), rule.Text?.Trim(),
+                        StringComparison.OrdinalIgnoreCase))
                     return false;
                 continue;
             }
 
-            var numeric = MamoSuiteNumber(raw, rule.Field);
-            if (numeric is null || !double.IsFinite(numeric.Value)) return false;
+            var numeric = MamoSuiteNumber(raw, rule.Field, allowScalarFallback: rules.Count == 1);
+            if (numeric is null || !double.IsFinite(numeric.Value))
+            {
+                missing = true;
+                continue;
+            }
+
             values[rule.Field ?? "value"] = numeric.Value.ToString("0.###", CultureInfo.InvariantCulture);
             var ok = rule.Kind switch
             {
@@ -1386,20 +1498,33 @@ public sealed class BleRobotClient : IAsyncDisposable
                                            numeric.Value <= Math.Max(rule.A.Value, rule.B.Value),
                 MamoSuiteRuleKind.GreaterOrEqual => rule.A is not null && numeric.Value >= rule.A.Value,
                 MamoSuiteRuleKind.Greater => rule.A is not null && numeric.Value > rule.A.Value,
-                MamoSuiteRuleKind.NotEqual => rule.A is not null && Math.Abs(numeric.Value - rule.A.Value) > 0.000001,
+                MamoSuiteRuleKind.NotEqual => rule.A is not null &&
+                                              Math.Abs(numeric.Value - rule.A.Value) > 0.000001,
                 _ => false
             };
             if (!ok) return false;
         }
-        return true;
+
+        return missing ? null : true;
     }
 
-    private static double? MamoSuiteNumber(string response, string? field)
+    private static string? MamoSuiteTextValue(string response, string? field)
+    {
+        if (string.IsNullOrWhiteSpace(field)) return null;
+        var matches = Regex.Matches(response,
+            $@"\b{Regex.Escape(field)}\s*:\s*(?<value>[^,\r\n\s]+)",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        return matches.Count == 0 ? null : matches[matches.Count - 1].Groups["value"].Value.Trim();
+    }
+
+    private static double? MamoSuiteNumber(string response, string? field,
+        bool allowScalarFallback = true)
     {
         if (!string.IsNullOrWhiteSpace(field))
         {
             var named = LastNamedNumber(response, field);
             if (named is not null) return named;
+            if (!allowScalarFallback) return null;
         }
 
         var matches = Regex.Matches(response, @"[-+]?\d+(?:\.\d+)?",
@@ -1415,6 +1540,10 @@ public sealed class BleRobotClient : IAsyncDisposable
     {
         foreach (Match match in Regex.Matches(response,
                      @"(?<key>[A-Za-z][A-Za-z0-9_ ]*)\s*:\s*(?<value>[-+]?\d+(?:\.\d+)?)",
+                     RegexOptions.CultureInvariant))
+            values[match.Groups["key"].Value.Trim()] = match.Groups["value"].Value;
+        foreach (Match match in Regex.Matches(response,
+                     @"(?<key>[A-Za-z][A-Za-z0-9_ ]*)\s*:\s*(?<value>[A-Za-z][A-Za-z0-9_-]*)",
                      RegexOptions.CultureInvariant))
             values[match.Groups["key"].Value.Trim()] = match.Groups["value"].Value;
     }
@@ -2141,9 +2270,19 @@ public sealed class BleRobotClient : IAsyncDisposable
             }
             if (publishHistory) ErrorHistoryReceived?.Invoke(decoded.ErrorHistory);
         }
-        if (decoded.MessageBus is { Type: int type, SubCommand: int subCommand } messageBus &&
-            _messageBusWaiters.TryRemove((type, subCommand), out var waiter))
-            waiter.TrySetResult(messageBus.Data);
+        if (decoded.MessageBus is { Type: int type, SubCommand: int subCommand } messageBus)
+        {
+            if (messageBus.Sender is int sender &&
+                _mamoSuiteResponseCollectors.TryGetValue((type, subCommand, sender), out var collector))
+            {
+                var part = CleanResponse(messageBus.Data);
+                if (!string.IsNullOrWhiteSpace(part))
+                    collector.Enqueue(part);
+            }
+
+            if (_messageBusWaiters.TryRemove((type, subCommand), out var waiter))
+                waiter.TrySetResult(messageBus.Data);
+        }
         if (decoded.Telemetry is { Node: "cutting" } cutting)
         {
             lock (_cuttingTelemetryLock)

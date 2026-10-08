@@ -265,11 +265,21 @@ public partial class NodesWindow : Window
         new("Позиционирование", "PDT_DEVICE_RTK", "RTK / GNSS"),
         new("Зрение", "PDT_CAMERA", "Camera"),
         new("Зрение", "PDT_IR", "IR"),
+        new("Зрение", "PDT_LIDAR", "LiDAR"),
+        new("Зрение", "PDT_LIDAR_FUNC", "LiDAR Function"),
         new("Контроллеры", "PDT_MCU", "MCU"),
         new("Контроллеры", "PDT_IMU", "IMU"),
         new("Контроллеры", "PDT_BMS", "BMS"),
+        new("Контроллеры", "PDT_CHARGE_IC", "Charge IC"),
         new("Приводы", "PDT_LEFT_MOTOR", "Left Motor"),
         new("Приводы", "PDT_RIGHT_MOTOR", "Right Motor"),
+        new("Приводы", "PDT_CUTTER_MOTOR", "Cutter Motor"),
+        new("Приводы", "PDT_LIFT_MOTOR", "Lift Motor"),
+        new("Датчики", "PDT_FRONT_BUMPER", "Front Bumper"),
+        new("Датчики", "PDT_LEFT_PROTECT_KEY", "Left Protect Key"),
+        new("Датчики", "PDT_RIGHT_PROTECT_KEY", "Right Protect Key"),
+        // Older generations returned PDT_ENCODER while VA32XZEJ's 2026-10-08
+        // extended type-54 set did not. Keep both so rows remain generation-safe.
         new("Датчики", "PDT_ENCODER", "Encoder")
     ];
 

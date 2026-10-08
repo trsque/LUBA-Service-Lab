@@ -148,8 +148,13 @@ public static class PdtInfoProbeCatalog
         new("pdtinfo:52", 52, "Drop/Collect motor", false, "Mammotion protobuf PdtReqType", "Read-only drop/collect motor probe."),
         new("pdtinfo:53", 53, "Battery", true, "Mammotion Kit + MctlPdt", "Live-confirmed detailed Battery/BMS module."),
         new("pdtinfo:54", 54, "Connectivity / Connect Checking", true,
-            "Live VS57GPQ8 2026-10-07 + MamoSuite 2.10.1.0",
-            "LIVE CONFIRMED: PDT_MOD_CONNECTIVITY is PDT_INFO type 54. VS57GPQ8 returned 13 PDT_* rows after ~5.63 s: 4G/4G_HUB/WIFI/CAMERA/MCU/IMU/IR/BMS/DEVICE_RTK/LEFT_MOTOR/RIGHT_MOTOR/LORA/ENCODER."),
+            "Live VS57GPQ8 2026-10-07 + VA32XZEJ 2026-10-08 + MamoSuite 2.10.1.0",
+            "LIVE CONFIRMED: PDT_MOD_CONNECTIVITY is PDT_INFO type 54. VS57GPQ8 returned the older 13-row set. " +
+            "VA32XZEJ (capture 2026-10-08, FW reported 2.3.30.39) returned an extended 20-row set: " +
+            "PDT_4G/PDT_4G_HUB/PDT_WIFI/PDT_IMU/PDT_CAMERA/PDT_LIDAR/PDT_LIDAR_FUNC/PDT_MCU/PDT_IR/PDT_BMS/" +
+            "PDT_DEVICE_RTK/PDT_LEFT_MOTOR/PDT_RIGHT_MOTOR/PDT_CUTTER_MOTOR/PDT_LORA/PDT_FRONT_BUMPER/" +
+            "PDT_CHARGE_IC/PDT_LEFT_PROTECT_KEY/PDT_RIGHT_PROTECT_KEY/PDT_LIFT_MOTOR. " +
+            "The row set is generation-dependent; absence of a module name is not a FAIL."),
         new("pdtinfo:60", 60, "RTK AGC", true, "Live VSANNCF3 2026-09-30", "Confirmed MainL1/MainL2/MainL5 response 53/64/63. Show provenance independently of PDT 130/60.")
     ];
 

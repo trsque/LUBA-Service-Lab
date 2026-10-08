@@ -34,6 +34,11 @@ for token in (
 require(workspace_xaml, 'x:Name="NavMamoSuiteButton" Tag="mamosuite"', "MamoSuite navigation button missing")
 require(workspace_cs, '(NavMamoSuiteButton, "⌬", "MamoSuite 2.10")', "MamoSuite navigation registry missing")
 require(nodes_cs, '"mamosuite" or "factory" => MamoSuiteLabTab', "MamoSuite route missing")
+for token in (
+    '"PDT_LIDAR"', '"PDT_LIDAR_FUNC"', '"PDT_CUTTER_MOTOR"', '"PDT_LIFT_MOTOR"',
+    '"PDT_FRONT_BUMPER"', '"PDT_CHARGE_IC"', '"PDT_LEFT_PROTECT_KEY"', '"PDT_RIGHT_PROTECT_KEY"',
+):
+    require(nodes_cs, token, "VA32XZEJ extended PDT_INFO 54 row missing")
 if catalog.count('("') < 51:
     raise SystemExit("FAIL: MamoSuite function-test source catalog appears incomplete")
 require(catalog, '"ultrasonic_thousand"', "51-entry function config source catalog missing")
@@ -79,6 +84,8 @@ for token in (
 
 # Motion hazards must be explicit and not wired into fast polling.
 require(catalog, 'MamoSuiteTestRisk.MotionHazard', "motion hazard classification missing")
+require(catalog, 'RepeatUntilSatisfied: true', "active factory tests do not wait for physical evidence")
+require(ble, 'await Task.Delay(350, cancellationToken)', "motion settle interval missing")
 require(nodes_cs, 'new TestConfirmationDialog(test.Label', "motion test confirmation missing")
 if '"ultra_1000"' in nodes_cs[nodes_cs.find("RunElectronicsFastProbeTickAsync"):
                                 nodes_cs.find("RunElectronicsProbeAsync")]:
@@ -116,8 +123,18 @@ require(profile, "9.4", "HM442 9.4 Ah capacity knowledge missing")
 
 # Execution/results.
 require(ble, "RunMamoSuiteServiceTestAsync", "MamoSuite executor missing")
-require(ble, "MamoSuiteRulesSatisfied", "MamoSuite verdict engine missing")
+require(ble, "_mamoSuiteResponseCollectors", "multipart MamoSuite response collector missing")
+require(ble, "(type, subCommand, sender)", "MamoSuite collector is not target/sender aware")
+require(ble, "CollectMamoSuiteGetAsync", "multipart MamoSuite GET path missing")
+require(ble, "MamoSuiteRulesVerdict", "tri-state MamoSuite verdict engine missing")
+require(ble, "INCONCLUSIVE", "missing MamoSuite evidence is still collapsed into FAIL")
+require(ble, "NO DATA", "no-response MamoSuite state missing")
 require(ble, "finally", "cleanup guard missing from executor")
+require(catalog, "MamoSuiteRuleKind.FieldEquals", "field-specific text verdict support missing")
+require(catalog, 'FieldEquals("ir0_pass", "pass")', "left IR verdict is not channel-specific")
+require(catalog, 'FieldEquals("ir1_pass", "pass")', "right IR verdict is not channel-specific")
+if 'Contains(":pass")' in catalog:
+    raise SystemExit("FAIL: IR tests can false-PASS by matching the other channel")
 require(nodes_cs, "MamoSuiteTestRequested", "MamoSuite UI event missing")
 require(workspace_cs, "RunMamoSuiteServiceTestAsync", "MamoSuite BLE executor not wired")
 

@@ -13,6 +13,7 @@ public enum MamoSuiteRuleKind
 {
     Contains,
     Exact,
+    FieldEquals,
     Range,
     GreaterOrEqual,
     Greater,
@@ -30,6 +31,7 @@ public sealed record MamoSuiteRule(
     {
         MamoSuiteRuleKind.Contains => Text ?? "text",
         MamoSuiteRuleKind.Exact => $"== {Text}",
+        MamoSuiteRuleKind.FieldEquals => $"{Field}: == {Text}",
         MamoSuiteRuleKind.Range => $"{Field}: {A:0.###}…{B:0.###}",
         MamoSuiteRuleKind.GreaterOrEqual => $"{Field}: >= {A:0.###}",
         MamoSuiteRuleKind.Greater => $"{Field}: > {A:0.###}",
@@ -134,6 +136,8 @@ public static class MamoSuite210Catalog
         new(MamoSuiteRuleKind.Contains, Text: text);
     private static MamoSuiteRule Exact(string text) =>
         new(MamoSuiteRuleKind.Exact, Text: text);
+    private static MamoSuiteRule FieldEquals(string field, string text) =>
+        new(MamoSuiteRuleKind.FieldEquals, Field: field, Text: text);
     private static MamoSuiteRule Range(string field, double min, double max) =>
         new(MamoSuiteRuleKind.Range, field, min, max);
     private static MamoSuiteRule Ge(string field, double min) =>
@@ -187,6 +191,7 @@ public static class MamoSuite210Catalog
             [Range("Line", 0.8, 1.2), Range("WAng", -0.2, 0.2)],
             Set: new(130, 24, 1, "wheelSet 1 0", 3),
             Done: new(130, 24, 1, "wheelSet 0 0", 3),
+            RepeatUntilSatisfied: true,
             UserInstruction: "Колёса будут вращаться вперёд. Робот должен быть надёжно установлен на подставке."),
         new("wheel_back_factory", "Колёса", "Колёса · MamoSuite BACK",
             "Factory source preserves the MamoSuite Line interval exactly as -1.2..0.8; it is not silently tightened.",
@@ -195,6 +200,7 @@ public static class MamoSuite210Catalog
             [Range("Line", -1.2, 0.8), Range("WAng", -0.2, 0.2)],
             Set: new(130, 24, 1, "wheelSet -1 0", 3),
             Done: new(130, 24, 1, "wheelSet 0 0", 3),
+            RepeatUntilSatisfied: true,
             UserInstruction: "Колёса будут вращаться назад. Робот должен быть надёжно установлен на подставке."),
 
         new("cutter_430_factory", "Ножи", "HM430 · MamoSuite cutter",
@@ -204,6 +210,7 @@ public static class MamoSuite210Catalog
             [Range("KMSpe", 2800, 3200)],
             Set: new(130, 25, 1, "knifeSet 1", 3),
             Done: new(130, 25, 1, "knifeSet 0", 3),
+            RepeatUntilSatisfied: true,
             UserInstruction: "Ножи будут вращаться. Поднимите и закрепите робот."),
         new("cutter_441_factory", "Ножи", "HM441 · MamoSuite cutter",
             "Factory cutter test: left 2800..3200 RPM, right -3200..-2800 RPM.",
@@ -212,6 +219,7 @@ public static class MamoSuite210Catalog
             [Range("lKMSpe", 2800, 3200), Range("rKMSpe", -3200, -2800)],
             Set: new(130, 25, 1, "knifeSet 1", 3),
             Done: new(130, 25, 1, "knifeSet 0", 3),
+            RepeatUntilSatisfied: true,
             UserInstruction: "Ножи будут вращаться. Поднимите и закрепите робот."),
         new("cutter_240_241_factory", "Ножи", "240/241 family · MamoSuite cutter",
             "Factory cutter test: left 3400..4000 RPM, right -4000..-3400 RPM.",
@@ -220,6 +228,7 @@ public static class MamoSuite210Catalog
             [Range("lKMSpe", 3400, 4000), Range("rKMSpe", -4000, -3400)],
             Set: new(130, 25, 1, "knifeSet 1", 3),
             Done: new(130, 25, 1, "knifeSet 0", 3),
+            RepeatUntilSatisfied: true,
             UserInstruction: "Ножи будут вращаться. Поднимите и закрепите робот."),
 
         new("lift_down_25_factory", "Подъём ножей", "Lift motor · DOWN 25",
@@ -230,6 +239,7 @@ public static class MamoSuite210Catalog
             [Range("height", 20, 25)],
             Set: new(130, 43, 1, "liftMotorSet 25", 3),
             Done: new(130, 43, 1, "liftMotorShowDisable", 3),
+            RepeatUntilSatisfied: true,
             UserInstruction: "Механизм высоты будет перемещаться к 25 мм."),
         new("lift_up_70_factory", "Подъём ножей", "Lift motor · UP 70",
             "MamoSuite JSON spells the cleanup 'iftMotorShowDisable'; Service Lab deliberately uses the already live-validated 'liftMotorShowDisable' cleanup and documents this source discrepancy.",
@@ -239,6 +249,7 @@ public static class MamoSuite210Catalog
             [Range("height", 65, 70)],
             Set: new(130, 43, 1, "liftMotorSet 70", 3),
             Done: new(130, 43, 1, "liftMotorShowDisable", 3),
+            RepeatUntilSatisfied: true,
             UserInstruction: "Механизм высоты будет перемещаться к 70 мм."),
         new("lift_down_20_mini_factory", "Подъём ножей", "MINI · Lift DOWN 20",
             "MamoSuite MINI factory lift test.",
@@ -247,6 +258,7 @@ public static class MamoSuite210Catalog
             [Range("height", 20, 25)],
             Set: new(130, 43, 1, "liftMotorSet 20", 3),
             Done: new(130, 43, 1, "liftMotorShowDisable", 3),
+            RepeatUntilSatisfied: true,
             UserInstruction: "Механизм высоты будет перемещаться к 20 мм."),
         new("lift_up_65_mini_factory", "Подъём ножей", "MINI · Lift UP 65",
             "MamoSuite MINI factory lift test; source cleanup typo is replaced only by the already validated cleanup spelling.",
@@ -255,6 +267,7 @@ public static class MamoSuite210Catalog
             [Range("height", 65, 70)],
             Set: new(130, 43, 1, "liftMotorSet 65", 3),
             Done: new(130, 43, 1, "liftMotorShowDisable", 3),
+            RepeatUntilSatisfied: true,
             UserInstruction: "Механизм высоты будет перемещаться к 65 мм."),
 
         new("bumper_left", "Электроника", "Передний бампер · LEFT",
@@ -387,12 +400,12 @@ public static class MamoSuite210Catalog
             "Official two-channel IR alignment response.",
             "ALL", MamoSuiteTestRisk.ReadOnly,
             new(130, 6, 1, "ir_test", 10),
-            [Contains("ir0_pass"), Contains(":pass")]),
+            [FieldEquals("ir0_pass", "pass")]),
         new("station_ir_right", "Зарядка", "Charging station IR · RIGHT",
             "Official two-channel IR alignment response.",
             "ALL", MamoSuiteTestRisk.ReadOnly,
             new(130, 6, 1, "ir_test", 10),
-            [Contains("ir1_pass"), Contains(":pass")]),
+            [FieldEquals("ir1_pass", "pass")]),
 
         new("lidar431_sleep", "LiDAR", "HM431 · LiDAR sleep",
             "MamoSuite LiDAR Test(431).",
@@ -471,6 +484,7 @@ public static class MamoSuite210Catalog
             [Range("lKMSpe", -3000, -2500), Range("lKMCur", 0.05, 1.7), Range("lKMTemp", 20, 44)],
             Set: new(130, 110, 1, "knifeSet 1", 3),
             Done: new(130, 110, 1, "knifeSet 0", 3),
+            RepeatUntilSatisfied: true,
             UserInstruction: "Нож будет вращаться. Робот должен быть поднят и надёжно закреплён.")
     ];
 
