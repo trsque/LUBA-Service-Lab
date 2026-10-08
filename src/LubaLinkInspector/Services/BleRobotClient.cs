@@ -2010,6 +2010,70 @@ public sealed class BleRobotClient : IAsyncDisposable
         return useful ? new BmsSnapshot($"pdt_info_{info.PdtType}_{info.SessionId}", values) : null;
     }
 
+    private async Task EnsurePdtModeCoreAsync(CancellationToken cancellationToken,
+        bool allowFieldObservation = false, bool forceVerify = false)
+    {
+        if (_readOnlyFieldMode && !allowFieldObservation)
+            throw new InvalidOperationException(
+                "Робот находится в режиме полевого наблюдения «Только чтение». Остановите рабочее задание перед сервисным управлением.");
+        if (_pdtModeActive && !forceVerify) return;
+
+        string? current = null;
+        try
+        {
+            current = await SendMessageBusAndWaitAsync(
+                LubaProtocol.CreatePdtModeStatusRequest(NextSequence()), "Проверка сервисного режима PDT",
+                83, 2, cancellationToken);
+        }
+        catch (InvalidOperationException)
+        {
+            // HM442 and some newer firmwares do not answer the first status query
+            // until the enable command has established the service context.
+        }
+        if (string.Equals(current?.Trim(), "pdt", StringComparison.OrdinalIgnoreCase))
+        {
+            _pdtModeActive = true;
+            return;
+        }
+
+        string? acknowledgement = null;
+        try
+        {
+            acknowledgement = await SendMessageBusAndWaitAsync(
+                LubaProtocol.CreatePdtModeRequest(true, NextSequence()), "Включение сервисного режима PDT",
+                83, 1, cancellationToken);
+        }
+        catch (InvalidOperationException)
+        {
+            // If the acknowledgement is omitted, verify the actual mode below.
+        }
+
+        if (string.Equals(acknowledgement?.Trim(), "OK", StringComparison.OrdinalIgnoreCase))
+        {
+            await Task.Delay(700, cancellationToken);
+            _pdtModeActive = true;
+            return;
+        }
+
+        try
+        {
+            current = await SendMessageBusAndWaitAsync(
+                LubaProtocol.CreatePdtModeStatusRequest(NextSequence()), "Контрольная проверка режима PDT",
+                83, 2, cancellationToken);
+        }
+        catch (InvalidOperationException)
+        {
+            current = null;
+        }
+        if (string.Equals(current?.Trim(), "pdt", StringComparison.OrdinalIgnoreCase))
+        {
+            _pdtModeActive = true;
+            return;
+        }
+        throw new InvalidOperationException(
+            $"Робот не подтвердил PDT (ответ: {acknowledgement ?? current ?? "нет ответа"}).");
+    }
+
     private async Task<string?> SendMessageBusAndWaitAsync(byte[] payload, string summary, int type,
         int subCommand, CancellationToken cancellationToken, TimeSpan? timeout = null)
     {
