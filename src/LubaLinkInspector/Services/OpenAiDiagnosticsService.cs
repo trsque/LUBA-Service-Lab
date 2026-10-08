@@ -195,8 +195,11 @@ EVIDENCE DIGEST каждого прохода. Сырые тяжёлые ZIP-ч�
             {
                 return await CreateConversationAsync(cancellationToken);
             }
-            catch (OpenAiRateLimitException error) when (attempt < maxAttempts)
+            catch (OpenAiRateLimitException error)
             {
+                if (attempt >= maxAttempts)
+                    throw new InvalidOperationException(
+                        $"OpenAI TPM limit не освободился после {maxAttempts} попыток. Повторите анализ позже.");
                 await WaitForRateLimitAsync(error, attempt, maxAttempts, progressPercent, progress, cancellationToken);
             }
         }
@@ -218,8 +221,12 @@ EVIDENCE DIGEST каждого прохода. Сырые тяжёлые ZIP-ч�
                     reasoningEffort, maxOutputTokens, useCodeInterpreter,
                     progressStage, progressPercent);
             }
-            catch (OpenAiRateLimitException error) when (attempt < maxAttempts)
+            catch (OpenAiRateLimitException error)
             {
+                if (attempt >= maxAttempts)
+                    throw new InvalidOperationException(
+                        $"OpenAI TPM limit не освободился после {maxAttempts} попыток. " +
+                        "Промежуточные части до этого момента уже сохранены в статистике; повторите анализ позже.");
                 await WaitForRateLimitAsync(error, attempt, maxAttempts, progressPercent, progress, cancellationToken);
             }
         }
