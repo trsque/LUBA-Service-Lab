@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using LubaLinkInspector.Models;
 
 namespace LubaLinkInspector.Services;
 
@@ -13,7 +14,9 @@ internal sealed class OpenAiDiagnosticsService
     private static readonly HttpClient Http = new()
     {
         BaseAddress = new Uri("https://api.openai.com/v1/"),
-        Timeout = TimeSpan.FromMinutes(20)
+        // Long archive uploads and background Code Interpreter jobs are governed by the
+        // caller cancellation token. Do not turn a slow transfer into a fake user cancel.
+        Timeout = Timeout.InfiniteTimeSpan
     };
 
     private string _apiKey;
@@ -40,7 +43,8 @@ internal sealed class OpenAiDiagnosticsService
     }
 
     public async Task<string> UploadDiagnosticFileAsync(
-        string path, IProgress<string>? progress, CancellationToken cancellationToken)
+        string path, IProgress<AiWorkflowProgress>? progress, int partIndex, int partCount,
+        CancellationToken cancellationToken)
     {
         EnsureConfigured();
         var info = new FileInfo(path);
@@ -49,7 +53,9 @@ internal sealed class OpenAiDiagnosticsService
         if (info.Length > 500L * 1024 * 1024)
             throw new InvalidOperationException("Архив больше 500 MiB. Для API выберите более компактный сервисный архив.");
 
-        progress?.Report($"Загрузка {info.Name} в AI · {FormatBytes(info.Length)}…");
+        var startPercent = 45 + (partIndex - 1) * 25d / Math.Max(1, partCount);
+        progress?.Report(new AiWorkflowProgress(startPercent, "ЗАГРУЗКА В AI",
+            $"Часть {partIndex}/{partCount} · {info.Name} · {FormatBytes(info.Length)}", true));
 
         using var form = new MultipartFormDataContent();
         form.Add(new StringContent("user_data"), "purpose");
@@ -67,28 +73,35 @@ internal sealed class OpenAiDiagnosticsService
         var root = await SendJsonAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         var fileId = root["id"]?.GetValue<string>() ??
                      throw new InvalidOperationException("OpenAI Files API не вернул file id.");
-        progress?.Report($"Файл загружен · {info.Name}");
+        progress?.Report(new AiWorkflowProgress(
+            45 + partIndex * 25d / Math.Max(1, partCount),
+            "ЗАГРУЗКА В AI",
+            $"Часть {partIndex}/{partCount} загружена · {info.Name}"));
         return fileId;
     }
 
     public Task<AiResponseResult> RunInitialArchiveAnalysisAsync(
         string conversationId, IReadOnlyList<string> fileIds, string sourceName,
-        CancellationToken cancellationToken) =>
+        IProgress<AiWorkflowProgress>? progress, CancellationToken cancellationToken) =>
         CreateResponseAsync(conversationId,
-            $"{AiDiagnosticPrompt.ArchiveAnalysisRequest}\n\nИмя выбранного источника: {sourceName}",
-            fileIds, cancellationToken);
+            $"{AiDiagnosticPrompt.ArchiveAnalysisRequest}\n\n" +
+            $"Источник Service Lab: {sourceName}\n" +
+            $"Источник мог быть перепакован в несколько ZIP-частей. В каждой части есть AI_PACKAGE_MANIFEST.json. " +
+            $"Обязательно исследуй ВСЕ прикреплённые части как единый сервисный архив. " +
+            $"Если в __segments есть сегменты одного исходного файла — при необходимости склей их в числовом порядке перед разбором.",
+            fileIds, cancellationToken, progress);
 
     public Task<AiResponseResult> RunConnectedRobotAnalysisAsync(
         string conversationId, string diagnosticSnapshotJson,
         IReadOnlyList<string> supportingFileIds, CancellationToken cancellationToken) =>
         CreateResponseAsync(conversationId,
             $"{AiDiagnosticPrompt.ConnectedRobotAnalysisRequest}\n\nLIVE DIAGNOSTIC SNAPSHOT JSON:\n{diagnosticSnapshotJson}",
-            supportingFileIds, cancellationToken);
+            supportingFileIds, cancellationToken, null);
 
     public Task<AiResponseResult> ContinueConversationAsync(
         string conversationId, string userMessage, IReadOnlyList<string> fileIds,
         CancellationToken cancellationToken) =>
-        CreateResponseAsync(conversationId, userMessage, fileIds, cancellationToken);
+        CreateResponseAsync(conversationId, userMessage, fileIds, cancellationToken, null);
 
     public async Task DeleteFileBestEffortAsync(string fileId)
     {
@@ -107,7 +120,7 @@ internal sealed class OpenAiDiagnosticsService
 
     private async Task<AiResponseResult> CreateResponseAsync(
         string conversationId, string input, IReadOnlyList<string> fileIds,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, IProgress<AiWorkflowProgress>? progress)
     {
         EnsureConfigured();
 
@@ -141,10 +154,12 @@ internal sealed class OpenAiDiagnosticsService
         try
         {
             using var request = CreateJsonRequest(HttpMethod.Post, "responses", body);
+            progress?.Report(new AiWorkflowProgress(72, "ЗАПУСК AI-АНАЛИЗА",
+                $"Передаю GPT-5.6 Sol {fileIds.Count} частей…", true));
             root = await SendJsonAsync(request, HttpCompletionOption.ResponseContentRead, cancellationToken);
             responseId = root["id"]?.GetValue<string>() ??
                          throw new InvalidOperationException("OpenAI Responses API не вернул response id.");
-            root = await WaitForBackgroundResponseAsync(responseId, root, cancellationToken);
+            root = await WaitForBackgroundResponseAsync(responseId, root, progress, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -168,14 +183,27 @@ internal sealed class OpenAiDiagnosticsService
     }
 
     private async Task<JsonObject> WaitForBackgroundResponseAsync(
-        string responseId, JsonObject initial, CancellationToken cancellationToken)
+        string responseId, JsonObject initial, IProgress<AiWorkflowProgress>? progress,
+        CancellationToken cancellationToken)
     {
         var root = initial;
+        var started = DateTimeOffset.Now;
+        var pollCount = 0;
         while (true)
         {
             var status = root["status"]?.GetValue<string>()?.ToLowerInvariant();
-            if (status is null && !string.IsNullOrWhiteSpace(ExtractOutputText(root))) return root;
-            if (status == "completed") return root;
+            if (status is null && !string.IsNullOrWhiteSpace(ExtractOutputText(root)))
+            {
+                progress?.Report(new AiWorkflowProgress(96, "ФОРМИРОВАНИЕ ОТЧЁТА",
+                    "AI завершил вычисления · собираю итоговый сервисный отчёт"));
+                return root;
+            }
+            if (status == "completed")
+            {
+                progress?.Report(new AiWorkflowProgress(96, "ФОРМИРОВАНИЕ ОТЧЁТА",
+                    "AI завершил вычисления · собираю итоговый сервисный отчёт"));
+                return root;
+            }
             if (status is not ("queued" or "in_progress"))
             {
                 var apiError = root["error"]?["message"]?.GetValue<string>();
@@ -186,6 +214,12 @@ internal sealed class OpenAiDiagnosticsService
                     $"OpenAI background response завершился со статусом {status ?? "unknown"}: {detail}");
             }
 
+            pollCount++;
+            var elapsed = DateTimeOffset.Now - started;
+            var activityPercent = Math.Min(94, 78 + pollCount * 0.35);
+            progress?.Report(new AiWorkflowProgress(activityPercent,
+                status == "queued" ? "AI В ОЧЕРЕДИ" : "AI АНАЛИЗИРУЕТ АРХИВ",
+                $"Статус OpenAI: {status} · прошло {FormatDuration(elapsed)}", true));
             await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);
             using var request = new HttpRequestMessage(
                 HttpMethod.Get, $"responses/{Uri.EscapeDataString(responseId)}");
@@ -302,6 +336,9 @@ internal sealed class OpenAiDiagnosticsService
         bytes >= 1024L * 1024 * 1024 ? $"{bytes / (1024d * 1024 * 1024):0.00} GiB" :
         bytes >= 1024L * 1024 ? $"{bytes / (1024d * 1024):0.0} MiB" :
         bytes >= 1024 ? $"{bytes / 1024d:0.0} KiB" : $"{bytes} B";
+
+    private static string FormatDuration(TimeSpan value) =>
+        value.TotalHours >= 1 ? value.ToString(@"h\:mm\:ss") : value.ToString(@"m\:ss");
 }
 
 internal sealed record AiResponseResult(
