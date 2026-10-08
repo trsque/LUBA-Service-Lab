@@ -517,13 +517,26 @@ def check_project() -> None:
         and "IsErrorHistoryReadActive" in ble_client \
         and "DetailedBmsPollSeconds" in code_behind, \
         "Detailed temperature polling or exclusive error-history scheduling is missing"
-    field_bms = re.search(
-        r"private async Task RequestBmsDiagnosticCoreAsync.*?\n    }\n\n    private async Task EnsurePdtModeCoreAsync",
-        ble_client, re.DOTALL)
-    assert field_bms is not None and "if (_readOnlyFieldMode)" in field_bms.group(0) \
-        and "CreateSafeDiagnosticRequest" in field_bms.group(0) \
-        and field_bms.group(0).index("if (_readOnlyFieldMode)") < field_bms.group(0).index("EnsurePdtModeCoreAsync"), \
-        "Active-robot detailed BMS still depends on entering PDT"
+    field_bms_start = ble_client.find("private async Task RequestBmsDiagnosticCoreAsync")
+    field_bms_end = ble_client.find("private async Task<string?> SendMessageBusAndWaitAsync", field_bms_start)
+    assert field_bms_start >= 0 and field_bms_end > field_bms_start, \
+        "Detailed BMS method/helper block cannot be located"
+    field_bms = ble_client[field_bms_start:field_bms_end]
+    assert "if (!_readOnlyFieldMode)" in field_bms \
+        and "CreateSafeDiagnosticRequest" in field_bms \
+        and "TryLegacyBatteryPdtInfoAsync" in field_bms \
+        and "_detailedBmsTransportUnavailable" in field_bms, \
+        "LUBA 3 detailed-BMS fallback/suppression path is incomplete"
+    assert 'Find("pdtinfo:2")' in field_bms and "NormalizePdtInfoBattery" in field_bms, \
+        "Read-only LUBA 3 PDT_INFO 2 battery fallback is missing"
+    assert 'key.Equals("detailed_bms"' in ble_client, \
+        "Manual detailed-BMS refresh does not force the fallback discovery path"
+    assert 'BmsBwCd6S5P' in pdt_registry and 'Bw6S5PLuba3' in pdt_registry, \
+        "Live LUBA 3 BW 6S5P BMS identity is not recognized"
+    assert 'Tag="detailed_bms"' in nodes_xaml and 'Tag="pdtinfo:53" Content="Обновить подробный BMS"' not in nodes_xaml, \
+        "Battery UI still bypasses the LUBA 3 detailed-BMS fallback"
+    assert "65535 RAW" in nodes_source and "НЕ отображается как дистанция" in nodes_source, \
+        "Ultrasonic 65535 sentinel can still be shown as a physical distance"
     assert "RequestLidarHealthAsync" in ble_client and "LUBA 3 · повторный запрос состояния LiDAR" in ble_client \
         and "lidar_health_reply" in decoder and "reply_received" in decoder, \
         "LUBA 3 LiDAR wake/retry or short-reply decoding is missing"
