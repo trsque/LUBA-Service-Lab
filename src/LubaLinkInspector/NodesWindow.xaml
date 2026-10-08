@@ -2767,7 +2767,7 @@
                             <StackPanel>
                                 <TextBlock FontSize="23" FontWeight="Bold" Text="AI Diagnostics · Mammotion / LUBA"/>
                                 <TextBlock Margin="0,5,0,0" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
-                                           Text="Полный анализ выполняет GPT-5.6 Sol. Для подключённого робота приложение сначала выгружает сервисный архив из самого LUBA и только затем передаёт архив AI. Live snapshot в AI не отправляется."/>
+                                           Text="Полный анализ выполняет GPT-5.6 Sol. Service Lab выгружает сервисный архив из LUBA, локально распаковывает и перепаковывает большие архивы в безопасные AI-части, затем последовательно загружает их в одну AI-сессию. Live snapshot в AI не отправляется."/>
                             </StackPanel>
                             <StackPanel Grid.Column="1" Margin="18,0,0,0" VerticalAlignment="Center">
                                 <TextBlock x:Name="AiApiConfigurationText" HorizontalAlignment="Right" FontWeight="SemiBold" Text="Проверка API…"/>
@@ -2777,7 +2777,7 @@
                         </Grid>
                     </Border>
 
-                    <UniformGrid Grid.Row="1" Columns="2" Margin="0,0,0,12">
+                    <UniformGrid Grid.Row="1" Columns="3" Margin="0,0,0,12">
                         <Button x:Name="AnalyzeConnectedRobotWithAiButton" MinHeight="86" Margin="4"
                                 Background="#173E35" BorderBrush="{StaticResource AccentBrush}" BorderThickness="1"
                                 FontSize="17" FontWeight="Bold"
@@ -2788,24 +2788,46 @@
                                 FontSize="17" FontWeight="Bold"
                                 Content="📦  ВЫБРАТЬ АРХИВ ДЛЯ АНАЛИЗА"
                                 Click="AnalyzeArchiveWithAiButton_Click"/>
+                        <Button x:Name="ExportRobotArchiveButton" MinHeight="86" Margin="4"
+                                Background="#18344A" BorderBrush="#4FA8D8" BorderThickness="1"
+                                FontSize="16" FontWeight="Bold"
+                                Content="💾  ВЫГРУЗИТЬ АРХИВ ЛОГОВ"
+                                ToolTip="Выгрузить полный сервисный архив из подключённого робота и выбрать папку назначения."
+                                Click="ExportRobotArchiveButton_Click"/>
                     </UniformGrid>
 
                     <Border Grid.Row="2" Background="#0E1A2C" BorderBrush="#2A4261" BorderThickness="1"
                             CornerRadius="10" Padding="12" Margin="0,0,0,12">
                         <Grid>
-                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                            <Grid Grid.Row="0" Margin="0,0,0,8">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <StackPanel Grid.Row="0" Margin="0,0,0,8">
+                                <TextBlock x:Name="AiStatusText" FontWeight="Bold" Foreground="{StaticResource AccentBrush}"
+                                           Text="Готов к анализу"/>
+                                <TextBlock x:Name="AiSourceText" Margin="0,3,0,0" Foreground="{StaticResource MutedBrush}"
+                                           Text="Источник не выбран" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <Border Grid.Row="1" x:Name="AiProgressPanel" Background="#0A1525" BorderBrush="#263F5E"
+                                    BorderThickness="1" CornerRadius="7" Padding="10" Margin="0,0,0,10"
+                                    Visibility="Collapsed">
                                 <StackPanel>
-                                    <TextBlock x:Name="AiStatusText" FontWeight="Bold" Foreground="{StaticResource AccentBrush}"
-                                               Text="Готов к анализу"/>
-                                    <TextBlock x:Name="AiSourceText" Margin="0,3,0,0" Foreground="{StaticResource MutedBrush}"
-                                               Text="Источник не выбран" TextWrapping="Wrap"/>
+                                    <Grid Margin="0,0,0,5">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="AiStageText" FontWeight="Bold" Text="ПОДГОТОВКА"/>
+                                        <TextBlock x:Name="AiProgressPercentText" Grid.Column="1" FontWeight="Bold"
+                                                   Foreground="{StaticResource AccentBrush}" Text="0%"/>
+                                    </Grid>
+                                    <ProgressBar x:Name="AiProgressBar" Height="12" Minimum="0" Maximum="100" Value="0"
+                                                 IsIndeterminate="False"/>
+                                    <TextBlock x:Name="AiProgressDetailText" Margin="0,5,0,0"
+                                               Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
+                                               Text="Ожидание…"/>
                                 </StackPanel>
-                                <ProgressBar x:Name="AiProgressBar" Grid.Column="1" Width="170" Height="8"
-                                             Margin="18,0,0,0" VerticalAlignment="Center" IsIndeterminate="False" Visibility="Collapsed"/>
-                            </Grid>
-                            <TextBox x:Name="AiTranscriptTextBox" Grid.Row="1" MinHeight="420"
+                            </Border>
+                            <TextBox x:Name="AiTranscriptTextBox" Grid.Row="2" MinHeight="420"
                                      IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                                      FontFamily="Segoe UI" FontSize="14" Padding="12"

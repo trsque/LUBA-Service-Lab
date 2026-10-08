@@ -165,6 +165,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private int? _workspaceVioStatus;
     private bool? _workspaceLidarHealthy;
     private CancellationTokenSource? _logCancellation;
+    private IProgress<AiWorkflowProgress>? _activeAiArchiveProgress;
     private CancellationTokenSource? _liftCycleCancellation;
     private Task? _dischargeLiftTask;
     private double? _lastStationTemperature;
@@ -271,6 +272,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _nodesWindow.DownloadLogsRequested += DownloadLogsFromNodesAsync;
         _nodesWindow.DownloadAndAnalyzeLogsRequested += DownloadAndAnalyzeConnectedRobotAsync;
         _nodesWindow.DownloadRobotArchiveForAiRequested += DownloadRobotArchiveForAiAsync;
+        _nodesWindow.ExportRobotArchiveRequested += ExportRobotArchiveWithFolderChoiceAsync;
         _nodesWindow.StartDischargeLoadRequested += StartDischargeLoadAsync;
         _nodesWindow.DischargeWheelSpeedChanged += UpdateDischargeWheelSpeedAsync;
         _nodesWindow.StopDischargeLoadRequested += StopDischargeLoadAsync;
@@ -2320,10 +2322,31 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         await _nodesWindow.AnalyzeSourceAsync(path);
     }
 
-    private Task<string?> DownloadRobotArchiveForAiAsync() =>
-        DownloadLogsAsync(_nodesWindow.BindIp, _nodesWindow.LogFolder, false);
+    private Task<string?> DownloadRobotArchiveForAiAsync(IProgress<AiWorkflowProgress> progress) =>
+        DownloadLogsAsync(_nodesWindow.BindIp, _nodesWindow.LogFolder, false, progress);
 
-    private async Task<string?> DownloadLogsAsync(string bindIp, string logFolder, bool showCompletion = true)
+    private async Task<string?> ExportRobotArchiveWithFolderChoiceAsync(IProgress<AiWorkflowProgress> progress)
+    {
+        using var dialog = new System.Windows.Forms.FolderBrowserDialog
+        {
+            Description = "Куда сохранить полный сервисный архив LUBA",
+            SelectedPath = Directory.Exists(_nodesWindow.LogFolder)
+                ? _nodesWindow.LogFolder
+                : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+            UseDescriptionForTitle = true
+        };
+        if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK)
+            return null;
+
+        LogFolderBox.Text = dialog.SelectedPath;
+        _nodesWindow.SetLogFolder(dialog.SelectedPath);
+        progress.Report(new AiWorkflowProgress(3, "ВЫГРУЗКА АРХИВА",
+            $"Папка назначения: {dialog.SelectedPath}"));
+        return await DownloadLogsAsync(_nodesWindow.BindIp, dialog.SelectedPath, false, progress);
+    }
+
+    private async Task<string?> DownloadLogsAsync(string bindIp, string logFolder, bool showCompletion = true,
+        IProgress<AiWorkflowProgress>? aiProgress = null)
     {
         if (!_robot.IsConnected)
         {
@@ -2339,12 +2362,17 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         LogProgress.IsIndeterminate = true;
         LogProgressText.Text = "Запускаю локальный приёмник…";
         _nodesWindow.SetLogDownloadState(true, "Запускаю локальный приёмник…");
+        _activeAiArchiveProgress = aiProgress;
+        aiProgress?.Report(new AiWorkflowProgress(4, "ВЫГРУЗКА АРХИВА",
+            "Запускаю локальный приёмник и подготавливаю URL для робота", true));
 
         try
         {
             var ticket = _logReceiver.Start(bindIp, logFolder, _logCancellation.Token);
             LogProgressText.Text = $"Ожидаю архив от робота: {ticket.Url}";
             _nodesWindow.SetLogDownloadState(true, $"Ожидаю архив от робота: {ticket.Url}");
+            aiProgress?.Report(new AiWorkflowProgress(6, "ВЫГРУЗКА АРХИВА",
+                "Робот формирует и отправляет сервисный архив…", true));
             await _robot.RequestLogDownloadAsync(ticket.Url);
             var savedPath = RenameLogArchive(await ticket.Completion);
             LogProgress.IsIndeterminate = false;
@@ -2353,6 +2381,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             _nodesWindow.SetAnalysisSource(savedPath);
             _nodesWindow.SetLogDownloadState(false,
                 $"Архив получен: {Path.GetFileName(savedPath)}", 100);
+            aiProgress?.Report(new AiWorkflowProgress(22, "АРХИВ ПОЛУЧЕН",
+                $"{Path.GetFileName(savedPath)} · {FormatBytes(new FileInfo(savedPath).Length)}"));
             if (showCompletion)
                 MessageBox.Show(OwnerWindow, $"Логи сохранены:\n{savedPath}", "Готово", MessageBoxButton.OK,
                     MessageBoxImage.Information);
@@ -2379,6 +2409,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             LogProgress.IsIndeterminate = false;
             if (_logCancellation?.IsCancellationRequested != true)
                 _nodesWindow.SetLogDownloadState(false, LogProgressText.Text, LogProgress.Value);
+            _activeAiArchiveProgress = null;
         }
     }
 
@@ -4290,11 +4321,17 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             LogProgress.Value = received * 100d / total.Value;
             LogProgressText.Text = $"Получено {FormatBytes(received)} из {FormatBytes(total.Value)}";
             _nodesWindow.SetLogDownloadState(true, LogProgressText.Text, LogProgress.Value);
+            _activeAiArchiveProgress?.Report(new AiWorkflowProgress(
+                7 + LogProgress.Value * 0.14,
+                "ВЫГРУЗКА АРХИВА",
+                $"{FormatBytes(received)} / {FormatBytes(total.Value)} · {LogProgress.Value:0}%"));
         }
         else
         {
             LogProgressText.Text = $"Получено {FormatBytes(received)}";
             _nodesWindow.SetLogDownloadState(true, LogProgressText.Text);
+            _activeAiArchiveProgress?.Report(new AiWorkflowProgress(
+                12, "ВЫГРУЗКА АРХИВА", $"Получено {FormatBytes(received)}", true));
         }
     });
 
