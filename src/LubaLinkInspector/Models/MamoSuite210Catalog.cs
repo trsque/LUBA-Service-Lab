@@ -414,7 +414,7 @@ public static class MamoSuite210Catalog
             "MamoSuite PPS sync test, target 13.",
             "232", MamoSuiteTestRisk.ReadOnly,
             new(130, 110, 13, "sync_status: %d", 10),
-            [Contains("1")],
+            [Exact("1")],
             Done: new(130, 12, 1, "ppsSet 0", 3)),
 
         new("lidar442_sleep", "LiDAR", "HM442 · LiDAR sleep/wake",
