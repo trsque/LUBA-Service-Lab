@@ -1391,6 +1391,16 @@
                                         </DataGrid.Columns>
                                     </DataGrid>
                                 </TabItem>
+                                <TabItem Header="Factory pool">
+                                    <DataGrid x:Name="MamoSuiteFactoryPoolGrid" IsReadOnly="True" AutoGenerateColumns="False"
+                                              CanUserAddRows="False">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="Группа" Binding="{Binding Name}" Width="230"/>
+                                            <DataGridTextColumn Header="Статус" Binding="{Binding Status}" Width="120"/>
+                                            <DataGridTextColumn Header="Примечание" Binding="{Binding Notes}" Width="*"/>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                </TabItem>
                                 <TabItem Header="PDT modules">
                                     <DataGrid x:Name="MamoSuiteModulesGrid" IsReadOnly="True" AutoGenerateColumns="False"
                                               CanUserAddRows="False">
