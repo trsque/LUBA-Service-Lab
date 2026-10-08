@@ -12,6 +12,7 @@ public enum MamoSuiteTestRisk
 public enum MamoSuiteRuleKind
 {
     Contains,
+    Exact,
     Range,
     GreaterOrEqual,
     Greater,
@@ -28,6 +29,7 @@ public sealed record MamoSuiteRule(
     public string DisplayText => Kind switch
     {
         MamoSuiteRuleKind.Contains => Text ?? "text",
+        MamoSuiteRuleKind.Exact => $"== {Text}",
         MamoSuiteRuleKind.Range => $"{Field}: {A:0.###}…{B:0.###}",
         MamoSuiteRuleKind.GreaterOrEqual => $"{Field}: >= {A:0.###}",
         MamoSuiteRuleKind.Greater => $"{Field}: > {A:0.###}",
@@ -130,6 +132,8 @@ public static class MamoSuite210Catalog
 {
     private static MamoSuiteRule Contains(string text) =>
         new(MamoSuiteRuleKind.Contains, Text: text);
+    private static MamoSuiteRule Exact(string text) =>
+        new(MamoSuiteRuleKind.Exact, Text: text);
     private static MamoSuiteRule Range(string field, double min, double max) =>
         new(MamoSuiteRuleKind.Range, field, min, max);
     private static MamoSuiteRule Ge(string field, double min) =>
@@ -394,7 +398,7 @@ public static class MamoSuite210Catalog
             "MamoSuite LiDAR Test(431).",
             "HM431", MamoSuiteTestRisk.ReadOnly,
             new(130, 37, 1, "15", 3),
-            [Contains("ok")]),
+            [Exact("ok")]),
 
         new("lidar232_temp", "LiDAR", "232 · LiDAR temperature",
             "MamoSuite LiDAR Test(232), target 13.",
@@ -405,7 +409,7 @@ public static class MamoSuite210Catalog
             "MamoSuite EEPROM service check, target 13.",
             "232", MamoSuiteTestRisk.ReadOnly,
             new(130, 51, 13, null, 10),
-            [Contains("0")]),
+            [Exact("0")]),
         new("lidar232_pps", "LiDAR", "232 · PPS sync",
             "MamoSuite PPS sync test, target 13.",
             "232", MamoSuiteTestRisk.ReadOnly,
@@ -417,17 +421,17 @@ public static class MamoSuite210Catalog
             "MamoSuite LiDAR Test(442), target 13.",
             "HM442|LUBA 3", MamoSuiteTestRisk.ReadOnly,
             new(130, 37, 13, "15", 25),
-            [Contains("0")]),
+            [Exact("0")]),
         new("lidar442_gap", "LiDAR", "HM442 · LiDAR zero angle",
             "AK1 expected zero-angle value from MamoSuite.",
             "HM442|LUBA 3", MamoSuiteTestRisk.ReadOnly,
             new(130, 110, 13, "gap_angle: %d", 5),
-            [Contains("225")]),
+            [Exact("225")]),
         new("lidar442_pps", "LiDAR", "HM442 · LiDAR PPS",
             "MamoSuite expects sync_status=1.",
             "HM442|LUBA 3", MamoSuiteTestRisk.ReadOnly,
             new(130, 110, 13, "sync_status: %d", 20),
-            [Contains("1")]),
+            [Exact("1")]),
 
         new("lidar432_temp", "LiDAR", "HM432 · LiDAR temperature",
             "MamoSuite LiDAR Test(432), target 13.",
@@ -438,27 +442,27 @@ public static class MamoSuite210Catalog
             "MamoSuite expects sync_status=1.",
             "HM432", MamoSuiteTestRisk.ReadOnly,
             new(130, 110, 13, "sync_status: %d", 5),
-            [Contains("1")]),
+            [Exact("1")]),
         new("lidar432_gap", "LiDAR", "HM432 · LiDAR zero angle",
             "AK1 expected zero-angle value from MamoSuite.",
             "HM432", MamoSuiteTestRisk.ReadOnly,
             new(130, 110, 13, "gap_angle: %d", 5),
-            [Contains("225")]),
+            [Exact("225")]),
         new("lidar432_uart1", "LiDAR", "HM432 · UART1 ttyS1 RX",
             "MamoSuite UART service path, target 13.",
             "HM432", MamoSuiteTestRisk.ReadOnly,
             new(130, 109, 13, "ttyS1 rx", 3),
-            [Contains("ok")]),
+            [Exact("ok")]),
         new("lidar432_uart7", "LiDAR", "HM432 · UART7 ttyS7 RX",
             "MamoSuite UART service path, target 13.",
             "HM432", MamoSuiteTestRisk.ReadOnly,
             new(130, 109, 13, "ttyS7 rx", 3),
-            [Contains("ok")]),
+            [Exact("ok")]),
         new("lidar432_uart4", "LiDAR", "HM432 · UART4 ttyS4 TX",
             "MamoSuite UART service path, target 13.",
             "HM432", MamoSuiteTestRisk.ReadOnly,
             new(130, 109, 13, "ttyS4 tx", 3),
-            [Contains("ok")]),
+            [Exact("ok")]),
 
         new("subcutter432", "Ножи", "HM432 · Sub cutter",
             "MamoSuite Sub Cutter Test(432). Same 130/110 as LiDAR but receiver=1 instead of 13.",
