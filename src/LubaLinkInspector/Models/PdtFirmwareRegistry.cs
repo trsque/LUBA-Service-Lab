@@ -171,6 +171,7 @@ public enum BmsFirmwareFamily
     LegacyLubaBms128,
     Bw6S4PV221,
     Bw6S2PV320,
+    Bw6S5PLuba3,
     ModernBwUnknown
 }
 
@@ -199,6 +200,11 @@ public static class BmsFirmwareProfileCatalog
         if (Has("6S2P") || Has("v3.20") || Has("3.20") || Key("SocBQ", "socbq"))
             return new(BmsFirmwareFamily.Bw6S2PV320, "BW 6S2P · v3.20", false, false, false, true, true,
                 "Firmware strings: CellVol / PackVol / Temp / SOC / SocBQ.");
+
+        if (Has("BmsBwCd6S5P") || Has("6S5P"))
+            return new(BmsFirmwareFamily.Bw6S5PLuba3, "BW 6S5P · LUBA 3", false, false, false, false, false,
+                "Live VA32XZEJ 2026-10-08: 130/46 reports bat_fw_identfy=BmsBwCd6S5P. " +
+                "This identifies the pack/BMS family but does not itself expose cells, temperatures, SOH or cycles.");
 
         if (Has("6S4P") || Has("v2.21") || Has("2.21") ||
             (values.TryGetValue("softwareVer", out var bwSoftware) && bwSoftware.Trim() == "221"))

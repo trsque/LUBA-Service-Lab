@@ -3187,21 +3187,28 @@ public partial class NodesWindow : Window
                     $"SoC→MCU heartbeat {Value(info.Values, "soc2mcu_heart")} · collect installed {Value(info.Values, "collect_installed")} · collect motor state {Value(info.Values, "collect_motor_state")}\n" +
                     $"Ultrasonic sensors RAW: FL {Value(info.Values, "ultra_fl")} · FR {Value(info.Values, "ultra_fr")} · LEFT {Value(info.Values, "ultra_left")} · RIGHT {Value(info.Values, "ultra_right")}. " +
                     "Единицы и специальные значения дальности пока не подтверждены.";
-                UltrasonicFrontLeftText.Text = Value(info.Values, "ultra_fl");
-                UltrasonicFrontRightText.Text = Value(info.Values, "ultra_fr");
-                UltrasonicLeftText.Text = Value(info.Values, "ultra_left");
-                UltrasonicRightText.Text = Value(info.Values, "ultra_right");
+                static string UltrasonicDisplay(string rawValue) =>
+                    rawValue == "65535" ? "65535 RAW" : rawValue;
                 var ultrasonicValues = new[]
                 {
                     Value(info.Values, "ultra_fl"), Value(info.Values, "ultra_fr"),
                     Value(info.Values, "ultra_left"), Value(info.Values, "ultra_right")
                 };
+                UltrasonicFrontLeftText.Text = UltrasonicDisplay(ultrasonicValues[0]);
+                UltrasonicFrontRightText.Text = UltrasonicDisplay(ultrasonicValues[1]);
+                UltrasonicLeftText.Text = UltrasonicDisplay(ultrasonicValues[2]);
+                UltrasonicRightText.Text = UltrasonicDisplay(ultrasonicValues[3]);
                 var ultrasonicReceived = ultrasonicValues.Count(value => value != "—");
+                var maxRaw = ultrasonicValues.Count(value => value == "65535");
                 UltrasonicSensorsStatusText.Text = ultrasonicReceived == 0
                     ? "NO DATA · PDT_INFO 4 получен без ultrasonic полей"
-                    : $"TELEMETRY RX · {ultrasonicReceived}/4 каналов · {time:HH:mm:ss} · RAW";
+                    : maxRaw == ultrasonicReceived
+                        ? $"RX {ultrasonicReceived}/4 · все каналы = 65535 RAW · это специальное/предельное значение, НЕ отображается как дистанция"
+                        : $"TELEMETRY RX · {ultrasonicReceived}/4 каналов · {time:HH:mm:ss} · RAW" +
+                          (maxRaw > 0 ? $" · 65535 RAW на {maxRaw} каналах" : string.Empty);
                 UltrasonicSensorsStatusText.Foreground =
-                    (MediaBrush)FindResource(ultrasonicReceived > 0 ? "AccentBrush" : "MutedBrush");
+                    (MediaBrush)FindResource(maxRaw > 0 ? "WarnBrush" :
+                        ultrasonicReceived > 0 ? "AccentBrush" : "MutedBrush");
                 RefreshMotorSelfChecks(time);
                 RefreshFirmwareWheelDetails();
                 RefreshFirmwareCuttingDetails();
@@ -3302,6 +3309,13 @@ public partial class NodesWindow : Window
                     return value;
             return "—";
         }
+        string ChargerRaw(params string[] names)
+        {
+            foreach (var name in names)
+                if (_latestFirmwareChargerValues.TryGetValue(name, out var value) && double.IsFinite(value))
+                    return value.ToString("0.00", CultureInfo.InvariantCulture);
+            return "—";
+        }
         double? Num(params string[] names)
         {
             foreach (var name in names)
@@ -3365,16 +3379,26 @@ public partial class NodesWindow : Window
             $"CFET/DFET: {Raw("CFET", "cfet")}/{Raw("DFET", "dfet")} RAW\n" +
             $"Max charge/discharge: {Raw("maxChargeCurrent")}/{Raw("maxDisChargeCurrent")} RAW\n" +
             $"Charge V: {Raw("charge_voltage")} RAW · flags {Raw("charge_plug_flag")}/{Raw("charge_int_flag")}\n" +
-            $"AFE V/I: {Raw("afe_voltage", "AFE_Volt", "afe_volt")}/{Raw("afe_current", "AFE_Cur", "afe_cur")} RAW";
+            $"AFE V/I: {Raw("afe_voltage", "AFE_Volt", "afe_volt")}/{Raw("afe_current", "AFE_Cur", "afe_cur")} RAW\n" +
+            $"130/9 charger→IC: {ChargerRaw("charger2ic_V", "charger_voltage")} V / " +
+            $"{ChargerRaw("charger2ic_A", "charger_current")} A · IC→battery: " +
+            $"{ChargerRaw("ic2battery_V", "ic_battery_voltage")} V / " +
+            $"{ChargerRaw("ic2battery_A", "ic_battery_current")} A";
         var seconds = _lastPdt53ReceivedAt is { } detailed
             ? (time - detailed).TotalSeconds : double.PositiveInfinity;
         var detailedState = double.IsPositiveInfinity(seconds) ? "NO DATA" :
             seconds > 45 ? "STALE" : "LIVE";
-        BatterySourceText.Text =
-            $"Быстрый BMS: обновлено {time:HH:mm:ss}; подробный BMS: {detailedState}" +
-            (_lastPdt53ReceivedAt is { } last ? $" · {last:HH:mm:ss}" : "") +
-            ". Полезные подтверждённые параметры подробного ответа распределены по карточкам выше; " +
-            "неподтверждённые RAW поля остаются только во внутреннем capture.";
+        var luba3Fallback = _latestBmsProfile.Family == BmsFirmwareFamily.Bw6S5PLuba3 &&
+                            double.IsPositiveInfinity(seconds);
+        BatterySourceText.Text = luba3Fallback
+            ? $"Быстрый BMS: обновлено {time:HH:mm:ss}; LUBA 3 / BmsBwCd6S5P. " +
+              "130/46 LIVE, но PDT_INFO 53 на этом firmware подтверждает запрос без pdt_data. " +
+              "Service Lab использует реальные 130/46 + 130/9 и однократно пробует read-only PDT_INFO 2 как fallback; " +
+              "ячейки/температуры/SOH не подставляются без реального ответа."
+            : $"Быстрый BMS: обновлено {time:HH:mm:ss}; подробный BMS: {detailedState}" +
+              (_lastPdt53ReceivedAt is { } last ? $" · {last:HH:mm:ss}" : "") +
+              ". Полезные подтверждённые параметры подробного ответа распределены по карточкам выше; " +
+              "неподтверждённые RAW поля остаются только во внутреннем capture.";
 
         // Chart only the values in the current actual RX packet. Never append a cached
         // value as if it were freshly sampled.
@@ -3400,7 +3424,8 @@ public partial class NodesWindow : Window
 
         // Detailed type252 and lightweight PDT46 are complementary.  Never replace the
         // rich BMS state with a shorter fast packet: merge only fields that are present.
-        if (snapshot.SessionId.StartsWith("bat_req_", StringComparison.OrdinalIgnoreCase))
+        if (snapshot.SessionId.StartsWith("bat_req_", StringComparison.OrdinalIgnoreCase) ||
+            snapshot.SessionId.StartsWith("pdt_info_2_", StringComparison.OrdinalIgnoreCase))
         {
             _lastPdt53ReceivedAt = time;
             _detailedBmsFieldKeys.Clear();
