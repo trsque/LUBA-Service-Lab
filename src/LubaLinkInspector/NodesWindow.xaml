@@ -2765,14 +2765,15 @@
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                             <StackPanel>
-                                <TextBlock FontSize="23" FontWeight="Bold" Text="AI Diagnostics · Mammotion / LUBA"/>
+                                <TextBlock FontSize="23" FontWeight="Bold" Text="ChatGPT Logs · Mammotion / LUBA"/>
                                 <TextBlock Margin="0,5,0,0" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
-                                           Text="Полный анализ выполняет GPT-5.6 Sol. Service Lab выгружает сервисный архив из LUBA, локально распаковывает и перепаковывает большие архивы в безопасные AI-части, затем последовательно загружает их в одну AI-сессию. Live snapshot в AI не отправляется."/>
+                                           Text="Service Lab НЕ отправляет логи через OpenAI API. Приложение локально выгружает/распаковывает сервисный архив, сохраняет основные диагностические логи в полном виде, удаляет только явный мусор и точные дубли, затем создаёт один ZIP для ручной загрузки в ChatGPT."/>
                             </StackPanel>
                             <StackPanel Grid.Column="1" Margin="18,0,0,0" VerticalAlignment="Center">
-                                <TextBlock x:Name="AiApiConfigurationText" HorizontalAlignment="Right" FontWeight="SemiBold" Text="Проверка API…"/>
+                                <TextBlock x:Name="AiApiConfigurationText" HorizontalAlignment="Right" FontWeight="SemiBold"
+                                           Text="ЛОКАЛЬНАЯ ПОДГОТОВКА"/>
                                 <TextBlock x:Name="AiUsageText" Margin="0,4,0,0" HorizontalAlignment="Right"
-                                           Foreground="{StaticResource MutedBrush}" Text="Tokens —"/>
+                                           Foreground="{StaticResource MutedBrush}" Text="Готовый ZIP —"/>
                             </StackPanel>
                         </Grid>
                     </Border>
@@ -2781,12 +2782,12 @@
                         <Button x:Name="AnalyzeConnectedRobotWithAiButton" MinHeight="86" Margin="4"
                                 Background="#173E35" BorderBrush="{StaticResource AccentBrush}" BorderThickness="1"
                                 FontSize="17" FontWeight="Bold"
-                                Content="🤖  АНАЛИЗИРОВАТЬ ПОДКЛЮЧЁННОГО РОБОТА"
+                                Content="🤖  ПОДГОТОВИТЬ ЛОГИ РОБОТА ДЛЯ CHATGPT"
                                 Click="AnalyzeConnectedRobotWithAiButton_Click"/>
                         <Button x:Name="AnalyzeArchiveWithAiButton" MinHeight="86" Margin="4"
                                 Background="#242F52" BorderBrush="#7C8CFF" BorderThickness="1"
                                 FontSize="17" FontWeight="Bold"
-                                Content="📦  ВЫБРАТЬ АРХИВ ДЛЯ АНАЛИЗА"
+                                Content="📦  ПОДГОТОВИТЬ ИЗ ГОТОВОГО АРХИВА"
                                 Click="AnalyzeArchiveWithAiButton_Click"/>
                         <Button x:Name="ExportRobotArchiveButton" MinHeight="86" Margin="4"
                                 Background="#18344A" BorderBrush="#4FA8D8" BorderThickness="1"
@@ -2832,18 +2833,26 @@
                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                                      FontFamily="Segoe UI" FontSize="14" Padding="12"
                                      Background="#0A1525" BorderBrush="#253C59"
-                                     Text="Здесь появится полный AI-отчёт. После анализа можно продолжать диалог с AI по этому же роботу или архиву."/>
+                                     Text="Здесь появится путь к готовому ZIP и сводка упаковки основных логов. Анализ выполняется уже вручную в обычном ChatGPT после загрузки файла."/>
                         </Grid>
                     </Border>
 
                     <Grid Grid.Row="3">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                        <TextBox x:Name="AiQuestionTextBox" MinHeight="48" Padding="10,8" TextWrapping="Wrap"
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="AiQuestionTextBox" MinHeight="70" Padding="10,8" TextWrapping="Wrap"
                                  AcceptsReturn="True" VerticalScrollBarVisibility="Auto"
-                                 ToolTip="Задайте дополнительный вопрос по текущему AI-анализу."
-                                 IsEnabled="False"/>
-                        <Button x:Name="AiAskButton" Grid.Column="1" Margin="10,0,0,0" Padding="22,9"
-                                MinWidth="150" Content="Спросить AI" IsEnabled="False" Click="AiAskButton_Click"/>
+                                 ToolTip="Стартовый запрос для ChatGPT. Он автоматически копируется в буфер после подготовки ZIP."
+                                 IsReadOnly="True" IsEnabled="False"/>
+                        <Button x:Name="OpenPreparedLogsFolderButton" Grid.Column="1" Margin="10,0,0,0" Padding="18,9"
+                                MinWidth="150" Content="📁  ОТКРЫТЬ ПАПКУ" IsEnabled="False"
+                                Click="OpenPreparedLogsFolderButton_Click"/>
+                        <Button x:Name="AiAskButton" Grid.Column="2" Margin="10,0,0,0" Padding="22,9"
+                                MinWidth="190" Content="↗  ОТКРЫТЬ НОВЫЙ CHATGPT" IsEnabled="False"
+                                Click="AiAskButton_Click"/>
                     </Grid>
                 </Grid>
             </TabItem>
