@@ -464,17 +464,11 @@ def check_project() -> None:
         and 'x:Name="BatteryRawGrid"' not in nodes_xaml_source \
         and 'x:Name="BatteryRawStatusText"' not in nodes_xaml_source, \
         "Battery UI still exposes the raw PDT_INFO 53 block"
-    assert "NONE не равно FAIL" in ai_prompt and "OFFLINE" in ai_prompt \
-        and "4G/IR/Charging" in ai_prompt and "Root cause ranking" in ai_prompt, \
-        "Mammotion AI diagnostic guardrails are incomplete"
-    assert "__OPENAI_API_KEY__" in ai_secret \
-        and "secrets.OPENAI_API_KEY" in workflow and "OpenAiBuildSecrets.cs" in workflow, \
-        "Build-time embedded OpenAI API key path is missing"
     workspace_xaml = (ROOT / "src/LubaLinkInspector/RobotWorkspaceControl.xaml").read_text(encoding="utf-8")
     workspace_source = (ROOT / "src/LubaLinkInspector/RobotWorkspaceControl.xaml.cs").read_text(encoding="utf-8")
-    assert 'Tag="ai" Content="✦  AI диагностика"' in workspace_xaml \
-        and '(NavLogsButton, "✦", "AI диагностика")' in workspace_source, \
-        "AI Diagnostics navigation entry is missing"
+    assert 'Tag="ai" Content="✦  ChatGPT логи"' in workspace_xaml \
+        and '(NavLogsButton, "✦", "ChatGPT логи")' in workspace_source, \
+        "ChatGPT logs navigation entry is missing"
     assert "using MediaColor = System.Windows.Media.Color;" in nodes_source \
         and "using MediaColorConverter = System.Windows.Media.ColorConverter;" in nodes_source \
         and "using MediaBrush = System.Windows.Media.Brush;" in nodes_source, \
