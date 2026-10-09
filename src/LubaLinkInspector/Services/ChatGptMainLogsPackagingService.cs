@@ -71,7 +71,12 @@ internal sealed class ChatGptMainLogsPackagingService
             var miniFiles = before
                 .Where(file => IsMiniPath(Path.GetRelativePath(extractedRoot, file.FullName)))
                 .ToArray();
-            var miniBytes = miniFiles.Sum(file => file.Length);
+            var miniRemoved = miniFiles.Select(file => new
+            {
+                path = Path.GetRelativePath(extractedRoot, file.FullName).Replace('\\', '/'),
+                bytes = file.Length
+            }).ToArray();
+            var miniBytes = miniRemoved.Sum(item => item.bytes);
             foreach (var file in miniFiles)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -122,11 +127,7 @@ internal sealed class ChatGptMainLogsPackagingService
                 mini_files_removed = miniFiles.Length,
                 mini_bytes_removed = miniBytes,
                 rule = "Only MINI payload is removed. All other extracted source files are repacked with their relative paths preserved.",
-                mini_removed = miniFiles.Select(file => new
-                {
-                    path = Path.GetRelativePath(extractedRoot, file.FullName).Replace('\\', '/'),
-                    bytes = file.Length
-                })
+                mini_removed = miniRemoved
             };
 
             progress?.Report(new AiWorkflowProgress(62, "ПЕРЕПАКОВКА",
