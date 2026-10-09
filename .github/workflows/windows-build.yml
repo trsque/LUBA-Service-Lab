@@ -64,27 +64,6 @@ jobs:
           "version=$version" >> $env:GITHUB_OUTPUT
           "artifact_name=LUBA-Service-Lab-v$version-win-x64" >> $env:GITHUB_OUTPUT
 
-      - name: Embed OpenAI API key
-        shell: pwsh
-        env:
-          OPENAI_EMBED_KEY: ${{ secrets.OPENAI_API_KEY }}
-        run: |
-          $path = 'src/LubaLinkInspector/Services/OpenAiBuildSecrets.cs'
-          if ([string]::IsNullOrWhiteSpace($env:OPENAI_EMBED_KEY)) {
-            Write-Host 'OPENAI_API_KEY repository secret is not configured. AI Diagnostics will compile in disabled-key mode.'
-            exit 0
-          }
-          if ($env:OPENAI_EMBED_KEY.Contains('"') -or $env:OPENAI_EMBED_KEY.Contains('\')) {
-            throw 'OPENAI_API_KEY contains characters that cannot be embedded safely by this build step.'
-          }
-          $source = Get-Content $path -Raw
-          if (-not $source.Contains('__OPENAI_API_KEY__')) {
-            throw 'OpenAI API key placeholder is missing.'
-          }
-          $source = $source.Replace('__OPENAI_API_KEY__', $env:OPENAI_EMBED_KEY)
-          [System.IO.File]::WriteAllText($path, $source, [System.Text.UTF8Encoding]::new($false))
-          Write-Host 'OpenAI API key embedded into build source (value hidden).'
-
       - name: Restore Windows x64 dependencies
         run: dotnet restore src/LubaLinkInspector/LubaLinkInspector.csproj --runtime win-x64 -p:Platform=x64
 
