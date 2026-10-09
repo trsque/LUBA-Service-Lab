@@ -312,7 +312,7 @@
                                     Style="{StaticResource NavigationButtonStyle}" Click="WorkspaceNavigationButton_Click" />
                             <Button x:Name="NavErrorsButton" Tag="history" Content="⚠  Ошибки робота"
                                     Style="{StaticResource NavigationButtonStyle}" Click="WorkspaceNavigationButton_Click" />
-                            <Button x:Name="NavLogsButton" Tag="ai" Content="✦  AI диагностика"
+                            <Button x:Name="NavLogsButton" Tag="ai" Content="✦  ChatGPT логи"
                                     Style="{StaticResource NavigationButtonStyle}" Click="WorkspaceNavigationButton_Click" />
                         </StackPanel>
                     </ScrollViewer>
