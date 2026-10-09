@@ -637,7 +637,7 @@ public partial class NodesWindow : Window
 
     private async void AnalyzeArchiveWithAiButton_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFileDialog
+        var dialog = new Microsoft.Win32.OpenFileDialog
         {
             Title = "Выберите полный сервисный архив / файл логов LUBA",
             Filter = "Service archives (*.zip;*.zst;*.tar;*.gz)|*.zip;*.zst;*.tar;*.gz|Logs (*.jsonl;*.log;*.txt;*.json;*.csv;*.raw)|*.jsonl;*.log;*.txt;*.json;*.csv;*.raw|All files (*.*)|*.*",
@@ -767,7 +767,7 @@ public partial class NodesWindow : Window
         ApplyAiWorkflowProgress(new AiWorkflowProgress(100, "ГОТОВО ДЛЯ CHATGPT",
             $"{Path.GetFileName(result.OutputPath)} · стартовый запрос скопирован"));
 
-        try { Clipboard.SetText(result.StarterPrompt); } catch { }
+        try { System.Windows.Clipboard.SetText(result.StarterPrompt); } catch { }
         RevealFileInExplorer(result.OutputPath);
         OpenChatGpt();
     }
@@ -780,7 +780,7 @@ public partial class NodesWindow : Window
             return;
         }
 
-        try { Clipboard.SetText(_lastChatGptPackage.StarterPrompt); } catch { }
+        try { System.Windows.Clipboard.SetText(_lastChatGptPackage.StarterPrompt); } catch { }
         OpenChatGpt();
         AiStatusText.Text =
             $"ChatGPT открыт · запрос «{_lastChatGptPackage.SuggestedChatTitle}» скопирован в буфер.";
