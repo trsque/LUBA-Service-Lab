@@ -2322,8 +2322,17 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         await _nodesWindow.AnalyzeSourceAsync(path);
     }
 
-    private Task<string?> DownloadRobotArchiveForAiAsync(IProgress<AiWorkflowProgress> progress) =>
-        DownloadLogsAsync(_nodesWindow.BindIp, _nodesWindow.LogFolder, false, progress);
+    private Task<string?> DownloadRobotArchiveForAiAsync(IProgress<AiWorkflowProgress> progress)
+    {
+        // The "prepare upload archive" workflow must not ask for a file/folder.
+        // Download the large source archive into app-local staging; only the verified
+        // <512 MB repacked result is written to the user's configured Logs folder.
+        var incoming = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "LUBA Service Lab", "Upload Archive", "incoming");
+        Directory.CreateDirectory(incoming);
+        return DownloadLogsAsync(_nodesWindow.BindIp, incoming, false, progress);
+    }
 
     private async Task<string?> ExportRobotArchiveWithFolderChoiceAsync(IProgress<AiWorkflowProgress> progress)
     {
