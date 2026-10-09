@@ -117,7 +117,8 @@ internal sealed class OpenAiDiagnosticsService
 
                 var result = await CreateResponseAsync(
                     null, prompt, [fileId], cancellationToken, progress,
-                    maxOutputTokens: 6500,
+                    maxOutputTokens: 12000,
+                    outputVerbosity: "low",
                     progressStage: $"FORENSIC ЧАСТЬ {index + 1}/{parts.Count}",
                     progressStart: analysisStart,
                     progressEnd: analysisEnd);
@@ -157,7 +158,8 @@ internal sealed class OpenAiDiagnosticsService
                     $"{AiDiagnosticPrompt.ForensicBatchMergeRequest}\n\n" +
                     $"MERGE ROUND={mergeRound} GROUP={groupIndex + 1}/{groups.Length}\n\n{groupText}",
                     [], cancellationToken, progress,
-                    maxOutputTokens: 9000,
+                    maxOutputTokens: 14000,
+                    outputVerbosity: "low",
                     progressStage: "СВЕДЕНИЕ FORENSIC LEDGER",
                     progressStart: 83,
                     progressEnd: 87);
@@ -176,7 +178,8 @@ internal sealed class OpenAiDiagnosticsService
             string.Join("\n\n", partReports);
         var global = await CreateResponseAsync(
             null, globalInput, [], cancellationToken, progress,
-            maxOutputTokens: 16000,
+            maxOutputTokens: 20000,
+            outputVerbosity: "medium",
             progressStage: "ГЛОБАЛЬНАЯ ХРОНОЛОГИЯ",
             progressStart: 88,
             progressEnd: 94);
@@ -190,6 +193,7 @@ internal sealed class OpenAiDiagnosticsService
             $"SOURCE={sourceName}\n\nGLOBAL FORENSIC DOSSIER:\n{global.Text}",
             [], cancellationToken, progress,
             maxOutputTokens: 24000,
+            outputVerbosity: "high",
             progressStage: "ФИНАЛЬНЫЙ ДИАГНОЗ",
             progressStart: 95,
             progressEnd: 99);
@@ -222,6 +226,7 @@ internal sealed class OpenAiDiagnosticsService
             $"Если в __segments есть сегменты одного исходного файла — при необходимости склей их в числовом порядке перед разбором.",
             fileIds, cancellationToken, progress,
             maxOutputTokens: 24000,
+            outputVerbosity: "high",
             progressStage: "AI АНАЛИЗИРУЕТ АРХИВ",
             progressStart: 78,
             progressEnd: 94);
@@ -233,6 +238,7 @@ internal sealed class OpenAiDiagnosticsService
             $"{AiDiagnosticPrompt.ConnectedRobotAnalysisRequest}\n\nLIVE DIAGNOSTIC SNAPSHOT JSON:\n{diagnosticSnapshotJson}",
             supportingFileIds, cancellationToken, null,
             maxOutputTokens: 24000,
+            outputVerbosity: "high",
             progressStage: "AI АНАЛИЗИРУЕТ ROBOT SNAPSHOT",
             progressStart: 78,
             progressEnd: 94);
@@ -242,6 +248,7 @@ internal sealed class OpenAiDiagnosticsService
         CancellationToken cancellationToken) =>
         CreateResponseAsync(conversationId, userMessage, fileIds, cancellationToken, null,
             maxOutputTokens: 16000,
+            outputVerbosity: "medium",
             progressStage: "AI ОТВЕЧАЕТ",
             progressStart: 82,
             progressEnd: 98);
@@ -261,10 +268,84 @@ internal sealed class OpenAiDiagnosticsService
         }
     }
 
+    private sealed record ResponseChunk(
+        string Text,
+        string ResponseId,
+        int? InputTokens,
+        int? OutputTokens,
+        int? TotalTokens,
+        bool UsedCodeInterpreter,
+        bool IncompleteMaxOutput);
+
     private async Task<AiResponseResult> CreateResponseAsync(
         string? conversationId, string input, IReadOnlyList<string> fileIds,
         CancellationToken cancellationToken, IProgress<AiWorkflowProgress>? progress,
-        int maxOutputTokens, string progressStage, double progressStart, double progressEnd)
+        int maxOutputTokens, string outputVerbosity,
+        string progressStage, double progressStart, double progressEnd)
+    {
+        const int maxContinuations = 5;
+        var chunks = new List<ResponseChunk>();
+        string? previousResponseId = null;
+        var currentInput = input;
+
+        for (var continuation = 0; continuation <= maxContinuations; continuation++)
+        {
+            var chunk = await CreateResponseChunkWithRateLimitRetryAsync(
+                conversationId, previousResponseId, currentInput, fileIds,
+                cancellationToken, progress, maxOutputTokens, outputVerbosity,
+                continuation == 0 ? progressStage : $"{progressStage} · ПРОДОЛЖЕНИЕ {continuation}",
+                progressStart, progressEnd);
+            chunks.Add(chunk);
+
+            if (!chunk.IncompleteMaxOutput)
+            {
+                var combinedText = string.Join("\n\n", chunks
+                    .Select(item => item.Text.Trim())
+                    .Where(text => !string.IsNullOrWhiteSpace(text)));
+                if (string.IsNullOrWhiteSpace(combinedText))
+                    throw new InvalidOperationException(
+                        "OpenAI завершил этап без текстового диагностического ответа.");
+
+                return new AiResponseResult(
+                    combinedText,
+                    chunk.ResponseId,
+                    SumNullable(chunks, item => item.InputTokens),
+                    SumNullable(chunks, item => item.OutputTokens),
+                    SumNullable(chunks, item => item.TotalTokens),
+                    chunks.Any(item => item.UsedCodeInterpreter));
+            }
+
+            if (continuation == maxContinuations)
+                throw new InvalidOperationException(
+                    $"OpenAI достиг max_output_tokens {maxContinuations + 1} раз подряд на этапе «{progressStage}». " +
+                    "Частичные ответы сохранены в API, но этап слишком объёмный для безопасного автоматического продолжения.");
+
+            var emitted = chunks.Sum(item => item.Text.Length);
+            progress?.Report(new AiWorkflowProgress(
+                Math.Min(progressEnd - 0.05, progressStart + (progressEnd - progressStart) * 0.88),
+                $"{progressStage} · ПРОДОЛЖАЮ",
+                $"Достигнут max_output_tokens · автоматически продолжаю тот же этап · " +
+                $"продолжение {continuation + 1}/{maxContinuations} · уже получено {emitted:N0} символов",
+                true));
+
+            // A Conversation already stores the incomplete response automatically. For isolated
+            // forensic stages, previous_response_id carries the exact model/tool state forward.
+            previousResponseId = string.IsNullOrWhiteSpace(conversationId) ? chunk.ResponseId : null;
+            currentInput =
+                "Продолжи ПРЕДЫДУЩИЙ НЕЗАВЕРШЁННЫЙ ответ точно с места остановки. " +
+                "Не повторяй уже выданные разделы. Сначала закончи текущий раздел, затем все оставшиеся " +
+                "обязательные разделы исходного задания. Сохрани timestamps, session IDs, source evidence, " +
+                "node coverage и cross-node correlations. Вывод делай максимально плотным.";
+        }
+
+        throw new InvalidOperationException("Недостижимое состояние AI continuation loop.");
+    }
+
+    private async Task<ResponseChunk> CreateResponseChunkWithRateLimitRetryAsync(
+        string? conversationId, string? previousResponseId, string input,
+        IReadOnlyList<string> fileIds, CancellationToken cancellationToken,
+        IProgress<AiWorkflowProgress>? progress, int maxOutputTokens, string outputVerbosity,
+        string progressStage, double progressStart, double progressEnd)
     {
         const int maxAttempts = 8;
         for (var attempt = 1; ; attempt++)
@@ -272,8 +353,9 @@ internal sealed class OpenAiDiagnosticsService
             try
             {
                 return await CreateResponseOnceAsync(
-                    conversationId, input, fileIds, cancellationToken, progress,
-                    maxOutputTokens, progressStage, progressStart, progressEnd);
+                    conversationId, previousResponseId, input, fileIds,
+                    cancellationToken, progress, maxOutputTokens, outputVerbosity,
+                    progressStage, progressStart, progressEnd);
             }
             catch (InvalidOperationException error) when (
                 IsRateLimit(error.Message) && attempt < maxAttempts)
@@ -294,10 +376,11 @@ internal sealed class OpenAiDiagnosticsService
         }
     }
 
-    private async Task<AiResponseResult> CreateResponseOnceAsync(
-        string? conversationId, string input, IReadOnlyList<string> fileIds,
-        CancellationToken cancellationToken, IProgress<AiWorkflowProgress>? progress,
-        int maxOutputTokens, string progressStage, double progressStart, double progressEnd)
+    private async Task<ResponseChunk> CreateResponseOnceAsync(
+        string? conversationId, string? previousResponseId, string input,
+        IReadOnlyList<string> fileIds, CancellationToken cancellationToken,
+        IProgress<AiWorkflowProgress>? progress, int maxOutputTokens, string outputVerbosity,
+        string progressStage, double progressStart, double progressEnd)
     {
         EnsureConfigured();
 
@@ -311,6 +394,7 @@ internal sealed class OpenAiDiagnosticsService
             ["instructions"] = AiDiagnosticPrompt.SystemInstructions,
             ["input"] = input,
             ["reasoning"] = new JsonObject { ["effort"] = "high" },
+            ["text"] = new JsonObject { ["verbosity"] = outputVerbosity },
             ["tools"] = new JsonArray
             {
                 new JsonObject
@@ -326,6 +410,8 @@ internal sealed class OpenAiDiagnosticsService
         };
         if (!string.IsNullOrWhiteSpace(conversationId))
             body["conversation"] = conversationId;
+        else if (!string.IsNullOrWhiteSpace(previousResponseId))
+            body["previous_response_id"] = previousResponseId;
 
         string? responseId = null;
         JsonObject root;
@@ -334,8 +420,9 @@ internal sealed class OpenAiDiagnosticsService
             using var request = CreateJsonRequest(HttpMethod.Post, "responses", body);
             progress?.Report(new AiWorkflowProgress(progressStart, progressStage,
                 fileIds.Count > 0
-                    ? $"GPT-5.6 Sol · Code Interpreter · файлов {fileIds.Count}"
-                    : "GPT-5.6 Sol · high reasoning", true));
+                    ? $"GPT-5.6 Sol · high reasoning · Code Interpreter · файлов {fileIds.Count}"
+                    : $"GPT-5.6 Sol · high reasoning · verbosity {outputVerbosity}",
+                true));
             root = await SendJsonAsync(request, HttpCompletionOption.ResponseContentRead, cancellationToken);
             responseId = root["id"]?.GetValue<string>() ??
                          throw new InvalidOperationException("OpenAI Responses API не вернул response id.");
@@ -350,18 +437,29 @@ internal sealed class OpenAiDiagnosticsService
             throw;
         }
 
-        var text = ExtractOutputText(root);
-        if (string.IsNullOrWhiteSpace(text))
-            throw new InvalidOperationException("OpenAI завершил запрос без текстового диагностического ответа.");
+        var status = root["status"]?.GetValue<string>()?.ToLowerInvariant();
+        var incompleteReason = root["incomplete_details"]?["reason"]?.GetValue<string>();
+        var incompleteMaxOutput =
+            status == "incomplete" &&
+            string.Equals(incompleteReason, "max_output_tokens", StringComparison.OrdinalIgnoreCase);
 
         var usage = root["usage"] as JsonObject;
-        return new AiResponseResult(
-            text.Trim(),
+        return new ResponseChunk(
+            ExtractOutputText(root).Trim(),
             responseId,
             TryInt(usage?["input_tokens"]),
             TryInt(usage?["output_tokens"]),
             TryInt(usage?["total_tokens"]),
-            OutputUsedCodeInterpreter(root));
+            OutputUsedCodeInterpreter(root),
+            incompleteMaxOutput);
+    }
+
+    private static int? SumNullable(
+        IReadOnlyList<ResponseChunk> chunks, Func<ResponseChunk, int?> selector)
+    {
+        var values = chunks.Select(selector).Where(value => value.HasValue)
+            .Select(value => value!.Value).ToArray();
+        return values.Length == 0 ? null : values.Sum();
     }
 
     private async Task<JsonObject> WaitForBackgroundResponseAsync(
@@ -379,12 +477,22 @@ internal sealed class OpenAiDiagnosticsService
                 return root;
             if (status == "completed")
                 return root;
+            if (status == "incomplete")
+            {
+                var incomplete = root["incomplete_details"]?["reason"]?.GetValue<string>();
+                if (string.Equals(incomplete, "max_output_tokens", StringComparison.OrdinalIgnoreCase))
+                    return root;
+
+                throw new InvalidOperationException(
+                    $"OpenAI background response завершился со статусом incomplete: " +
+                    $"{incomplete ?? "без дополнительного описания"}");
+            }
             if (status is not ("queued" or "in_progress"))
             {
                 var apiError = root["error"]?["message"]?.GetValue<string>();
-                var incomplete = root["incomplete_details"]?["reason"]?.GetValue<string>();
-                var detail = !string.IsNullOrWhiteSpace(apiError) ? apiError :
-                    !string.IsNullOrWhiteSpace(incomplete) ? incomplete : "без дополнительного описания";
+                var detail = !string.IsNullOrWhiteSpace(apiError)
+                    ? apiError
+                    : "без дополнительного описания";
                 throw new InvalidOperationException(
                     $"OpenAI background response завершился со статусом {status ?? "unknown"}: {detail}");
             }
