@@ -23,6 +23,7 @@ internal sealed class ChatGptMainLogsPackagingService
 {
     private const long MiB = 1024L * 1024;
     private const long MaximumUnknownDiagnosticFileBytes = 128L * MiB;
+    private const long MaximumNestedArchiveBytes = 512L * MiB;
     private const int MaximumNestedDepth = 2;
 
     private static readonly HashSet<string> AlwaysKeepExtensions = new(StringComparer.OrdinalIgnoreCase)
