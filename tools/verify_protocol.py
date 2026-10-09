@@ -486,9 +486,23 @@ def check_project() -> None:
     assert "IsRateLimit" in ai_service and "ParseRetryDelay" in ai_service \
         and "TPM ЛИМИТ · ОЖИДАНИЕ" in ai_service and "maxAttempts = 8" in ai_service, \
         "OpenAI TPM automatic backoff/retry is missing"
+    assert "ResponseChunk" in ai_service \
+        and "IncompleteMaxOutput" in ai_service \
+        and 'status == "incomplete"' in ai_service \
+        and '"max_output_tokens"' in ai_service \
+        and "previous_response_id" in ai_service \
+        and "maxContinuations = 5" in ai_service \
+        and "ПРОДОЛЖАЮ" in ai_service, \
+        "OpenAI max_output_tokens automatic continuation is missing"
+    assert '["verbosity"] = outputVerbosity' in ai_service \
+        and 'outputVerbosity: "low"' in ai_service \
+        and 'outputVerbosity: "medium"' in ai_service \
+        and 'outputVerbosity: "high"' in ai_service, \
+        "Forensic stage verbosity budgeting is missing"
     assert "±1 c, ±5 c, ±30 c и ±5 мин" in ai_prompt \
         and "SESSION MAP" in ai_prompt and "NODE COVERAGE MATRIX" in ai_prompt \
-        and "COUNTEREVIDENCE" in ai_prompt, \
+        and "COUNTEREVIDENCE" in ai_prompt \
+        and "PRECURSOR" in ai_prompt and "NODE x TIME CORRELATION" in ai_prompt, \
         "Forensic time/session/node-correlation prompt is incomplete"
     assert "Array.Empty<string>()" in nodes_source, \
         "AI follow-up still reattaches raw archive parts and can recreate the TPM spike"
