@@ -397,7 +397,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         (NavMamoSuiteButton, "⌬", "MamoSuite 2.10"),
         (NavBatteryButton, "▰", "Аккумулятор"),
         (NavErrorsButton, "⚠", "Ошибки робота"),
-        (NavLogsButton, "✦", "AI диагностика")
+        (NavLogsButton, "✦", "ChatGPT логи")
     ];
 
     private void MenuToggleButton_Click(object sender, RoutedEventArgs e)
