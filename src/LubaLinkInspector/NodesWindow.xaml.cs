@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
@@ -21,14 +22,10 @@ namespace LubaLinkInspector;
 public partial class NodesWindow : Window
 {
     private readonly LogAnalysisService _logAnalysis = new();
-    private readonly OpenAiDiagnosticsService _aiDiagnostics = new();
-    private readonly AiArchivePackagingService _aiArchivePackaging = new();
+    private readonly ChatGptMainLogsPackagingService _chatGptLogsPackaging = new();
     private CancellationTokenSource? _aiCancellation;
-    private string? _aiConversationId;
-    private readonly List<string> _aiFileIds = [];
     private bool _aiBusy;
-    private long _aiCurrentSourceBytes;
-    private string? _aiCurrentSourceName;
+    private ChatGptLogPackageResult? _lastChatGptPackage;
     private string? _capturePath;
     private readonly System.Windows.Threading.DispatcherTimer _electronicsFastProbeTimer = new()
     {
@@ -359,9 +356,9 @@ public partial class NodesWindow : Window
         TestLoraNumberBox.Text = _positioningSettings.TestLoraNumber;
         SetDischargeSessions([]);
         RefreshAnalysisHistory();
-        AiApiConfigurationText.Text = _aiDiagnostics.ConfigurationStatus;
-        AiApiConfigurationText.Foreground = (MediaBrush)FindResource(
-            _aiDiagnostics.IsConfigured ? "AccentBrush" : "WarnBrush");
+        AiApiConfigurationText.Text = "ЛОКАЛЬНАЯ ПОДГОТОВКА · API НЕ ИСПОЛЬЗУЕТСЯ";
+        AiApiConfigurationText.Foreground = (MediaBrush)FindResource("AccentBrush");
+        AiUsageText.Text = "Готовый ZIP —";
         InitializeMamoSuiteLab();
     }
 
@@ -596,12 +593,7 @@ public partial class NodesWindow : Window
 
     private async void AnalyzeConnectedRobotWithAiButton_Click(object sender, RoutedEventArgs e)
     {
-        if (!_aiDiagnostics.IsConfigured)
-        {
-            ShowAiConfigurationError();
-            return;
-        }
-        if (DownloadRobotArchiveForAiRequested is null)
+        if (ExportRobotArchiveRequested is null)
         {
             ShowAiError(new InvalidOperationException("Выгрузка сервисного архива подключённого робота недоступна."));
             return;
@@ -611,33 +603,27 @@ public partial class NodesWindow : Window
         try
         {
             ResetAiWorkflowProgress();
-            SetAiBusy(true, "Подготавливаю выгрузку сервисного архива…");
-            ApplyAiWorkflowProgress(new AiWorkflowProgress(2, "ПОДГОТОВКА",
-                "Подключённый робот · запускаю получение полного сервисного архива"));
-            AiSourceText.Text = $"Подключённый робот · {_robotIdentity.RobotName} · {_robotIdentity.ProductName}";
-            var path = await DownloadRobotArchiveForAiRequested.Invoke(progress);
-            if (string.IsNullOrWhiteSpace(path))
+            SetAiBusy(true, "Подготавливаю основные логи для ChatGPT…");
+            ApplyAiWorkflowProgress(new AiWorkflowProgress(2, "ВЫГРУЗКА ИЗ РОБОТА",
+                "Выберите папку назначения · затем робот передаст полный сервисный архив"));
+            var sourcePath = await ExportRobotArchiveRequested.Invoke(progress);
+            if (string.IsNullOrWhiteSpace(sourcePath))
             {
-                AiStatusText.Text = "Архив не получен · AI-запрос не запускался · токены не расходованы.";
-                AiStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
+                AiStatusText.Text = "Выгрузка отменена.";
                 ApplyAiWorkflowProgress(new AiWorkflowProgress(0, "ОТМЕНЕНО",
                     "Архив из робота не получен"));
                 return;
             }
 
-            await RunAiArchiveAnalysisAsync(path,
+            var destination = Path.GetDirectoryName(sourcePath) ?? LogFolder;
+            await PrepareChatGptMainLogsAsync(sourcePath, destination,
                 $"Подключённый робот · {_robotIdentity.RobotName} · {_robotIdentity.ProductName}", progress);
         }
-        catch (OperationCanceledException) when (_aiCancellation?.IsCancellationRequested == true)
+        catch (OperationCanceledException)
         {
-            AiStatusText.Text = "AI-анализ отменён пользователем.";
+            AiStatusText.Text = "Подготовка логов отменена.";
             ApplyAiWorkflowProgress(new AiWorkflowProgress(AiProgressBar.Value, "ОТМЕНЕНО",
-                "Операция остановлена пользователем"));
-        }
-        catch (OperationCanceledException error)
-        {
-            ShowAiError(new TimeoutException(
-                "AI-запрос был прерван без команды пользователя. Проверьте соединение и повторите попытку.", error));
+                "Операция остановлена"));
         }
         catch (Exception error)
         {
@@ -651,16 +637,10 @@ public partial class NodesWindow : Window
 
     private async void AnalyzeArchiveWithAiButton_Click(object sender, RoutedEventArgs e)
     {
-        if (!_aiDiagnostics.IsConfigured)
-        {
-            ShowAiConfigurationError();
-            return;
-        }
-
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
-            Title = "Выберите сервисный архив или лог для AI-анализа",
-            Filter = "Service archives (*.zip;*.zst;*.tar;*.gz)|*.zip;*.zst;*.tar;*.gz|Logs (*.jsonl;*.log;*.txt;*.json;*.csv)|*.jsonl;*.log;*.txt;*.json;*.csv|All files (*.*)|*.*",
+            Title = "Выберите полный сервисный архив / файл логов LUBA",
+            Filter = "Service archives (*.zip;*.zst;*.tar;*.gz)|*.zip;*.zst;*.tar;*.gz|Logs (*.jsonl;*.log;*.txt;*.json;*.csv;*.raw)|*.jsonl;*.log;*.txt;*.json;*.csv;*.raw|All files (*.*)|*.*",
             CheckFileExists = true,
             Multiselect = false
         };
@@ -670,19 +650,17 @@ public partial class NodesWindow : Window
         try
         {
             ResetAiWorkflowProgress();
-            await RunAiArchiveAnalysisAsync(dialog.FileName,
-                $"Архив · {Path.GetFileName(dialog.FileName)}", progress);
+            SetAiBusy(true, "Подготавливаю основные логи для ChatGPT…");
+            var destination = Path.GetDirectoryName(dialog.FileName) ??
+                              Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+            await PrepareChatGptMainLogsAsync(dialog.FileName, destination,
+                $"Исходный архив · {Path.GetFileName(dialog.FileName)}", progress);
         }
-        catch (OperationCanceledException) when (_aiCancellation?.IsCancellationRequested == true)
+        catch (OperationCanceledException)
         {
-            AiStatusText.Text = "AI-анализ отменён пользователем.";
+            AiStatusText.Text = "Подготовка логов отменена.";
             ApplyAiWorkflowProgress(new AiWorkflowProgress(AiProgressBar.Value, "ОТМЕНЕНО",
-                "Операция остановлена пользователем"));
-        }
-        catch (OperationCanceledException error)
-        {
-            ShowAiError(new TimeoutException(
-                "AI-запрос был прерван без команды пользователя. Проверьте соединение и повторите попытку.", error));
+                "Операция остановлена"));
         }
         catch (Exception error)
         {
@@ -706,9 +684,9 @@ public partial class NodesWindow : Window
         try
         {
             ResetAiWorkflowProgress();
-            SetAiBusy(true, "Выберите папку для сохранения архива…");
+            SetAiBusy(true, "Выберите папку для полного архива…");
             ApplyAiWorkflowProgress(new AiWorkflowProgress(1, "ВЫБОР ПАПКИ",
-                "Выберите папку назначения для полного сервисного архива"));
+                "Полный исходный архив будет сохранён без перепаковки"));
             var path = await ExportRobotArchiveRequested.Invoke(progress);
             if (string.IsNullOrWhiteSpace(path))
             {
@@ -718,11 +696,11 @@ public partial class NodesWindow : Window
                 return;
             }
 
-            ApplyAiWorkflowProgress(new AiWorkflowProgress(100, "АРХИВ СОХРАНЁН",
-                path));
-            AiStatusText.Text = $"Архив сохранён: {Path.GetFileName(path)}";
+            ApplyAiWorkflowProgress(new AiWorkflowProgress(100, "ПОЛНЫЙ АРХИВ СОХРАНЁН", path));
+            AiStatusText.Text = $"Полный архив сохранён: {Path.GetFileName(path)}";
             AiStatusText.Foreground = (MediaBrush)FindResource("AccentBrush");
             AiSourceText.Text = path;
+            RevealFileInExplorer(path);
         }
         catch (Exception error)
         {
@@ -734,182 +712,104 @@ public partial class NodesWindow : Window
         }
     }
 
-    private async Task RunAiArchiveAnalysisAsync(
-        string path, string sourceLabel, IProgress<AiWorkflowProgress> progress)
+    private async Task PrepareChatGptMainLogsAsync(
+        string sourcePath,
+        string destinationFolder,
+        string sourceLabel,
+        IProgress<AiWorkflowProgress> progress)
     {
-        var info = new FileInfo(path);
-        if (!info.Exists || info.Length <= 0)
-            throw new InvalidOperationException("Сервисный архив отсутствует или пуст. AI-запрос не запущен.");
+        var source = new FileInfo(sourcePath);
+        if (!source.Exists || source.Length <= 0)
+            throw new InvalidOperationException("Исходный сервисный архив отсутствует или пуст.");
 
-        _aiCurrentSourceBytes = info.Length;
-        _aiCurrentSourceName = info.Name;
-        var startedAt = DateTimeOffset.Now;
-        var cancellationToken = await StartNewAiSessionAsync(sourceLabel);
-        AiSourceText.Text = $"{sourceLabel}\nИсходный архив: {info.Name} · {FormatAiBytes(info.Length)}";
-
-        await using var package = await _aiArchivePackaging.PrepareAsync(path, progress, cancellationToken);
-        var packageBytes = package.Parts.Sum(part => part.SizeBytes);
-        AiSourceText.Text =
-            $"{sourceLabel}\nИсходный архив: {info.Name} · {FormatAiBytes(info.Length)}\n" +
-            $"AI-пакет: {package.Parts.Count} частей · {FormatAiBytes(packageBytes)} · " +
-            $"файлов {package.IncludedFileCount}/{package.SourceFileCount} · дублей удалено {package.DuplicateFileCount}\n" +
-            "Режим: forensic по частям → session/time merge → cross-node correlation → финальный диагноз";
-
-        progress.Report(new AiWorkflowProgress(45, "FORENSIC PIPELINE",
-            $"{package.Parts.Count} частей · каждая будет проанализирована отдельно, затем сведена по времени/сессиям"));
-
-        // Do not attach all large parts to one response: that caused a single huge TPM request.
-        // Each part is uploaded, forensically indexed and deleted from OpenAI separately.
-        // Only the compact global forensic dossier enters the final conversation.
-        var result = await _aiDiagnostics.RunForensicArchiveAnalysisAsync(
-            _aiConversationId!, package.Parts,
-            $"{info.Name} · {package.Parts.Count} AI parts · original {FormatAiBytes(info.Length)}",
-            progress, cancellationToken);
-        var elapsed = DateTimeOffset.Now - startedAt;
-        ShowAiResult(result, replaceTranscript: true, elapsed, info.Length);
-        SaveAiUsageRecord("archive_analysis", result, elapsed, info.Name, info.Length);
-    }
-
-    private async void AiAskButton_Click(object sender, RoutedEventArgs e)
-    {
-        var question = AiQuestionTextBox.Text.Trim();
-        if (_aiBusy || string.IsNullOrWhiteSpace(question) || string.IsNullOrWhiteSpace(_aiConversationId)) return;
-
-        AiQuestionTextBox.Clear();
-        AiTranscriptTextBox.AppendText($"\n\n────────────────────────────────\nВЫ:\n{question}\n\nAI:\n");
-        AiTranscriptTextBox.ScrollToEnd();
-        var startedAt = DateTimeOffset.Now;
-
-        try
-        {
-            var cancellationToken = _aiCancellation?.Token ?? CancellationToken.None;
-            SetAiBusy(true, "AI анализирует дополнительный вопрос в контексте текущего архива…");
-            ApplyAiWorkflowProgress(new AiWorkflowProgress(82, "ДОПОЛНИТЕЛЬНЫЙ AI-ЗАПРОС",
-                "Анализирую вопрос с сохранённым контекстом текущего архива", true));
-            // Follow-up uses the final forensic dossier already stored in the main conversation.
-            // Re-attaching every raw archive part would recreate the original TPM spike.
-            var result = await _aiDiagnostics.ContinueConversationAsync(
-                _aiConversationId, question, Array.Empty<string>(), cancellationToken);
-            var elapsed = DateTimeOffset.Now - startedAt;
-            AiTranscriptTextBox.AppendText(result.Text);
-            AiTranscriptTextBox.ScrollToEnd();
-            UpdateAiUsage(result, elapsed, _aiCurrentSourceBytes);
-            SaveAiUsageRecord("follow_up", result, elapsed, _aiCurrentSourceName ?? "conversation",
-                _aiCurrentSourceBytes);
-            ApplyAiWorkflowProgress(new AiWorkflowProgress(100, "ГОТОВО",
-                $"Дополнительный ответ получен · {FormatAiDuration(elapsed)}"));
-            AiStatusText.Text = "Ответ получен · контекст анализа сохранён";
-        }
-        catch (OperationCanceledException) when (_aiCancellation?.IsCancellationRequested == true)
-        {
-            AiTranscriptTextBox.AppendText("[запрос отменён пользователем]");
-            AiStatusText.Text = "AI-запрос отменён пользователем.";
-        }
-        catch (OperationCanceledException error)
-        {
-            AiTranscriptTextBox.AppendText("[соединение с AI прервано]");
-            ShowAiError(new TimeoutException("Соединение с AI было прервано без команды пользователя.", error));
-        }
-        catch (Exception error)
-        {
-            AiTranscriptTextBox.AppendText($"[ошибка: {error.Message}]");
-            ShowAiError(error);
-        }
-        finally
-        {
-            SetAiBusy(false, AiStatusText.Text);
-        }
-    }
-
-    private async Task<CancellationToken> StartNewAiSessionAsync(string source)
-    {
         _aiCancellation?.Cancel();
         _aiCancellation?.Dispose();
         _aiCancellation = new CancellationTokenSource();
+        _lastChatGptPackage = null;
 
-        var oldFiles = _aiFileIds.ToArray();
-        _aiFileIds.Clear();
-        foreach (var fileId in oldFiles)
-            await _aiDiagnostics.DeleteFileBestEffortAsync(fileId);
+        AiSourceText.Text = $"{sourceLabel}\nИсходник: {source.Name} · {FormatAiBytes(source.Length)}";
+        AiTranscriptTextBox.Text =
+            "Service Lab локально распаковывает архив и собирает ОСНОВНЫЕ логи в полном виде.\n" +
+            "Никакой OpenAI API не вызывается и токены API не расходуются.";
 
-        _aiConversationId = null;
-        AiTranscriptTextBox.Text = "Подготовка нового AI-анализа…";
-        AiUsageText.Text = "Tokens —";
-        AiSourceText.Text = source;
-        SetAiBusy(true, "Создаю AI-сессию…");
-        ApplyAiWorkflowProgress(new AiWorkflowProgress(23, "AI-СЕССИЯ",
-            "Создаю новую OpenAI Conversation…", true));
-        _aiConversationId = await _aiDiagnostics.CreateConversationAsync(_aiCancellation.Token);
-        return _aiCancellation.Token;
+        var result = await _chatGptLogsPackaging.BuildAsync(
+            sourcePath,
+            _robotIdentity.RobotName,
+            _robotIdentity.ProductName,
+            destinationFolder,
+            progress,
+            _aiCancellation.Token);
+
+        _lastChatGptPackage = result;
+        AiUsageText.Text = $"ZIP {FormatAiBytes(result.PackageBytes)} · {result.IncludedFiles:N0} файлов";
+        AiSourceText.Text =
+            $"{sourceLabel}\n" +
+            $"Готовый файл: {result.OutputPath}\n" +
+            $"Исходник {FormatAiBytes(result.SourceBytes)} → ZIP {FormatAiBytes(result.PackageBytes)}";
+
+        AiTranscriptTextBox.Text =
+            $"ГОТОВО ДЛЯ CHATGPT\n\n" +
+            $"Робот: {result.RobotName}\n" +
+            $"Модель: {result.ProductName}\n" +
+            $"Файл: {result.OutputPath}\n" +
+            $"Основных логов: {result.IncludedFiles:N0}\n" +
+            $"Точных дублей удалено: {result.ExactDuplicatesRemoved:N0}\n" +
+            $"Явно не-логовых файлов исключено: {result.ExcludedFiles:N0}\n\n" +
+            "Содержимое основных логов НЕ урезано по строкам.\n" +
+            "CHATGPT_STARTER.txt внутри ZIP содержит инструкцию на полный анализ всех узлов, " +
+            "времени, сессий и cross-node корреляций.\n\n" +
+            "Стартовый запрос уже скопирован в буфер обмена. Загрузи ZIP в открывшийся ChatGPT и вставь запрос.";
+
+        AiQuestionTextBox.Text = result.StarterPrompt;
+        AiQuestionTextBox.IsEnabled = true;
+        AiAskButton.IsEnabled = true;
+        OpenPreparedLogsFolderButton.IsEnabled = true;
+        ApplyAiWorkflowProgress(new AiWorkflowProgress(100, "ГОТОВО ДЛЯ CHATGPT",
+            $"{Path.GetFileName(result.OutputPath)} · стартовый запрос скопирован"));
+
+        try { System.Windows.Clipboard.SetText(result.StarterPrompt); } catch { }
+        RevealFileInExplorer(result.OutputPath);
+        OpenChatGpt();
     }
 
-    private void ShowAiResult(AiResponseResult result, bool replaceTranscript,
-        TimeSpan? elapsed = null, long? archiveBytes = null)
+    private void AiAskButton_Click(object sender, RoutedEventArgs e)
     {
-        if (replaceTranscript) AiTranscriptTextBox.Text = result.Text;
-        else AiTranscriptTextBox.AppendText(result.Text);
-        AiTranscriptTextBox.ScrollToEnd();
-        UpdateAiUsage(result, elapsed, archiveBytes);
-        AiStatusText.Text = result.UsedCodeInterpreter
-            ? "Полный AI-анализ завершён · Code Interpreter использован"
-            : "Полный AI-анализ завершён";
-        AiStatusText.Foreground = (MediaBrush)FindResource("AccentBrush");
-        ApplyAiWorkflowProgress(new AiWorkflowProgress(100, "ГОТОВО",
-            elapsed is { } duration
-                ? $"Полный сервисный отчёт сформирован · {FormatAiDuration(duration)}"
-                : "Полный сервисный отчёт сформирован"));
-    }
-
-    private void UpdateAiUsage(AiResponseResult result, TimeSpan? elapsed = null, long? archiveBytes = null)
-    {
-        var usage = result.TotalTokens is { } total
-            ? $"Tokens {total:N0} · in {(result.InputTokens ?? 0):N0} · out {(result.OutputTokens ?? 0):N0}"
-            : "Tokens: API не вернул usage";
-        var prefix = string.Join(" · ", new[]
+        if (_lastChatGptPackage is null)
         {
-            archiveBytes is > 0 ? $"Archive {FormatAiBytes(archiveBytes.Value)}" : null,
-            elapsed is { } duration ? $"time {FormatAiDuration(duration)}" : null
-        }.Where(value => value is not null));
-        AiUsageText.Text = string.IsNullOrWhiteSpace(prefix) ? usage : $"{prefix} · {usage}";
-    }
-
-    private static string FormatAiBytes(long bytes) =>
-        bytes >= 1024L * 1024 * 1024 ? $"{bytes / (1024d * 1024 * 1024):0.00} GiB" :
-        bytes >= 1024L * 1024 ? $"{bytes / (1024d * 1024):0.0} MiB" :
-        bytes >= 1024 ? $"{bytes / 1024d:0.0} KiB" : $"{bytes} B";
-
-    private static string FormatAiDuration(TimeSpan elapsed) =>
-        elapsed.TotalHours >= 1 ? elapsed.ToString(@"h\:mm\:ss", CultureInfo.InvariantCulture) :
-        elapsed.ToString(@"m\:ss", CultureInfo.InvariantCulture);
-
-    private static void SaveAiUsageRecord(string kind, AiResponseResult result, TimeSpan elapsed,
-        string sourceName, long sourceBytes)
-    {
-        try
-        {
-            var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "LUBA Service Lab", "AI");
-            Directory.CreateDirectory(directory);
-            var record = JsonSerializer.Serialize(new
-            {
-                time = DateTimeOffset.Now,
-                kind,
-                model = OpenAiDiagnosticsService.Model,
-                source = sourceName,
-                source_bytes = sourceBytes,
-                elapsed_seconds = Math.Round(elapsed.TotalSeconds, 1),
-                input_tokens = result.InputTokens,
-                output_tokens = result.OutputTokens,
-                total_tokens = result.TotalTokens,
-                code_interpreter = result.UsedCodeInterpreter,
-                response_id = result.ResponseId
-            });
-            File.AppendAllText(Path.Combine(directory, "usage.jsonl"), record + Environment.NewLine);
+            AiStatusText.Text = "Сначала подготовьте пакет основных логов.";
+            return;
         }
-        catch
+
+        try { System.Windows.Clipboard.SetText(_lastChatGptPackage.StarterPrompt); } catch { }
+        OpenChatGpt();
+        AiStatusText.Text =
+            $"ChatGPT открыт · запрос «{_lastChatGptPackage.SuggestedChatTitle}» скопирован в буфер.";
+        AiProgressDetailText.Text =
+            "Загрузите подготовленный ZIP в ChatGPT, вставьте скопированный стартовый запрос и отправьте.";
+    }
+
+    private void OpenPreparedLogsFolderButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_lastChatGptPackage is null) return;
+        RevealFileInExplorer(_lastChatGptPackage.OutputPath);
+    }
+
+    private static void OpenChatGpt()
+    {
+        Process.Start(new ProcessStartInfo("https://chatgpt.com/")
         {
-            // Usage logging must never turn a successful AI diagnosis into a UI failure.
-        }
+            UseShellExecute = true
+        });
+    }
+
+    private static void RevealFileInExplorer(string path)
+    {
+        if (!File.Exists(path)) return;
+        Process.Start(new ProcessStartInfo("explorer.exe",
+            $"/select,\"{path}\"")
+        {
+            UseShellExecute = true
+        });
     }
 
     private void ResetAiWorkflowProgress()
@@ -920,6 +820,9 @@ public partial class NodesWindow : Window
         AiProgressPercentText.Text = "0%";
         AiStageText.Text = "ПОДГОТОВКА";
         AiProgressDetailText.Text = "Запуск…";
+        AiQuestionTextBox.IsEnabled = false;
+        AiAskButton.IsEnabled = false;
+        OpenPreparedLogsFolderButton.IsEnabled = false;
     }
 
     private void ApplyAiWorkflowProgress(AiWorkflowProgress update)
@@ -944,34 +847,40 @@ public partial class NodesWindow : Window
         AnalyzeConnectedRobotWithAiButton.IsEnabled = !busy;
         AnalyzeArchiveWithAiButton.IsEnabled = !busy;
         ExportRobotArchiveButton.IsEnabled = !busy;
-        AiQuestionTextBox.IsEnabled = !busy && !string.IsNullOrWhiteSpace(_aiConversationId);
-        AiAskButton.IsEnabled = !busy && !string.IsNullOrWhiteSpace(_aiConversationId);
-        if (busy) AiProgressPanel.Visibility = Visibility.Visible;
+        if (busy)
+        {
+            AiQuestionTextBox.IsEnabled = false;
+            AiAskButton.IsEnabled = false;
+            OpenPreparedLogsFolderButton.IsEnabled = false;
+            AiProgressPanel.Visibility = Visibility.Visible;
+        }
+        else if (_lastChatGptPackage is not null)
+        {
+            AiQuestionTextBox.IsEnabled = true;
+            AiAskButton.IsEnabled = true;
+            OpenPreparedLogsFolderButton.IsEnabled = true;
+        }
+
         if (!string.IsNullOrWhiteSpace(status)) AiStatusText.Text = status;
         AiStatusText.Foreground = (MediaBrush)FindResource(busy ? "WarnBrush" : "AccentBrush");
     }
 
-    private void ShowAiConfigurationError()
-    {
-        AiApiConfigurationText.Text = _aiDiagnostics.ConfigurationStatus;
-        AiApiConfigurationText.Foreground = (MediaBrush)FindResource("ErrorBrush");
-        MessageBox.Show(WpfApplication.Current.MainWindow ?? this,
-            "В этой сборке нет встроенного OpenAI API key. Добавьте repository secret OPENAI_API_KEY и пересоберите EXE.",
-            "AI Diagnostics", MessageBoxButton.OK, MessageBoxImage.Warning);
-    }
-
     private void ShowAiError(Exception error)
     {
-        AiStatusText.Text = $"AI ERROR · {error.Message}";
+        AiStatusText.Text = $"ОШИБКА · {error.Message}";
         AiStatusText.Foreground = (MediaBrush)FindResource("ErrorBrush");
         AiProgressPanel.Visibility = Visibility.Visible;
         AiProgressBar.IsIndeterminate = false;
-        AiStageText.Text = "AI ERROR";
+        AiStageText.Text = "ОШИБКА";
         AiProgressDetailText.Text = error.Message;
         AiProgressPercentText.Text = $"{AiProgressBar.Value:0}%";
-        if (!AiTranscriptTextBox.Text.Contains(error.Message, StringComparison.Ordinal))
-            AiTranscriptTextBox.AppendText($"\n\nAI ERROR:\n{error.Message}");
+        AiTranscriptTextBox.Text += $"\n\nОШИБКА:\n{error.Message}";
     }
+
+    private static string FormatAiBytes(long bytes) =>
+        bytes >= 1024L * 1024 * 1024 ? $"{bytes / (1024d * 1024 * 1024):0.00} GiB" :
+        bytes >= 1024L * 1024 ? $"{bytes / (1024d * 1024):0.0} MiB" :
+        bytes >= 1024 ? $"{bytes / 1024d:0.0} KiB" : $"{bytes} B";
 
     private async void RunConnectCheckingButton_Click(object sender, RoutedEventArgs e)
     {

@@ -433,95 +433,42 @@ def check_project() -> None:
         'Header="Связь · Bluetooth, Wi‑Fi и 4G RSSI" Visibility="Collapsed"',
     ):
         assert hidden_chart in nodes_xaml_source, f"Electronics chart still visible: {hidden_chart}"
-    ai_service = (ROOT / "src/LubaLinkInspector/Services/OpenAiDiagnosticsService.cs").read_text(encoding="utf-8")
-    ai_packager = (ROOT / "src/LubaLinkInspector/Services/AiArchivePackagingService.cs").read_text(encoding="utf-8")
-    ai_prompt = (ROOT / "src/LubaLinkInspector/Services/AiDiagnosticPrompt.cs").read_text(encoding="utf-8")
-    ai_secret = (ROOT / "src/LubaLinkInspector/Services/OpenAiBuildSecrets.cs").read_text(encoding="utf-8")
+    chatgpt_packager = (ROOT / "src/LubaLinkInspector/Services/ChatGptMainLogsPackagingService.cs").read_text(encoding="utf-8")
     workflow = (ROOT / ".github/workflows/windows-build.yml").read_text(encoding="utf-8")
     assert 'x:Name="AiDiagnosticsTab"' in nodes_xaml_source \
         and 'x:Name="AnalyzeConnectedRobotWithAiButton"' in nodes_xaml_source \
         and 'x:Name="AnalyzeArchiveWithAiButton"' in nodes_xaml_source \
         and 'x:Name="ExportRobotArchiveButton"' in nodes_xaml_source \
         and 'x:Name="AiProgressPanel"' in nodes_xaml_source \
-        and 'x:Name="AiStageText"' in nodes_xaml_source \
-        and 'x:Name="AiProgressPercentText"' in nodes_xaml_source \
-        and 'x:Name="AiProgressDetailText"' in nodes_xaml_source \
-        and 'x:Name="AiTranscriptTextBox"' in nodes_xaml_source \
+        and 'x:Name="OpenPreparedLogsFolderButton"' in nodes_xaml_source \
         and 'x:Name="AiAskButton"' in nodes_xaml_source, \
-        "AI Diagnostics staged-progress/export UI is missing"
-    assert "DownloadRobotArchiveForAiRequested" in nodes_source \
+        "ChatGPT log-package UI is missing"
+    assert "ChatGptMainLogsPackagingService" in nodes_source \
+        and "PrepareChatGptMainLogsAsync" in nodes_source \
         and "ExportRobotArchiveRequested" in nodes_source \
-        and "RunAiArchiveAnalysisAsync" in nodes_source \
-        and "AiArchivePackagingService" in nodes_source \
-        and "ApplyAiWorkflowProgress" in nodes_source \
-        and "RunForensicArchiveAnalysisAsync" in nodes_source \
-        and "ContinueConversationAsync" in nodes_source \
-        and "BuildConnectedRobotAiSnapshot" not in nodes_source \
-        and "RunConnectedRobotAnalysisAsync" not in nodes_source, \
-        "AI Diagnostics must use chunked downloaded archives with staged progress instead of a live snapshot"
-    assert 'public const string Model = "gpt-5.6-sol"' in ai_service \
-        and '"responses"' in ai_service and '"conversations"' in ai_service \
-        and '"code_interpreter"' in ai_service and '"user_data"' in ai_service \
-        and '["background"] = true' in ai_service \
-        and "Timeout.InfiniteTimeSpan" in ai_service \
-        and "WaitForBackgroundResponseAsync" in ai_service \
-        and "AiWorkflowProgress" in ai_service, \
-        "OpenAI Responses API / background Code Interpreter staged integration is incomplete"
-    assert "AI_PACKAGE_MANIFEST.json" in ai_packager \
-        and "DesiredPartCount" in ai_packager and "MaxPartTarget" in ai_packager \
-        and "__segments" in ai_packager and "exact duplicate" in ai_packager \
-        and "480 * MiB" in ai_packager, \
-        "AI archive repackaging/chunking guardrails are incomplete"
-    assert "RunForensicArchiveAnalysisAsync" in ai_service \
-        and "ArchivePartForensicRequest" in ai_prompt \
-        and "CrossPartTimelineRequest" in ai_prompt \
-        and "FinalForensicReportRequest" in ai_prompt \
-        and "ForensicBatchMergeRequest" in ai_prompt, \
-        "Multi-stage forensic AI pipeline is incomplete"
-    assert "PART={index + 1}/{parts.Count}" in ai_service \
-        and "GLOBAL FORENSIC DOSSIER" in ai_service \
-        and "partReports.Chunk(6)" in ai_service \
-        and "partReports.Sum(text => text.Length) > 340_000" in ai_service, \
-        "Forensic part analysis / hierarchical timeline reduction is missing"
-    assert "IsRateLimit" in ai_service and "ParseRetryDelay" in ai_service \
-        and "TPM ЛИМИТ · ОЖИДАНИЕ" in ai_service and "maxAttempts = 8" in ai_service, \
-        "OpenAI TPM automatic backoff/retry is missing"
-    assert "ResponseChunk" in ai_service \
-        and "IncompleteMaxOutput" in ai_service \
-        and 'status == "incomplete"' in ai_service \
-        and '"max_output_tokens"' in ai_service \
-        and "previous_response_id" in ai_service \
-        and "maxContinuations = 5" in ai_service \
-        and "ПРОДОЛЖАЮ" in ai_service, \
-        "OpenAI max_output_tokens automatic continuation is missing"
-    assert '["verbosity"] = outputVerbosity' in ai_service \
-        and 'outputVerbosity: "low"' in ai_service \
-        and 'outputVerbosity: "medium"' in ai_service \
-        and 'outputVerbosity: "high"' in ai_service, \
-        "Forensic stage verbosity budgeting is missing"
-    assert "±1 c, ±5 c, ±30 c и ±5 мин" in ai_prompt \
-        and "SESSION MAP" in ai_prompt and "NODE COVERAGE MATRIX" in ai_prompt \
-        and "COUNTEREVIDENCE" in ai_prompt \
-        and "PRECURSOR" in ai_prompt and "NODE x TIME CORRELATION" in ai_prompt, \
-        "Forensic time/session/node-correlation prompt is incomplete"
-    assert "Array.Empty<string>()" in nodes_source, \
-        "AI follow-up still reattaches raw archive parts and can recreate the TPM spike"
-
+        and "OpenChatGpt" in nodes_source \
+        and "RevealFileInExplorer" in nodes_source \
+        and "RunForensicArchiveAnalysisAsync" not in nodes_source \
+        and "CreateConversationAsync" not in nodes_source, \
+        "Desktop ChatGPT workflow must prepare local logs without calling OpenAI API"
+    assert "CHATGPT_LOGS_" in chatgpt_packager \
+        and "Main diagnostic logs are preserved in full" in chatgpt_packager \
+        and "exact duplicate" in chatgpt_packager \
+        and "CHATGPT_STARTER.txt" in chatgpt_packager \
+        and "PACKAGE_MANIFEST.json" in chatgpt_packager \
+        and "PRECURSOR → TRIGGER → PRIMARY EVENT" in chatgpt_packager, \
+        "Full main-log ChatGPT package / forensic starter prompt is incomplete"
+    assert "OPENAI_API_KEY" not in workflow, \
+        "Windows build must not embed or require an OpenAI API key for manual ChatGPT workflow"
     assert 'Header="PDT_INFO 53 · все реально полученные поля и источник"' not in nodes_xaml_source \
         and 'x:Name="BatteryRawGrid"' not in nodes_xaml_source \
         and 'x:Name="BatteryRawStatusText"' not in nodes_xaml_source, \
         "Battery UI still exposes the raw PDT_INFO 53 block"
-    assert "NONE не равно FAIL" in ai_prompt and "OFFLINE" in ai_prompt \
-        and "4G/IR/Charging" in ai_prompt and "Root cause ranking" in ai_prompt, \
-        "Mammotion AI diagnostic guardrails are incomplete"
-    assert "__OPENAI_API_KEY__" in ai_secret \
-        and "secrets.OPENAI_API_KEY" in workflow and "OpenAiBuildSecrets.cs" in workflow, \
-        "Build-time embedded OpenAI API key path is missing"
     workspace_xaml = (ROOT / "src/LubaLinkInspector/RobotWorkspaceControl.xaml").read_text(encoding="utf-8")
     workspace_source = (ROOT / "src/LubaLinkInspector/RobotWorkspaceControl.xaml.cs").read_text(encoding="utf-8")
-    assert 'Tag="ai" Content="✦  AI диагностика"' in workspace_xaml \
-        and '(NavLogsButton, "✦", "AI диагностика")' in workspace_source, \
-        "AI Diagnostics navigation entry is missing"
+    assert 'Tag="ai" Content="✦  ChatGPT логи"' in workspace_xaml \
+        and '(NavLogsButton, "✦", "ChatGPT логи")' in workspace_source, \
+        "ChatGPT logs navigation entry is missing"
     assert "using MediaColor = System.Windows.Media.Color;" in nodes_source \
         and "using MediaColorConverter = System.Windows.Media.ColorConverter;" in nodes_source \
         and "using MediaBrush = System.Windows.Media.Brush;" in nodes_source, \
