@@ -2751,7 +2751,7 @@
                 </ScrollViewer>
             </TabItem>
 
-                        <TabItem x:Name="AiDiagnosticsTab" Header="AI диагностика">
+                        <TabItem x:Name="AiDiagnosticsTab" Header="ChatGPT логи">
                 <Grid Margin="10">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
