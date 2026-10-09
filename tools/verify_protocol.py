@@ -437,27 +437,30 @@ def check_project() -> None:
     workflow = (ROOT / ".github/workflows/windows-build.yml").read_text(encoding="utf-8")
     assert 'x:Name="AiDiagnosticsTab"' in nodes_xaml_source \
         and 'x:Name="AnalyzeConnectedRobotWithAiButton"' in nodes_xaml_source \
-        and 'x:Name="AnalyzeArchiveWithAiButton"' in nodes_xaml_source \
         and 'x:Name="ExportRobotArchiveButton"' in nodes_xaml_source \
         and 'x:Name="AiProgressPanel"' in nodes_xaml_source \
-        and 'x:Name="OpenPreparedLogsFolderButton"' in nodes_xaml_source \
-        and 'x:Name="AiAskButton"' in nodes_xaml_source, \
-        "ChatGPT log-package UI is missing"
+        and 'ПОДГОТОВИТЬ ZIP &lt;512 MB' in nodes_xaml_source \
+        and 'AnalyzeArchiveWithAiButton' not in nodes_xaml_source \
+        and 'ОТКРЫТЬ НОВЫЙ CHATGPT' not in nodes_xaml_source, \
+        "One-click upload-archive UI is missing or obsolete chooser/launcher controls remain"
     assert "ChatGptMainLogsPackagingService" in nodes_source \
-        and "PrepareChatGptMainLogsAsync" in nodes_source \
+        and "PrepareUploadArchiveAsync" in nodes_source \
+        and "DownloadRobotArchiveForAiRequested" in nodes_source \
         and "ExportRobotArchiveRequested" in nodes_source \
-        and "OpenChatGpt" in nodes_source \
-        and "RevealFileInExplorer" in nodes_source \
+        and "OpenChatGpt" not in nodes_source \
+        and "RevealFileInExplorer" not in nodes_source \
         and "RunForensicArchiveAnalysisAsync" not in nodes_source \
         and "CreateConversationAsync" not in nodes_source, \
-        "Desktop ChatGPT workflow must prepare local logs without calling OpenAI API"
-    assert "CHATGPT_LOGS_" in chatgpt_packager \
-        and "Main diagnostic logs are preserved in full" in chatgpt_packager \
-        and "exact duplicate" in chatgpt_packager \
+        "Connected compact-archive workflow must stay local and must not launch external analysis"
+    assert "MaximumUploadBytes = 500_000_000L" in chatgpt_packager \
+        and "IsMiniPath" in chatgpt_packager \
+        and "MINI УДАЛЁН" in chatgpt_packager \
+        and "packageBytes >= MaximumUploadBytes" in chatgpt_packager \
+        and "File.Delete(outputPath)" in chatgpt_packager \
         and "CHATGPT_STARTER.txt" in chatgpt_packager \
         and "PACKAGE_MANIFEST.json" in chatgpt_packager \
         and "PRECURSOR → TRIGGER → PRIMARY EVENT" in chatgpt_packager, \
-        "Full main-log ChatGPT package / forensic starter prompt is incomplete"
+        "MINI stripping / post-pack size verification / forensic starter prompt is incomplete"
     assert "OPENAI_API_KEY" not in workflow, \
         "Windows build must not embed or require an OpenAI API key for manual ChatGPT workflow"
     assert 'Header="PDT_INFO 53 · все реально полученные поля и источник"' not in nodes_xaml_source \
