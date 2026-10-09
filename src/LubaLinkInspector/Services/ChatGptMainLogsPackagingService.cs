@@ -1,5 +1,4 @@
 using System.IO.Compression;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using LubaLinkInspector.Models;
@@ -17,46 +16,17 @@ internal sealed record ChatGptLogPackageResult(
     int ExtractedFiles,
     int IncludedFiles,
     int ExactDuplicatesRemoved,
-    int ExcludedFiles);
+    int ExcludedFiles,
+    int MiniEntriesRemoved,
+    long MiniBytesRemoved);
 
 internal sealed class ChatGptMainLogsPackagingService
 {
-    private const long MiB = 1024L * 1024;
-    private const long MaximumUnknownDiagnosticFileBytes = 128L * MiB;
-    private const long MaximumNestedArchiveBytes = 512L * MiB;
-    private const int MaximumNestedDepth = 2;
-
-    private static readonly HashSet<string> AlwaysKeepExtensions = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ".log", ".txt", ".json", ".jsonl", ".csv", ".xml", ".yaml", ".yml", ".ini", ".cfg", ".conf",
-        ".trace", ".out", ".err", ".raw", ".db", ".sqlite", ".sqlite3", ".proto", ".pb"
-    };
-
-    private static readonly HashSet<string> ConditionalBinaryExtensions = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ".bin", ".dat", ".data"
-    };
-
-    private static readonly HashSet<string> ExcludedExtensions = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp", ".heic", ".tif", ".tiff",
-        ".mp4", ".mkv", ".avi", ".mov", ".webm", ".mp3", ".wav", ".aac", ".flac", ".pcm",
-        ".apk", ".exe", ".dll", ".so", ".elf", ".pdb", ".core", ".dmp",
-        ".ttf", ".otf", ".woff", ".woff2"
-    };
-
-    private static readonly string[] DiagnosticPathHints =
-    [
-        "log", "logs", "trace", "debug", "diagnostic", "telemetry", "event", "error", "fault",
-        "mcu_nav", "aglx", "battery", "bms", "charge", "wheel", "motor", "cutter", "knife", "lift",
-        "rtk", "gnss", "gps", "lora", "imu", "vio", "ins", "lidar", "camera", "ultra", "bumper",
-        "rain", "network", "wifi", "4g", "bluetooth", "pdt", "factory", "system", "kernel"
-    ];
+    // Keep a real safety margin below the 512 MB ChatGPT upload ceiling.
+    // 500,000,000 bytes is intentionally below 512,000,000 bytes.
+    public const long MaximumUploadBytes = 500_000_000L;
 
     private readonly ArchiveExtractionService _archiveExtraction = new();
-
-    private sealed record Candidate(string Path, string RelativePath, long Bytes);
-    private sealed record Excluded(string RelativePath, long Bytes, string Reason);
 
     public async Task<ChatGptLogPackageResult> BuildAsync(
         string sourcePath,
@@ -74,154 +44,139 @@ internal sealed class ChatGptMainLogsPackagingService
         var safeRobot = SafeFileName(string.IsNullOrWhiteSpace(robotName) ? "LUBA" : robotName);
         var stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
         var outputPath = UniquePath(Path.Combine(
-            destinationFolder, $"CHATGPT_LOGS_{safeRobot}_{stamp}.zip"));
+            destinationFolder, $"LUBA_LOGS_{safeRobot}_{stamp}_NO_MINI.zip"));
 
         var workRoot = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "LUBA Service Lab", "ChatGPT Logs", $"{stamp}_{Guid.NewGuid():N}");
+            "LUBA Service Lab", "Upload Archive", $"{stamp}_{Guid.NewGuid():N}");
         var extractedRoot = Path.Combine(workRoot, "source");
         Directory.CreateDirectory(extractedRoot);
 
         try
         {
-            progress?.Report(new AiWorkflowProgress(25, "РАСПАКОВКА ОСНОВНОГО АРХИВА",
+            progress?.Report(new AiWorkflowProgress(25, "РАСПАКОВКА ИСХОДНОГО АРХИВА",
                 $"{source.Name} · {FormatBytes(source.Length)}", true));
             await ExtractSourceAsync(source.FullName, extractedRoot, cancellationToken);
-            await ExpandNestedArchivesAsync(extractedRoot, MaximumNestedDepth, progress, cancellationToken);
 
-            var allFiles = Directory.EnumerateFiles(extractedRoot, "*", SearchOption.AllDirectories)
+            var before = Directory.EnumerateFiles(extractedRoot, "*", SearchOption.AllDirectories)
+                .Select(path => new FileInfo(path))
+                .Where(info => info.Length > 0)
+                .ToArray();
+            if (before.Length == 0)
+                throw new InvalidDataException("После распаковки сервисного архива не найдено файлов.");
+
+            progress?.Report(new AiWorkflowProgress(45, "УДАЛЕНИЕ MINI",
+                $"Проверяю {before.Length:N0} файлов · из итогового ZIP удаляется только payload MINI"));
+
+            var miniFiles = before
+                .Where(file => IsMiniPath(Path.GetRelativePath(extractedRoot, file.FullName)))
+                .ToArray();
+            var miniBytes = miniFiles.Sum(file => file.Length);
+            foreach (var file in miniFiles)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                try { file.Delete(); } catch (FileNotFoundException) { }
+            }
+
+            // Remove empty MINI directories after deleting their contents.
+            foreach (var directory in Directory.EnumerateDirectories(extractedRoot, "*", SearchOption.AllDirectories)
+                         .OrderByDescending(path => path.Length))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var relative = Path.GetRelativePath(extractedRoot, directory);
+                if (!IsMiniPath(relative)) continue;
+                try
+                {
+                    if (!Directory.EnumerateFileSystemEntries(directory).Any())
+                        Directory.Delete(directory, false);
+                }
+                catch { }
+            }
+
+            var remaining = Directory.EnumerateFiles(extractedRoot, "*", SearchOption.AllDirectories)
                 .Select(path => new FileInfo(path))
                 .Where(info => info.Length > 0)
                 .OrderBy(info => info.FullName, StringComparer.OrdinalIgnoreCase)
                 .ToArray();
+            if (remaining.Length == 0)
+                throw new InvalidDataException("После удаления MINI в архиве не осталось данных.");
 
-            if (allFiles.Length == 0)
-                throw new InvalidDataException("После распаковки сервисного архива не найдено файлов.");
-
-            progress?.Report(new AiWorkflowProgress(45, "ОТБОР ОСНОВНЫХ ЛОГОВ",
-                $"Файлов после распаковки: {allFiles.Length:N0} · строки логов не урезаются"));
-
-            var included = new List<Candidate>();
-            var excluded = new List<Excluded>();
-            foreach (var file in allFiles)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                var relative = Path.GetRelativePath(extractedRoot, file.FullName)
-                    .Replace('\\', '/');
-                if (ShouldInclude(file, relative, out var reason))
-                    included.Add(new Candidate(file.FullName, relative, file.Length));
-                else
-                    excluded.Add(new Excluded(relative, file.Length, reason));
-            }
-
-            if (included.Count == 0)
-                throw new InvalidDataException("Не найдено основных диагностических логов для упаковки.");
-
-            progress?.Report(new AiWorkflowProgress(55, "УДАЛЕНИЕ ТОЧНЫХ ДУБЛЕЙ",
-                $"Кандидатов: {included.Count:N0} · содержимое логов остаётся без изменений"));
-
-            var deduplicated = new List<Candidate>();
-            var duplicateCount = 0;
-            foreach (var sizeGroup in included.GroupBy(item => item.Bytes))
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (sizeGroup.Count() == 1)
-                {
-                    deduplicated.Add(sizeGroup.First());
-                    continue;
-                }
-
-                var hashes = new Dictionary<string, Candidate>(StringComparer.OrdinalIgnoreCase);
-                foreach (var candidate in sizeGroup)
-                {
-                    var hash = await Sha256Async(candidate.Path, cancellationToken);
-                    if (hashes.TryGetValue(hash, out var original))
-                    {
-                        duplicateCount++;
-                        excluded.Add(new Excluded(candidate.RelativePath, candidate.Bytes,
-                            $"exact duplicate of {original.RelativePath}"));
-                    }
-                    else
-                    {
-                        hashes[hash] = candidate;
-                        deduplicated.Add(candidate);
-                    }
-                }
-            }
+            progress?.Report(new AiWorkflowProgress(55, "MINI УДАЛЁН",
+                miniFiles.Length == 0
+                    ? "Payload MINI по имени/пути не найден · перепаковываю остальной архив без дополнительной фильтрации"
+                    : $"{miniFiles.Length:N0} файлов · удалено {FormatBytes(miniBytes)} · остальное сохраняется без выборки"));
 
             var suggestedTitle = $"{safeRobot} · LUBA Service Analysis";
             var starterPrompt = BuildStarterPrompt(safeRobot, productName, suggestedTitle);
             var manifest = new
             {
-                format = "LUBA Service Lab ChatGPT main logs package v1",
+                format = "LUBA Service Lab upload archive v2",
                 created_at = DateTimeOffset.Now,
                 robot = safeRobot,
                 product = productName,
-                suggested_chat_title = suggestedTitle,
                 source_archive = source.Name,
                 source_bytes = source.Length,
-                extracted_files = allFiles.Length,
-                included_main_log_files = deduplicated.Count,
-                exact_duplicates_removed = duplicateCount,
-                excluded_files = excluded.Count,
-                important = new[]
+                upload_limit_bytes = MaximumUploadBytes,
+                extracted_files = before.Length,
+                included_files = remaining.Length,
+                mini_files_removed = miniFiles.Length,
+                mini_bytes_removed = miniBytes,
+                rule = "Only MINI payload is removed. All other extracted source files are repacked with their relative paths preserved.",
+                mini_removed = miniFiles.Select(file => new
                 {
-                    "Main diagnostic logs are preserved in full; individual log lines are NOT sampled or minimized.",
-                    "Only clear non-log payloads (media/executables/fonts/core dumps), unrelated unknown files and exact byte-identical duplicates are removed.",
-                    "Directory structure is preserved under logs/ for source/time/session correlation.",
-                    "mcu_nav / AGLX RAW telemetry and supported database/protobuf diagnostic files are retained."
-                },
-                included = deduplicated.Select(item => new
-                {
-                    path = "logs/" + item.RelativePath,
-                    bytes = item.Bytes
-                }),
-                excluded = excluded.Select(item => new
-                {
-                    path = item.RelativePath,
-                    bytes = item.Bytes,
-                    reason = item.Reason
+                    path = Path.GetRelativePath(extractedRoot, file.FullName).Replace('\\', '/'),
+                    bytes = file.Length
                 })
             };
 
-            progress?.Report(new AiWorkflowProgress(68, "УПАКОВКА ОСНОВНЫХ ЛОГОВ",
-                $"{deduplicated.Count:N0} файлов · сохраняю полное содержимое", true));
+            progress?.Report(new AiWorkflowProgress(62, "ПЕРЕПАКОВКА",
+                $"{remaining.Length:N0} файлов · максимальная ZIP-компрессия · лимит < 500 MB", true));
 
             await using (var output = new FileStream(outputPath, FileMode.CreateNew, FileAccess.ReadWrite,
                              FileShare.None, 1024 * 1024, FileOptions.Asynchronous))
             using (var archive = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true))
             {
                 await WriteTextEntryAsync(archive, "CHATGPT_STARTER.txt", starterPrompt, cancellationToken);
-                await WriteTextEntryAsync(archive, "README_CHATGPT.txt",
-                    BuildReadme(safeRobot, productName, source.Name), cancellationToken);
                 await WriteTextEntryAsync(archive, "PACKAGE_MANIFEST.json",
                     JsonSerializer.Serialize(manifest, new JsonSerializerOptions { WriteIndented = true }),
                     cancellationToken);
 
-                for (var index = 0; index < deduplicated.Count; index++)
+                for (var index = 0; index < remaining.Length; index++)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    var item = deduplicated[index];
+                    var item = remaining[index];
+                    var relative = Path.GetRelativePath(extractedRoot, item.FullName).Replace('\\', '/');
                     var entry = archive.CreateEntry(
-                        "logs/" + NormalizeArchivePath(item.RelativePath),
+                        NormalizeArchivePath(relative),
                         CompressionLevel.SmallestSize);
                     await using var entryStream = entry.Open();
-                    await using var input = new FileStream(item.Path, FileMode.Open, FileAccess.Read, FileShare.Read,
+                    await using var input = new FileStream(item.FullName, FileMode.Open, FileAccess.Read, FileShare.Read,
                         1024 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
                     await input.CopyToAsync(entryStream, 1024 * 1024, cancellationToken);
 
-                    if (index % 10 == 0 || index == deduplicated.Count - 1)
+                    if (index % 10 == 0 || index == remaining.Length - 1)
                     {
-                        var percent = 68 + (index + 1) * 27d / Math.Max(1, deduplicated.Count);
-                        progress?.Report(new AiWorkflowProgress(percent, "УПАКОВКА ОСНОВНЫХ ЛОГОВ",
-                            $"{index + 1}/{deduplicated.Count} · {item.RelativePath}"));
+                        var percent = 62 + (index + 1) * 33d / Math.Max(1, remaining.Length);
+                        progress?.Report(new AiWorkflowProgress(percent, "ПЕРЕПАКОВКА",
+                            $"{index + 1}/{remaining.Length} · {relative}"));
                     }
                 }
             }
 
             var packageBytes = new FileInfo(outputPath).Length;
-            progress?.Report(new AiWorkflowProgress(100, "ГОТОВО ДЛЯ CHATGPT",
-                $"{Path.GetFileName(outputPath)} · {FormatBytes(packageBytes)}"));
+            progress?.Report(new AiWorkflowProgress(97, "КОНТРОЛЬ РАЗМЕРА",
+                $"{Path.GetFileName(outputPath)} · {FormatBytes(packageBytes)} · лимит 500 MB"));
+
+            if (packageBytes >= MaximumUploadBytes)
+            {
+                try { File.Delete(outputPath); } catch { }
+                throw new InvalidDataException(
+                    $"После удаления MINI итоговый ZIP = {FormatBytes(packageBytes)}, что всё ещё больше безопасного лимита 500 MB (<512 MB). " +
+                    $"MINI удалено: {FormatBytes(miniBytes)}. Oversize-файл удалён и не будет предложен для загрузки.");
+            }
+
+            progress?.Report(new AiWorkflowProgress(100, "АРХИВ ГОТОВ",
+                $"{Path.GetFileName(outputPath)} · {FormatBytes(packageBytes)} · ПРОВЕРЕНО < 500 MB"));
 
             return new ChatGptLogPackageResult(
                 outputPath,
@@ -231,95 +186,16 @@ internal sealed class ChatGptMainLogsPackagingService
                 starterPrompt,
                 source.Length,
                 packageBytes,
-                allFiles.Length,
-                deduplicated.Count,
-                duplicateCount,
-                excluded.Count);
+                before.Length,
+                remaining.Length,
+                0,
+                miniFiles.Length,
+                miniFiles.Length,
+                miniBytes);
         }
         finally
         {
             try { if (Directory.Exists(workRoot)) Directory.Delete(workRoot, true); } catch { }
-        }
-    }
-
-    private bool ShouldInclude(FileInfo file, string relativePath, out string reason)
-    {
-        var extension = file.Extension;
-        if (ExcludedExtensions.Contains(extension))
-        {
-            reason = "clear non-log payload";
-            return false;
-        }
-
-        if (AlwaysKeepExtensions.Contains(extension))
-        {
-            reason = "main diagnostic log/data";
-            return true;
-        }
-
-        var lower = relativePath.ToLowerInvariant();
-        var hinted = DiagnosticPathHints.Any(hint => lower.Contains(hint, StringComparison.Ordinal));
-        if (ConditionalBinaryExtensions.Contains(extension) && hinted)
-        {
-            reason = "binary diagnostic payload with log/telemetry path hint";
-            return true;
-        }
-
-        if (string.IsNullOrWhiteSpace(extension) && hinted &&
-            file.Length <= MaximumUnknownDiagnosticFileBytes)
-        {
-            reason = "extensionless diagnostic log";
-            return true;
-        }
-
-        reason = hinted
-            ? "unknown diagnostic file type excluded to keep package uploadable"
-            : "not identified as a main diagnostic log";
-        return false;
-    }
-
-    private async Task ExpandNestedArchivesAsync(
-        string root,
-        int remainingDepth,
-        IProgress<AiWorkflowProgress>? progress,
-        CancellationToken cancellationToken)
-    {
-        if (remainingDepth <= 0) return;
-
-        var archives = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
-            .Where(IsArchiveName)
-            .Where(path =>
-            {
-                try { return new FileInfo(path).Length is > 0 and <= MaximumNestedArchiveBytes; }
-                catch { return false; }
-            })
-            .ToArray();
-
-        for (var index = 0; index < archives.Length; index++)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var archivePath = archives[index];
-            var nestedRoot = archivePath + ".__contents";
-            try
-            {
-                Directory.CreateDirectory(nestedRoot);
-                await ExtractSourceAsync(archivePath, nestedRoot, cancellationToken);
-                File.Delete(archivePath);
-                progress?.Report(new AiWorkflowProgress(
-                    30 + (index + 1) * 10d / Math.Max(1, archives.Length),
-                    "РАСПАКОВКА ВЛОЖЕННЫХ ЛОГОВ",
-                    $"{index + 1}/{archives.Length} · {Path.GetFileName(archivePath)}"));
-                await ExpandNestedArchivesAsync(nestedRoot, remainingDepth - 1, progress, cancellationToken);
-            }
-            catch when (!cancellationToken.IsCancellationRequested)
-            {
-                try
-                {
-                    if (Directory.Exists(nestedRoot)) Directory.Delete(nestedRoot, true);
-                }
-                catch { }
-                // Keep the original nested archive if its unpacking format is not supported.
-            }
         }
     }
 
@@ -385,13 +261,25 @@ internal sealed class ChatGptMainLogsPackagingService
         }
     }
 
-    private static async Task<string> Sha256Async(string path, CancellationToken cancellationToken)
+    private static bool IsMiniPath(string relativePath)
     {
-        await using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
-            1024 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
-        using var sha = SHA256.Create();
-        var hash = await sha.ComputeHashAsync(input, cancellationToken);
-        return Convert.ToHexString(hash);
+        foreach (var segment in relativePath.Replace('\\', '/')
+                     .Split('/', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var lower = segment.Trim().ToLowerInvariant();
+            if (lower == "mini") return true;
+
+            var tokens = lower.Split(['.', '_', '-', ' ', '(', ')', '[', ']'],
+                StringSplitOptions.RemoveEmptyEntries);
+            if (tokens.Any(token => token == "mini")) return true;
+
+            // Common archive spellings: MINI.tar.zst / mini.zip / mini.tgz.
+            if (lower.StartsWith("mini.", StringComparison.Ordinal) ||
+                lower.StartsWith("mini_", StringComparison.Ordinal) ||
+                lower.StartsWith("mini-", StringComparison.Ordinal))
+                return true;
+        }
+        return false;
     }
 
     private static async Task WriteTextEntryAsync(
@@ -410,14 +298,14 @@ internal sealed class ChatGptMainLogsPackagingService
         $"""
 Название этого чата: {suggestedTitle}
 
-Я загружаю пакет ОСНОВНЫХ сервисных логов робота Mammotion/LUBA.
+Я загружаю сервисный архив робота Mammotion/LUBA, подготовленный LUBA Service Lab.
 Робот: {robot}
 Модель: {product}
 
-ВАЖНО: это не MINI-выборка. Файлы logs/* содержат основные диагностические логи в полном виде.
-Сначала прочитай PACKAGE_MANIFEST.json и README_CHATGPT.txt, затем программно исследуй ВСЕ релевантные logs/*.
+Из исходного service archive удалён только payload MINI, чтобы итоговый ZIP гарантированно был проверен относительно лимита загрузки.
+Остальные файлы сохранены с исходными относительными путями. Сначала прочитай PACKAGE_MANIFEST.json.
 
-Проведи максимально глубокий forensic-анализ:
+Проведи максимально глубокий forensic-анализ ВСЕХ оставшихся файлов:
 1. Построй inventory всех узлов и источников: Battery/BMS; charging/charge IC/station/IR;
    main board; drive board/power; LF/RF/LR/RR wheels; cutters; lift; GNSS/RTK/LoRa;
    VIO/INS/IMU; LiDAR; camera; ultrasonic/bumper/rain; BLE/Wi-Fi/4G;
@@ -439,29 +327,6 @@ internal sealed class ChatGptMainLogsPackagingService
 
 Отвечай по-русски. Не делай краткую сводку — нужен законченный сервисный диагноз.
 """;
-
-    private static string BuildReadme(string robot, string product, string sourceArchive) =>
-        $"""
-LUBA SERVICE LAB · CHATGPT MAIN LOGS PACKAGE
-
-Robot: {robot}
-Product: {product}
-Source archive: {sourceArchive}
-
-This package intentionally contains the MAIN diagnostic logs, not a sampled MINI dataset.
-Log content is kept in full under logs/ and original relative paths are preserved.
-Clear media/executables/core dumps and exact byte-identical duplicates may be excluded.
-Read PACKAGE_MANIFEST.json before analysis.
-
-Use CHATGPT_STARTER.txt as the first prompt after uploading this ZIP to ChatGPT.
-""";
-
-    private static bool IsArchiveName(string path)
-    {
-        var name = path.ToLowerInvariant();
-        return name.EndsWith(".zip") || name.EndsWith(".zst") || name.EndsWith(".tar") ||
-               name.EndsWith(".tar.zst") || name.EndsWith(".tar.gz") || name.EndsWith(".gz");
-    }
 
     private static string NormalizeArchivePath(string value) =>
         string.Join("/", value.Replace('\\', '/')
