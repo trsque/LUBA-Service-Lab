@@ -99,7 +99,10 @@ require(nodes_cs, 'new TestConfirmationDialog(test.Label', "motion test confirma
 if '"ultra_1000"' in nodes_cs[nodes_cs.find("RunElectronicsFastProbeTickAsync"):
                                 nodes_cs.find("RunElectronicsProbeAsync")]:
     raise SystemExit("FAIL: ultrasonic 1000-cycle motion test entered automatic electronics polling")
-require(nodes_xaml, 'Tag="ultra_1000" Content="1000 циклов ⚠"', "ultrasonic hazard quick test missing")
+# Hazardous 1000-cycle wheel-driving test remains catalog-only after Electronics redesign.
+if 'Tag="ultra_1000" Content="1000 циклов ⚠"' in nodes_xaml:
+    raise SystemExit("FAIL: high-risk 1000-cycle motor movement must not be a sensor-card quick action")
+require(catalog, '"ultra_1000"', "Original factory test must remain in catalog, not be deleted")
 
 # Full symbol/reference catalog.
 for token in (
