@@ -56,7 +56,7 @@ public partial class ErrorsWindow : Window
         HistoryGrid.ItemsSource = _view;
         ApplySort();
         HistoryCountText.Text = $"{_rows.Count} записей · {repeatCounts.Count} кодов · " +
-                                $"English DB: {ErrorCatalog.OfficialEntryCount}/741";
+                                $"English DB: {ErrorCatalog.OfficialEntryCount}/741 · MamoSuite: {ErrorCatalog.ManufacturerMetadataCount}/726";
         HistoryStatusText.Text = _rows.Count == 0
             ? "Робот ответил, но история пуста или формат пока не распознан."
             : $"История прочитана из памяти робота · формат {snapshot.FormatVersion?.ToString() ?? "?"}" +
@@ -146,7 +146,9 @@ public partial class ErrorsWindow : Window
         return row.CodeText.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                row.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
                row.Node.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
-               row.Recommendation.Contains(query, StringComparison.CurrentCultureIgnoreCase);
+               row.Recommendation.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
+               (ErrorCatalog.GetManufacturerMetadata(row.Code)?.ImplicationEn.Contains(
+                    query, StringComparison.CurrentCultureIgnoreCase) ?? false);
     }
 
     private void ApplySort()
@@ -170,7 +172,31 @@ public partial class ErrorsWindow : Window
     {
         if (HistoryGrid.SelectedItem is not ErrorHistoryRow row) return;
         SelectedErrorTitleText.Text = $"{row.LocalTimeText} · {row.Code}\n{row.Name}";
-        SelectedErrorRecommendationText.Text = row.Recommendation;
+        var vendor = ErrorCatalog.GetManufacturerMetadata(row.Code);
+        if (vendor is null)
+        {
+            SelectedErrorRecommendationText.Text = row.Recommendation +
+                "\n\nMamoSuite 2.10: дополнительных данных для этого кода нет.";
+        }
+        else
+        {
+            var scope = vendor.IsModelScoped
+                ? $"ПРОВЕРКА МОДЕЛИ ОБЯЗАТЕЛЬНА · ограничение: {vendor.ProductKeys.Length} product key(s)."
+                : "Применимость в APK не ограничена productKeys (это не доказательство работы на любой модели).";
+            var solution = vendor.IsModelScoped
+                ? "Заводская рекомендация для этой конкретной модели не подтверждена. " +
+                  "Сначала сверьте её идентификатор с productKeys."
+                : string.IsNullOrWhiteSpace(vendor.SolutionEn)
+                    ? "В заводской базе рекомендация не указана."
+                    : vendor.SolutionEn;
+            SelectedErrorRecommendationText.Text =
+                $"ТЕКУЩАЯ ПРОВЕРЕННАЯ РЕКОМЕНДАЦИЯ:\n{row.Recommendation}\n\n" +
+                $"MAMO SUITE 2.10 · ORIGINAL:\n{vendor.ImplicationEn}\n" +
+                $"module RAW={vendor.Module}, submodule RAW={vendor.SubModule}, " +
+                $"level RAW={vendor.Level} (значение не интерпретировано)\n" +
+                $"{scope}\n" +
+                $"Заводской совет: {solution}";
+        }
     }
 
     private void OnClosing(object? sender, CancelEventArgs e)
