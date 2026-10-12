@@ -20,7 +20,8 @@ internal sealed record ChatGptLogPackageResult(
     int MiniEntriesRemoved,
     long MiniBytesRemoved,
     IReadOnlyList<string>? PartPaths = null,
-    string? ChargingForensicVerdict = null);
+    string? ChargingForensicVerdict = null,
+    IReadOnlyList<string>? ChargingOriginalLines = null);
 
 internal sealed class ChatGptMainLogsPackagingService
 {
@@ -207,7 +208,12 @@ internal sealed class ChatGptMainLogsPackagingService
                 miniFiles.Length,
                 miniBytes,
                 produced,
-                chargingForensics.Verdict);
+                chargingForensics.Verdict,
+                chargingForensics.Events.Where(e => e.Kind is "CHARGE_EXIT" or "RETRY_TIMEOUT" or
+                        "CHARGE_ENTRY" or "CHARGE_STATE_ON" or "CHARGE_STATE_OFF")
+                    .TakeLast(10)
+                    .Select(e => $"{e.LocalRobotTime:yyyy-MM-dd HH:mm:ss.fff} · {e.File}:{e.Line} · {e.OriginalLine}")
+                    .ToArray());
         }
         finally
         {
