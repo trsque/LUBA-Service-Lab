@@ -161,6 +161,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private DateTimeOffset? _lastWheelSampleAt;
     private int? _lastRobotSystemStatus;
     private bool? _workspaceWifiConnected;
+    private string? _lastRobotWifiSsid;
     private bool? _workspaceCellularConnected;
     private int? _workspaceVioStatus;
     private bool? _workspaceLidarHealthy;
@@ -413,6 +414,110 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             button.ToolTip = label;
             button.HorizontalContentAlignment = _navigationCollapsed
                 ? System.Windows.HorizontalAlignment.Center : System.Windows.HorizontalAlignment.Left;
+        }
+    }
+
+    private async void WifiHeaderButton_Click(object sender, RoutedEventArgs e)
+    {
+        RobotWifiPopup.IsOpen = !RobotWifiPopup.IsOpen;
+        if (!RobotWifiPopup.IsOpen) return;
+        if (!_robot.IsConnected)
+        {
+            RobotWifiStatusText.Text = "Нет BLE-подключения к роботу. Доступные сети компьютера не используются.";
+            RobotWifiConnectButton.IsEnabled = false;
+            return;
+        }
+        await RefreshRobotWifiNetworksAsync();
+    }
+
+    private async void RobotWifiScanButton_Click(object sender, RoutedEventArgs e) =>
+        await RefreshRobotWifiNetworksAsync();
+
+    private async Task RefreshRobotWifiNetworksAsync()
+    {
+        RobotWifiScanButton.IsEnabled = false;
+        RobotWifiConnectButton.IsEnabled = false;
+        RobotWifiNetworksList.ItemsSource = null;
+        RobotWifiPasswordBox.Clear();
+        RobotWifiStatusText.Text = "Запрос сканирования Wi-Fi отправлен роботу по BLE…";
+        try
+        {
+            var networks = await _robot.ScanRobotWifiAsync();
+            RobotWifiNetworksList.ItemsSource = networks;
+            RobotWifiStatusText.Text = networks.Count == 0
+                ? "Робот ответил, но не обнаружил Wi-Fi сетей."
+                : $"Робот обнаружил {networks.Count} сетей. Выберите сеть 2.4 GHz.";
+        }
+        catch (Exception error)
+        {
+            RobotWifiStatusText.Text = $"Wi-Fi scan: {error.Message}";
+        }
+        finally
+        {
+            RobotWifiScanButton.IsEnabled = _robot.IsConnected;
+        }
+    }
+
+    private void RobotWifiNetworksList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        var selected = RobotWifiNetworksList.SelectedItem as RobotWifiNetwork;
+        RobotWifiPasswordBox.Clear();
+        RobotWifiPasswordBox.IsEnabled = selected?.HasPassword == true;
+        RobotWifiConnectButton.IsEnabled = selected is { IsSupportedBand: true } && _robot.IsConnected
+            && !_robot.ReadOnlyFieldMode;
+        if (selected is null) return;
+        RobotWifiStatusText.Text = !selected.IsSupportedBand
+            ? $"{selected.Ssid}: сеть 5 GHz недоступна для LUBA 2. Выберите 2.4 GHz."
+            : $"Выбрана {selected.Ssid} · {selected.BandLabel}. " +
+              (selected.HasPassword ? "Введите пароль." : "Сеть без пароля.");
+    }
+
+    private async void RobotWifiConnectButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (RobotWifiNetworksList.SelectedItem is not RobotWifiNetwork selected ||
+            !selected.IsSupportedBand || !_robot.IsConnected) return;
+        var password = RobotWifiPasswordBox.Password;
+        if (selected.HasPassword && password.Length < 8)
+        {
+            RobotWifiStatusText.Text = "Введите пароль Wi-Fi (не меньше 8 символов).";
+            return;
+        }
+        RobotWifiConnectButton.IsEnabled = false;
+        RobotWifiScanButton.IsEnabled = false;
+        RobotWifiStatusText.Text = $"Подключаю робот к «{selected.Ssid}»…";
+        try
+        {
+            var result = await _robot.ConnectRobotWifiAsync(
+                selected.Ssid, password, selected.HasPassword);
+            if (!result.IsSuccess)
+            {
+                RobotWifiStatusText.Text = result.Description;
+                return;
+            }
+
+            // The ESP connection response confirms the attempt, not independently
+            // that the full current robot snapshot already reports the new SSID.
+            RobotWifiStatusText.Text = "ESP подтвердил Wi-Fi. Проверяю состояние робота…";
+            await _robot.RequestSystemSnapshotAsync();
+            await Task.Delay(900);
+            if (_workspaceWifiConnected == true &&
+                string.Equals(_lastRobotWifiSsid, selected.Ssid, StringComparison.Ordinal))
+                RobotWifiStatusText.Text = $"ПОДКЛЮЧЕНО · «{selected.Ssid}» · подтверждено состоянием робота.";
+            else
+                RobotWifiStatusText.Text = $"ESP сообщил CONNECT_SUCCESS для «{selected.Ssid}». " +
+                    "Новый SSID пока не подтверждён общим состоянием — перепроверьте через Mammotion App.";
+        }
+        catch (Exception error)
+        {
+            RobotWifiStatusText.Text = $"Подключение: {error.Message}";
+        }
+        finally
+        {
+            RobotWifiPasswordBox.Clear();
+            password = string.Empty;
+            RobotWifiScanButton.IsEnabled = _robot.IsConnected;
+            RobotWifiConnectButton.IsEnabled = _robot.IsConnected && !_robot.ReadOnlyFieldMode
+                && selected.IsSupportedBand;
         }
     }
 
@@ -3725,6 +3830,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _lastSystemStatusAt = DateTimeOffset.Now;
         _lastRtkStatus = snapshot.RtkStatus;
         _workspaceWifiConnected = snapshot.WifiConnected;
+        _lastRobotWifiSsid = snapshot.WifiSsid;
         _workspaceCellularConnected = snapshot.CellularConnected;
         _workspaceVioStatus = snapshot.VioQualityStatus;
         _workspaceLidarHealthy = string.IsNullOrWhiteSpace(snapshot.LidarFirmware) ? null : true;
