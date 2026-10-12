@@ -745,6 +745,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _lastBmsSampleAt = null;
         _lastStationTemperature = null;
         _lastRobotSystemStatus = null;
+        _lastSystemStatusAt = null;
         _workspaceWifiConnected = null;
         _workspaceCellularConnected = null;
         _workspaceVioStatus = null;
@@ -806,6 +807,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _lastBmsSampleAt = null;
         _lastStationTemperature = null;
         _lastRobotSystemStatus = null;
+        _lastSystemStatusAt = null;
         _workspaceWifiConnected = null;
         _workspaceCellularConnected = null;
         _workspaceVioStatus = null;
@@ -2034,7 +2036,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             // The operator places the robot into the dock BEFORE pressing START once.
             await WaitForComplexConditionAsync(index++, count,
                 $"Цикл {cycle}: проверяю исходное состояние станции. Поставьте робот в док ДО START.",
-                IsChargingConfirmed, TimeSpan.FromSeconds(20), token);
+                HasFreshDockEvidence, TimeSpan.FromSeconds(20), token);
 
             if (!_robot.IsConnected)
                 throw new InvalidOperationException("Нет BLE-связи перед выездом со станции.");
@@ -2065,20 +2067,23 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                     token.ThrowIfCancellationRequested();
                     if (!_robot.IsConnected) throw new InvalidOperationException("Потеряна BLE-связь при выезде.");
                     sawWheelMotion |= _lastWheelSpeedAbs is > 0.02;
-                    sawDockClear |= !IsChargingConfirmed();
+                    // Require a post-undock robot sample, not the expiration of cached dock data.
+                    sawDockClear |= (_lastBmsSampleAt >= started || _lastSystemStatusAt >= started) &&
+                                    !HasFreshDockEvidence();
                     await Task.Delay(200, token);
                 }
                 await _robot.StopWheelMotorsImmediatelyAsync();
                 _wheelsStartedByApp = false;
 
                 var deadline = DateTimeOffset.Now.AddSeconds(12);
-                while (DateTimeOffset.Now < deadline && IsChargingConfirmed())
+                while (DateTimeOffset.Now < deadline && HasFreshDockEvidence())
                 {
                     token.ThrowIfCancellationRequested();
                     if (!_robot.IsConnected) throw new InvalidOperationException("Потеряна BLE-связь после выезда.");
                     await Task.Delay(250, token);
                 }
-                sawDockClear |= !IsChargingConfirmed();
+                sawDockClear |= (_lastBmsSampleAt >= started || _lastSystemStatusAt >= started) &&
+                                !HasFreshDockEvidence();
                 if (!sawDockClear)
                     throw new InvalidOperationException("После сервисного выезда состояние дока/зарядки не снято.");
                 if (!sawWheelMotion)
@@ -2105,7 +2110,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 $"Цикл {cycle}: отправляю штатный возврат после подтверждённого выезда", 1, token,
                 async () =>
                 {
-                    if (!_robot.IsConnected || IsChargingConfirmed())
+                    if (!_robot.IsConnected || HasFreshDockEvidence())
                         throw new InvalidOperationException("Нельзя отправить PARK: нет BLE или робот всё ещё на станции.");
                     await _robot.ReturnToDockAsync();
                     _nodesWindow.AddComplexScenarioEvent(
@@ -2115,19 +2120,19 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             await WaitForComplexConditionAsync(index++, count,
                 $"Цикл {cycle}: ожидаю режим возврата, движение или фактическую стыковку",
                 () => _lastRobotSystemStatus == 8 ||
-                      _lastWheelSpeedAbs is > 0.02 || IsChargingConfirmed(),
+                      _lastWheelSpeedAbs is > 0.02 || HasFreshDockEvidence(),
                 TimeSpan.FromMinutes(2), token);
 
             await WaitForComplexConditionAsync(index++, count,
                 $"Цикл {cycle}: ожидаю реальный док/зарядный контакт",
-                IsChargingConfirmed, TimeSpan.FromMinutes(3), token);
+                HasFreshDockEvidence, TimeSpan.FromMinutes(3), token);
 
             var stableSince = DateTimeOffset.MinValue;
             await WaitForComplexConditionAsync(index++, count,
                 $"Цикл {cycle}: подтверждаю стабильное зарядное состояние {request.ParkingChargeStabilitySeconds} с",
                 () =>
                 {
-                    if (IsChargingConfirmed())
+                    if (HasFreshDockEvidence())
                     {
                         if (stableSince == DateTimeOffset.MinValue) stableSince = DateTimeOffset.Now;
                         return DateTimeOffset.Now - stableSince >=
@@ -2139,6 +2144,18 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             _nodesWindow.AddComplexScenarioEvent(
                 $"{DateTimeOffset.Now:HH:mm:ss.fff} · цикл {cycle} · док и зарядка подтверждены");
         }
+    }
+
+    private DateTimeOffset? _lastSystemStatusAt;
+
+    private bool HasFreshDockEvidence()
+    {
+        if (!_robot.IsConnected) return false;
+        var now = DateTimeOffset.Now;
+        return (_lastRobotSystemStatus == 6 && _lastSystemStatusAt is { } stateTime &&
+                    now - stateTime < TimeSpan.FromSeconds(12)) ||
+               (_lastBmsSampleAt is { } bmsTime && now - bmsTime < TimeSpan.FromSeconds(12) &&
+                    (_lastBmsChargeState is > 0 || _lastBmsCurrent is > 0.10));
     }
 
     private bool IsChargingConfirmed() => _lastRobotSystemStatus == 6 ||
@@ -3705,6 +3722,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             ApplyRobotIdentity(_connectedDevice, _robot.Profile);
         }
         _lastRobotSystemStatus = snapshot.SystemStatus;
+        _lastSystemStatusAt = DateTimeOffset.Now;
         _lastRtkStatus = snapshot.RtkStatus;
         _workspaceWifiConnected = snapshot.WifiConnected;
         _workspaceCellularConnected = snapshot.CellularConnected;
