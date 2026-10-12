@@ -338,7 +338,7 @@
                                     Style="{StaticResource NavigationButtonStyle}" Click="WorkspaceNavigationButton_Click" />
                             <Button x:Name="NavSystemsButton" Tag="systems" Content="▦  Электроника"
                                     Style="{StaticResource NavigationButtonStyle}" Click="WorkspaceNavigationButton_Click" />
-                            <Button x:Name="NavMamoSuiteButton" Tag="mamosuite" Content="⌬  MamoSuite 2.10"
+                            <Button x:Name="NavMamoSuiteButton" Tag="mamosuite" Visibility="Collapsed" Content="⌬  MamoSuite 2.10"
                                     Style="{StaticResource NavigationButtonStyle}" Click="WorkspaceNavigationButton_Click"
                                     ToolTip="Заводские и сервисные тесты, восстановленные из MamoSuite 2.10.1.0"/>
                             <Button x:Name="NavBatteryButton" Tag="battery" Content="▰  Аккумулятор"

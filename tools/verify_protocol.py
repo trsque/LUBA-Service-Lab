@@ -390,10 +390,14 @@ def check_project() -> None:
         and "info.PdtType != 54" in nodes_source, \
         "Live PDT_INFO 54 hardware/live Connect Checking UI is missing"
     assert 'x:Name="MamoSuiteConnectivityCards"' in nodes_xaml_source \
+        and '<ItemsPanelTemplate><StackPanel/></ItemsPanelTemplate>' in nodes_xaml_source \
         and 'Text="{Binding NodeNumber}"' in nodes_xaml_source \
-        and 'Fill="{Binding HardwareBrush}"' in nodes_xaml_source \
-        and 'ToolTip="{Binding HardwareTooltip}"' in nodes_xaml_source, \
-        "Compact three-colour MamoSuite Connect Checking cards are missing"
+        and 'Text="{Binding DisplayHardwareStatus}"' in nodes_xaml_source \
+        and 'Opacity="{Binding RowOpacity}" IsEnabled="{Binding IsHardwareEnabled}"' in nodes_xaml_source \
+        and 'ToolTip="{Binding HardwareTooltip}"' in nodes_xaml_source \
+        and 'row.HardwareStatus = "NO DATA"' in nodes_source \
+        and 'row.UnsupportedByModel' in nodes_source, \
+        "Model-aware vertical Connect Checking must preserve status/source and grey unsupported nodes"
     assert 'x:Name="UltrasonicFrontLeftText"' in nodes_xaml_source \
         and 'x:Name="UltrasonicFrontRightText"' in nodes_xaml_source \
         and 'x:Name="UltrasonicLeftText"' in nodes_xaml_source \

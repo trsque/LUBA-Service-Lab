@@ -32,7 +32,16 @@ for token in (
 ):
     require(nodes_xaml, token, "MamoSuite Service Lab UI incomplete")
 require(workspace_xaml, 'x:Name="NavMamoSuiteButton" Tag="mamosuite"', "MamoSuite navigation button missing")
-require(workspace_cs, '(NavMamoSuiteButton, "⌬", "MamoSuite 2.10")', "MamoSuite navigation registry missing")
+# The separate MamoSuite page is intentionally hidden after its safe service tests
+# were integrated into Electronics. Keep its controls and backend for bindings.
+require(workspace_xaml, 'x:Name="NavMamoSuiteButton" Tag="mamosuite" Visibility="Collapsed"',
+        "MamoSuite navigation must be hidden, service layer retained")
+require(nodes_xaml, 'x:Name="MamoSuiteLabTab" Header="MamoSuite 2.10" Visibility="Collapsed"',
+        "Legacy MamoSuite page must be hidden while tests are integrated")
+if '(NavMamoSuiteButton, "⌬", "MamoSuite 2.10")' in workspace_cs:
+    raise SystemExit("FAIL: Hidden MamoSuite page must not remain in visible navigation")
+for token in ('Tag="all_key"', 'Tag="rain"', 'Tag="bumper_left"', 'Tag="ultra_left"'):
+    require(nodes_xaml, token, "Integrated Electronics factory test missing")
 require(nodes_cs, '"mamosuite" or "factory" => MamoSuiteLabTab', "MamoSuite route missing")
 for token in (
     '"PDT_LIDAR"', '"PDT_LIDAR_FUNC"', '"PDT_CUTTER_MOTOR"', '"PDT_LIFT_MOTOR"',
@@ -90,7 +99,10 @@ require(nodes_cs, 'new TestConfirmationDialog(test.Label', "motion test confirma
 if '"ultra_1000"' in nodes_cs[nodes_cs.find("RunElectronicsFastProbeTickAsync"):
                                 nodes_cs.find("RunElectronicsProbeAsync")]:
     raise SystemExit("FAIL: ultrasonic 1000-cycle motion test entered automatic electronics polling")
-require(nodes_xaml, 'Tag="ultra_1000" Content="1000 циклов ⚠"', "ultrasonic hazard quick test missing")
+# Hazardous 1000-cycle wheel-driving test remains catalog-only after Electronics redesign.
+if 'Tag="ultra_1000" Content="1000 циклов ⚠"' in nodes_xaml:
+    raise SystemExit("FAIL: high-risk 1000-cycle motor movement must not be a sensor-card quick action")
+require(catalog, '"ultra_1000"', "Original factory test must remain in catalog, not be deleted")
 
 # Full symbol/reference catalog.
 for token in (
