@@ -5,6 +5,20 @@ namespace LubaLinkInspector.Models;
 
 public sealed record ErrorDefinition(string Name, string Recommendation, string Node);
 
+// Literal vendor metadata, in parallel with the existing official descriptions.
+// Raw module/level IDs are NOT a confirmed severity label or a hardware diagnosis.
+public sealed record MamoSuiteErrorMetadata(
+    int Code, string Module, string SubModule, int Level,
+    int ShowType, int ShowWork, int ShowTime, string[] ProductKeys,
+    string ImplicationEn, string SolutionEn, string ImplicationZh, string SolutionZh)
+{
+    public bool IsModelScoped => ProductKeys.Length != 0;
+    public string Applicability => IsModelScoped
+        ? "MODEL-SCOPED · product-key verification required"
+        : "PRODUCT SCOPE UNSPECIFIED";
+}
+
+
 public static class ErrorCatalog
 {
     private static readonly IReadOnlyDictionary<int, ErrorDefinition> ManualDefinitions =
@@ -113,6 +127,36 @@ public static class ErrorCatalog
             [7000107] = new("Плохой контакт робота с зарядной станцией",
                 "Очистите и осмотрите зарядные контакты робота и станции; проверьте прижим и напряжение станции.", "Питание и заряд")
         };
+
+    private static readonly IReadOnlyDictionary<int, MamoSuiteErrorMetadata> _manufacturerMetadata =
+        LoadManufacturerMetadata();
+    public static int ManufacturerMetadataCount => _manufacturerMetadata.Count;
+    public static MamoSuiteErrorMetadata? GetManufacturerMetadata(int code) =>
+        _manufacturerMetadata.TryGetValue(Math.Abs(code), out var record) ? record : null;
+
+    private static IReadOnlyDictionary<int, MamoSuiteErrorMetadata> LoadManufacturerMetadata()
+    {
+        var values = new Dictionary<int, MamoSuiteErrorMetadata>();
+        var assembly = Assembly.GetExecutingAssembly();
+        const string resource = "LubaLinkInspector.Assets.MamoSuite210ErrorMetadata.jsonl";
+        using var stream = assembly.GetManifestResourceStream(resource);
+        if (stream is null) return values;
+        using var reader = new StreamReader(stream);
+        var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+        string? line;
+        while ((line = reader.ReadLine()) is not null)
+        {
+            try
+            {
+                var item = JsonSerializer.Deserialize<MamoSuiteErrorMetadata>(line, options);
+                // 0 is an ACK; it is NOT a robot fault. Unmatched original codes stay intact.
+                if (item is null || item.Code == 0 || values.ContainsKey(item.Code)) continue;
+                values[item.Code] = item;
+            }
+            catch (JsonException) { /* Corrupt source line cannot invalidate other manufacturer entries. */ }
+        }
+        return values;
+    }
 
     private static int _officialEntryCount;
     private static readonly IReadOnlyDictionary<int, ErrorDefinition> Definitions = BuildDefinitions();
