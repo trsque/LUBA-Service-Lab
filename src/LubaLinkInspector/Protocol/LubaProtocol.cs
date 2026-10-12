@@ -41,6 +41,48 @@ public static class LubaProtocol
             unchecked((ulong)DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
     }
 
+    public static byte[] CreateEndTaskRequest(uint sequence, bool directNavigationReceiver)
+    {
+        // Verified by OEM MamoSuite sendEndTask action=4 and NavTaskCtrl schema.
+        // Distinct from physical STOP and action=5 RETURN_TO_DOCK.
+        var taskControl = new ProtoWriter().Varint(1, 1).Varint(2, 4).ToArray();
+        var navigation = new ProtoWriter().Bytes(37, taskControl).ToArray();
+        return CreateLubaMessage(MessageTypeNavigation,
+            directNavigationReceiver ? NavigationController : MainController,
+            sequence, 3691, 11, navigation,
+            unchecked((ulong)DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
+    }
+
+    public static byte[] CreateRobotWifiScanRequest(uint sequence, int requestId)
+    {
+        if (requestId <= 0) throw new ArgumentOutOfRangeException(nameof(requestId));
+        // DevNet.to_dev_wifiscan field 34 -> DrvWifiscanReq: bizid field 2.
+        var request = new ProtoWriter().Varint(2, (ulong)requestId).ToArray();
+        return CreateLubaMessage(MessageTypeEsp, MainController, sequence, 8,
+            new ProtoWriter().Bytes(34, request).ToArray());
+    }
+
+    public static byte[] CreateRobotWifiConnectRequest(uint sequence, int requestId,
+        string ssid, string password, bool hasPassword)
+    {
+        if (requestId <= 0) throw new ArgumentOutOfRangeException(nameof(requestId));
+        if (string.IsNullOrWhiteSpace(ssid) || Encoding.UTF8.GetByteCount(ssid) > 32)
+            throw new ArgumentException("SSID должен содержать от 1 до 32 UTF-8 байт.", nameof(ssid));
+        if (hasPassword && (password.Length < 8 || Encoding.UTF8.GetByteCount(password) > 63))
+            throw new ArgumentException("Ожидается пароль WPA2 от 8 до 63 байт.", nameof(password));
+        // DevNet.to_dev_wificonnect field 32 -> DrvWificonnectReq.
+        // wifiMode=1 means station. The password is a SECRET: do not capture this TX frame.
+        var request = new ProtoWriter()
+            .Varint(2, (ulong)requestId)
+            .Varint(3, 1)
+            .String(4, ssid)
+            .Varint(5, hasPassword ? 1UL : 0UL)
+            .String(6, hasPassword ? password : string.Empty)
+            .ToArray();
+        return CreateLubaMessage(MessageTypeEsp, MainController, sequence, 8,
+            new ProtoWriter().Bytes(32, request).ToArray());
+    }
+
     public static byte[] CreateSystemSnapshotRequest(uint sequence)
     {
         var report = new ProtoWriter()

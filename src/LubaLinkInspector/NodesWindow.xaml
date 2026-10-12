@@ -1302,6 +1302,21 @@
                         <GroupBox Header="CPU, RAM и eMMC · %" Margin="0,0,0,10" Visibility="Collapsed"><controls:RealtimeChart x:Name="SystemComputeChart" Height="260"/></GroupBox>
                         <GroupBox Header="IMU · ускорения и гироскоп" Margin="0,0,0,10" Visibility="Collapsed"><controls:RealtimeChart x:Name="SystemImuChart" Height="280"/></GroupBox>
                         <GroupBox Header="Связь · Bluetooth, Wi‑Fi и 4G RSSI" Visibility="Collapsed"><controls:RealtimeChart x:Name="SystemNetworkChart" Height="260"/></GroupBox>
+                        <Border Style="{StaticResource MetricCard}" Margin="0,14,0,12"
+                                BorderBrush="#A9754C" BorderThickness="1.4">
+                            <StackPanel>
+                                <TextBlock FontSize="17" FontWeight="Bold" Text="END TASK · сервисная проверка"/>
+                                <TextBlock Margin="0,5,0,10" Foreground="{StaticResource MutedBrush}"
+                                           TextWrapping="Wrap"
+                                           Text="Команда MamoSuite NavTaskCtrl action=4 завершает текущую задачу. Это не кнопка аварийного STOP и не PARK. При тестировании возможна потеря прогресса задания."/>
+                                <Button x:Name="ElectronicsEndTaskButton" Content="■  ЗАВЕРШИТЬ ЗАДАНИЕ · END TASK"
+                                        Width="305" HorizontalAlignment="Left" Background="#8D3F32"
+                                        Click="ElectronicsEndTaskButton_Click" Padding="14,9"/>
+                                <TextBlock x:Name="ElectronicsEndTaskStatusText" Text="Не запускалось"
+                                           Foreground="{StaticResource MutedBrush}" Margin="0,10,0,0"
+                                           TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

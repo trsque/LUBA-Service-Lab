@@ -128,9 +128,42 @@
                         <TextBlock x:Name="BleHeaderStatusText" FontSize="9.5" FontWeight="SemiBold" Text="OFF" HorizontalAlignment="Center" Foreground="#8294AA"/>
                     </StackPanel>
                     <StackPanel Width="50">
-                        <TextBlock x:Name="WifiHeaderIcon" Text="&#xE701;" FontFamily="Segoe MDL2 Assets" FontSize="22" HorizontalAlignment="Center" Foreground="#8294AA" ToolTip="Wi‑Fi: нет данных"/>
+                        <Button x:Name="WifiHeaderButton" Click="WifiHeaderButton_Click" Background="Transparent" BorderThickness="0" Padding="0"
+                                ToolTip="Нажмите для поиска сетей Wi‑Fi вокруг подключённого робота">
+                            <TextBlock x:Name="WifiHeaderIcon" Text="&#xE701;" FontFamily="Segoe MDL2 Assets"
+                                       FontSize="22" HorizontalAlignment="Center" Foreground="#8294AA" ToolTip="Wi‑Fi: нет данных"/>
+                        </Button>
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center"><Ellipse x:Name="WifiSignalDot1" Width="5" Height="5" Margin="1" Fill="#8294AA"/><Ellipse x:Name="WifiSignalDot2" Width="5" Height="5" Margin="1" Fill="#8294AA"/><Ellipse x:Name="WifiSignalDot3" Width="5" Height="5" Margin="1" Fill="#8294AA"/></StackPanel>
                         <TextBlock x:Name="WifiHeaderStatusText" FontSize="9.5" FontWeight="SemiBold" Text="—" HorizontalAlignment="Center" Foreground="#8294AA"/>
+                        <Popup x:Name="RobotWifiPopup" PlacementTarget="{Binding ElementName=WifiHeaderButton}"
+                               Placement="Bottom" HorizontalOffset="-114" StaysOpen="False" AllowsTransparency="True">
+                            <Border Background="#102338" BorderBrush="#406181" BorderThickness="1.4"
+                                    CornerRadius="12" Padding="14" Width="346">
+                                <StackPanel>
+                                    <TextBlock Text="Wi‑Fi робота" FontWeight="Bold" FontSize="17"/>
+                                    <TextBlock Text="Сканирование выполняет робот через BLE, а не компьютер"
+                                               Foreground="#AEC3DC" TextWrapping="Wrap" Margin="0,4,0,12" FontSize="11"/>
+                                    <DockPanel Margin="0,0,0,6">
+                                        <TextBlock Text="Доступные сети" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <Button x:Name="RobotWifiScanButton" DockPanel.Dock="Right" Click="RobotWifiScanButton_Click"
+                                                Content="↻ Поиск" Padding="10,5"/>
+                                    </DockPanel>
+                                    <ListBox x:Name="RobotWifiNetworksList" Height="174" DisplayMemberPath="Display"
+                                             SelectionChanged="RobotWifiNetworksList_SelectionChanged"
+                                             Background="#091827" Foreground="White" BorderBrush="#38526C"/>
+                                    <TextBlock Text="Пароль выбранной сети" Margin="0,10,0,4"/>
+                                    <PasswordBox x:Name="RobotWifiPasswordBox" Height="30" Background="#091827"
+                                                 Foreground="White" BorderBrush="#38526C" Padding="6,4"/>
+                                    <Button x:Name="RobotWifiConnectButton" Content="Подключить робот к Wi‑Fi"
+                                            Click="RobotWifiConnectButton_Click" IsEnabled="False"
+                                            Margin="0,12,0,6" Padding="10,8"/>
+                                    <TextBlock x:Name="RobotWifiStatusText" Text="Нажмите «Поиск» для сканирования"
+                                               TextWrapping="Wrap" Foreground="#AEC3DC" FontSize="12"/>
+                                    <TextBlock Text="Для LUBA 2 используйте точку доступа 2.4 GHz."
+                                               Foreground="#A4B3C5" FontSize="11" Margin="0,8,0,0"/>
+                                </StackPanel>
+                            </Border>
+                        </Popup>
                     </StackPanel>
                     <StackPanel Width="50">
                         <TextBlock x:Name="CellularHeaderIcon" Text="▥" FontSize="23" HorizontalAlignment="Center" Foreground="#8294AA" ToolTip="4G: нет данных"/>
