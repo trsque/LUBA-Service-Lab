@@ -13,7 +13,10 @@ public sealed record ProtocolDecodeResult(string Summary, string? Text, RobotSna
     AgcSnapshot? Agc = null,
     PdtInfoSnapshot? PdtInfo = null,
     RobotNotification? Notification = null,
-    IReadOnlyList<RobotNotification>? Notifications = null);
+    IReadOnlyList<RobotNotification>? Notifications = null,
+    RobotWifiScanResult? WifiScan = null,
+    RobotWifiConnectResult? WifiConnection = null,
+    RobotTaskControlAck? TaskControlAck = null);
 
 public static class ProtocolDecoder
 {
@@ -39,6 +42,39 @@ public static class ProtocolDecoder
 
         var receiver = ProtoReader.Find(fields, 3)?.Varint;
         var summary = $"LubaMsg type={type.Value.Varint}, {sender.Value.Varint}→{receiver?.ToString() ?? "?"}";
+
+        // ESP DevNet: the device scans its own Wi-Fi environment. Never substitute PC scan.
+        if (type.Value.Varint == 248 && ProtoReader.Find(fields, 8)?.Bytes is { } networkBytes)
+        {
+            var network = ProtoReader.ReadFields(networkBytes);
+            if (ProtoReader.Find(network, 35)?.Bytes is { } scanBytes)
+            {
+                var response = ProtoReader.ReadFields(scanBytes);
+                var requestId = Int(response, 1) ?? 0;
+                var networks = response.Where(x => x.Number == 2 && x.Bytes is not null)
+                    .Select(item => ProtoReader.ReadFields(item.Bytes!))
+                    .Select(item => new RobotWifiNetwork(
+                        ProtoReader.Find(item, 3)?.Utf8 ?? string.Empty,
+                        Int(item, 4) ?? 0, Int(item, 2) ?? 0, (Int(item, 1) ?? 0) != 0))
+                    .Where(item => !string.IsNullOrWhiteSpace(item.Ssid))
+                    .GroupBy(item => item.Ssid, StringComparer.Ordinal)
+                    .Select(group => group.OrderByDescending(n => n.Rssi).First())
+                    .OrderByDescending(n => n.Rssi)
+                    .ToArray();
+                return new ProtocolDecodeResult(summary + $" — Wi-Fi scan {networks.Length} сетей",
+                    $"robot scan bizid={requestId}, networks={networks.Length}", null,
+                    WifiScan: new RobotWifiScanResult(requestId, networks));
+            }
+            if (ProtoReader.Find(network, 33)?.Bytes is { } connectionBytes)
+            {
+                var response = ProtoReader.ReadFields(connectionBytes);
+                var requestId = Int(response, 1) ?? 0;
+                var result = Int(response, 2) ?? -1;
+                var decoded = new RobotWifiConnectResult(requestId, result);
+                return new ProtocolDecodeResult(summary + " — Wi-Fi connect response",
+                    $"{decoded.Description}; bizid={requestId}", null, WifiConnection: decoded);
+            }
+        }
 
         var pdtBytes = ProtoReader.Find(fields, 19)?.Bytes;
         if (pdtBytes is not null)
@@ -74,6 +110,16 @@ public static class ProtocolDecoder
         if (navigationBytes is not null)
         {
             var navigation = ProtoReader.ReadFields(navigationBytes);
+            if (ProtoReader.Find(navigation, 57)?.Bytes is { } ctrlAckBytes)
+            {
+                var ctrlAckFields = ProtoReader.ReadFields(ctrlAckBytes);
+                var ack = new RobotTaskControlAck(
+                    Int(ctrlAckFields, 1) ?? 0, Int(ctrlAckFields, 2) ?? 0,
+                    Int(ctrlAckFields, 3) ?? -1, Int(ctrlAckFields, 4));
+                return new ProtocolDecodeResult(summary + " — TaskCtrl ACK",
+                    $"type={ack.Type}; action={ack.Action}; result RAW={ack.ResultCode}; navState={ack.NavState}",
+                    null, TaskControlAck: ack);
+            }
             var borderBytes = ProtoReader.Find(navigation, 28)?.Bytes;
             if (borderBytes is not null)
             {
