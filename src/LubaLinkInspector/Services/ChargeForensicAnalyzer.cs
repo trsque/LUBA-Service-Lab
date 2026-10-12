@@ -107,7 +107,7 @@ internal static class ChargeForensicAnalyzer
         if (fileDate is null || !match.Success) return null;
         var clockText = match.Groups["clock"].Value.Replace(',', '.');
         if (!TimeSpan.TryParse(clockText, CultureInfo.InvariantCulture, out var time)) return null;
-        return fileDate.Value.ToDateTime(TimeOnly.MinValue) + time;
+        return fileDate.Value.ToDateTime(System.TimeOnly.MinValue) + time;
     }
 
     private static string? Classify(string text, string file)
