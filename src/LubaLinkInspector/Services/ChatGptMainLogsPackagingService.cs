@@ -225,6 +225,12 @@ internal sealed class ChatGptMainLogsPackagingService
                     .Select(e => $"{e.LocalRobotTime:yyyy-MM-dd HH:mm:ss.fff} · {e.File}:{e.Line} · {e.OriginalLine}")
                     .ToArray());
         }
+        catch
+        {
+            // An invalid, partial or cancelled ZIP must not be left beside valid upload files.
+            try { if (File.Exists(outputPath)) File.Delete(outputPath); } catch { }
+            throw;
+        }
         finally
         {
             try { if (Directory.Exists(workRoot)) Directory.Delete(workRoot, true); } catch { }
