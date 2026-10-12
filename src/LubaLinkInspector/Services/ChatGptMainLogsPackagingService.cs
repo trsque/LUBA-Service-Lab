@@ -30,6 +30,7 @@ internal sealed class ChatGptMainLogsPackagingService
     public const long MaximumUploadBytes = 500_000_000L;
 
     private readonly ArchiveExtractionService _archiveExtraction = new();
+    private sealed record MiniRemovedFile(string Path, long Bytes);
 
     public async Task<ChatGptLogPackageResult> BuildAsync(
         string sourcePath,
@@ -59,7 +60,9 @@ internal sealed class ChatGptMainLogsPackagingService
         {
             progress?.Report(new AiWorkflowProgress(25, "РАСПАКОВКА ИСХОДНОГО АРХИВА",
                 $"{source.Name} · {FormatBytes(source.Length)}", true));
-            await ExtractSourceAsync(source.FullName, extractedRoot, cancellationToken);
+            var excludedDuringExtraction = new List<MiniRemovedFile>();
+            await ExtractSourceAsync(source.FullName, extractedRoot, cancellationToken,
+                (path, bytes) => excludedDuringExtraction.Add(new MiniRemovedFile(path, bytes)));
 
             var before = Directory.EnumerateFiles(extractedRoot, "*", SearchOption.AllDirectories)
                 .Select(path => new FileInfo(path))
@@ -74,12 +77,10 @@ internal sealed class ChatGptMainLogsPackagingService
             var miniFiles = before
                 .Where(file => IsMiniPath(Path.GetRelativePath(extractedRoot, file.FullName)))
                 .ToArray();
-            var miniRemoved = miniFiles.Select(file => new
-            {
-                path = Path.GetRelativePath(extractedRoot, file.FullName).Replace('\\', '/'),
-                bytes = file.Length
-            }).ToArray();
-            var miniBytes = miniRemoved.Sum(item => item.bytes);
+            var miniRemoved = excludedDuringExtraction.Concat(miniFiles.Select(file =>
+                new MiniRemovedFile(Path.GetRelativePath(extractedRoot, file.FullName)
+                    .Replace('\\', '/'), file.Length))).ToArray();
+            var miniBytes = miniRemoved.Sum(item => item.Bytes);
             foreach (var file in miniFiles)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -106,13 +107,19 @@ internal sealed class ChatGptMainLogsPackagingService
                 .Where(info => info.Length > 0)
                 .OrderBy(info => info.FullName, StringComparer.OrdinalIgnoreCase)
                 .ToArray();
+            // Fail closed: no matched MINI path can survive staging.
+            var residualMini = remaining.FirstOrDefault(file =>
+                IsMiniPath(Path.GetRelativePath(extractedRoot, file.FullName)));
+            if (residualMini is not null)
+                throw new InvalidDataException(
+                    $"MINI not removed from extracted input: {residualMini.FullName}");
             if (remaining.Length == 0)
                 throw new InvalidDataException("После удаления MINI в архиве не осталось данных.");
 
             progress?.Report(new AiWorkflowProgress(55, "MINI УДАЛЁН",
-                miniFiles.Length == 0
+                miniRemoved.Length == 0
                     ? "Payload MINI по имени/пути не найден · перепаковываю остальной архив без дополнительной фильтрации"
-                    : $"{miniFiles.Length:N0} файлов · удалено {FormatBytes(miniBytes)} · остальное сохраняется без выборки"));
+                    : $"{miniRemoved.Length:N0} файлов · удалено {FormatBytes(miniBytes)} · остальное сохраняется без выборки"));
 
             var suggestedTitle = $"{safeRobot} · LUBA Service Analysis";
             var starterPrompt = BuildStarterPrompt(safeRobot, productName, suggestedTitle);
@@ -127,10 +134,10 @@ internal sealed class ChatGptMainLogsPackagingService
                 upload_limit_bytes = MaximumUploadBytes,
                 extracted_files = before.Length,
                 included_files = remaining.Length,
-                mini_files_removed = miniFiles.Length,
+                mini_files_removed = miniRemoved.Length,
                 mini_bytes_removed = miniBytes,
                 rule = "Only MINI payload is removed. All other extracted source files are repacked with their relative paths preserved.",
-                mini_removed = miniRemoved
+                mini_removed = miniRemoved.Select(x => new { path = x.Path, bytes = x.Bytes }).ToArray()
             };
 
             // Uses original robot process log lines from the downloaded archive.
@@ -173,6 +180,9 @@ internal sealed class ChatGptMainLogsPackagingService
                 }
             }
 
+            // Verify the actual ZIP entries after closing the writer, before any source cleanup.
+            // This is NOT only a size check. No MINI path may remain.
+            await VerifyFlatZipAsync(outputPath, extractedRoot, remaining, cancellationToken);
             var packageBytes = new FileInfo(outputPath).Length;
             progress?.Report(new AiWorkflowProgress(97, "КОНТРОЛЬ РАЗМЕРА",
                 $"{Path.GetFileName(outputPath)} · {FormatBytes(packageBytes)} · лимит 500 MB"));
@@ -204,8 +214,8 @@ internal sealed class ChatGptMainLogsPackagingService
                 before.Length,
                 remaining.Length,
                 0,
-                miniFiles.Length,
-                miniFiles.Length,
+                miniRemoved.Length,
+                miniRemoved.Length,
                 miniBytes,
                 produced,
                 chargingForensics.Verdict,
@@ -321,6 +331,7 @@ internal sealed class ChatGptMainLogsPackagingService
                 if (actualSize >= MaximumUploadBytes)
                     throw new InvalidDataException(
                         $"Часть {i + 1} превышает 500 MB ({actualSize} bytes). Данные не сокращены; пакет не готов.");
+                await VerifyPartZipAsync(candidate, groups[i], cancellationToken);
                 outputs.Add(candidate);
                 progress?.Report(new AiWorkflowProgress(97 + (i + 1) * 2d / groups.Count,
                     "АРХИВ РАЗДЕЛЁН", $"{i + 1}/{groups.Count} · {FormatBytes(actualSize)}"));
@@ -355,14 +366,108 @@ internal sealed class ChatGptMainLogsPackagingService
         }
     }
 
-    private async Task ExtractSourceAsync(string sourcePath, string destination,
+
+    private static async Task VerifyFlatZipAsync(string zipPath, string root,
+        FileInfo[] sourceFiles, CancellationToken cancellationToken)
+    {
+        using var zip = ZipFile.OpenRead(zipPath);
+        var files = zip.Entries.Where(e => !string.IsNullOrEmpty(e.Name)).ToArray();
+        if (files.Any(e => IsMiniPath(e.FullName)))
+            throw new InvalidDataException($"MINI detected in prepared ZIP: {zipPath}");
+        foreach (var sourceFile in sourceFiles)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var relative = NormalizeArchivePath(Path.GetRelativePath(root, sourceFile.FullName));
+            var entry = zip.GetEntry(relative);
+            if (entry is null || entry.Length != sourceFile.Length)
+                throw new InvalidDataException($"ZIP missing/size mismatch for {relative}");
+        }
+        if (zip.GetEntry("PACKAGE_MANIFEST.json") is null ||
+            zip.GetEntry("CHATGPT_STARTER.txt") is null ||
+            zip.GetEntry("CHARGING_FORENSIC.json") is null)
+            throw new InvalidDataException("ZIP is missing required analysis/manifest entries.");
+        if (files.Length != sourceFiles.Length + 3)
+            throw new InvalidDataException("Prepared ZIP entry count does not match source manifest.");
+        // Do not quietly embed a nested compressed archive containing the excluded folder.
+        // Future nested-source handling may unpack/rebuild that container, but must
+        // never falsely claim its MINI payload was removed.
+        await CheckNestedContainersForMiniAsync(sourceFiles.Select(x => x.FullName), cancellationToken);
+    }
+
+    private static async Task VerifyPartZipAsync(string zipPath, List<UploadSegment> segments,
         CancellationToken cancellationToken)
+    {
+        using var zip = ZipFile.OpenRead(zipPath);
+        var files = zip.Entries.Where(e => !string.IsNullOrEmpty(e.Name)).ToArray();
+        if (files.Any(e => IsMiniPath(e.FullName)))
+            throw new InvalidDataException($"MINI detected in prepared ZIP part: {zipPath}");
+        foreach (var segment in segments)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var entry = zip.GetEntry(segment.EntryPath);
+            if (entry is null || entry.Length != segment.Length)
+                throw new InvalidDataException(
+                    $"ZIP part missing/size mismatch: {segment.EntryPath}");
+        }
+        if (files.Length != segments.Count + 3 ||
+            zip.GetEntry("PACKAGE_MANIFEST.json") is null ||
+            zip.GetEntry("CHATGPT_STARTER.txt") is null ||
+            zip.GetEntry("CHARGING_FORENSIC.json") is null)
+            throw new InvalidDataException("ZIP part verification failed: content or metadata missing.");
+    }
+
+    private static async Task CheckNestedContainersForMiniAsync(IEnumerable<string> paths,
+        CancellationToken cancellationToken)
+    {
+        // Validate the common inner archive formats when the outer TAR contains one.
+        // Explicit failure is safer than mislabeling a second compressed MINI as removed.
+        foreach (var path in paths)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+            {
+                using var zip = ZipFile.OpenRead(path);
+                if (zip.Entries.Any(e => IsMiniPath(e.FullName)))
+                    throw new InvalidDataException(
+                        $"MINI is inside nested ZIP {Path.GetFileName(path)}; refusing an unclean result.");
+            }
+            else if (path.EndsWith(".tar", StringComparison.OrdinalIgnoreCase) ||
+                     path.EndsWith(".tar.zst", StringComparison.OrdinalIgnoreCase))
+            {
+                await using var input = File.OpenRead(path);
+                if (path.EndsWith(".tar.zst", StringComparison.OrdinalIgnoreCase))
+                {
+                    await using var decompressed = new ZstdSharp.DecompressionStream(input);
+                    if (await ContainsMiniTarEntryAsync(decompressed, cancellationToken))
+                        throw new InvalidDataException(
+                            $"MINI is inside nested TAR.ZST {Path.GetFileName(path)}; refusing an unclean result.");
+                }
+                else if (await ContainsMiniTarEntryAsync(input, cancellationToken))
+                    throw new InvalidDataException(
+                        $"MINI is inside nested TAR {Path.GetFileName(path)}; refusing an unclean result.");
+            }
+        }
+    }
+
+    private static async Task<bool> ContainsMiniTarEntryAsync(Stream tar, CancellationToken ct)
+    {
+        using var reader = new System.Formats.Tar.TarReader(tar, leaveOpen: true);
+        while (await reader.GetNextEntryAsync(copyData: false, cancellationToken: ct) is { } entry)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (IsMiniPath(entry.Name)) return true;
+        }
+        return false;
+    }
+
+    private async Task ExtractSourceAsync(string sourcePath, string destination,
+        CancellationToken cancellationToken, Action<string, long> onMiniExcluded)
     {
         Directory.CreateDirectory(destination);
         var extension = Path.GetExtension(sourcePath);
         if (extension.Equals(".zip", StringComparison.OrdinalIgnoreCase))
         {
-            await ExtractZipSafelyAsync(sourcePath, destination, cancellationToken);
+            await ExtractZipSafelyAsync(sourcePath, destination, cancellationToken, onMiniExcluded);
             return;
         }
 
@@ -370,7 +475,8 @@ internal sealed class ChatGptMainLogsPackagingService
             extension.Equals(".tar", StringComparison.OrdinalIgnoreCase) ||
             sourcePath.EndsWith(".tar.zst", StringComparison.OrdinalIgnoreCase))
         {
-            await _archiveExtraction.ExtractTarOrZstdAsync(sourcePath, destination, null, cancellationToken);
+            await _archiveExtraction.ExtractTarOrZstdAsync(sourcePath, destination, null, cancellationToken,
+                IsMiniPath, onMiniExcluded);
             return;
         }
 
@@ -384,7 +490,8 @@ internal sealed class ChatGptMainLogsPackagingService
             await using (var output = new FileStream(tarPath, FileMode.CreateNew, FileAccess.Write, FileShare.None,
                              1024 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan))
                 await gzip.CopyToAsync(output, 1024 * 1024, cancellationToken);
-            await _archiveExtraction.ExtractTarOrZstdAsync(tarPath, destination, null, cancellationToken);
+            await _archiveExtraction.ExtractTarOrZstdAsync(tarPath, destination, null, cancellationToken,
+                IsMiniPath, onMiniExcluded);
             try { File.Delete(tarPath); } catch { }
             return;
         }
@@ -395,7 +502,7 @@ internal sealed class ChatGptMainLogsPackagingService
     private static async Task ExtractZipSafelyAsync(
         string sourcePath,
         string destination,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, Action<string, long> onMiniExcluded)
     {
         var root = Path.GetFullPath(destination) + Path.DirectorySeparatorChar;
         await using var input = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read,
@@ -405,6 +512,11 @@ internal sealed class ChatGptMainLogsPackagingService
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (string.IsNullOrEmpty(entry.Name)) continue;
+            if (IsMiniPath(entry.FullName))
+            {
+                onMiniExcluded(entry.FullName, entry.Length);
+                continue;
+            }
             var target = Path.GetFullPath(Path.Combine(destination,
                 entry.FullName.Replace('/', Path.DirectorySeparatorChar)));
             if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase))
@@ -417,7 +529,7 @@ internal sealed class ChatGptMainLogsPackagingService
         }
     }
 
-    private static bool IsMiniPath(string relativePath)
+    internal static bool IsMiniPath(string relativePath)
     {
         foreach (var segment in relativePath.Replace('\\', '/')
                      .Split('/', StringSplitOptions.RemoveEmptyEntries))
