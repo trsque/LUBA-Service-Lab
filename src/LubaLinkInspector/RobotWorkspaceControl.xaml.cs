@@ -745,6 +745,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _lastBmsSampleAt = null;
         _lastStationTemperature = null;
         _lastRobotSystemStatus = null;
+        _lastSystemStatusAt = null;
         _workspaceWifiConnected = null;
         _workspaceCellularConnected = null;
         _workspaceVioStatus = null;
@@ -806,6 +807,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _lastBmsSampleAt = null;
         _lastStationTemperature = null;
         _lastRobotSystemStatus = null;
+        _lastSystemStatusAt = null;
         _workspaceWifiConnected = null;
         _workspaceCellularConnected = null;
         _workspaceVioStatus = null;
@@ -1774,7 +1776,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                     break;
                 case ComplexScenarioKind.ParkingCharge:
                     await RunParkingComplexScenarioAsync(request, steps.Count, token);
-                    conclusion = "Приложение автоматически отправило команду возврата на станцию, проверило движение, контакт и устойчивый положительный ток BMS.";
+                    conclusion = "Все циклы: исходная станция → сервисный выезд → автоматический PARK → подтверждённый док и устойчивое зарядное состояние.";
                     break;
                 case ComplexScenarioKind.PowerStability:
                     await RunPowerComplexScenarioAsync(steps.Count, token);
@@ -1845,16 +1847,17 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private static IReadOnlyList<string> BuildParkingSteps(ComplexScenarioRequest request)
     {
+        // Each cycle starts and ends docked. First cycle follows the same route as all later cycles.
         var steps = new List<string>(request.ParkingCycles * 7);
         for (var cycle = 1; cycle <= request.ParkingCycles; cycle++)
         {
-            steps.Add($"Цикл {cycle}: команда возврата на станцию");
-            steps.Add($"Цикл {cycle}: подтверждение движения к станции");
-            steps.Add($"Цикл {cycle}: поиск станции и финальное наведение");
-            steps.Add($"Цикл {cycle}: электрический контакт со станцией");
+            steps.Add($"Цикл {cycle}: исходный подтверждённый док / зарядка");
+            steps.Add($"Цикл {cycle}: сервисная команда выезда со станции");
+            steps.Add($"Цикл {cycle}: подтверждение выезда и снятия charging state");
+            steps.Add($"Цикл {cycle}: автоматическая команда возврата на станцию");
+            steps.Add($"Цикл {cycle}: подтверждение возвратного движения");
+            steps.Add($"Цикл {cycle}: контакт со станцией");
             steps.Add($"Цикл {cycle}: стабильная зарядка {request.ParkingChargeStabilitySeconds} с");
-            steps.Add($"Цикл {cycle}: выход из charging state / начало выезда");
-            steps.Add($"Цикл {cycle}: выезд примерно на {request.ParkingExitDistanceMeters:0.0} м");
         }
         return steps;
     }
@@ -2030,73 +2033,65 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         for (var cycle = 1; cycle <= request.ParkingCycles; cycle++)
         {
             token.ThrowIfCancellationRequested();
-            await RunComplexStageAsync(index++, count,
-                $"Цикл {cycle}/{request.ParkingCycles}: отправляю штатную команду возврата на зарядную станцию", 2, token,
-                _robot.ReturnToDockAsync);
-
+            // The operator places the robot into the dock BEFORE pressing START once.
             await WaitForComplexConditionAsync(index++, count,
-                $"Цикл {cycle}: ожидаю возвратный режим или фактическое движение к станции",
-                () => _lastRobotSystemStatus is 7 or 8 || _lastWheelSpeedAbs is > 0.02 || IsChargingConfirmed(),
-                TimeSpan.FromMinutes(2), token);
+                $"Цикл {cycle}: проверяю исходное состояние станции. Поставьте робот в док ДО START.",
+                HasFreshDockEvidence, TimeSpan.FromSeconds(20), token);
 
-            await RunComplexStageAsync(index++, count,
-                $"Цикл {cycle}: записываю поиск станции, наведение, wheel telemetry, RTK/IR и статусы", 8, token);
+            if (!_robot.IsConnected)
+                throw new InvalidOperationException("Нет BLE-связи перед выездом со станции.");
 
-            await WaitForComplexConditionAsync(index++, count,
-                $"Цикл {cycle}: ожидаю подтверждённый электрический контакт / начало charging state",
-                IsChargingConfirmed, TimeSpan.FromMinutes(3), token);
-
-            var stableSince = DateTimeOffset.MinValue;
-            await WaitForComplexConditionAsync(index++, count,
-                $"Цикл {cycle}: проверяю непрерывную зарядку {request.ParkingChargeStabilitySeconds} с",
-                () =>
-                {
-                    if (IsChargingConfirmed())
-                    {
-                        if (stableSince == DateTimeOffset.MinValue) stableSince = DateTimeOffset.Now;
-                        return DateTimeOffset.Now - stableSince >= TimeSpan.FromSeconds(request.ParkingChargeStabilitySeconds);
-                    }
-                    stableSince = DateTimeOffset.MinValue;
-                    return false;
-                }, TimeSpan.FromSeconds(request.ParkingChargeStabilitySeconds + 120), token);
-
-            // Exit is performed only through the already verified PDT wheel-test transport.
-            // No guessed docking/undocking opcode is introduced.
             var exitSeconds = Math.Clamp(request.ParkingExitDistanceMeters / request.ParkingExitSpeed, 0.7, 20.0);
             await RunComplexStageAsync(index++, count,
-                $"Цикл {cycle}: запускаю подтверждённый сервисный выезд со станции · speed {request.ParkingExitSpeed:0.0}", 1, token,
+                $"Цикл {cycle}: сервисная команда выезда · скорость {request.ParkingExitSpeed:0.0}", 1, token,
                 async () =>
                 {
+                    // Verified service wheel-test path, NOT a guessed undock opcode.
                     await _robot.StartWheelMotorTestAsync(request.ParkingExitSpeed);
                     _wheelsStartedByApp = true;
+                    _nodesWindow.AddComplexScenarioEvent(
+                        $"{DateTimeOffset.Now:HH:mm:ss.fff} · цикл {cycle} · выезд запрошен, ожидаю движения");
                 });
 
             _nodesWindow.UpdateComplexScenarioStep(index, "ВЫПОЛНЯЕТСЯ",
-                $"Цикл {cycle}: выезд ~{request.ParkingExitDistanceMeters:0.0} м · расчёт {exitSeconds:0.0} с по service wheel speed",
+                $"Цикл {cycle}: выезд ~{request.ParkingExitDistanceMeters:0.0} м · " +
+                $"максимум {exitSeconds:0.0} с · контролирую фактические изменения",
                 index * 100d / count);
+            var sawWheelMotion = false;
+            var sawDockClear = false;
             try
             {
                 var started = DateTimeOffset.Now;
                 while (DateTimeOffset.Now - started < TimeSpan.FromSeconds(exitSeconds))
                 {
                     token.ThrowIfCancellationRequested();
-                    if (!_robot.IsConnected) throw new InvalidOperationException("Потеряна связь во время выезда со станции.");
+                    if (!_robot.IsConnected) throw new InvalidOperationException("Потеряна BLE-связь при выезде.");
+                    sawWheelMotion |= _lastWheelSpeedAbs is > 0.02;
+                    // Require a post-undock robot sample, not the expiration of cached dock data.
+                    sawDockClear |= (_lastBmsSampleAt >= started || _lastSystemStatusAt >= started) &&
+                                    !HasFreshDockEvidence();
                     await Task.Delay(200, token);
                 }
                 await _robot.StopWheelMotorsImmediatelyAsync();
                 _wheelsStartedByApp = false;
 
-                var clearDeadline = DateTimeOffset.Now.AddSeconds(10);
-                while (DateTimeOffset.Now < clearDeadline && IsChargingConfirmed())
+                var deadline = DateTimeOffset.Now.AddSeconds(12);
+                while (DateTimeOffset.Now < deadline && HasFreshDockEvidence())
                 {
                     token.ThrowIfCancellationRequested();
+                    if (!_robot.IsConnected) throw new InvalidOperationException("Потеряна BLE-связь после выезда.");
                     await Task.Delay(250, token);
                 }
-                if (IsChargingConfirmed())
-                    throw new InvalidOperationException("После выезда charging state не исчез; следующий цикл заблокирован.");
+                sawDockClear |= (_lastBmsSampleAt >= started || _lastSystemStatusAt >= started) &&
+                                !HasFreshDockEvidence();
+                if (!sawDockClear)
+                    throw new InvalidOperationException("После сервисного выезда состояние дока/зарядки не снято.");
+                if (!sawWheelMotion)
+                    _nodesWindow.AddComplexScenarioEvent(
+                        $"Цикл {cycle}: изменения wheel speed не наблюдались; подтверждён только выход из charging state.");
 
                 _nodesWindow.UpdateComplexScenarioStep(index, "PASS",
-                    $"Цикл {cycle}: робот вышел со станции; charging state снят; готов к повторному возврату",
+                    $"Цикл {cycle}: charging state снят; можно начинать возврат",
                     (index + 1) * 100d / count);
             }
             catch
@@ -2104,11 +2099,63 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 try { await _robot.StopWheelMotorsImmediatelyAsync(); } catch { }
                 _wheelsStartedByApp = false;
                 _nodesWindow.UpdateComplexScenarioStep(index, token.IsCancellationRequested ? "ОТМЕНЁН" : "FAIL",
-                    $"Цикл {cycle}: выезд со станции не подтверждён", index * 100d / count);
+                    $"Цикл {cycle}: выезд не подтверждён; PARK НЕ ОТПРАВЛЯЛСЯ",
+                    index * 100d / count);
                 throw;
             }
             index++;
+
+            // Do not race the first parking command against the undock transition.
+            await RunComplexStageAsync(index++, count,
+                $"Цикл {cycle}: отправляю штатный возврат после подтверждённого выезда", 1, token,
+                async () =>
+                {
+                    if (!_robot.IsConnected || HasFreshDockEvidence())
+                        throw new InvalidOperationException("Нельзя отправить PARK: нет BLE или робот всё ещё на станции.");
+                    await _robot.ReturnToDockAsync();
+                    _nodesWindow.AddComplexScenarioEvent(
+                        $"{DateTimeOffset.Now:HH:mm:ss.fff} · цикл {cycle} · PARK отправлен; выполнение ещё не доказано");
+                });
+
+            await WaitForComplexConditionAsync(index++, count,
+                $"Цикл {cycle}: ожидаю режим возврата, движение или фактическую стыковку",
+                () => _lastRobotSystemStatus == 8 ||
+                      _lastWheelSpeedAbs is > 0.02 || HasFreshDockEvidence(),
+                TimeSpan.FromMinutes(2), token);
+
+            await WaitForComplexConditionAsync(index++, count,
+                $"Цикл {cycle}: ожидаю реальный док/зарядный контакт",
+                HasFreshDockEvidence, TimeSpan.FromMinutes(3), token);
+
+            var stableSince = DateTimeOffset.MinValue;
+            await WaitForComplexConditionAsync(index++, count,
+                $"Цикл {cycle}: подтверждаю стабильное зарядное состояние {request.ParkingChargeStabilitySeconds} с",
+                () =>
+                {
+                    if (HasFreshDockEvidence())
+                    {
+                        if (stableSince == DateTimeOffset.MinValue) stableSince = DateTimeOffset.Now;
+                        return DateTimeOffset.Now - stableSince >=
+                               TimeSpan.FromSeconds(request.ParkingChargeStabilitySeconds);
+                    }
+                    stableSince = DateTimeOffset.MinValue;
+                    return false;
+                }, TimeSpan.FromSeconds(request.ParkingChargeStabilitySeconds + 120), token);
+            _nodesWindow.AddComplexScenarioEvent(
+                $"{DateTimeOffset.Now:HH:mm:ss.fff} · цикл {cycle} · док и зарядка подтверждены");
         }
+    }
+
+    private DateTimeOffset? _lastSystemStatusAt;
+
+    private bool HasFreshDockEvidence()
+    {
+        if (!_robot.IsConnected) return false;
+        var now = DateTimeOffset.Now;
+        return (_lastRobotSystemStatus == 6 && _lastSystemStatusAt is { } stateTime &&
+                    now - stateTime < TimeSpan.FromSeconds(12)) ||
+               (_lastBmsSampleAt is { } bmsTime && now - bmsTime < TimeSpan.FromSeconds(12) &&
+                    (_lastBmsChargeState is > 0 || _lastBmsCurrent is > 0.10));
     }
 
     private bool IsChargingConfirmed() => _lastRobotSystemStatus == 6 ||
@@ -3675,6 +3722,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             ApplyRobotIdentity(_connectedDevice, _robot.Profile);
         }
         _lastRobotSystemStatus = snapshot.SystemStatus;
+        _lastSystemStatusAt = DateTimeOffset.Now;
         _lastRtkStatus = snapshot.RtkStatus;
         _workspaceWifiConnected = snapshot.WifiConnected;
         _workspaceCellularConnected = snapshot.CellularConnected;

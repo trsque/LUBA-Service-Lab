@@ -12,14 +12,18 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AssemblyName>LubaLinkInspector</AssemblyName>
     <RootNamespace>LubaLinkInspector</RootNamespace>
-    <Version>0.53.1</Version>
-    <AssemblyVersion>0.53.1.0</AssemblyVersion>
-    <FileVersion>0.53.1.0</FileVersion>
+    <Version>0.54.0</Version>
+    <AssemblyVersion>0.54.0.0</AssemblyVersion>
+    <FileVersion>0.54.0.0</FileVersion>
   </PropertyGroup>
   <ItemGroup>
     <!-- `.en.` must not be interpreted as a satellite-culture suffix. -->
     <EmbeddedResource Include="Assets\ErrorCatalog.en.jsonl">
       <LogicalName>LubaLinkInspector.Assets.ErrorCatalog.en.jsonl</LogicalName>
+      <WithCulture>false</WithCulture>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Assets\MamoSuite210ErrorMetadata.jsonl">
+      <LogicalName>LubaLinkInspector.Assets.MamoSuite210ErrorMetadata.jsonl</LogicalName>
       <WithCulture>false</WithCulture>
     </EmbeddedResource>
   </ItemGroup>

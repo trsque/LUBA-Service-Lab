@@ -713,29 +713,40 @@ public partial class NodesWindow : Window
             progress,
             _aiCancellation.Token);
 
-        AiUsageText.Text = $"ZIP {FormatAiBytes(result.PackageBytes)} · ПРОВЕРЕНО <500 MB";
+        var parts = result.PartPaths ?? [result.OutputPath];
+        var split = parts.Count > 1;
+        var paths = string.Join("\n", parts.Select(p => $"  {p} · {FormatAiBytes(new FileInfo(p).Length)}"));
+        AiUsageText.Text = split
+            ? $"{parts.Count} ZIP · КАЖДЫЙ <500 MB · суммарно {FormatAiBytes(result.PackageBytes)}"
+            : $"ZIP {FormatAiBytes(result.PackageBytes)} · ПРОВЕРЕНО <500 MB";
         AiSourceText.Text =
             $"{sourceLabel}\n" +
-            $"Готовый файл: {result.OutputPath}\n" +
-            $"Исходник {FormatAiBytes(result.SourceBytes)} → ZIP {FormatAiBytes(result.PackageBytes)}";
+            $"Готовых ZIP: {parts.Count}\n{paths}\n" +
+            $"Исходник: {FormatAiBytes(result.SourceBytes)}";
 
         AiTranscriptTextBox.Text =
-            $"АРХИВ ГОТОВ\n\n" +
+            $"АРХИВЫ ГОТОВЫ\n\n" +
             $"Робот: {result.RobotName}\n" +
             $"Модель: {result.ProductName}\n" +
-            $"Файл: {result.OutputPath}\n" +
+            $"Файлы ({parts.Count}):\n{paths}\n" +
             $"Исходный размер: {FormatAiBytes(result.SourceBytes)}\n" +
-            $"Итоговый ZIP: {FormatAiBytes(result.PackageBytes)}\n" +
-            $"Файлов в исходнике: {result.ExtractedFiles:N0}\n" +
-            $"Файлов в итоговом архиве: {result.IncludedFiles:N0}\n" +
-            $"MINI удалено: {result.MiniEntriesRemoved:N0} файлов · {FormatAiBytes(result.MiniBytesRemoved)}\n\n" +
-            "Размер фактически проверен ПОСЛЕ упаковки. Итоговый файл меньше безопасного лимита 500 MB (<512 MB).\n" +
-            "Ни ChatGPT, ни Explorer, ни окно выбора файла автоматически не открывались.\n" +
-            "Внутри ZIP оставлен CHATGPT_STARTER.txt с инструкцией на полный анализ всех узлов, времени и сессий.";
+            $"Общий размер ZIP: {FormatAiBytes(result.PackageBytes)}\n" +
+            $"Файлов исходника: {result.ExtractedFiles:N0}\n" +
+            $"Файлов сохранено: {result.IncludedFiles:N0}\n" +
+            $"MINI удалено: {result.MiniEntriesRemoved:N0} файлов · {FormatAiBytes(result.MiniBytesRemoved)}\n" +
+            $"CHARGING_FORENSIC.json: {result.ChargingForensicVerdict ?? "NO DATA"}\n\n" +
+            "Каждый ZIP проверен после закрытия: <500 MB. Никакие другие исходные логи не удалялись.\n" +
+            (split ? "ЗАГРУЗИ ВСЕ PART ZIP в один чат. Если один исходный файл разделён на сегменты, собери его по PACKAGE_MANIFEST.json.\n" : "") +
+            "Внутри ZIP есть исходные данные, CHARGING_FORENSIC.json, PACKAGE_MANIFEST.json и CHATGPT_STARTER.txt.\n" +
+            "Внутренние логи взяты из архива, это НЕ поток в реальном времени. ChatGPT и Проводник не открывались." +
+            (result.ChargingOriginalLines is { Count: > 0 }
+                ? "\n\nОРИГИНАЛЬНЫЕ СТРОКИ РОБОТА · ARCHIVE SNAPSHOT · NOT LIVE:\n" +
+                  string.Join("\n", result.ChargingOriginalLines)
+                : "\n\nОригинальных событий charge state в доступных текстовых файлах архива не найдено.");
 
-        ApplyAiWorkflowProgress(new AiWorkflowProgress(100, "АРХИВ ГОТОВ",
-            $"{Path.GetFileName(result.OutputPath)} · {FormatAiBytes(result.PackageBytes)} · <500 MB"));
-        AiStatusText.Text = "Архив подготовлен и проверен по размеру.";
+        ApplyAiWorkflowProgress(new AiWorkflowProgress(100, "АРХИВЫ ГОТОВЫ",
+            $"{parts.Count} ZIP · каждый <500 MB · {FormatAiBytes(result.PackageBytes)}"));
+        AiStatusText.Text = split ? $"Подготовлено {parts.Count} частей для загрузки." : "Архив подготовлен и проверен по размеру.";
         AiStatusText.Foreground = (MediaBrush)FindResource("AccentBrush");
     }
 

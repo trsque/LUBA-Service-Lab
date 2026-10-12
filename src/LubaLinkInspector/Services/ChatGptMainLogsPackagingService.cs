@@ -18,7 +18,10 @@ internal sealed record ChatGptLogPackageResult(
     int ExactDuplicatesRemoved,
     int ExcludedFiles,
     int MiniEntriesRemoved,
-    long MiniBytesRemoved);
+    long MiniBytesRemoved,
+    IReadOnlyList<string>? PartPaths = null,
+    string? ChargingForensicVerdict = null,
+    IReadOnlyList<string>? ChargingOriginalLines = null);
 
 internal sealed class ChatGptMainLogsPackagingService
 {
@@ -130,6 +133,10 @@ internal sealed class ChatGptMainLogsPackagingService
                 mini_removed = miniRemoved
             };
 
+            // Uses original robot process log lines from the downloaded archive.
+            // This is an OFFLINE evidence report, never a synthetic BLE stream.
+            var chargingForensics = await ChargeForensicAnalyzer.AnalyzeFolderAsync(extractedRoot, cancellationToken);
+            var chargingJson = chargingForensics.ToJson();
             progress?.Report(new AiWorkflowProgress(62, "ПЕРЕПАКОВКА",
                 $"{remaining.Length:N0} файлов · максимальная ZIP-компрессия · лимит < 500 MB", true));
 
@@ -138,6 +145,8 @@ internal sealed class ChatGptMainLogsPackagingService
             using (var archive = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true))
             {
                 await WriteTextEntryAsync(archive, "CHATGPT_STARTER.txt", starterPrompt, cancellationToken);
+                await WriteTextEntryAsync(archive, "CHARGING_FORENSIC.json",
+                    chargingJson, cancellationToken);
                 await WriteTextEntryAsync(archive, "PACKAGE_MANIFEST.json",
                     JsonSerializer.Serialize(manifest, new JsonSerializerOptions { WriteIndented = true }),
                     cancellationToken);
@@ -168,19 +177,24 @@ internal sealed class ChatGptMainLogsPackagingService
             progress?.Report(new AiWorkflowProgress(97, "КОНТРОЛЬ РАЗМЕРА",
                 $"{Path.GetFileName(outputPath)} · {FormatBytes(packageBytes)} · лимит 500 MB"));
 
+            IReadOnlyList<string> produced = [outputPath];
             if (packageBytes >= MaximumUploadBytes)
             {
-                try { File.Delete(outputPath); } catch { }
-                throw new InvalidDataException(
-                    $"После удаления MINI итоговый ZIP = {FormatBytes(packageBytes)}, что всё ещё больше безопасного лимита 500 MB (<512 MB). " +
-                    $"MINI удалено: {FormatBytes(miniBytes)}. Oversize-файл удалён и не будет предложен для загрузки.");
+                // Never throw away additional evidence just to meet the upload cap.
+                // Losslessly split source files into bounded ZIPs, retaining MINI-only removal.
+                File.Delete(outputPath);
+                progress?.Report(new AiWorkflowProgress(97, "ДЕЛЮ АРХИВ БЕЗ ПОТЕРИ ЛОГОВ",
+                    "Один ZIP превышает лимит. Создаю несколько частей <500 MB без новой фильтрации.", true));
+                produced = await BuildBoundedPartsAsync(outputPath, extractedRoot, remaining,
+                    starterPrompt, chargingJson, manifest, cancellationToken, progress);
+                packageBytes = produced.Sum(p => new FileInfo(p).Length);
             }
 
             progress?.Report(new AiWorkflowProgress(100, "АРХИВ ГОТОВ",
-                $"{Path.GetFileName(outputPath)} · {FormatBytes(packageBytes)} · ПРОВЕРЕНО < 500 MB"));
+                $"{produced.Count} ZIP · {FormatBytes(packageBytes)} суммарно · каждая часть <500 MB"));
 
             return new ChatGptLogPackageResult(
-                outputPath,
+                produced[0],
                 safeRobot,
                 productName,
                 suggestedTitle,
@@ -192,11 +206,152 @@ internal sealed class ChatGptMainLogsPackagingService
                 0,
                 miniFiles.Length,
                 miniFiles.Length,
-                miniBytes);
+                miniBytes,
+                produced,
+                chargingForensics.Verdict,
+                chargingForensics.Events.Where(e => e.Kind is "CHARGE_EXIT" or "RETRY_TIMEOUT" or
+                        "CHARGE_ENTRY" or "CHARGE_STATE_ON" or "CHARGE_STATE_OFF")
+                    .TakeLast(10)
+                    .Select(e => $"{e.LocalRobotTime:yyyy-MM-dd HH:mm:ss.fff} · {e.File}:{e.Line} · {e.OriginalLine}")
+                    .ToArray());
         }
         finally
         {
             try { if (Directory.Exists(workRoot)) Directory.Delete(workRoot, true); } catch { }
+        }
+    }
+
+    private sealed record UploadSegment(
+        FileInfo Source, string SourcePath, string EntryPath, long Offset, long Length, int Fragment, int Fragments);
+
+    private static async Task<IReadOnlyList<string>> BuildBoundedPartsAsync(
+        string requestedPath,
+        string extractedRoot,
+        FileInfo[] files,
+        string starterPrompt,
+        string chargeJson,
+        object originalManifest,
+        CancellationToken cancellationToken,
+        IProgress<AiWorkflowProgress>? progress)
+    {
+        // Restrict uncompressed source bytes per ZIP. Even incompressible files stay
+        // below 500M with considerable overhead headroom; ZIP64 can still be used.
+        const long maxPartSourceBytes = 320_000_000L;
+        const long fragmentBytes = 160_000_000L;
+        var segments = new List<UploadSegment>();
+        foreach (var file in files)
+        {
+            var relative = NormalizeArchivePath(Path.GetRelativePath(extractedRoot, file.FullName));
+            var n = checked((int)((file.Length + fragmentBytes - 1) / fragmentBytes));
+            if (n == 1)
+            {
+                segments.Add(new UploadSegment(file, relative, relative, 0, file.Length, 1, 1));
+                continue;
+            }
+            for (var part = 0; part < n; part++)
+            {
+                var offset = part * fragmentBytes;
+                segments.Add(new UploadSegment(file, relative,
+                    $"__LUBA_FILE_SEGMENTS__/{relative}.part{part + 1:D4}-of-{n:D4}",
+                    offset, Math.Min(fragmentBytes, file.Length - offset), part + 1, n));
+            }
+        }
+
+        var groups = new List<List<UploadSegment>>();
+        var current = new List<UploadSegment>();
+        long size = 0;
+        foreach (var segment in segments)
+        {
+            if (size + segment.Length > maxPartSourceBytes && current.Count > 0)
+            {
+                groups.Add(current);
+                current = new List<UploadSegment>();
+                size = 0;
+            }
+            current.Add(segment);
+            size += segment.Length;
+        }
+        if (current.Count != 0) groups.Add(current);
+
+        var outputs = new List<string>();
+        var baseName = Path.Combine(Path.GetDirectoryName(requestedPath)!,
+            Path.GetFileNameWithoutExtension(requestedPath));
+        try
+        {
+            for (var i = 0; i < groups.Count; i++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var candidate = UniquePath($"{baseName}_PART_{i + 1:D3}-of-{groups.Count:D3}.zip");
+                await using (var stream = new FileStream(candidate, FileMode.CreateNew, FileAccess.ReadWrite,
+                                 FileShare.None, 1024 * 1024, FileOptions.Asynchronous))
+                using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
+                {
+                    await WriteTextEntryAsync(zip, "CHATGPT_STARTER.txt", starterPrompt, cancellationToken);
+                    await WriteTextEntryAsync(zip, "CHARGING_FORENSIC.json", chargeJson, cancellationToken);
+                    var partManifest = new
+                    {
+                        format = "LUBA Service Lab multipart upload archive v3",
+                        part = i + 1,
+                        part_count = groups.Count,
+                        original = originalManifest,
+                        reconstruction = "For __LUBA_FILE_SEGMENTS__, concatenate numbered .partXXXX-of-YYYY entries in ascending order to recreate the original relative-path file. All other entries retain their original path.",
+                        items = groups[i].Select(item => new
+                        {
+                            original_path = item.SourcePath,
+                            archive_entry = item.EntryPath,
+                            original_size = item.Source.Length,
+                            offset = item.Offset,
+                            length = item.Length,
+                            segment_number = item.Fragment,
+                            segment_count = item.Fragments
+                        }).ToArray()
+                    };
+                    await WriteTextEntryAsync(zip, "PACKAGE_MANIFEST.json",
+                        JsonSerializer.Serialize(partManifest, new JsonSerializerOptions { WriteIndented = true }),
+                        cancellationToken);
+                    foreach (var segment in groups[i])
+                    {
+                        var entry = zip.CreateEntry(segment.EntryPath, CompressionLevel.SmallestSize);
+                        await using var target = entry.Open();
+                        await CopyFileSegmentAsync(segment.Source.FullName, segment.Offset,
+                            segment.Length, target, cancellationToken);
+                    }
+                }
+                var actualSize = new FileInfo(candidate).Length;
+                if (actualSize >= MaximumUploadBytes)
+                    throw new InvalidDataException(
+                        $"Часть {i + 1} превышает 500 MB ({actualSize} bytes). Данные не сокращены; пакет не готов.");
+                outputs.Add(candidate);
+                progress?.Report(new AiWorkflowProgress(97 + (i + 1) * 2d / groups.Count,
+                    "АРХИВ РАЗДЕЛЁН", $"{i + 1}/{groups.Count} · {FormatBytes(actualSize)}"));
+            }
+            return outputs;
+        }
+        catch
+        {
+            foreach (var output in outputs)
+                try { File.Delete(output); } catch { }
+            foreach (var candidate in Directory.EnumerateFiles(Path.GetDirectoryName(requestedPath)!,
+                         Path.GetFileNameWithoutExtension(requestedPath) + "_PART_*.zip"))
+                try { File.Delete(candidate); } catch { }
+            throw;
+        }
+    }
+
+    private static async Task CopyFileSegmentAsync(
+        string path, long offset, long length, Stream destination, CancellationToken ct)
+    {
+        await using var input = new FileStream(path, FileMode.Open, FileAccess.Read,
+            FileShare.Read, 1024 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        input.Position = offset;
+        var buffer = new byte[1024 * 1024];
+        while (length > 0)
+        {
+            ct.ThrowIfCancellationRequested();
+            var read = await input.ReadAsync(buffer.AsMemory(0, (int)Math.Min(length, buffer.Length)), ct);
+            if (read == 0) throw new EndOfStreamException($"Archive source changed during packaging: {path}");
+            await destination.WriteAsync(buffer.AsMemory(0, read), ct);
+            length -= read;
         }
     }
 
@@ -304,7 +459,13 @@ internal sealed class ChatGptMainLogsPackagingService
 Модель: {product}
 
 Из исходного service archive удалён только payload MINI, чтобы итоговый ZIP гарантированно был проверен относительно лимита загрузки.
-Остальные файлы сохранены с исходными относительными путями. Сначала прочитай PACKAGE_MANIFEST.json.
+Остальные исходные файлы сохраняются без фильтрации. Если архив был разделён, загрузить ВСЕ
+PART ZIP и прочитай PACKAGE_MANIFEST.json в каждой части. Фрагменты из
+__LUBA_FILE_SEGMENTS__ нужно соединить в порядке part0001...partNNNN, используя
+original_path/offset/length из манифеста. Один архив PART НЕ представляет полный объём.
+Отдельный CHARGING_FORENSIC.json — автоматический анализ ТОЛЬКО оригинальных
+файлов архива с путями и строками; это НЕ live-трансляция и не доказательство
+неисправности определённой платы. Начни с проверки всех PACKAGE_MANIFEST.json.
 
 Проведи максимально глубокий forensic-анализ ВСЕХ оставшихся файлов:
 1. Построй inventory всех узлов и источников: Battery/BMS; charging/charge IC/station/IR;
