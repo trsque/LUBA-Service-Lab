@@ -738,7 +738,11 @@ public partial class NodesWindow : Window
             "Каждый ZIP проверен после закрытия: <500 MB. Никакие другие исходные логи не удалялись.\n" +
             (split ? "ЗАГРУЗИ ВСЕ PART ZIP в один чат. Если один исходный файл разделён на сегменты, собери его по PACKAGE_MANIFEST.json.\n" : "") +
             "Внутри ZIP есть исходные данные, CHARGING_FORENSIC.json, PACKAGE_MANIFEST.json и CHATGPT_STARTER.txt.\n" +
-            "Внутренние логи взяты из архива, это НЕ поток в реальном времени. ChatGPT и Проводник не открывались.";
+            "Внутренние логи взяты из архива, это НЕ поток в реальном времени. ChatGPT и Проводник не открывались." +
+            (result.ChargingOriginalLines is { Count: > 0 }
+                ? "\n\nОРИГИНАЛЬНЫЕ СТРОКИ РОБОТА · ARCHIVE SNAPSHOT · NOT LIVE:\n" +
+                  string.Join("\n", result.ChargingOriginalLines)
+                : "\n\nОригинальных событий charge state в доступных текстовых файлах архива не найдено.");
 
         ApplyAiWorkflowProgress(new AiWorkflowProgress(100, "АРХИВЫ ГОТОВЫ",
             $"{parts.Count} ZIP · каждый <500 MB · {FormatAiBytes(result.PackageBytes)}"));
