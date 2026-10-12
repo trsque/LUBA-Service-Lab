@@ -19,6 +19,8 @@ public sealed class MamoSuiteConnectivityRow : INotifyPropertyChanged
     private string _liveDetails = "—";
     private string _source = "MamoSuite PDT_MOD_CONNECTIVITY";
     private DateTimeOffset? _hardwareUpdatedAt;
+    private bool _unsupportedByModel;
+    private string _extraDiagnostics = "";
     private DateTimeOffset? _liveUpdatedAt;
 
     public MamoSuiteConnectivityRow(string group, string key, string name, bool measurementOnly = false)
@@ -33,6 +35,33 @@ public sealed class MamoSuiteConnectivityRow : INotifyPropertyChanged
     public string Key { get; }
     public string Name { get; }
     public bool MeasurementOnly { get; }
+
+    // Hardware eligibility is independent of whether an RX line happened to be present.
+    public bool UnsupportedByModel
+    {
+        get => _unsupportedByModel;
+        set
+        {
+            if (_unsupportedByModel == value) return;
+            _unsupportedByModel = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsHardwareEnabled));
+            OnPropertyChanged(nameof(RowOpacity));
+            OnPropertyChanged(nameof(DisplayHardwareStatus));
+            OnPropertyChanged(nameof(HardwareBrush));
+            OnPropertyChanged(nameof(DisplayHardwareStatus));
+            OnPropertyChanged(nameof(HardwareTooltip));
+        }
+    }
+    public bool IsHardwareEnabled => !UnsupportedByModel;
+    public double RowOpacity => UnsupportedByModel ? 0.40 : 1;
+    public string DisplayHardwareStatus => UnsupportedByModel ? "NOT SUPPORTED" : HardwareStatus;
+    public string ExtraDiagnostics
+    {
+        get => _extraDiagnostics;
+        set { if (_extraDiagnostics == value) return; _extraDiagnostics = value; OnPropertyChanged(); }
+    }
+
 
     public string HardwareStatus
     {
@@ -104,7 +133,9 @@ public sealed class MamoSuiteConnectivityRow : INotifyPropertyChanged
         _ => "—"
     };
 
-    public string HardwareTooltip => HardwareStatus.ToUpperInvariant() switch
+    public string HardwareTooltip => UnsupportedByModel
+        ? "NOT SUPPORTED · подтверждено профилем модели. Не является неисправностью."
+        : HardwareStatus.ToUpperInvariant() switch
     {
         "PASS" => "PASS · MamoSuite PDT_INFO 54 подтвердил узел.",
         "FAIL" => "FAIL · MamoSuite PDT_INFO 54 сообщил ошибку узла.",
@@ -114,7 +145,9 @@ public sealed class MamoSuiteConnectivityRow : INotifyPropertyChanged
         _ => $"{HardwareStatus} · исходное значение сохранено в диагностическом логе."
     };
 
-    public MediaBrush HardwareBrush => StatusBrush(HardwareStatus);
+    public MediaBrush HardwareBrush => UnsupportedByModel
+        ? new MediaSolidColorBrush(MediaColor.FromRgb(119, 133, 151))
+        : StatusBrush(HardwareStatus);
     public MediaBrush LiveBrush => StatusBrush(LiveStatus);
 
     private static MediaBrush StatusBrush(string status)
@@ -129,8 +162,8 @@ public sealed class MamoSuiteConnectivityRow : INotifyPropertyChanged
             status.Contains("FAULT", StringComparison.OrdinalIgnoreCase) ||
             status.Contains("ERROR", StringComparison.OrdinalIgnoreCase))
             return new MediaSolidColorBrush(MediaColor.FromRgb(255, 100, 110));
-        // Connect Checking uses a three-colour service indication:
-        // green = PASS, red = FAIL, yellow = unresolved/not-applicable/no-data.
+        if (status is "N/A" or "NO DATA" or "NONE" or "STALE")
+            return new MediaSolidColorBrush(MediaColor.FromRgb(143, 160, 181));
         return new MediaSolidColorBrush(MediaColor.FromRgb(255, 182, 72));
     }
 
