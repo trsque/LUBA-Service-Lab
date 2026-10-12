@@ -320,6 +320,7 @@ public partial class NodesWindow : Window
     public event Func<string, CancellationToken, Task<MamoSuiteServiceTestResult>>? MamoSuiteTestRequested;
     public event Func<string, CancellationToken, Task<MamoSuiteEndpointProbeResult>>? MamoSuiteEndpointProbeRequested;
     public event Func<Task>? ConnectCheckingRequested;
+    public event Func<CancellationToken, Task<string>>? ElectronicsEndTaskRequested;
     public event Func<AutoMapRunRequest, Task>? StartAutoMapRunRequested;
     public event Func<Task>? StopAutoMapRunRequested;
     public event Func<AutoMapRunVariant, Task>? ResetAutoMapRunRequested;
@@ -848,6 +849,44 @@ public partial class NodesWindow : Window
         bytes >= 1024L * 1024 * 1024 ? $"{bytes / (1024d * 1024 * 1024):0.00} GiB" :
         bytes >= 1024L * 1024 ? $"{bytes / (1024d * 1024):0.0} MiB" :
         bytes >= 1024 ? $"{bytes / 1024d:0.0} KiB" : $"{bytes} B";
+
+    private async void ElectronicsEndTaskButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (ElectronicsEndTaskRequested is null)
+        {
+            ElectronicsEndTaskStatusText.Text = "Нет обработчика команды END TASK.";
+            return;
+        }
+        var answer = MessageBox.Show(WpfApplication.Current.MainWindow ?? this,
+            "Отправить END TASK выбранному подключённому роботу?\n\n" +
+            "Это реальная команда завершения текущего задания (NavTaskCtrl action=4), " +
+            "которая может сбросить оставшуюся работу.\n" +
+            "STOP и PARK — другие команды. Продолжить?",
+            "END TASK · подтверждение оператора",
+            MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+        if (answer != MessageBoxResult.Yes) return;
+
+        ElectronicsEndTaskButton.IsEnabled = false;
+        ElectronicsEndTaskStatusText.Text = "Отправляю END TASK… ожидаю ACK и актуальное состояние робота.";
+        ElectronicsEndTaskStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(25));
+        try
+        {
+            var text = await ElectronicsEndTaskRequested(timeout.Token);
+            ElectronicsEndTaskStatusText.Text = text;
+            ElectronicsEndTaskStatusText.Foreground = (MediaBrush)FindResource(
+                text.StartsWith("TASK ENDED", StringComparison.Ordinal) ? "AccentBrush" : "WarnBrush");
+        }
+        catch (Exception error)
+        {
+            ElectronicsEndTaskStatusText.Text = $"END TASK ERROR · {error.Message}";
+            ElectronicsEndTaskStatusText.Foreground = (MediaBrush)FindResource("ErrorBrush");
+        }
+        finally
+        {
+            ElectronicsEndTaskButton.IsEnabled = true;
+        }
+    }
 
     private async void RunConnectCheckingButton_Click(object sender, RoutedEventArgs e)
     {
