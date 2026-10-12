@@ -9,7 +9,8 @@ public sealed class ArchiveExtractionService
     private static readonly byte[] ZstdMagic = [0x28, 0xB5, 0x2F, 0xFD];
 
     public async Task ExtractTarOrZstdAsync(string sourcePath, string destination,
-        IProgress<AnalysisProgress>? progress, CancellationToken cancellationToken)
+        IProgress<AnalysisProgress>? progress, CancellationToken cancellationToken,
+        Func<string, bool>? excludeEntry = null, Action<string, long>? onExcluded = null)
     {
         Directory.CreateDirectory(destination);
         if (HasSignature(sourcePath, ZstdMagic))
@@ -26,7 +27,8 @@ public sealed class ArchiveExtractionService
 
             if (LooksLikeTar(decodedPath))
             {
-                await ExtractTarSafelyAsync(decodedPath, destination, progress, cancellationToken);
+                await ExtractTarSafelyAsync(decodedPath, destination, progress, cancellationToken,
+                    excludeEntry, onExcluded);
                 File.Delete(decodedPath);
             }
             else
@@ -37,11 +39,13 @@ public sealed class ArchiveExtractionService
             return;
         }
 
-        await ExtractTarSafelyAsync(sourcePath, destination, progress, cancellationToken);
+        await ExtractTarSafelyAsync(sourcePath, destination, progress, cancellationToken,
+            excludeEntry, onExcluded);
     }
 
     private static async Task ExtractTarSafelyAsync(string sourcePath, string destination,
-        IProgress<AnalysisProgress>? progress, CancellationToken cancellationToken)
+        IProgress<AnalysisProgress>? progress, CancellationToken cancellationToken,
+        Func<string, bool>? excludeEntry, Action<string, long>? onExcluded)
     {
         var root = Path.GetFullPath(destination) + Path.DirectorySeparatorChar;
         await using var input = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read,
@@ -56,6 +60,14 @@ public sealed class ArchiveExtractionService
                     .Where(segment => segment is not "." and not "..")
                     .Select(SafeSegment));
             if (string.IsNullOrWhiteSpace(relative)) continue;
+            // Filter source TAR members BEFORE their bytes reach disk. It catches
+            // userdata/log/mini even if the file system extraction step changes paths.
+            if (excludeEntry?.Invoke(relative.Replace(Path.DirectorySeparatorChar, '/')) == true)
+            {
+                if (entry.EntryType is not TarEntryType.Directory)
+                    onExcluded?.Invoke(entry.Name, entry.Length);
+                continue;
+            }
             var target = Path.GetFullPath(Path.Combine(destination, relative));
             if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException($"Небезопасный путь в TAR: {entry.Name}");

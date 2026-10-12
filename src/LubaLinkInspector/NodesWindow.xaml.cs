@@ -600,6 +600,7 @@ public partial class NodesWindow : Window
 
         var progress = new Progress<AiWorkflowProgress>(ApplyAiWorkflowProgress);
         string? stagedSource = null;
+        bool packageVerified = false;
         try
         {
             ResetAiWorkflowProgress();
@@ -623,12 +624,13 @@ public partial class NodesWindow : Window
                 $"Подключённый робот · {_robotIdentity.RobotName} · {_robotIdentity.ProductName}",
                 progress);
 
-            DeleteStagedRobotArchiveBestEffort(stagedSource);
-            stagedSource = null;
+            // BuildAsync returns only after the produced ZIP(s) pass MINI/path/size checks.
+            // A failed/cancelled run MUST retain its input for forensic recovery.
+            packageVerified = true;
         }
         catch (OperationCanceledException)
         {
-            AiStatusText.Text = "Подготовка архива отменена.";
+            AiStatusText.Text = "Подготовка архива отменена. Исходный TAR.ZST сохранён.";
             ApplyAiWorkflowProgress(new AiWorkflowProgress(AiProgressBar.Value, "ОТМЕНЕНО",
                 "Операция остановлена"));
         }
@@ -639,7 +641,26 @@ public partial class NodesWindow : Window
         finally
         {
             if (!string.IsNullOrWhiteSpace(stagedSource))
-                DeleteStagedRobotArchiveBestEffort(stagedSource);
+            {
+                if (packageVerified)
+                {
+                    if (TryDeleteVerifiedStagingArchive(stagedSource))
+                    {
+                        AiTranscriptTextBox.Text +=
+                            "\n\nБольшой временный исходный TAR.ZST удалён ПОСЛЕ проверки готового ZIP.";
+                    }
+                    else
+                    {
+                        AiTranscriptTextBox.Text +=
+                            "\n\nВНИМАНИЕ: временный TAR.ZST не удалось удалить автоматически: " + stagedSource;
+                    }
+                }
+                else
+                {
+                    AiTranscriptTextBox.Text +=
+                        "\n\nИсходный TAR.ZST сохранён из-за ошибки/отмены: " + stagedSource;
+                }
+            }
             SetAiBusy(false, AiStatusText.Text);
         }
     }
@@ -750,7 +771,7 @@ public partial class NodesWindow : Window
         AiStatusText.Foreground = (MediaBrush)FindResource("AccentBrush");
     }
 
-    private static void DeleteStagedRobotArchiveBestEffort(string path)
+    private static bool TryDeleteVerifiedStagingArchive(string path)
     {
         try
         {
@@ -758,12 +779,18 @@ public partial class NodesWindow : Window
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "LUBA Service Lab", "Upload Archive", "incoming")) + Path.DirectorySeparatorChar;
             var full = Path.GetFullPath(path);
-            if (full.StartsWith(appRoot, StringComparison.OrdinalIgnoreCase) && File.Exists(full))
-                File.Delete(full);
+            // Never delete desktop exports, user-selected files or other data.
+            if (!full.StartsWith(appRoot, StringComparison.OrdinalIgnoreCase) ||
+                !File.Exists(full)) return false;
+            if (!full.EndsWith(".tar.zst", StringComparison.OrdinalIgnoreCase) &&
+                !full.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) &&
+                !full.EndsWith(".tar", StringComparison.OrdinalIgnoreCase)) return false;
+            File.Delete(full);
+            return !File.Exists(full);
         }
         catch
         {
-            // Source staging cleanup must never hide a successfully prepared upload ZIP.
+            return false;
         }
     }
 
