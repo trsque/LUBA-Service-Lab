@@ -140,6 +140,9 @@ public partial class NodesWindow : Window
     private double? _lastLidarTemperature;
     private double? _lastCpuTemperature;
     private double? _lastImuTemperature;
+    private string[]? _lastUltrasonicIllustrationRaw;
+    private string? _lastBumperLeftRaw, _lastBumperRightRaw;
+    private string? _lastRainIllustrationRaw;
     private DateTimeOffset? _lastImuTelemetryAt;
     private string _robotName = "LUBA";
     private RobotIdentity _robotIdentity = RobotIdentity.Create("LUBA", null, null, 0);
@@ -562,6 +565,18 @@ public partial class NodesWindow : Window
         var values = result.Values.Count == 0 ? "Values: —" :
             "Values: " + string.Join(" · ", result.Values.Select(item => $"{item.Key}={item.Value}"));
         MamoSuiteResultText.Text = $"{result.Summary}\n{values}\n\nRAW:\n{result.Raw}";
+        if (result.Label.Contains("STOP", StringComparison.OrdinalIgnoreCase) ||
+            result.Label.Contains("HOME", StringComparison.OrdinalIgnoreCase) ||
+            result.Label.Contains("UNLOCK", StringComparison.OrdinalIgnoreCase))
+            UpdateButtonIllustrationsFromFactoryResult(result);
+        else if (result.Label.Contains("Rain", StringComparison.OrdinalIgnoreCase) ||
+                 result.Label.Contains("дожд", StringComparison.OrdinalIgnoreCase))
+        {
+            RainVisualStatusText.Text = $"{result.StatusText} · {result.Summary} · {result.Time:HH:mm:ss}";
+            RainVisualStatusText.Foreground = MamoSuiteRunStatusText.Foreground;
+            if (result.Values.Count > 0)
+                PulseSensorVisual(RainSensorVisual);
+        }
     }
 
     private void SetMamoSuiteBusy(bool busy, string status)
@@ -932,12 +947,129 @@ public partial class NodesWindow : Window
         }
     }
 
+    // WPF illustrations only respond to genuine received values or an actual
+    // MamoSuite result. No decorative "working" animation in the absence of robot RX.
+    private static void PulseSensorVisual(System.Windows.UIElement element)
+    {
+        var animation = new DoubleAnimation
+        {
+            From = 0.32, To = 0.95,
+            Duration = TimeSpan.FromMilliseconds(210),
+            AutoReverse = true, FillBehavior = FillBehavior.Stop
+        };
+        element.BeginAnimation(System.Windows.UIElement.OpacityProperty, animation);
+    }
+
+    private void UpdateUltrasonicIllustration(string[] current)
+    {
+        if (_lastUltrasonicIllustrationRaw is { } before)
+        {
+            if (current[2] != "—" && current[2] != before[2] && current[2] != "65535")
+                PulseSensorVisual(UltrasonicBeamLeft);
+            if ((current[0] != "—" && current[0] != before[0] && current[0] != "65535") ||
+                (current[1] != "—" && current[1] != before[1] && current[1] != "65535"))
+                PulseSensorVisual(UltrasonicBeamMiddle);
+            if (current[3] != "—" && current[3] != before[3] && current[3] != "65535")
+                PulseSensorVisual(UltrasonicBeamRight);
+        }
+        _lastUltrasonicIllustrationRaw = current.ToArray();
+    }
+
+    private void UpdateBumperIllustration(IReadOnlyDictionary<string, string> raw)
+    {
+        static string? Find(IReadOnlyDictionary<string, string> fields, string key) =>
+            fields.FirstOrDefault(v => v.Key.Equals(key, StringComparison.OrdinalIgnoreCase)).Value;
+        var left = Find(raw, "bumper_FL") ?? Find(raw, "bumper_fl");
+        var right = Find(raw, "bumper_FR") ?? Find(raw, "bumper_fr");
+        bool leftChanged = left is not null && _lastBumperLeftRaw is not null && left != _lastBumperLeftRaw;
+        bool rightChanged = right is not null && _lastBumperRightRaw is not null && right != _lastBumperRightRaw;
+        if (leftChanged) PulseSensorVisual(BumperLeftVisual);
+        if (rightChanged) PulseSensorVisual(BumperRightVisual);
+        if (leftChanged && rightChanged) PulseSensorVisual(BumperCenterVisual);
+        _lastBumperLeftRaw = left;
+        _lastBumperRightRaw = right;
+    }
+
+    private void SetRainObservation(IReadOnlyDictionary<string, double> values, DateTimeOffset time)
+    {
+        var fields = string.Join(" · ", values.Select(x => $"{x.Key}={x.Value:0.###}"));
+        if (string.IsNullOrWhiteSpace(fields))
+        {
+            RainVisualStatusText.Text = $"NO DATA · RX {time:HH:mm:ss} без распознанного поля";
+            return;
+        }
+        RainVisualStatusText.Text = $"RAIN RX {time:HH:mm:ss} · RAW {fields}";
+        if (_lastRainIllustrationRaw is not null && _lastRainIllustrationRaw != fields)
+            PulseSensorVisual(RainSensorVisual);
+        _lastRainIllustrationRaw = fields;
+    }
+
+    private void UpdateButtonIllustrationsFromFactoryResult(MamoSuiteServiceTestResult result)
+    {
+        // The MamoSuite result is produced from real firmware responses. This is
+        // test-report feedback, not a claim of a continuously streaming key state.
+        var raw = result.Raw ?? string.Empty;
+        var zones = new[]
+        {
+            ("stop", StopButtonVisual), ("home", HomeButtonVisual),
+            ("unlock", UnlockButtonVisual), ("start", StartButtonVisual)
+        };
+        var seen = new List<string>();
+        foreach (var (name, shape) in zones)
+        {
+            if (!System.Text.RegularExpressions.Regex.IsMatch(raw,
+                $@"\b{name}\s*:\s*[01]\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) continue;
+            seen.Add(name.ToUpperInvariant());
+            PulseSensorVisual(shape);
+        }
+        ButtonsVisualStatusText.Text = seen.Count == 0
+            ? $"MamoSuite {result.StatusText} · подтверждённых событий кнопок нет"
+            : $"MamoSuite {result.StatusText} · RX {result.Time:HH:mm:ss} · {string.Join(", ", seen)}";
+        ButtonsVisualStatusText.Foreground = (MediaBrush)FindResource(
+            result.Passed is true ? "AccentBrush" : result.Passed is false ? "ErrorBrush" : "WarnBrush");
+    }
+
+    private void ApplyElectronicsModelEligibility()
+    {
+        var knownFamily = _robotProfile.Generation > 0 &&
+                          !_robotProfile.HardwareCode.Equals("UNKNOWN", StringComparison.OrdinalIgnoreCase);
+        foreach (var row in _mamoSuiteConnectivityRows)
+        {
+            // Only deterministic hardware family capability mapping. Missing PDT_INFO
+            // lines NEVER mean that a component is unsupported.
+            row.UnsupportedByModel = knownFamily && !_robotProfile.Capabilities.Lidar &&
+                                     row.Key is "PDT_LIDAR" or "PDT_LIDAR_FUNC";
+        }
+    }
+
+    private void RefreshConnectCheckingDetails()
+    {
+        if (_mamoSuiteConnectivityByKey.TryGetValue("PDT_MCU", out var mcu))
+            mcu.ExtraDiagnostics = $"MCU / compute SoC · {CommunicationDiagnosticStatusText.Text} · " +
+                                   CommunicationDiagnosticText.Text.Replace('\n', ' ');
+        if (_mamoSuiteConnectivityByKey.TryGetValue("PDT_IMU", out var imu))
+            imu.ExtraDiagnostics = _lastImuTemperature is { } t &&
+                _lastImuTelemetryAt is { } stamp
+                ? $"IMU {t:0.0} °C · {stamp:HH:mm:ss} · {ImuDiagnosticStatusText.Text}"
+                : "Температура IMU · NO DATA";
+    }
+
     private async void MamoSuiteQuickTestButton_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not WpfButton button || button.Tag is not string key) return;
         var test = MamoSuite210Catalog.Find(key);
         if (test is null) return;
         await RunMamoSuiteUiTestAsync(test);
+        if (key == "rain")
+        {
+            RainVisualStatusText.Text = MamoSuiteRunStatusText.Text + " · " + MamoSuiteResultText.Text;
+            RainVisualStatusText.Foreground = MamoSuiteRunStatusText.Foreground;
+        }
+        else if (key is "all_key" or "safe_key")
+        {
+            ButtonsVisualStatusText.Text = MamoSuiteRunStatusText.Text;
+            ButtonsVisualStatusText.Foreground = MamoSuiteRunStatusText.Foreground;
+        }
         if (key.StartsWith("ultra_", StringComparison.OrdinalIgnoreCase))
         {
             UltrasonicSensorsStatusText.Text = MamoSuiteRunStatusText.Text;
@@ -1336,10 +1468,10 @@ public partial class NodesWindow : Window
 
         foreach (var row in _mamoSuiteConnectivityRows)
         {
-            row.HardwareStatus = "N/A";
-            row.HardwareRaw = "not reported by PDT_INFO 54";
+            row.HardwareStatus = "NO DATA";
+            row.HardwareRaw = "not reported · capability unresolved";
             row.Source = "PDT_INFO 54 · MamoSuite Connect Checking · live-confirmed";
-            row.HardwareUpdatedAt = time;
+            row.HardwareUpdatedAt = null;
         }
 
         foreach (var (key, raw) in reported)
@@ -1356,6 +1488,8 @@ public partial class NodesWindow : Window
             row.HardwareUpdatedAt = time;
         }
 
+        ApplyElectronicsModelEligibility();
+        RefreshConnectCheckingDetails();
         MamoSuiteConnectivityGrid.Items.Refresh();
         MamoSuiteConnectivityCards.Items.Refresh();
         MamoSuiteConnectivityStatusText.Text =
@@ -1378,6 +1512,8 @@ public partial class NodesWindow : Window
             row.HardwareUpdatedAt = null;
             row.LiveUpdatedAt = null;
         }
+        ApplyElectronicsModelEligibility();
+        RefreshConnectCheckingDetails();
         MamoSuiteConnectivityStatusText.Text = "Ещё не запускался · ожидается MamoSuite PDT_INFO 54";
         MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource("MutedBrush");
         UpdateConnectionChecksSummary();
@@ -3221,6 +3357,7 @@ public partial class NodesWindow : Window
                 UltrasonicFrontLeftText.Text = UltrasonicDisplay(ultrasonicValues[0]);
                 UltrasonicFrontRightText.Text = UltrasonicDisplay(ultrasonicValues[1]);
                 UltrasonicLeftText.Text = UltrasonicDisplay(ultrasonicValues[2]);
+                UpdateUltrasonicIllustration(ultrasonicValues);
                 UltrasonicRightText.Text = UltrasonicDisplay(ultrasonicValues[3]);
                 var ultrasonicReceived = ultrasonicValues.Count(value => value != "—");
                 var maxRaw = ultrasonicValues.Count(value => value == "65535");
@@ -3252,6 +3389,7 @@ public partial class NodesWindow : Window
                     bumperItems.Length > 0 ? string.Join(" · ", bumperItems) :
                     string.IsNullOrWhiteSpace(info.RawText) ? "—" : info.RawText.Trim();
                 FrontBumperRawText.Text = bumperRaw;
+                UpdateBumperIllustration(info.Values);
                 var bumperHasData = bumperRaw != "—";
                 FrontBumperStatusText.Text = bumperHasData
                     ? $"TELEMETRY RX · {time:HH:mm:ss} · RAW · семантика состояния не додумывается"
@@ -3777,6 +3915,7 @@ public partial class NodesWindow : Window
                 if (imuTemperature is not null) imuText.Add($"TEMP {imuTemperature:0.0} °C");
                 ImuDiagnosticStatusText.Text = "LIVE · PDT 128/4";
                 ImuDiagnosticText.Text = imuText.Count == 0 ? "IMU ответил, но числовые поля не распознаны" : string.Join(" · ", imuText);
+                RefreshConnectCheckingDetails();
                 SetConnectionCheck(CheckImuDot, CheckImuText, true);
                 if (_stressRecording) RecordStressTelemetryFrame(time, "imu", snapshot.Values);
                 break;
@@ -3821,6 +3960,7 @@ public partial class NodesWindow : Window
                 break;
             case "rain":
                 FirmwareRainText.Text = $"RAIN 47 · {FirmwareNumericSummary(snapshot.Values)}";
+                SetRainObservation(snapshot.Values, time);
                 StressFirmwareProbeText.Text = $"RAIN 47 · {FirmwareNumericSummary(snapshot.Values)}";
                 if (_stressRecording)
                 {
@@ -6743,6 +6883,8 @@ public partial class NodesWindow : Window
         }
         _robotIdentity = identity;
         _robotProfile = profile;
+        ApplyElectronicsModelEligibility();
+        RefreshConnectCheckingDetails();
         RefreshMamoSuiteCatalog();
         _liveLoraClientNumber = null;
         _liveLoraSource = null;
@@ -6823,6 +6965,22 @@ public partial class NodesWindow : Window
             UltrasonicLeftText.Text = UltrasonicRightText.Text = "—";
         UltrasonicSensorsStatusText.Text = "NO DATA · ожидается ответ";
         FrontBumperRawText.Text = "—";
+        _lastUltrasonicIllustrationRaw = null;
+        _lastBumperLeftRaw = _lastBumperRightRaw = null;
+        _lastRainIllustrationRaw = null;
+        RainVisualStatusText.Text = "NO DATA · ждём ответ датчика";
+        ButtonsVisualStatusText.Text = "NO DATA · нажмите заводской тест";
+        foreach (var shape in new System.Windows.UIElement[]
+        {
+            UltrasonicBeamLeft, UltrasonicBeamMiddle, UltrasonicBeamRight,
+            BumperLeftVisual, BumperCenterVisual, BumperRightVisual,
+            RainSensorVisual, StopButtonVisual, HomeButtonVisual,
+            UnlockButtonVisual, StartButtonVisual
+        })
+        {
+            shape.BeginAnimation(System.Windows.UIElement.OpacityProperty, null);
+            shape.Opacity = 0.2;
+        }
         FrontBumperStatusText.Text = "NO DATA · нажмите «Повторить опрос» или включите автоопрос";
         FirmwareBmsGroupedGrid.ItemsSource = null;
         FirmwareBmsSourceText.Text = "PDT_INFO 53: NO DATA";
