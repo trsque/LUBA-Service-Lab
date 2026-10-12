@@ -294,6 +294,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         // Keep Connect Checking exception propagation intact so the button can show the
         // real MamoSuite/PDT failure instead of a generic swallowed UI error.
         _nodesWindow.ConnectCheckingRequested += () => _robot.RequestConnectivityCheckAsync();
+        _nodesWindow.ElectronicsEndTaskRequested += EndCurrentTaskFromElectronicsAsync;
         _nodesWindow.StartAutoMapRunRequested += StartAutoMapRunAsync;
         _nodesWindow.StopAutoMapRunRequested += StopAutoMapRunAsync;
         _nodesWindow.ResetAutoMapRunRequested += variant => _robot.ResetAutoMapRunAsync(variant);
@@ -309,6 +310,39 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         UpdateConnectionHealth();
         HighlightNavigation("monitor");
         Loaded += RobotWorkspaceControl_Loaded;
+    }
+
+    private async Task<string> EndCurrentTaskFromElectronicsAsync(CancellationToken cancellationToken)
+    {
+        if (!_robot.IsConnected) throw new InvalidOperationException("Подключите робота по BLE.");
+        if (_robot.ReadOnlyFieldMode)
+            throw new InvalidOperationException("END TASK заблокирован режимом только чтения.");
+
+        var before = _lastRobotSystemStatus;
+        var started = DateTimeOffset.Now;
+        var ack = await _robot.EndCurrentTaskAsync(cancellationToken);
+        var ackDescription = ack is null
+            ? "ACK НЕ ПОЛУЧЕН"
+            : $"ACK type={ack.Type} action={ack.Action} result RAW={ack.ResultCode} nav={ack.NavState}";
+        // Navigation ACK is evidence of command receipt, NOT task-completion proof.
+        // Observe an actual fresh state change before claiming TASK ENDED.
+        for (var attempt = 0; attempt < 4; attempt++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!_robot.IsConnected)
+                return $"INCONCLUSIVE · соединение потеряно. {ackDescription}";
+            await _robot.RequestSystemSnapshotAsync();
+            await Task.Delay(850, cancellationToken);
+            var fresh = _lastSystemStatusAt is { } t && t >= started;
+            var ended = fresh && before is 3 or 4 or 5 or 7 or 8 &&
+                        _lastRobotSystemStatus is 0 or 2 or 6;
+            if (ended)
+                return $"TASK ENDED · исходное состояние={before} → {_lastRobotSystemStatus}; " +
+                       $"{ackDescription}; RX {_lastSystemStatusAt:HH:mm:ss}.";
+        }
+        return $"INCONCLUSIVE · {ackDescription}; состояние " +
+               $"{before?.ToString() ?? "?"} → {_lastRobotSystemStatus?.ToString() ?? "?"}. " +
+               "Команда отправлена, но завершение текущего задания не подтверждено новой телеметрией.";
     }
 
     private async Task<MamoSuiteEndpointProbeResult> ProbeMamoSuiteEndpointAsync(
