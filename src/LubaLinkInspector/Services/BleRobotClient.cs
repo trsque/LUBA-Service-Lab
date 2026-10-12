@@ -76,6 +76,10 @@ public sealed class BleRobotClient : IAsyncDisposable
     private RobotProfile _profile = RobotProfileCatalog.Resolve(null, null);
     private BleDeviceItem? _lastDeviceItem;
     private bool _readOnlyFieldMode;
+    private int _wifiRequestId;
+    private TaskCompletionSource<RobotWifiScanResult>? _wifiScanWaiter;
+    private TaskCompletionSource<RobotWifiConnectResult>? _wifiConnectWaiter;
+    private TaskCompletionSource<RobotTaskControlAck>? _endTaskWaiter;
     private int _agcTransportMode; // 0 unknown, 1 direct MessageBus, 2 legacy PDT_INFO
     private DateTimeOffset _nextAgcProbeAt = DateTimeOffset.MinValue;
     private DateTimeOffset _nextLoraReadAt = DateTimeOffset.MinValue;
@@ -527,6 +531,95 @@ public sealed class BleRobotClient : IAsyncDisposable
             LubaProtocol.CreateReturnToDockRequest(NextSequence(), _profile.IsLuba3),
             "Автоматическая команда возврата на зарядную станцию");
     });
+
+    public async Task<IReadOnlyList<RobotWifiNetwork>> ScanRobotWifiAsync(
+        CancellationToken cancellationToken = default)
+    {
+        await _operationGate.WaitAsync(cancellationToken);
+        try
+        {
+            if (!IsConnected) throw new InvalidOperationException("Сначала подключитесь по BLE.");
+            var id = Interlocked.Increment(ref _wifiRequestId) & 0x7FFFFFFF;
+            if (id == 0) id = Interlocked.Increment(ref _wifiRequestId);
+            var waiter = new TaskCompletionSource<RobotWifiScanResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+            Interlocked.Exchange(ref _wifiScanWaiter, waiter)?.TrySetCanceled();
+            await SendPayloadAsync(LubaProtocol.CreateRobotWifiScanRequest(NextSequence(), id),
+                "Wi-Fi: запрошен список сетей у радиомодуля робота");
+            try
+            {
+                var answer = await waiter.Task.WaitAsync(TimeSpan.FromSeconds(16), cancellationToken);
+                if (answer.RequestId != id)
+                    throw new InvalidDataException("Wi-Fi ответ не соответствует запросу сканирования.");
+                return answer.Networks;
+            }
+            catch (TimeoutException)
+            {
+                throw new TimeoutException("Робот не ответил на BLE Wi-Fi scan. Список сетей компьютера не подменяется.");
+            }
+            finally { Interlocked.CompareExchange(ref _wifiScanWaiter, null, waiter); }
+        }
+        finally { _operationGate.Release(); }
+    }
+
+    public async Task<RobotWifiConnectResult> ConnectRobotWifiAsync(
+        string ssid, string password, bool hasPassword, CancellationToken cancellationToken = default)
+    {
+        await _operationGate.WaitAsync(cancellationToken);
+        try
+        {
+            if (!IsConnected) throw new InvalidOperationException("Сначала подключитесь по BLE.");
+            if (_readOnlyFieldMode)
+                throw new InvalidOperationException("Подключение к Wi-Fi запрещено в режиме только чтения.");
+            var id = Interlocked.Increment(ref _wifiRequestId) & 0x7FFFFFFF;
+            if (id == 0) id = Interlocked.Increment(ref _wifiRequestId);
+            var waiter = new TaskCompletionSource<RobotWifiConnectResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+            Interlocked.Exchange(ref _wifiConnectWaiter, waiter)?.TrySetCanceled();
+            var frame = LubaProtocol.CreateRobotWifiConnectRequest(NextSequence(), id, ssid, password, hasPassword);
+            // NEVER write frame bytes to capture. The serialized protobuf contains password.
+            await SendPayloadAsync(frame, $"Wi-Fi: подключение робота к SSID «{ssid}» (пароль скрыт)",
+                containsSecrets: true);
+            try
+            {
+                var answer = await waiter.Task.WaitAsync(TimeSpan.FromSeconds(35), cancellationToken);
+                if (answer.RequestId != id)
+                    throw new InvalidDataException("Wi-Fi connect response does not match request.");
+                return answer;
+            }
+            catch (TimeoutException)
+            {
+                throw new TimeoutException("Робот не вернул результат Wi-Fi подключения за 35 секунд.");
+            }
+            finally { Interlocked.CompareExchange(ref _wifiConnectWaiter, null, waiter); }
+        }
+        finally { _operationGate.Release(); }
+    }
+
+    public async Task<RobotTaskControlAck?> EndCurrentTaskAsync(CancellationToken cancellationToken = default)
+    {
+        await _operationGate.WaitAsync(cancellationToken);
+        try
+        {
+            if (!IsConnected) throw new InvalidOperationException("Робот не подключён.");
+            if (_readOnlyFieldMode) throw new InvalidOperationException("END TASK запрещён в режиме только чтения.");
+            if (_wheelTestActive || _cuttingTestActive || _autoMapRunActive)
+                throw new InvalidOperationException("Сначала завершите активные сервисные испытания приводов / Auto Map.");
+            var waiter = new TaskCompletionSource<RobotTaskControlAck>(TaskCreationOptions.RunContinuationsAsynchronously);
+            Interlocked.Exchange(ref _endTaskWaiter, waiter)?.TrySetCanceled();
+            await SendPayloadAsync(LubaProtocol.CreateEndTaskRequest(NextSequence(), _profile.IsLuba3),
+                "END TASK · MamoSuite NavTaskCtrl type=1/action=4");
+            try
+            {
+                return await waiter.Task.WaitAsync(TimeSpan.FromSeconds(9), cancellationToken);
+            }
+            catch (TimeoutException)
+            {
+                // No ACK is not a command failure or success. Return INCONCLUSIVE.
+                return null;
+            }
+            finally { Interlocked.CompareExchange(ref _endTaskWaiter, null, waiter); }
+        }
+        finally { _operationGate.Release(); }
+    }
 
     public Task RequestSystemSnapshotAsync() => RunSerializedAsync(async () =>
     {
@@ -2217,7 +2310,7 @@ public sealed class BleRobotClient : IAsyncDisposable
         }
     }
 
-    private async Task SendPayloadAsync(byte[] payload, string summary)
+    private async Task SendPayloadAsync(byte[] payload, string summary, bool containsSecrets = false)
     {
         if (_writeCharacteristic is null || !IsConnected)
             throw new InvalidOperationException("Сначала подключитесь к роботу.");
@@ -2245,7 +2338,7 @@ public sealed class BleRobotClient : IAsyncDisposable
         }
 
         var sent = new DiagnosticEvent(DateTimeOffset.Now, "TX", summary,
-            Convert.ToHexString(frame), null);
+            containsSecrets ? string.Empty : Convert.ToHexString(frame), null);
         PacketReceived?.Invoke(sent, null, null, null, null);
     }
 
@@ -2348,6 +2441,21 @@ public sealed class BleRobotClient : IAsyncDisposable
     private void ProcessDecodedPayload(byte[] payload)
     {
         var decoded = ProtocolDecoder.Decode(payload);
+        if (decoded.WifiScan is { } scan)
+        {
+            var waiter = Volatile.Read(ref _wifiScanWaiter);
+            if (waiter is not null) waiter.TrySetResult(scan);
+        }
+        if (decoded.WifiConnection is { } wifiConnection)
+        {
+            var waiter = Volatile.Read(ref _wifiConnectWaiter);
+            if (waiter is not null) waiter.TrySetResult(wifiConnection);
+        }
+        if (decoded.TaskControlAck is { Action: 4 } taskAck)
+        {
+            var waiter = Volatile.Read(ref _endTaskWaiter);
+            if (waiter is not null) waiter.TrySetResult(taskAck);
+        }
         if (decoded.Notifications is { Count: > 0 })
             foreach (var notification in decoded.Notifications)
                 RobotNotificationReceived?.Invoke(notification);
