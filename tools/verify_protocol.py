@@ -699,6 +699,7 @@ def check_project() -> None:
     assert 'FirmwareModules = components' in decoder
     assert 'IReadOnlyList<RobotFirmwareComponent>? FirmwareModules' in robot_model_source
     assert 'Luba3FirmwareModulesGrid' in nodes_xaml
+    nodes_code = (ROOT / "src/LubaLinkInspector/NodesWindow.xaml.cs").read_text(encoding="utf-8")
     assert 'ApplyFirmwareModuleSnapshot(snapshot)' in nodes_code
     assert '_lastFirmwareModuleFingerprint' in nodes_code
     assert 'incompatibleWithHm442' in profile_source
