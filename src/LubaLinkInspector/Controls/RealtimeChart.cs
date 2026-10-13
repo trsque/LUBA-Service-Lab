@@ -257,7 +257,7 @@ public sealed class RealtimeChart : FrameworkElement
                 if (parent is not System.Windows.Controls.ScrollContentPresenter viewport) continue;
                 if (viewport.ActualWidth <= 0 || viewport.ActualHeight <= 0) return false;
                 var bounds = TransformToAncestor(viewport).TransformBounds(
-                    new Rect(new Point(0, 0), RenderSize));
+                    new Rect(new WpfPoint(0, 0), RenderSize));
                 var visibleBounds = new Rect(0, 0, viewport.ActualWidth, viewport.ActualHeight);
                 return bounds.IntersectsWith(visibleBounds);
             }
