@@ -717,6 +717,25 @@ def check_project() -> None:
     assert 'string.Equals(_robotIdentity.ProductName, identity.ProductName' in nodes_code
     assert 'string.Equals(_robotProfile.HardwareCode, profile.HardwareCode' in nodes_code
 
+    # LUBA 3 / HM442 capture regression: PDT_INFO 2 returned only
+    # "battery_soc:78 battery_state:0". The SOC is genuine but it is
+    # not detailed BMS (voltage/current/cells unknown), so do not retry
+    # expensive detailed discovery on each background BMS interval.
+    service_source = (ROOT / "src/LubaLinkInspector/Services/BleRobotClient.cs").read_text(encoding="utf-8")
+    assert 'Alias("bat_level", "battery_soc")' in service_source
+    assert 'Alias("level", "bat_level", "battery_soc"' in service_source
+    assert '_detailedBmsTransportUnavailable = !hasDetailed;' in service_source
+    assert 'LUBA 3 BMS SOC LIVE' in service_source
+    assert 'PDT_INFO 54 NO RESPONSE' in service_source
+    assert 'PDT_INFO 4 · RAW motor/controller states' in service_source
+    assert 'var driver = PdtInfoProbeCatalog.Find("pdtinfo:4")' in service_source
+    assert 'PDT_INFO 54' in nodes_code
+    assert 'UpdateLuba3ConnectivityFallback(time);' in nodes_code
+    assert 'LUBA 3 · PDT_INFO 54 NO RESPONSE' in nodes_code
+    assert 'row.HardwareStatus = "RAW";' in nodes_code
+    assert '_luba3ConnectivityFallbackActive' in nodes_code
+    assert 'row.HardwareUpdatedAt is not null || row.LiveUpdatedAt is not null' in nodes_code
+
     event_names = {
         element.attrib[event]
         for element in main_xaml.iter()
