@@ -323,6 +323,7 @@ public partial class NodesWindow : Window
     public event Func<string, CancellationToken, Task<MamoSuiteServiceTestResult>>? MamoSuiteTestRequested;
     public event Func<string, CancellationToken, Task<MamoSuiteEndpointProbeResult>>? MamoSuiteEndpointProbeRequested;
     public event Func<Task>? ConnectCheckingRequested;
+    public event Func<Task>? QuickMotorLinksRequested;
     public event Func<CancellationToken, Task<string>>? ElectronicsEndTaskRequested;
     public event Func<AutoMapRunRequest, Task>? StartAutoMapRunRequested;
     public event Func<Task>? StopAutoMapRunRequested;
@@ -866,6 +867,41 @@ public partial class NodesWindow : Window
         bytes >= 1024L * 1024 * 1024 ? $"{bytes / (1024d * 1024 * 1024):0.00} GiB" :
         bytes >= 1024L * 1024 ? $"{bytes / (1024d * 1024):0.0} MiB" :
         bytes >= 1024 ? $"{bytes / 1024d:0.0} KiB" : $"{bytes} B";
+
+    private async void QuickMotorLinkCheckButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (QuickMotorLinksRequested is null)
+        {
+            QuickMotorLinkStatusText.Text = "Нет BLE-обработчика проверки моторов.";
+            return;
+        }
+        QuickMotorLinkCheckButton.IsEnabled = false;
+        QuickMotorLinkStatusText.Text = "Запрашиваю состояние контроллеров колёс и режущих дисков…";
+        var started = DateTimeOffset.Now;
+        try
+        {
+            await QuickMotorLinksRequested();
+            var wheelsFresh = _lastWheelTelemetryAt >= started;
+            var cuttersFresh = _lastCutterSampleAt >= started;
+            var hardwareFresh = _lastMamoSuiteConnectivityAt >= started;
+            var rows = _mamoSuiteConnectivityRows
+                .Where(row => !row.UnsupportedByModel &&
+                              (row.Key.Contains("MOTOR", StringComparison.OrdinalIgnoreCase) ||
+                               row.Key.Contains("ENCODER", StringComparison.OrdinalIgnoreCase)))
+                .Select(row => $"{row.Name}: {row.HardwareStatus}").ToArray();
+            QuickMotorLinkStatusText.Text = $"READ-ONLY COMPLETE · {DateTime.Now:HH:mm:ss} · " +
+                $"Колёса {(wheelsFresh ? "RX" : "NO DATA")}, " +
+                $"ножи {(cuttersFresh ? "RX" : "NO DATA")}, " +
+                $"PDT54 {(hardwareFresh ? "RX" : "NO DATA")}.\n" +
+                string.Join(" · ", rows) +
+                "\nЭто проверка связи/состояния. Физический запуск моторов не выполнялся.";
+        }
+        catch (Exception error)
+        {
+            QuickMotorLinkStatusText.Text = "Quick Check INCONCLUSIVE: " + error.Message;
+        }
+        finally { QuickMotorLinkCheckButton.IsEnabled = true; }
+    }
 
     private async void ElectronicsEndTaskButton_Click(object sender, RoutedEventArgs e)
     {
