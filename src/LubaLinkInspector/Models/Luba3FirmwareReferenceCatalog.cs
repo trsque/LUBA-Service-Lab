@@ -44,7 +44,7 @@ public static class Luba3FirmwareReferenceCatalog
 
     private static string CoreVersion(string value)
     {
-        var first = value.Trim().Split(' ', '(', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+        var first = value.Trim().Split(new[] { ' ', '(' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
         return first ?? string.Empty;
     }
 
