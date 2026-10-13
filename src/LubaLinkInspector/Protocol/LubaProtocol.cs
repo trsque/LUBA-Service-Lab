@@ -53,6 +53,15 @@ public static class LubaProtocol
             unchecked((ulong)DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
     }
 
+    public static byte[] CreateRobotNetworkInfoRequest(uint sequence, int requestId)
+    {
+        if (requestId <= 0) throw new ArgumentOutOfRangeException(nameof(requestId));
+        // OEM DevNet.GetNetworkInfoReq field 17; response toapp_networkinfo_rsp field 18.
+        var request = new ProtoWriter().Varint(1, (ulong)requestId).ToArray();
+        return CreateLubaMessage(MessageTypeEsp, MainController, sequence, 8,
+            new ProtoWriter().Bytes(17, request).ToArray());
+    }
+
     public static byte[] CreateRobotWifiScanRequest(uint sequence, int requestId)
     {
         if (requestId <= 0) throw new ArgumentOutOfRangeException(nameof(requestId));
