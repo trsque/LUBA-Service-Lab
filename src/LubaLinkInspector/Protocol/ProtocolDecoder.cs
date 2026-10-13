@@ -657,9 +657,17 @@ public static class ProtocolDecoder
                     Name = ProtoReader.Find(fields, 2)?.Utf8,
                     Version = ProtoReader.Find(fields, 3)?.Utf8
                 }).ToArray();
+            // HM442 is the confirmed LUBA 3 chassis family in VA 2.3.31.69.
+            // Some genuine HM442 modules begin with LB2PL*, which MUST NOT take
+            // precedence and make LUBA 3 appear as LUBA 2.
             var hardware = components.FirstOrDefault(component =>
-                component.Name is not null && Regex.IsMatch(component.Name, @"HM(?:430|431|432|434|441|442)|LB2P",
-                    RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
+                component.Name?.Contains("HM442", StringComparison.OrdinalIgnoreCase) == true)
+                ?? components.FirstOrDefault(component =>
+                    component.Name is not null && Regex.IsMatch(component.Name,
+                        @"HM(?:430|431|432|434|441)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+                ?? components.FirstOrDefault(component =>
+                    component.Name is not null && Regex.IsMatch(component.Name,
+                        @"^LB2P(?!L)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
             var lidar = components.FirstOrDefault(component =>
                 component.Name?.Contains("LdMid", StringComparison.OrdinalIgnoreCase) == true ||
                 component.Name?.Contains("LiDAR", StringComparison.OrdinalIgnoreCase) == true);
@@ -667,6 +675,11 @@ public static class ProtocolDecoder
             {
                 Firmware = ProtoReader.Find(firmware, 2)?.Utf8,
                 HardwareProfile = hardware?.Name,
+                FirmwareModules = components
+                    .Where(component => !string.IsNullOrWhiteSpace(component.Name))
+                    .Select(component => new RobotFirmwareComponent(
+                        component.Name!.Trim(), component.Version?.Trim() ?? string.Empty))
+                    .ToArray(),
                 LidarFirmware = lidar is null ? null : $"{lidar.Name} {lidar.Version}".Trim()
             };
         }
