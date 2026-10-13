@@ -2221,21 +2221,23 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             if (!_robot.IsConnected)
                 throw new InvalidOperationException("Нет BLE-связи перед выездом со станции.");
 
-            var exitSeconds = Math.Clamp(request.ParkingExitDistanceMeters / request.ParkingExitSpeed, 0.7, 20.0);
+            // The OEM undock sequence controls the exit trajectory; do not try to
+            // fake a station exit with wheelSet while the dock interlock is active.
+            var exitSeconds = 25.0;
             await RunComplexStageAsync(index++, count,
-                $"Цикл {cycle}: сервисная команда выезда · скорость {request.ParkingExitSpeed:0.0}", 1, token,
+                $"Цикл {cycle}: OEM ONE-TOUCH LEAVE DOCK · однократный выезд", 1, token,
                 async () =>
                 {
-                    // Verified service wheel-test path, NOT a guessed undock opcode.
-                    await _robot.StartWheelMotorTestAsync(request.ParkingExitSpeed);
-                    _wheelsStartedByApp = true;
+                    // MctlNav.todev_one_touch_leave_pile field 26, sourced from
+                    // official navigation schema. Docked wheelSet can be blocked by interlocks.
+                    await _robot.LeaveDockAsync();
                     _nodesWindow.AddComplexScenarioEvent(
                         $"{DateTimeOffset.Now:HH:mm:ss.fff} · цикл {cycle} · выезд запрошен, ожидаю движения");
                 });
 
             _nodesWindow.UpdateComplexScenarioStep(index, "ВЫПОЛНЯЕТСЯ",
-                $"Цикл {cycle}: выезд ~{request.ParkingExitDistanceMeters:0.0} м · " +
-                $"максимум {exitSeconds:0.0} с · контролирую фактические изменения",
+                $"Цикл {cycle}: автономный выезд со станции · " +
+                $"ожидание перехода charging/dock до {exitSeconds:0.0} с",
                 index * 100d / count);
             var sawWheelMotion = false;
             var sawDockClear = false;
@@ -2250,11 +2252,11 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                     // Require a post-undock robot sample, not the expiration of cached dock data.
                     sawDockClear |= (_lastBmsSampleAt >= started || _lastSystemStatusAt >= started) &&
                                     !HasFreshDockEvidence();
+                    if (sawDockClear) break;
                     await Task.Delay(200, token);
                 }
-                await _robot.StopWheelMotorsImmediatelyAsync();
-                _wheelsStartedByApp = false;
-
+                // No direct wheelSet was started by this scenario. The OEM
+                // undock operation ends itself; don't interrupt it with an unrelated drive STOP.
                 var deadline = DateTimeOffset.Now.AddSeconds(12);
                 while (DateTimeOffset.Now < deadline && HasFreshDockEvidence())
                 {
