@@ -660,6 +660,18 @@ def check_project() -> None:
         "WiFi password must be encrypted by Windows and auto-filled from trusted SSID vault"
     assert "NetworkInterface.GetAllNetworkInterfaces" in preflight and "SSID" in preflight, \
         "PC receiver interface selection / associated SSID checks missing"
+    # 2026-10-13 LUBA2 capture: sysStatus=11 means MODE_READY, not unknown RAW.
+    assert '11 => "ГОТОВ"' in workspace_source and '13 => "РАБОТАЕТ"' in workspace_source \
+        and '14 => "ВОЗВРАЩАЕТСЯ"' in workspace_source \
+        and '19 => "ПАУЗА"' in workspace_source, \
+        "Confirmed Mammotion DeviceWorkState mappings missing"
+    assert 'snapshot.SystemStatus is 13 or 14 or 19 or 20 or 39 or 45 or 46 or 47' in workspace_source, \
+        "Read-only field mode must track the actual Mammotion working state IDs"
+    assert 'HM441[0-9]*$' in profile_source and 'return "LUBA 2";' in profile_source, \
+        "HM44102 must display as LUBA 2 family, not raw factory ID"
+    assert 'PublishUiPerformanceStatsIfDue' in workspace_source \
+        and '// Connection freshness and parent tab headers are already refreshed at 1Hz.' in workspace_source, \
+        "WPF performance/status refresh must not repeat at every 200-ms BLE batch"
     assert "LB2P" in decoder and "raw[0] != 2" in decoder \
         and "get_errorcode ACK" in decoder and "ErrorHistoryAck" in decoder, \
         "LB2P identity or type-1 false-history protection missing"
