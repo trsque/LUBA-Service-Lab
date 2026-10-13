@@ -2524,21 +2524,49 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     }
 
     private async void DownloadLogsButton_Click(object sender, RoutedEventArgs e)
-        => await DownloadLogsAsync(BindIpBox.Text.Trim(), LogFolderBox.Text.Trim());
+    {
+        var folder = PickArchiveDestination();
+        if (folder is not null)
+            await DownloadLogsAsync(BindIpBox.Text.Trim(), folder);
+    }
 
-    private async Task DownloadLogsFromNodesAsync() =>
-        _ = await DownloadLogsAsync(_nodesWindow.BindIp, _nodesWindow.LogFolder, true);
+    private string? PickArchiveDestination(string? title = null)
+    {
+        using var dialog = new System.Windows.Forms.FolderBrowserDialog
+        {
+            Description = title ?? "Выберите папку для выгрузки логов",
+            SelectedPath = Directory.Exists(_nodesWindow.LogFolder)
+                ? _nodesWindow.LogFolder
+                : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+            UseDescriptionForTitle = true
+        };
+        if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK) return null;
+        LogFolderBox.Text = dialog.SelectedPath;
+        _nodesWindow.SetLogFolder(dialog.SelectedPath);
+        return dialog.SelectedPath;
+    }
+
+    private async Task DownloadLogsFromNodesAsync()
+    {
+        var folder = PickArchiveDestination();
+        if (folder is not null)
+            _ = await DownloadLogsAsync(_nodesWindow.BindIp, folder, true);
+    }
 
     private async Task DownloadAndAnalyzeConnectedRobotAsync()
     {
-        var path = await DownloadLogsAsync(_nodesWindow.BindIp, _nodesWindow.LogFolder, false);
+        var folder = PickArchiveDestination();
+        if (folder is null) return;
+        var path = await DownloadLogsAsync(_nodesWindow.BindIp, folder, false);
         if (path is null) return;
         await _nodesWindow.AnalyzeSourceAsync(path);
     }
 
     private Task<string?> DownloadRobotArchiveForAiAsync(IProgress<AiWorkflowProgress> progress)
     {
-        // The "prepare upload archive" workflow must not ask for a file/folder.
+        // The destination is the final ZIP location; the original is downloaded to staging.
+        var folder = PickArchiveDestination("Куда сохранить подготовленный ZIP-архив?");
+        if (folder is null) return Task.FromResult<string?>(null);
         // Download the large source archive into app-local staging; only the verified
         // <512 MB repacked result is written to the user's configured Logs folder.
         var incoming = Path.Combine(
@@ -2576,6 +2604,26 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             MessageBox.Show(OwnerWindow, "Сначала подключитесь к роботу.", "LUBA Link Inspector");
             return null;
         }
+
+        // Common preflight before allocating any listener, staging or robot upload request.
+        // A matching SSID is useful evidence, but never proof HTTP transport is reachable.
+        if (_lastRobotWifiReportedAt is null ||
+            DateTimeOffset.UtcNow - _lastRobotWifiReportedAt > TimeSpan.FromSeconds(25))
+        {
+            try
+            {
+                await _robot.RequestSystemSnapshotAsync();
+                await Task.Delay(650);
+            }
+            catch { /* A stale state is explicitly surfaced as unknown in the preflight. */ }
+        }
+        var network = await LogDownloadNetworkPreflightService.CheckAsync(bindIp,
+            _workspaceWifiConnected, _lastRobotWifiSsid, _lastRobotWifiReportedAt);
+        if (network.NeedsConfirmation && MessageBox.Show(OwnerWindow,
+                network.Warning, "Сеть перед выгрузкой логов",
+                MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No)
+            != MessageBoxResult.Yes)
+            return null;
 
         _logCancellation?.Cancel();
         _logCancellation?.Dispose();
@@ -3893,7 +3941,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _lastRtkStatus = snapshot.RtkStatus;
         _workspaceWifiConnected = snapshot.WifiConnected;
         _lastRobotWifiSsid = snapshot.WifiSsid;
-        _lastRobotWifiReportedAt = DateTimeOffset.UtcNow;
+        if (snapshot.WifiConnected.HasValue || !string.IsNullOrWhiteSpace(snapshot.WifiSsid))
+            _lastRobotWifiReportedAt = DateTimeOffset.UtcNow;
         _workspaceCellularConnected = snapshot.CellularConnected;
         _workspaceVioStatus = snapshot.VioQualityStatus;
         _workspaceLidarHealthy = string.IsNullOrWhiteSpace(snapshot.LidarFirmware) ? null : true;
