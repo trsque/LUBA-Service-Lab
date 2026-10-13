@@ -162,6 +162,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private int? _lastRobotSystemStatus;
     private bool? _workspaceWifiConnected;
     private string? _lastRobotWifiSsid;
+    private DateTimeOffset? _lastRobotWifiReportedAt;
+    private readonly ProtectedWifiCredentialStore _wifiPasswords = new();
     private bool? _workspaceCellularConnected;
     private int? _workspaceVioStatus;
     private bool? _workspaceLidarHealthy;
@@ -497,6 +499,13 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         var selected = RobotWifiNetworksList.SelectedItem as RobotWifiNetwork;
         RobotWifiPasswordBox.Clear();
         RobotWifiPasswordBox.IsEnabled = selected?.HasPassword == true;
+        RobotWifiForgetPasswordButton.IsEnabled = selected?.HasPassword == true &&
+            _wifiPasswords.TryGet(selected.Ssid, out _);
+        if (selected is { HasPassword: true } && _wifiPasswords.TryGet(selected.Ssid, out var savedPassword))
+        {
+            RobotWifiPasswordBox.Password = savedPassword;
+            RobotWifiStatusText.Text = "Сохранённый пароль этой сети подставлен из защищённого хранилища Windows.";
+        }
         RobotWifiConnectButton.IsEnabled = selected is { IsSupportedBand: true } && _robot.IsConnected
             && !_robot.ReadOnlyFieldMode;
         if (selected is null) return;
@@ -504,6 +513,15 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             ? $"{selected.Ssid}: сеть 5 GHz недоступна для LUBA 2. Выберите 2.4 GHz."
             : $"Выбрана {selected.Ssid} · {selected.BandLabel}. " +
               (selected.HasPassword ? "Введите пароль." : "Сеть без пароля.");
+    }
+
+    private void RobotWifiForgetPasswordButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (RobotWifiNetworksList.SelectedItem is not RobotWifiNetwork selected) return;
+        _wifiPasswords.Forget(selected.Ssid);
+        RobotWifiPasswordBox.Clear();
+        RobotWifiForgetPasswordButton.IsEnabled = false;
+        RobotWifiStatusText.Text = $"Пароль сети «{selected.Ssid}» удалён из хранилища приложения.";
     }
 
     private async void RobotWifiConnectButton_Click(object sender, RoutedEventArgs e)
@@ -527,6 +545,15 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             {
                 RobotWifiStatusText.Text = result.Description;
                 return;
+            }
+
+            if (selected.HasPassword && RobotWifiRememberPasswordCheck.IsChecked == true)
+            {
+                try { _wifiPasswords.Save(selected.Ssid, password); }
+                catch (Exception error)
+                {
+                    RobotWifiStatusText.Text = $"ESP подключение подтверждено, но пароль не сохранён: {error.Message}";
+                }
             }
 
             // The ESP connection response confirms the attempt, not independently
@@ -3865,6 +3892,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _lastRtkStatus = snapshot.RtkStatus;
         _workspaceWifiConnected = snapshot.WifiConnected;
         _lastRobotWifiSsid = snapshot.WifiSsid;
+        _lastRobotWifiReportedAt = DateTimeOffset.UtcNow;
         _workspaceCellularConnected = snapshot.CellularConnected;
         _workspaceVioStatus = snapshot.VioQualityStatus;
         _workspaceLidarHealthy = string.IsNullOrWhiteSpace(snapshot.LidarFirmware) ? null : true;
