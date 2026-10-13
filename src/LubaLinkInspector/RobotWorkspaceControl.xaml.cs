@@ -54,19 +54,40 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         if (cutting && moving) return "РАБОТАЕТ · ДВИЖЕНИЕ И НОЖИ";
         if (cutting) return "РАБОТАЮТ НОЖИ";
         if (moving) return "ДВИЖЕНИЕ";
+        // Official Mammotion DeviceWorkState / rpt_dev_status.sysStatus.
+        // READY is 11, WORKING is 13; the old 3/4/5/7/8 table was incorrect.
         return _lastRobotSystemStatus switch
         {
-            0 => "ОЖИДАНИЕ",
-            1 => "ПОДГОТОВКА",
-            2 => "ОЖИДАНИЕ",
-            3 => "РАБОТА",
-            4 => "ПАУЗА / ВОЗВРАТ",
-            5 => "ЗАВЕРШЕНИЕ / ВОЗВРАТ",
-            6 => "ЗАРЯЖАЕТСЯ",
-            7 => "ВЫЕЗД СО СТАНЦИИ",
-            8 => "ВОЗВРАЩАЕТСЯ",
+            0 => "НЕ АКТИВИРОВАН",
+            1 => "В СЕТИ",
+            2 => "НЕ В СЕТИ",
+            3 => "ВЫКЛЮЧЕН",
+            8 => "ОТКЛЮЧЁН",
+            10 => "ИНИЦИАЛИЗАЦИЯ",
+            11 => "ГОТОВ",
+            12 => "НЕТ ПОДКЛЮЧЕНИЯ",
+            13 => "РАБОТАЕТ",
+            14 => "ВОЗВРАЩАЕТСЯ",
+            15 => "ЗАРЯЖАЕТСЯ",
+            16 => "ОБНОВЛЕНИЕ",
+            17 => "ЗАБЛОКИРОВАН",
+            18 => "СИСТЕМНАЯ ОШИБКА",
+            19 => "ПАУЗА",
+            20 => "РУЧНОЕ КОШЕНИЕ",
+            22 => "ОБНОВЛЕНИЕ ЗАВЕРШЕНО",
+            23 => "ОШИБКА ОБНОВЛЕНИЯ",
+            31 or 32 or 34 or 35 or 36 or 38 or 43 or 44 => "РЕДАКТИРОВАНИЕ КАРТЫ",
+            37 => "ОШИБКА ПОЗИЦИОНИРОВАНИЯ",
+            39 => "ПАУЗА ВОЗВРАТА",
+            45 => "АВТОКАРТИРОВАНИЕ",
+            46 => "ПАУЗА КАРТИРОВАНИЯ",
+            47 => "ВОЗВРАТ С КАРТИРОВАНИЯ",
+            48 => "СОН",
+            50 => "СБРОС ЗАРЯДКИ",
+            51 => "ДВИЖЕНИЕ НАЗАД",
+            52 => "ВОССТАНОВЛЕНИЕ",
             null => "ПОДКЛЮЧЁН",
-            _ => $"СТАТУС RAW {_lastRobotSystemStatus}"
+            _ => $"НЕИЗВЕСТНЫЙ РЕЖИМ · {_lastRobotSystemStatus}"
         };
     }
 
@@ -76,7 +97,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         var state = GetFriendlyRobotState();
         MainRobotStateText.Text = state;
         var brushKey = !_robot.IsConnected ? "MutedBrush" :
-            state.Contains("RAW", StringComparison.OrdinalIgnoreCase) || state.Contains("ПАУЗ", StringComparison.OrdinalIgnoreCase)
+            state.Contains("НЕИЗВЕСТ", StringComparison.OrdinalIgnoreCase) || state.Contains("ПАУЗ", StringComparison.OrdinalIgnoreCase)
                 ? "WarnBrush" :
             state.Contains("ОШИБ", StringComparison.OrdinalIgnoreCase) || state.Contains("АВАР", StringComparison.OrdinalIgnoreCase)
                 ? "ErrorBrush" : "AccentBrush";
@@ -86,8 +107,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         MainRobotStateBorder.BorderBrush = brush;
         MainRobotStateBorder.ToolTip = _lastRobotSystemStatus is null
             ? "Ожидание системного статуса робота"
-            : "Числовой код статуса сохранён. Неизвестные коды показываются как RAW до проверки по прошивке.";
-        WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
+            : $"Mammotion DeviceWorkState: {_lastRobotSystemStatus}. Код проверяется по таблице состояний прошивки.";
     }
 
     private readonly BleRobotClient _robot = new();
@@ -115,6 +135,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private readonly Dictionary<string, DateTimeOffset> _lastTelemetryUiErrorAt = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _telemetryUiConfirmedNodes = new(StringComparer.OrdinalIgnoreCase);
     private BlePerformanceSnapshot? _lastBlePerformance;
+    private DateTimeOffset _lastUiPerformancePublishAt = DateTimeOffset.MinValue;
+    private DateTimeOffset _lastUiLagWarningAt = DateTimeOffset.MinValue;
     private long _uiFlushCount;
     private DateTimeOffset _uiRateWindowStarted = DateTimeOffset.Now;
     private double _uiUpdatesPerSecond;
@@ -316,7 +338,20 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _nodesWindow.NavigationChanged += HighlightNavigation;
         // Inferred Service Lab alerts remain inside Field Monitor. The header is reserved
         // for notifications that arrived directly from the robot.
-        _connectionHealthTimer.Tick += (_, _) => UpdateConnectionHealth();
+        _connectionHealthTimer.Tick += (_, _) =>
+        {
+            var started = System.Diagnostics.Stopwatch.GetTimestamp();
+            UpdateConnectionHealth();
+            var elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(started);
+            var now = DateTimeOffset.UtcNow;
+            if (elapsed >= TimeSpan.FromMilliseconds(120) &&
+                now - _lastUiLagWarningAt > TimeSpan.FromSeconds(15))
+            {
+                _lastUiLagWarningAt = now;
+                CaptureUiMarker("UI PERFORMANCE · slow health timer",
+                    $"WPF health/connection/header refresh {elapsed.TotalMilliseconds:0} ms");
+            }
+        };
         _connectionHealthTimer.Start();
         _telemetryUiTimer.Tick += (_, _) => FlushPendingTelemetryToUiSafely();
         _telemetryUiTimer.Start();
@@ -672,7 +707,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             await Task.Delay(650);
             // v0.41.3: an UNKNOWN/not-yet-decoded system status is not proof of an active task.
             // Enter read-only only from positive evidence: a known work/return status or live motion.
-            var working = _lastRobotSystemStatus is 3 or 4 or 5 or 7 or 8 ||
+            var working = _lastRobotSystemStatus is 13 or 14 or 19 or 20 or 39 or 45 or 46 or 47 ||
                           _lastWheelSpeedAbs is > 0.02 || _lastCutterRpm is > 100;
             _robot.SetReadOnlyFieldMode(working);
             StartAutomaticPolling();
@@ -785,12 +820,18 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         else
         {
             var trustedName = RobotProfileCatalog.NormalizeProductName(_connectedDevice?.ProductModelName);
-            ProductNameHeaderText.Text = trustedName ?? profile.ProductName;
+            var displayProductName = trustedName ?? profile.ProductName;
+            ProductNameHeaderText.Text =
+                displayProductName.Equals("Unknown product", StringComparison.OrdinalIgnoreCase) ||
+                displayProductName.Equals("Mammotion mower", StringComparison.OrdinalIgnoreCase)
+                    ? (profile.Generation == 2 ? "LUBA 2" : "Модель не подтверждена")
+                    : displayProductName;
             ApplyLocalProductTooltip();
         }
         _liftMinimum = 25;
         _liftMaximum = 70;
         ProfileHeaderText.Text = profile.HardwareCode;
+        ProfileHeaderText.ToolTip = $"Аппаратный профиль: {profile.HardwareCode}. Это не коммерческое название модели.";
         ProfileHeaderText.Foreground = (System.Windows.Media.Brush)FindResource(
             profile.HardwareCode == "UNKNOWN" ? "WarnBrush" : "AccentBrush");
         NavSystemsButton.IsEnabled = true;
@@ -3001,12 +3042,12 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         }
         if (item is null && snapshot is null && bms is null && stationTemperature is null && telemetry.Length == 0)
         {
-            if (_lastBlePerformance is not null)
-                _nodesWindow.ApplyPerformanceStats(_lastBlePerformance, _uiUpdatesPerSecond);
+            PublishUiPerformanceStatsIfDue();
             return;
         }
 
-        UpdateConnectionHealth();
+        // Connection freshness and parent tab headers are already refreshed at 1Hz.
+        // A second full health refresh every 200ms caused redundant WPF layout.
         if (item is not null && item.Time - _lastPacketListUpdate >= TimeSpan.FromMilliseconds(250))
         {
             _packets.Insert(0, item);
@@ -3045,6 +3086,14 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             _uiFlushCount = 0;
             _uiRateWindowStarted = DateTimeOffset.Now;
         }
+        PublishUiPerformanceStatsIfDue();
+    }
+
+    private void PublishUiPerformanceStatsIfDue()
+    {
+        var now = DateTimeOffset.UtcNow;
+        if (now - _lastUiPerformancePublishAt < TimeSpan.FromSeconds(1)) return;
+        _lastUiPerformancePublishAt = now;
         if (_lastBlePerformance is not null)
             _nodesWindow.ApplyPerformanceStats(_lastBlePerformance, _uiUpdatesPerSecond);
     }
@@ -3063,9 +3112,20 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private void FlushPendingTelemetryToUiSafely()
     {
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
         try
         {
             FlushPendingTelemetryToUi();
+            var elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(started);
+            var now = DateTimeOffset.UtcNow;
+            if (elapsed >= TimeSpan.FromMilliseconds(120) &&
+                now - _lastUiLagWarningAt > TimeSpan.FromSeconds(15))
+            {
+                _lastUiLagWarningAt = now;
+                CaptureUiMarker("UI PERFORMANCE · slow telemetry flush",
+                    $"WPF telemetry flush {elapsed.TotalMilliseconds:0} ms; " +
+                    $"node count {_telemetryUiConfirmedNodes.Count}");
+            }
         }
         catch (Exception error)
         {
@@ -3085,7 +3145,6 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             return;
         }
 
-        WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
         var connected = _robot.IsConnected;
         // A connected workspace is already identified by its upper robot tab. Keep the
         // device chooser only for creating/reconnecting that workspace, never as a second
@@ -3144,6 +3203,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             ? "Отключить текущего робота"
             : "Подключить выбранного робота";
         UpdateMainRobotStateUi();
+        // One tab update per health tick, not two per packet flush.
+        WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void SetHeaderSignalDots(int? rssi, bool connected, System.Windows.Media.Brush activeBrush,
@@ -4090,7 +4151,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         FirmwareHeaderText.Text = snapshot.Firmware ?? "—";
         if (snapshot.BatteryPercent is { } snapshotSoc) UpdateHeaderBattery(snapshotSoc, null, null);
         _nodesWindow.ApplySnapshot(snapshot);
-        var activeWork = snapshot.SystemStatus is 3 or 4 or 5 or 7 or 8 ||
+        var activeWork = snapshot.SystemStatus is 13 or 14 or 19 or 20 or 39 or 45 or 46 or 47 ||
                          _lastWheelSpeedAbs is > 0.02 || _lastCutterRpm is > 100;
         // v0.41.3: always clear a stale inferred read-only latch once live telemetry proves
         // the robot is stationary. Previously IsPdtModeActive could keep the false latch forever.
