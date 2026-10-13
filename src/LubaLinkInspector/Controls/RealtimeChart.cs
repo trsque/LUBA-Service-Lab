@@ -153,16 +153,18 @@ public sealed class RealtimeChart : FrameworkElement
         // bounded ~5-Hz telemetry refresh keeps controls responsive while every raw
         // packet continues to be written to the diagnostic run/log model.  Decorative
         // gauges use their own 10–15 FPS cap; charts do not need screen-refresh cadence.
-        _renderTimer = new DispatcherTimer(DispatcherPriority.Render)
+        // Rendering hundreds/thousands of plot points at Render priority can delay
+        // input/ScrollViewer processing. The capture and samples still run at full rate.
+        _renderTimer = new DispatcherTimer(DispatcherPriority.Background)
         {
-            Interval = TimeSpan.FromMilliseconds(200)
+            Interval = TimeSpan.FromMilliseconds(350)
         };
         _renderTimer.Tick += (_, _) =>
         {
             _renderTimer.Stop();
             if (!_renderQueued) return;
             _renderQueued = false;
-            InvalidateVisual();
+            if (IsVisible && IsInsideScrollViewport()) InvalidateVisual();
         };
     }
 
@@ -238,7 +240,35 @@ public sealed class RealtimeChart : FrameworkElement
         }
         // A collapsed tab can continue collecting its bounded history without forcing WPF
         // to schedule a render that the user cannot see.
-        if (changed && IsVisible) RequestRender();
+        // WPF IsVisible is true even for a chart far outside a scrolled viewport.
+        // Updating those off-screen visual trees was delaying scroll and input.
+        if (changed && IsVisible && IsInsideScrollViewport()) RequestRender();
+    }
+
+    private bool IsInsideScrollViewport()
+    {
+        // Reuse the closest scrolled viewport. The chart's samples are still stored
+        // even if it currently sits above/below the visible page.
+        try
+        {
+            System.Windows.DependencyObject? parent = this;
+            while ((parent = VisualTreeHelper.GetParent(parent)) is not null)
+            {
+                if (parent is not System.Windows.Controls.ScrollContentPresenter viewport) continue;
+                if (viewport.ActualWidth <= 0 || viewport.ActualHeight <= 0) return false;
+                var bounds = TransformToAncestor(viewport).TransformBounds(
+                    new Rect(new Point(0, 0), RenderSize));
+                var visibleBounds = new Rect(0, 0, viewport.ActualWidth, viewport.ActualHeight);
+                return bounds.IntersectsWith(visibleBounds);
+            }
+        }
+        catch (InvalidOperationException)
+        {
+            // A chart can temporarily be moved between a service tab and its host
+            // while WPF rearranges the visual tree; defer until the next sample.
+            return false;
+        }
+        return true;
     }
 
     private void RequestRender()
