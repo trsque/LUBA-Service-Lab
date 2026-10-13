@@ -156,6 +156,11 @@ public static class ProtocolDecoder
         if (errorHistoryBytes is not null)
         {
             var history = DecodeErrorHistory(errorHistoryBytes);
+            // The device sends multiple systemUpdateBuf kinds. Type 1 is NOT an error ring.
+            if (history.FormatVersion != 2)
+                return new ProtocolDecodeResult(summary + " — системный буфер (не история ошибок)",
+                    $"Raw systemUpdateBuf type={(history.RawValues.Count > 0 ? history.RawValues[0].ToString() : "?")}, values={history.RawValues.Count}",
+                    null, Notifications: robotNotifications);
             var text = history.Entries.Count == 0
                 ? $"История получена, но записи не распознаны. Значений: {history.RawValues.Count}."
                 : $"Получено записей: {history.Entries.Count}" +
@@ -355,6 +360,11 @@ public static class ProtocolDecoder
             return new RobotErrorHistorySnapshot(exactEntries, declaredCount, 2, raw,
                 TotalEventCounter: totalEventCounter, BufferLength: bufferLength);
         }
+
+        // Other systemUpdateBuf types (including type 1) are NOT error memory.
+        // Never infer codes from arbitrary numbers in an unrelated buffer.
+        if (raw.Length == 0 || raw[0] != 2)
+            return new RobotErrorHistorySnapshot([], null, null, raw);
 
         // Compatibility fallback for firmware generations with pair/triplet/nested layouts.
         // Locate plausible error codes next to plausible timestamps and preserve unknown-time
@@ -620,7 +630,7 @@ public static class ProtocolDecoder
                     Version = ProtoReader.Find(fields, 3)?.Utf8
                 }).ToArray();
             var hardware = components.FirstOrDefault(component =>
-                component.Name is not null && Regex.IsMatch(component.Name, @"HM(?:430|431|432|434|441|442)",
+                component.Name is not null && Regex.IsMatch(component.Name, @"HM(?:430|431|432|434|441|442)|LB2P",
                     RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
             var lidar = components.FirstOrDefault(component =>
                 component.Name?.Contains("LdMid", StringComparison.OrdinalIgnoreCase) == true ||
