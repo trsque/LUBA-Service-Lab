@@ -85,6 +85,7 @@ public partial class NodesWindow : Window
     private readonly Dictionary<string, MamoSuiteConnectivityRow> _mamoSuiteConnectivityByKey;
     private DateTimeOffset? _lastMamoSuiteConnectivityAt;
     private int? _lastMamoSuiteConnectivityType;
+    private bool _luba3ConnectivityFallbackActive;
     private readonly AglxArchiveSeriesReader _aglxArchiveReader = new();
     private IReadOnlyList<AglxArchiveSegment> _aglxArchiveSegments = [];
     private CancellationTokenSource? _aglxArchiveCancellation;
@@ -967,9 +968,14 @@ public partial class NodesWindow : Window
             await ConnectCheckingRequested.Invoke();
             if (_lastMamoSuiteConnectivityAt is null)
             {
-                MamoSuiteConnectivityStatusText.Text =
-                    "Ответ PDT_INFO 54 получен, но PDT_* строки Connect Checking не распознаны. RAW пакет сохранён.";
-                MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
+                if (_robotProfile.Generation >= 3)
+                    UpdateLuba3ConnectivityFallback(DateTimeOffset.Now);
+                else
+                {
+                    MamoSuiteConnectivityStatusText.Text =
+                        "PDT_INFO 54 не вернул распознанные строки · результат NO DATA.";
+                    MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
+                }
             }
         }
         catch (Exception error)
@@ -1127,7 +1133,12 @@ public partial class NodesWindow : Window
     {
         var view = System.Windows.Data.CollectionViewSource.GetDefaultView(MamoSuiteConnectivityCards.ItemsSource);
         if (view is null) return;
-        view.Filter = item => item is MamoSuiteConnectivityRow row && !row.UnsupportedByModel;
+        // If LUBA 3 firmware omits PDT54, list only nodes with genuine
+        // source-backed current/past responses. Unknown is not unsupported.
+        view.Filter = item => item is MamoSuiteConnectivityRow row &&
+            !row.UnsupportedByModel &&
+            (!_luba3ConnectivityFallbackActive ||
+             row.HardwareUpdatedAt is not null || row.LiveUpdatedAt is not null);
         view.SortDescriptions.Clear();
         view.SortDescriptions.Add(new System.ComponentModel.SortDescription(
             nameof(MamoSuiteConnectivityRow.SortPriority), System.ComponentModel.ListSortDirection.Ascending));
@@ -1569,6 +1580,7 @@ public partial class NodesWindow : Window
 
         if (reported.Count == 0) return;
 
+        _luba3ConnectivityFallbackActive = false;
         _lastMamoSuiteConnectivityAt = time;
         _lastMamoSuiteConnectivityType = 54;
 
@@ -1604,8 +1616,64 @@ public partial class NodesWindow : Window
         UpdateConnectionChecksSummary();
     }
 
+    private void UpdateLuba3ConnectivityFallback(DateTimeOffset now)
+    {
+        if (_robotProfile.Generation < 3 || _lastMamoSuiteConnectivityAt is not null)
+            return;
+        _luba3ConnectivityFallbackActive = true;
+
+        if (_lastPdt4At is { } driverAt && _pdtDriverFields.Count > 0)
+        {
+            // The vendor supplies raw driver flags in PDT_INFO 4. A numeric 0/1
+            // has *unknown* hardware-health semantics and must never be
+            // classified as a positive/negative PDT54 health verdict.
+            string Raw(string key) => _pdtDriverFields.TryGetValue(key, out var value) ? value : "NO DATA";
+            void SetRaw(string rowKey, string raw)
+            {
+                if (!_mamoSuiteConnectivityByKey.TryGetValue(rowKey, out var row)) return;
+                row.HardwareStatus = "RAW";
+                row.HardwareRaw = raw;
+                row.Source = "LUBA 3 · PDT_INFO 4 · RAW driver state, NOT PDT54 PASS/FAIL";
+                row.HardwareUpdatedAt = driverAt;
+            }
+            SetRaw("PDT_LEFT_MOTOR",
+                $"FL={Raw("fl_wheel_motor_state")} · BL={Raw("bl_wheel_motor_state")}");
+            SetRaw("PDT_RIGHT_MOTOR",
+                $"FR={Raw("fr_wheel_motor_state")} · BR={Raw("br_wheel_motor_state")}");
+            SetRaw("PDT_CUTTER_MOTOR", $"cutter_motor_state={Raw("cutter_motor_state")}");
+            SetRaw("PDT_LIFT_MOTOR", $"lift_motor_state={Raw("lift_motor_state")}");
+            SetRaw("PDT_MCU", $"soc2mcu_heart={Raw("soc2mcu_heart")}");
+        }
+
+        if (_lastBmsTelemetryAt is { } batteryAt && _latestBmsValues.Count > 0 &&
+            _mamoSuiteConnectivityByKey.TryGetValue("PDT_BMS", out var bms))
+        {
+            // Show a real SOC-only reply, but never invent unavailable V/A/cells.
+            var soc = _latestBmsValues.TryGetValue("level", out var level)
+                ? $"{level:0.#}%"
+                : "NO DATA";
+            var voltage = _latestBmsValues.TryGetValue("voltage", out var volts)
+                ? $"{volts:0.##} V" : "NO DATA";
+            var current = _latestBmsValues.TryGetValue("current", out var amps)
+                ? $"{amps:0.##} A" : "NO DATA";
+            bms.HardwareStatus = "VALUE";
+            bms.HardwareRaw = $"SOC {soc} · voltage {voltage} · current {current}";
+            bms.Source = "LUBA 3 · BMS telemetry · measured fields only (not PDT54)";
+            bms.HardwareUpdatedAt = batteryAt;
+        }
+
+        RefreshAvailableConnectivityRows();
+        var count = _mamoSuiteConnectivityRows.Count(row => row.HardwareUpdatedAt is not null);
+        MamoSuiteConnectivityStatusText.Text =
+            $"LUBA 3 · PDT_INFO 54 NO RESPONSE · частичная диагностика по реальным данным: {count} узлов. " +
+            "Статусы RAW не являются PASS/FAIL. Повторное чтение может дать новые данные.";
+        MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
+        UpdateConnectionChecksSummary();
+    }
+
     private void ResetMamoSuiteConnectivityRows()
     {
+        _luba3ConnectivityFallbackActive = false;
         _lastMamoSuiteConnectivityAt = null;
         _lastMamoSuiteConnectivityType = null;
         foreach (var row in _mamoSuiteConnectivityRows)
@@ -3498,6 +3566,8 @@ public partial class NodesWindow : Window
                 RefreshFirmwareWheelDetails();
                 RefreshFirmwareCuttingDetails();
                 RefreshFirmwareLiftDetails();
+                if (_luba3ConnectivityFallbackActive)
+                    UpdateLuba3ConnectivityFallback(time);
                 break;
             case 5:
                 _lastBumperProbeAt = time;
@@ -3706,6 +3776,8 @@ public partial class NodesWindow : Window
     public void ApplyBmsSnapshot(BmsSnapshot snapshot, DateTimeOffset time)
     {
         _lastBmsTelemetryAt = time;
+        if (_luba3ConnectivityFallbackActive)
+            UpdateLuba3ConnectivityFallback(time);
         PulseFreshness(MonitorSocIcon, "bms-fresh", time);
 
         // Detailed type252 and lightweight PDT46 are complementary.  Never replace the
