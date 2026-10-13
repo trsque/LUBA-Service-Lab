@@ -410,7 +410,7 @@ internal sealed class ChatGptMainLogsPackagingService
     {
         using var zip = ZipFile.OpenRead(zipPath);
         var files = zip.Entries.Where(e => !string.IsNullOrEmpty(e.Name)).ToArray();
-        if (files.Any(e => IsMiniPath(e.FullName)))
+        if (removeMini && files.Any(e => IsMiniPath(e.FullName)))
             throw new InvalidDataException($"MINI detected in prepared ZIP part: {zipPath}");
         foreach (var segment in segments)
         {
@@ -502,7 +502,7 @@ internal sealed class ChatGptMainLogsPackagingService
                              1024 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan))
                 await gzip.CopyToAsync(output, 1024 * 1024, cancellationToken);
             await _archiveExtraction.ExtractTarOrZstdAsync(tarPath, destination, null, cancellationToken,
-                IsMiniPath, onMiniExcluded);
+                removeMini ? IsMiniPath : null, removeMini ? onMiniExcluded : null);
             try { File.Delete(tarPath); } catch { }
             return;
         }
