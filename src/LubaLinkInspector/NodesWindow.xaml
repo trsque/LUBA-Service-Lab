@@ -1399,6 +1399,25 @@
                         <GroupBox Header="CPU, RAM и eMMC · %" Margin="0,0,0,10" Visibility="Collapsed"><controls:RealtimeChart x:Name="SystemComputeChart" Height="260"/></GroupBox>
                         <GroupBox Header="IMU · ускорения и гироскоп" Margin="0,0,0,10" Visibility="Collapsed"><controls:RealtimeChart x:Name="SystemImuChart" Height="280"/></GroupBox>
                         <GroupBox Header="Связь · Bluetooth, Wi‑Fi и 4G RSSI" Visibility="Collapsed"><controls:RealtimeChart x:Name="SystemNetworkChart" Height="260"/></GroupBox>
+                        <Border Style="{StaticResource MetricCard}" Margin="0,12,0,10"
+                                BorderBrush="#397795" BorderThickness="1.4">
+                            <StackPanel>
+                                <TextBlock Text="MOTOR HEALTH · QUICK CHECK" FontWeight="Bold" FontSize="19"/>
+                                <TextBlock Text="Связь и реальные ответы колёсных и режущих контроллеров · без вращения моторов"
+                                           Foreground="#A6C1DA" FontSize="13" TextWrapping="Wrap" Margin="0,5,0,10"/>
+                                <WrapPanel>
+                                    <Button x:Name="QuickMotorLinkCheckButton" Content="● ПРОВЕРИТЬ КОНТРОЛЛЕРЫ · БЕЗ ВРАЩЕНИЯ"
+                                            Padding="14,9" Click="QuickMotorLinkCheckButton_Click" Margin="0,0,9,6"/>
+                                    <Button IsEnabled="False" Content="FWD / REV + CUTTERS · PULSE"
+                                            Padding="14,9" Margin="0,0,9,6"
+                                            ToolTip="Автоматические импульсы отключены: не подтверждён аппаратный watchdog / автоматическое ограничение времени вращения при потере BLE."/>
+                                </WrapPanel>
+                                <TextBlock x:Name="QuickMotorLinkStatusText" Text="Ожидание запроса"
+                                           TextWrapping="Wrap" FontSize="14" Foreground="#9CB9D0" Margin="0,8,0,0"/>
+                                <TextBlock Text="PASS означает только подтверждённую связь и полученные данные, не исправность механики. Импульсы колёс и дисков включим после доказанной независимой остановки."
+                                           FontSize="12" Foreground="#89A6BF" TextWrapping="Wrap" Margin="0,7,0,0"/>
+                            </StackPanel>
+                        </Border>
                         <Border Style="{StaticResource MetricCard}" Margin="0,14,0,12"
                                 BorderBrush="#A9754C" BorderThickness="1.4">
                             <StackPanel>
