@@ -345,6 +345,7 @@ public partial class NodesWindow : Window
             row => row.Key, StringComparer.OrdinalIgnoreCase);
         MamoSuiteConnectivityGrid.ItemsSource = _mamoSuiteConnectivityRows;
         MamoSuiteConnectivityCards.ItemsSource = _mamoSuiteConnectivityRows;
+        RefreshAvailableConnectivityRows();
         UpdateConnectionChecksSummary();
         _autoMapTimer.Tick += (_, _) => UpdateAutoMapTimer();
         _electronicsFastProbeTimer.Tick += async (_, _) => await RunElectronicsFastProbeTickAsync();
@@ -622,7 +623,7 @@ public partial class NodesWindow : Window
             ResetAiWorkflowProgress();
             SetAiBusy(true, "Выгружаю архив из робота…");
             ApplyAiWorkflowProgress(new AiWorkflowProgress(2, "ВЫГРУЗКА ИЗ РОБОТА",
-                "Без выбора файла/папки: исходный архив принимается во временное хранилище Service Lab"));
+                "Выберите папку для ZIP; оригинал временно принимается во внутреннее хранилище Service Lab"));
 
             stagedSource = await DownloadRobotArchiveForAiRequested.Invoke(progress);
             if (string.IsNullOrWhiteSpace(stagedSource))
@@ -739,8 +740,9 @@ public partial class NodesWindow : Window
 
         AiSourceText.Text = $"{sourceLabel}\nИсходник: {source.Name} · {FormatAiBytes(source.Length)}";
         AiTranscriptTextBox.Text =
-            "Выгрузка завершена. Service Lab удаляет из архива только MINI, перепаковывает всё остальное " +
-            "и после закрытия ZIP проверяет реальный размер файла.";
+            source.Length < ChatGptMainLogsPackagingService.MaximumUploadBytes
+                ? "Исходный архив меньше 500 МБ: MINI сохраняется. Перепаковываю все файлы в ZIP."
+                : "Исходный архив от 500 МБ: исключаю только MINI и перепаковываю остальные файлы.";
 
         var result = await _chatGptLogsPackaging.BuildAsync(
             sourcePath,
@@ -969,6 +971,8 @@ public partial class NodesWindow : Window
             if ((current[0] != "—" && current[0] != before[0] && current[0] != "65535") ||
                 (current[1] != "—" && current[1] != before[1] && current[1] != "65535"))
                 PulseSensorVisual(UltrasonicBeamMiddle);
+            if (current[1] != "—" && current[1] != before[1] && current[1] != "65535")
+                PulseSensorVisual(UltrasonicBeamFrontRight);
             if (current[3] != "—" && current[3] != before[3] && current[3] != "65535")
                 PulseSensorVisual(UltrasonicBeamRight);
         }
@@ -981,11 +985,16 @@ public partial class NodesWindow : Window
             fields.FirstOrDefault(v => v.Key.Equals(key, StringComparison.OrdinalIgnoreCase)).Value;
         var left = Find(raw, "bumper_FL") ?? Find(raw, "bumper_fl");
         var right = Find(raw, "bumper_FR") ?? Find(raw, "bumper_fr");
+        BumperLeftValueText.Text = left ?? "—";
+        BumperRightValueText.Text = right ?? "—";
+        var center = Find(raw, "bumper_center");
+        BumperCenterValueText.Text = center ?? "—";
         bool leftChanged = left is not null && _lastBumperLeftRaw is not null && left != _lastBumperLeftRaw;
         bool rightChanged = right is not null && _lastBumperRightRaw is not null && right != _lastBumperRightRaw;
         if (leftChanged) PulseSensorVisual(BumperLeftVisual);
         if (rightChanged) PulseSensorVisual(BumperRightVisual);
-        if (leftChanged && rightChanged) PulseSensorVisual(BumperCenterVisual);
+        if (center is not null) PulseSensorVisual(BumperCenterVisual);
+        else if (leftChanged && rightChanged) PulseSensorVisual(BumperCenterVisual);
         _lastBumperLeftRaw = left;
         _lastBumperRightRaw = right;
     }
@@ -999,6 +1008,18 @@ public partial class NodesWindow : Window
             return;
         }
         RainVisualStatusText.Text = $"RAIN RX {time:HH:mm:ss} · RAW {fields}";
+        var directTrigger = values.FirstOrDefault(x =>
+            x.Key.Equals("rain", StringComparison.OrdinalIgnoreCase) ||
+            x.Key.Equals("rain_trigger", StringComparison.OrdinalIgnoreCase));
+        // Animate wet state only for an explicit Boolean 0/1 firmware flag.
+        if (directTrigger.Key is not null && directTrigger.Value is 0d or 1d)
+        {
+            var triggered = directTrigger.Value == 1d;
+            RainDropBodyVisual.BeginAnimation(System.Windows.UIElement.OpacityProperty, null);
+            RainDropBodyVisual.Opacity = triggered ? 1 : 0.25;
+            RainSensorVisual.Opacity = triggered ? 0.95 : 0.15;
+            if (triggered) PulseSensorVisual(RainSensorVisual);
+        }
         if (_lastRainIllustrationRaw is not null && _lastRainIllustrationRaw != fields)
             PulseSensorVisual(RainSensorVisual);
         _lastRainIllustrationRaw = fields;
@@ -1029,6 +1050,17 @@ public partial class NodesWindow : Window
             result.Passed is true ? "AccentBrush" : result.Passed is false ? "ErrorBrush" : "WarnBrush");
     }
 
+    private void RefreshAvailableConnectivityRows()
+    {
+        var view = System.Windows.Data.CollectionViewSource.GetDefaultView(MamoSuiteConnectivityCards.ItemsSource);
+        if (view is null) return;
+        view.Filter = item => item is MamoSuiteConnectivityRow row && !row.UnsupportedByModel;
+        view.SortDescriptions.Clear();
+        view.SortDescriptions.Add(new System.ComponentModel.SortDescription(
+            nameof(MamoSuiteConnectivityRow.SortPriority), System.ComponentModel.ListSortDirection.Ascending));
+        view.Refresh();
+    }
+
     private void ApplyElectronicsModelEligibility()
     {
         var knownFamily = _robotProfile.Generation > 0 &&
@@ -1040,6 +1072,7 @@ public partial class NodesWindow : Window
             row.UnsupportedByModel = knownFamily && !_robotProfile.Capabilities.Lidar &&
                                      row.Key is "PDT_LIDAR" or "PDT_LIDAR_FUNC";
         }
+        RefreshAvailableConnectivityRows();
     }
 
     private void RefreshConnectCheckingDetails()
@@ -1491,7 +1524,7 @@ public partial class NodesWindow : Window
         ApplyElectronicsModelEligibility();
         RefreshConnectCheckingDetails();
         MamoSuiteConnectivityGrid.Items.Refresh();
-        MamoSuiteConnectivityCards.Items.Refresh();
+        RefreshAvailableConnectivityRows();
         MamoSuiteConnectivityStatusText.Text =
             $"DIRECT CONNECT CHECK · PDT_INFO 54 · строк {reported.Count} · {time:HH:mm:ss}";
         MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource("AccentBrush");
@@ -6968,11 +7001,13 @@ public partial class NodesWindow : Window
         _lastUltrasonicIllustrationRaw = null;
         _lastBumperLeftRaw = _lastBumperRightRaw = null;
         _lastRainIllustrationRaw = null;
+        BumperLeftValueText.Text = BumperCenterValueText.Text = BumperRightValueText.Text = "—";
+        RainDropBodyVisual.Opacity = 0.25;
         RainVisualStatusText.Text = "NO DATA · ждём ответ датчика";
         ButtonsVisualStatusText.Text = "NO DATA · нажмите заводской тест";
         foreach (var shape in new System.Windows.UIElement[]
         {
-            UltrasonicBeamLeft, UltrasonicBeamMiddle, UltrasonicBeamRight,
+            UltrasonicBeamLeft, UltrasonicBeamMiddle, UltrasonicBeamFrontRight, UltrasonicBeamRight,
             BumperLeftVisual, BumperCenterVisual, BumperRightVisual,
             RainSensorVisual, StopButtonVisual, HomeButtonVisual,
             UnlockButtonVisual, StartButtonVisual
