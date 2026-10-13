@@ -79,6 +79,7 @@ public sealed class BleRobotClient : IAsyncDisposable
     private bool _readOnlyFieldMode;
     private int _wifiRequestId;
     private TaskCompletionSource<RobotWifiScanResult>? _wifiScanWaiter;
+    private TaskCompletionSource<RobotWifiNetworkInfo>? _wifiInfoWaiter;
     private TaskCompletionSource<RobotWifiConnectResult>? _wifiConnectWaiter;
     private TaskCompletionSource<RobotTaskControlAck>? _endTaskWaiter;
     private int _agcTransportMode; // 0 unknown, 1 direct MessageBus, 2 legacy PDT_INFO
@@ -533,6 +534,29 @@ public sealed class BleRobotClient : IAsyncDisposable
             LubaProtocol.CreateReturnToDockRequest(NextSequence(), _profile.IsLuba3),
             "Автоматическая команда возврата на зарядную станцию");
     });
+
+    public async Task<RobotWifiNetworkInfo?> GetRobotNetworkInfoAsync(CancellationToken cancellationToken = default)
+    {
+        await _operationGate.WaitAsync(cancellationToken);
+        try
+        {
+            if (!IsConnected) return null;
+            var id = Interlocked.Increment(ref _wifiRequestId) & 0x7FFFFFFF;
+            if (id == 0) id = Interlocked.Increment(ref _wifiRequestId);
+            var waiter = new TaskCompletionSource<RobotWifiNetworkInfo>(TaskCreationOptions.RunContinuationsAsynchronously);
+            Interlocked.Exchange(ref _wifiInfoWaiter, waiter)?.TrySetCanceled();
+            try
+            {
+                await SendPayloadAsync(LubaProtocol.CreateRobotNetworkInfoRequest(NextSequence(), id),
+                    "Wi-Fi: читаю SSID текущего соединения робота");
+                var result = await waiter.Task.WaitAsync(TimeSpan.FromSeconds(4), cancellationToken);
+                return result.RequestId == id ? result : null;
+            }
+            catch (TimeoutException) { return null; }
+            finally { Interlocked.CompareExchange(ref _wifiInfoWaiter, null, waiter); }
+        }
+        finally { _operationGate.Release(); }
+    }
 
     public async Task<IReadOnlyList<RobotWifiNetwork>> ScanRobotWifiAsync(
         CancellationToken cancellationToken = default)
@@ -2446,6 +2470,8 @@ public sealed class BleRobotClient : IAsyncDisposable
     private void ProcessDecodedPayload(byte[] payload)
     {
         var decoded = ProtocolDecoder.Decode(payload);
+        if (decoded.WifiNetworkInfo is { } networkInfo)
+            Volatile.Read(ref _wifiInfoWaiter)?.TrySetResult(networkInfo);
         if (decoded.WifiScan is { } scan)
         {
             var waiter = Volatile.Read(ref _wifiScanWaiter);
