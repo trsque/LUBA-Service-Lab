@@ -914,6 +914,28 @@
                                            Text="Заводские проверки MamoSuite и анимация только по реальным RX. Отсутствие показаний не означает неисправность; параметры MCU и IMU находятся в Connect Checking."/>
                             </StackPanel>
                         </Border>
+                        <Expander Header="ПРОШИВКИ МОДУЛЕЙ · LUBA 3 / HM442 · LIVE RX vs VA 2.3.31.69"
+                                  Margin="0,0,0,12" IsExpanded="False">
+                            <Border Style="{StaticResource MetricCard}" Padding="12">
+                                <StackPanel>
+                                    <TextBlock x:Name="Luba3FirmwareInfoText" Text="NO DATA · ожидается отчёт firmware робота"
+                                               FontSize="13" Foreground="#A8C1D9" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                                    <DataGrid x:Name="Luba3FirmwareModulesGrid" AutoGenerateColumns="False"
+                                              IsReadOnly="True" CanUserAddRows="False" CanUserDeleteRows="False"
+                                              HeadersVisibility="Column" RowHeight="32" FontSize="13"
+                                              MinHeight="72" MaxHeight="360" ScrollViewer.VerticalScrollBarVisibility="Auto">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="РЕАЛЬНЫЙ МОДУЛЬ / OEM ID" Binding="{Binding Module}" Width="2.4*"/>
+                                            <DataGridTextColumn Header="УСТАНОВЛЕНО (RX)" Binding="{Binding ReportedVersion}" Width="*"/>
+                                            <DataGridTextColumn Header="РЕФЕРЕНС VA 2.3.31.69" Binding="{Binding PackageReference}" Width="*"/>
+                                            <DataGridTextColumn Header="СРАВНЕНИЕ" Binding="{Binding Verdict}" Width="*"/>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                    <TextBlock Text="Пакет может содержать альтернативные BMS, GNSS, LiDAR и модемы. Показываются только модули, реально перечисленные роботом. Несовпадение версии не означает неисправность."
+                                               FontSize="11" Foreground="#92AFCB" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                </StackPanel>
+                            </Border>
+                        </Expander>
                         <Border Style="{StaticResource MetricCard}" Margin="0,0,0,10">
                             <StackPanel>
                                 <DockPanel Margin="0,0,0,8">
