@@ -242,6 +242,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             new Action(() => _nodesWindow.ApplyWheelMotorValidation(validation)));
         _robot.PerformanceStatsChanged += RobotOnPerformanceStatsChanged;
         _robot.ErrorHistoryReceived += RobotOnErrorHistoryReceived;
+        _robot.FactoryKeysLiveReceived += raw =>
+            _ = Dispatcher.BeginInvoke(new Action(() => _nodesWindow.ObserveFactoryKeyResponse(raw)));
         _robot.ActiveErrorsChanged += RobotOnActiveErrorsChanged;
         _robot.RobotNotificationReceived += RobotOnRobotNotificationReceived;
         _robot.ProfileChanged += RobotOnProfileChanged;
