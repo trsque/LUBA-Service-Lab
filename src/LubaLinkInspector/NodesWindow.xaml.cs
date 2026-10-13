@@ -1025,6 +1025,28 @@ public partial class NodesWindow : Window
         _lastRainIllustrationRaw = fields;
     }
 
+    public void ObserveFactoryKeyResponse(string raw)
+    {
+        var received = System.Text.RegularExpressions.Regex.Matches(raw,
+            @"\b(stop|home|unlock|start)\s*:\s*([01])\b",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        foreach (System.Text.RegularExpressions.Match match in received)
+        {
+            var visual = match.Groups[1].Value.ToLowerInvariant() switch
+            {
+                "stop" => StopButtonVisual,
+                "home" => HomeButtonVisual,
+                "unlock" => UnlockButtonVisual,
+                "start" => StartButtonVisual,
+                _ => null
+            };
+            if (visual is null) continue;
+            visual.BeginAnimation(System.Windows.UIElement.OpacityProperty, null);
+            visual.Opacity = match.Groups[2].Value == "1" ? 1 : 0.25;
+            ButtonsVisualStatusText.Text = $"FACTORY RX · {match.Groups[1].Value.ToUpperInvariant()} = {match.Groups[2].Value} · {DateTime.Now:HH:mm:ss.fff}";
+        }
+    }
+
     private void UpdateButtonIllustrationsFromFactoryResult(MamoSuiteServiceTestResult result)
     {
         // The MamoSuite result is produced from real firmware responses. This is
