@@ -685,6 +685,28 @@ def check_project() -> None:
         "BumperRightValueText", "RainDropBodyVisual")), \
         "Illustrated sensor zones must show actual per-sensor readings"
 
+    # LUBA 3 HM442 OTA contains LB2PL* submodules also used in the LUBA 2
+    # namespace; ensure actual chassis HM442 wins and all live modules are
+    # displayed only from genuine robot firmware reports, not manifest inventory.
+    firmware_catalog = (ROOT / "src/LubaLinkInspector/Models/Luba3FirmwareReferenceCatalog.cs").read_text(encoding="utf-8")
+    robot_model_source = (ROOT / "src/LubaLinkInspector/Models/DiagnosticEvent.cs").read_text(encoding="utf-8")
+    for token in ("LB2PLX5MidWare", "LB2PLMCuH5", "HM442MCUGPSH5",
+                  "LB2PLWheelG4", "LB2PLFCutterG4", "GnssUM960E",
+                  "LubaGnssUM960", "LdMid360", "LdAK1", "BmsBwCd6S5P"):
+        assert token in firmware_catalog, f"Missing package-derived HM442 reference: {token}"
+    assert 'HardwareProfile = hardware?.Name' in decoder
+    assert 'component.Name?.Contains("HM442"' in decoder
+    assert 'FirmwareModules = components' in decoder
+    assert 'IReadOnlyList<RobotFirmwareComponent>? FirmwareModules' in robot_model_source
+    assert 'Luba3FirmwareModulesGrid' in nodes_xaml
+    nodes_code = (ROOT / "src/LubaLinkInspector/NodesWindow.xaml.cs").read_text(encoding="utf-8")
+    assert 'ApplyFirmwareModuleSnapshot(snapshot)' in nodes_code
+    assert '_lastFirmwareModuleFingerprint' in nodes_code
+    assert 'incompatibleWithHm442' in profile_source
+    assert 'return "LUBA 3";' in profile_source
+    # The reference is not an inventory of parts installed on every mower.
+    assert 'live.Where(x => !string.IsNullOrWhiteSpace(x.Name))' in firmware_catalog
+
     # Each firmware status snapshot can include the same hardware code.
     # Rebuilding the robot identity/catalog/history on WPF for every packet
     # caused >1s telemetry flush stalls while the technician scrolled.

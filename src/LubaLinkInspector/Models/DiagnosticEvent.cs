@@ -69,7 +69,8 @@ public sealed record RobotSnapshot(
     string? HardwareProfile = null,
     string? LidarFirmware = null,
     string? LoraNumber = null,
-    string? LoraSource = null)
+    string? LoraSource = null,
+    IReadOnlyList<RobotFirmwareComponent>? FirmwareModules = null)
 {
     // Mammotion DeviceWorkState values from rpt_dev_status.sysStatus.
     // Use these same IDs for the report and main workspace header.

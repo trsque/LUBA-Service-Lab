@@ -85,7 +85,13 @@ public static class RobotProfileCatalog
             var code = Profiles.Keys.FirstOrDefault(key => candidate!.Contains(key, StringComparison.OrdinalIgnoreCase));
             if (code is null) continue;
             var profile = Profiles[code];
-            var hasUsefulProductName = !string.IsNullOrWhiteSpace(productName) &&
+            // The HM442 chassis is confirmed LUBA 3 by the OEM VA firmware manifest.
+            // Discard a contradictory stale LUBA 2 product label rather than
+            // silently showing LUBA 2 with LUBA 3 hardware/interlocks.
+            var incompatibleWithHm442 = code == "HM442" &&
+                productName?.StartsWith("LUBA 2", StringComparison.OrdinalIgnoreCase) == true;
+            var hasUsefulProductName = !incompatibleWithHm442 &&
+                                       !string.IsNullOrWhiteSpace(productName) &&
                                        !productName.Equals("Unknown product", StringComparison.OrdinalIgnoreCase) &&
                                        !productName.Equals("Модель не найдена", StringComparison.OrdinalIgnoreCase);
             return !hasUsefulProductName
@@ -130,6 +136,11 @@ public static class RobotProfileCatalog
                 System.Text.RegularExpressions.RegexOptions.IgnoreCase |
                 System.Text.RegularExpressions.RegexOptions.CultureInvariant))
             return "LUBA 2";
+
+        if (System.Text.RegularExpressions.Regex.IsMatch(compact, @"^HM442[0-9]*$",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase |
+                System.Text.RegularExpressions.RegexOptions.CultureInvariant))
+            return "LUBA 3";
 
         if (compact.StartsWith("LUBA", StringComparison.OrdinalIgnoreCase))
         {
