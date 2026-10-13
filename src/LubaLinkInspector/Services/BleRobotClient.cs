@@ -524,6 +524,18 @@ public sealed class BleRobotClient : IAsyncDisposable
     public Task SendSyncAsync() => RunSerializedAsync(() => SendPayloadAsync(
         LubaProtocol.CreateBleSync(NextSequence()), "Синхронизация BLE"));
 
+    public Task LeaveDockAsync() => RunSerializedAsync(async () =>
+    {
+        if (_readOnlyFieldMode)
+            throw new InvalidOperationException("Выезд со станции запрещён при выполнении рабочего задания.");
+        if (!IsConnected) throw new InvalidOperationException("Робот не подключён.");
+        if (_wheelTestActive || _cuttingTestActive || _autoMapRunActive)
+            throw new InvalidOperationException("Завершите другие моторные испытания.");
+        await SendPayloadAsync(
+            LubaProtocol.CreateOneTouchLeaveDockRequest(NextSequence(), _profile.IsLuba3),
+            "MctlNav one-touch leave dock · OEM field 26 / 1");
+    });
+
     public Task ReturnToDockAsync() => RunSerializedAsync(async () =>
     {
         if (_readOnlyFieldMode)
