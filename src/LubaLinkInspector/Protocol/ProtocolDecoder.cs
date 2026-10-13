@@ -16,7 +16,8 @@ public sealed record ProtocolDecodeResult(string Summary, string? Text, RobotSna
     IReadOnlyList<RobotNotification>? Notifications = null,
     RobotWifiScanResult? WifiScan = null,
     RobotWifiConnectResult? WifiConnection = null,
-    RobotTaskControlAck? TaskControlAck = null);
+    RobotTaskControlAck? TaskControlAck = null,
+    bool ErrorHistoryAck = false);
 
 public static class ProtocolDecoder
 {
@@ -167,6 +168,17 @@ public static class ProtocolDecoder
                   (history.DeclaredCount is null ? string.Empty : $" (буфер робота: {history.DeclaredCount} знач.)");
             return new ProtocolDecodeResult(summary + " — история ошибок", text, null,
                 ErrorHistory: history, Notifications: robotNotifications);
+        }
+
+        // SysCommCmd (rw=1, id=5, context=2) can be a command ACK only.
+        // Do not treat it as the memory error ring (systemUpdateBuf type 2).
+        if (ProtoReader.Find(sys, 12)?.Bytes is { } errorRequestAck)
+        {
+            var cmd = ProtoReader.ReadFields(errorRequestAck);
+            if (Int(cmd, 1) == 1 && Int(cmd, 2) == 5 && Int(cmd, 3) == 2)
+                return new ProtocolDecodeResult(summary + " — get_errorcode ACK",
+                    "Команда чтения истории принята; сами записи истории ещё не получены.",
+                    null, ErrorHistoryAck: true);
         }
 
         var reportBytes = ProtoReader.Find(sys, 39)?.Bytes;
