@@ -1330,8 +1330,32 @@ public sealed class BleRobotClient : IAsyncDisposable
                 var completed = await Task.WhenAny(
                     waiter.Task, Task.Delay(TimeSpan.FromSeconds(8), cancellationToken));
                 if (completed != waiter.Task)
-                    throw new TimeoutException(
-                        "Робот не ответил на MamoSuite Connect Checking / PDT_INFO 54 за 8 секунд.");
+                {
+                    if (_profile.Generation < 3)
+                        throw new TimeoutException(
+                            "Робот не ответил на MamoSuite Connect Checking / PDT_INFO 54 за 8 секунд.");
+
+                    // Some HM442 / LUBA 3 firmware does not implement the legacy
+                    // PDT_MOD_CONNECTIVITY 54 list. Real, model-supported PDT_INFO 4
+                    // returns driver states (not a PASS/FAIL connectivity matrix).
+                    // Request it as a diagnostic fallback, but preserve UNKNOWN if
+                    // its response arrives later than the UI request window.
+                    StateChanged?.Invoke(
+                        "LUBA 3 · PDT_INFO 54 NO RESPONSE · пробую read-only DriverBoard PDT_INFO 4; " +
+                        "статус компонентов будет RAW, не фиктивный PASS.");
+                    var driver = PdtInfoProbeCatalog.Find("pdtinfo:4");
+                    if (driver is not null)
+                    {
+                        var stamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                        var fallback = LubaProtocol.CreatePdtInfoProbeRequest(
+                            driver, NextSequence(), stamp, out var fallbackId);
+                        // This is read-only: the response is delivered independently
+                        // via PdtInfoReceived and may be slow on HM442.
+                        await SendPayloadAsync(fallback,
+                            "LUBA 3 Connect Checking fallback · PDT_INFO 4 · RAW motor/controller states");
+                    }
+                    return;
+                }
 
                 var response = await waiter.Task;
                 var hasPdtRows = response.Values.Keys.Any(key =>
