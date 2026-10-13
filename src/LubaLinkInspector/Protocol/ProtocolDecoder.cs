@@ -129,9 +129,13 @@ public static class ProtocolDecoder
                 var ack = new RobotTaskControlAck(
                     Int(ctrlAckFields, 1) ?? 0, Int(ctrlAckFields, 2) ?? 0,
                     Int(ctrlAckFields, 3) ?? -1, Int(ctrlAckFields, 4));
-                return new ProtocolDecodeResult(summary + " — TaskCtrl ACK",
-                    $"type={ack.Type}; action={ack.Action}; result RAW={ack.ResultCode}; navState={ack.NavState}",
-                    null, TaskControlAck: ack);
+                // Raw field 57 alone is NOT proof of a TaskCtrl ACK.
+                // Capture evidence showed nonsensical type/action on other navigation RX.
+                if (ack is { Type: 1, Action: 4 or 5 } &&
+                    ack.ResultCode is >= 0 and <= 255)
+                    return new ProtocolDecodeResult(summary + " — TaskCtrl ACK",
+                        $"type={ack.Type}; action={ack.Action}; result RAW={ack.ResultCode}; navState={ack.NavState}",
+                        null, TaskControlAck: ack);
             }
             var borderBytes = ProtoReader.Find(navigation, 28)?.Bytes;
             if (borderBytes is not null)
