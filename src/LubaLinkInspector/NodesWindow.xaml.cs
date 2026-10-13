@@ -147,6 +147,7 @@ public partial class NodesWindow : Window
     private string _robotName = "LUBA";
     private RobotIdentity _robotIdentity = RobotIdentity.Create("LUBA", null, null, 0);
     private RobotProfile _robotProfile = RobotProfileCatalog.Resolve(null, null);
+    private string? _lastFirmwareModuleFingerprint;
     private string? _selectedAnalysisPath;
     private bool _liftCycleRunning;
     private CancellationTokenSource? _analysisCancellation;
@@ -2822,9 +2823,27 @@ public partial class NodesWindow : Window
         owner.Activate();
     }
 
+    private void ApplyFirmwareModuleSnapshot(RobotSnapshot snapshot)
+    {
+        if (snapshot.FirmwareModules is not { Count: > 0 } received) return;
+        var hm442 = _robotProfile.HardwareCode.Equals("HM442", StringComparison.OrdinalIgnoreCase) ||
+                    Luba3FirmwareReferenceCatalog.HasHm442Identity(received.Select(x => x.Name));
+        // A valid HM442 identity is decisive; the shared LB2PL prefix is NOT a LUBA 2 signal.
+        var fingerprint = (hm442 ? "HM442:" : "OTHER:") +
+            string.Join("|", received.Select(x => x.Name + "=" + x.Version));
+        if (string.Equals(_lastFirmwareModuleFingerprint, fingerprint, StringComparison.Ordinal)) return;
+        _lastFirmwareModuleFingerprint = fingerprint;
+        var rows = Luba3FirmwareReferenceCatalog.DescribeReceivedModules(received, hm442);
+        Luba3FirmwareModulesGrid.ItemsSource = rows;
+        Luba3FirmwareInfoText.Text = hm442
+            ? $"LUBA 3 / HM442 · {rows.Count} реально заявленных модулей · сравнение с архивом VA 2.3.31.69"
+            : $"{rows.Count} модулей от робота · профиль HM442 не подтверждён; сравнение с пакетом LUBA 3 отключено";
+    }
+
     public void ApplySnapshot(RobotSnapshot snapshot)
     {
         var now = DateTimeOffset.Now;
+        ApplyFirmwareModuleSnapshot(snapshot);
         snapshot = MergePositioningSnapshot(snapshot, now);
         // PDT_INFO 7 supplies verified rover, base and co-view satellite counts
         // independently of the incomplete legacy regular-state GNSS layout.
@@ -7062,6 +7081,9 @@ public partial class NodesWindow : Window
     /// </summary>
     public void ResetLiveTelemetry()
     {
+        _lastFirmwareModuleFingerprint = null;
+        Luba3FirmwareModulesGrid.ItemsSource = null;
+        Luba3FirmwareInfoText.Text = "NO DATA · ожидается отчёт firmware робота";
         _liftCommandDebounce?.Cancel();
         ResetMamoSuiteConnectivityRows();
         _liveChargingSamples.Clear();
