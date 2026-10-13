@@ -17,7 +17,8 @@ public sealed record ProtocolDecodeResult(string Summary, string? Text, RobotSna
     RobotWifiScanResult? WifiScan = null,
     RobotWifiConnectResult? WifiConnection = null,
     RobotTaskControlAck? TaskControlAck = null,
-    bool ErrorHistoryAck = false);
+    bool ErrorHistoryAck = false,
+    RobotWifiNetworkInfo? WifiNetworkInfo = null);
 
 public static class ProtocolDecoder
 {
@@ -48,6 +49,17 @@ public static class ProtocolDecoder
         if (type.Value.Varint == 248 && ProtoReader.Find(fields, 8)?.Bytes is { } networkBytes)
         {
             var network = ProtoReader.ReadFields(networkBytes);
+            // Association information: different from scan results (a scan alone does not
+            // establish which access point the mower is currently using).
+            if (ProtoReader.Find(network, 18)?.Bytes is { } wifiNetworkInfoBytes)
+            {
+                var info = ProtoReader.ReadFields(wifiNetworkInfoBytes);
+                var ssid = ProtoReader.Find(info, 2)?.Utf8?.Trim('\0', ' ', '\r', '\n') ?? string.Empty;
+                var requestId = Int(info, 1) ?? 0;
+                return new ProtocolDecodeResult(summary + " — Wi-Fi network info",
+                    $"current SSID={(ssid.Length == 0 ? "NO DATA" : ssid)}; request id={requestId}", null,
+                    WifiNetworkInfo: new RobotWifiNetworkInfo(requestId, ssid, Int(info, 4) ?? 0));
+            }
             if (ProtoReader.Find(network, 35)?.Bytes is { } scanBytes)
             {
                 var response = ProtoReader.ReadFields(scanBytes);
