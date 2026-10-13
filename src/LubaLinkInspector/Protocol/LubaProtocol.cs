@@ -26,6 +26,17 @@ public static class LubaProtocol
         return CreateLubaMessage(MessageTypeEsp, MainController, sequence, 8, devNet);
     }
 
+    public static byte[] CreateOneTouchLeaveDockRequest(uint sequence, bool directNavigationReceiver)
+    {
+        // Verified OEM MctlNav.todev_one_touch_leave_pile = field 26, int32 value 1.
+        // This is a genuine autonomous undock operation, not wheelSet from a dock.
+        var navigation = new ProtoWriter().Varint(26, 1).ToArray();
+        return CreateLubaMessage(MessageTypeNavigation,
+            directNavigationReceiver ? NavigationController : MainController,
+            sequence, 3691, 11, navigation,
+            unchecked((ulong)DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
+    }
+
     public static byte[] CreateReturnToDockRequest(uint sequence, bool directNavigationReceiver)
     {
         // NavTaskCtrl { type=1, action=5 (RETURN_TO_DOCK), result=0 }.
