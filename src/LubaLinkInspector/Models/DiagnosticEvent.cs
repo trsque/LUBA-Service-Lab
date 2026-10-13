@@ -68,6 +68,7 @@ public sealed record RobotSnapshot(
     string? Firmware = null,
     string? HardwareProfile = null,
     string? LidarFirmware = null,
+    IReadOnlyList<RobotFirmwareComponent>? FirmwareModules = null,
     string? LoraNumber = null,
     string? LoraSource = null)
 {
