@@ -925,6 +925,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _lastRobotSystemStatus = null;
         _lastSystemStatusAt = null;
         _workspaceWifiConnected = null;
+        _lastRobotWifiSsid = null;
+        _lastRobotWifiReportedAt = null;
         _workspaceCellularConnected = null;
         _workspaceVioStatus = null;
         _workspaceLidarHealthy = null;
@@ -2628,6 +2630,17 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             }
             catch { /* A stale state is explicitly surfaced as unknown in the preflight. */ }
         }
+        // OEM DevNet field 18 reports the *associated* SSID. A nearby scan is not evidence.
+        try
+        {
+            var associated = await _robot.GetRobotNetworkInfoAsync();
+            if (associated is { Ssid.Length: > 0 })
+            {
+                _lastRobotWifiSsid = associated.Ssid;
+                _lastRobotWifiReportedAt = DateTimeOffset.UtcNow;
+            }
+        }
+        catch (Exception) { /* Preflight visibly reports UNKNOWN rather than guessing. */ }
         var network = await LogDownloadNetworkPreflightService.CheckAsync(bindIp,
             _workspaceWifiConnected, _lastRobotWifiSsid, _lastRobotWifiReportedAt);
         if (network.NeedsConfirmation && MessageBox.Show(OwnerWindow,
@@ -3950,10 +3963,16 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _lastRobotSystemStatus = snapshot.SystemStatus;
         _lastSystemStatusAt = DateTimeOffset.Now;
         _lastRtkStatus = snapshot.RtkStatus;
-        _workspaceWifiConnected = snapshot.WifiConnected;
-        _lastRobotWifiSsid = snapshot.WifiSsid;
-        if (snapshot.WifiConnected.HasValue || !string.IsNullOrWhiteSpace(snapshot.WifiSsid))
+        if (snapshot.WifiConnected.HasValue)
+        {
+            _workspaceWifiConnected = snapshot.WifiConnected;
             _lastRobotWifiReportedAt = DateTimeOffset.UtcNow;
+        }
+        if (!string.IsNullOrWhiteSpace(snapshot.WifiSsid))
+        {
+            _lastRobotWifiSsid = snapshot.WifiSsid;
+            _lastRobotWifiReportedAt = DateTimeOffset.UtcNow;
+        }
         _workspaceCellularConnected = snapshot.CellularConnected;
         _workspaceVioStatus = snapshot.VioQualityStatus;
         _workspaceLidarHealthy = string.IsNullOrWhiteSpace(snapshot.LidarFirmware) ? null : true;
