@@ -680,7 +680,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private void ApplyConnectedRobotMetadata(string robotName, MammotionServiceMetadata? serviceMetadata)
     {
-        var normalizedModel = RobotProfileCatalog.NormalizeProductName(serviceMetadata?.ProductModelName);
+        var normalizedModel = RobotProfileCatalog.NormalizeProductName(serviceMetadata?.ProductModelName)
+            ?? RobotProfileCatalog.NormalizeProductName(_connectedDevice?.ProductModelName);
         if (serviceMetadata is not null) serviceMetadata = serviceMetadata with { ProductModelName = normalizedModel };
         if (!string.IsNullOrWhiteSpace(normalizedModel) && _connectedDevice is not null)
         {
@@ -693,13 +694,12 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _lastTotalMileageMeters = null;
         _lastTotalWorkSeconds = null;
         _lastBatteryCycles = null;
-        _robot.ConfigureProductModel(serviceMetadata?.ProductModelName);
+        _robot.ConfigureProductModel(normalizedModel ?? (_robot.Profile.Generation > 0 ? _robot.Profile.ProductName : null));
         _liftMinimum = 25;
         _liftMaximum = 70;
         _nodesWindow.ConfigureProductModel(serviceMetadata?.ProductModelName, _liftMinimum, _liftMaximum);
-        ProductNameHeaderText.Text = string.IsNullOrWhiteSpace(serviceMetadata?.ProductModelName)
-            ? "Модель не найдена"
-            : serviceMetadata.ProductModelName;
+        ProductNameHeaderText.Text = normalizedModel ?? (_robot.Profile.Generation > 0
+            ? _robot.Profile.ProductName : "Модель не найдена");
         ProductNameHeaderText.ToolTip = serviceMetadata?.ProductModelName is null
             ? "Product Name отсутствует в локальных данных Mammotion Kit для этого робота."
             : $"Product Name из локального ответа Mammotion Kit\n{serviceMetadata.Source}";
@@ -773,7 +773,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             ApplyServerRobotDetails(_serverSelectedDetails, configureProductProfile: false);
         else
         {
-            ProductNameHeaderText.Text = profile.ProductName;
+            var trustedName = RobotProfileCatalog.NormalizeProductName(_connectedDevice?.ProductModelName);
+            ProductNameHeaderText.Text = trustedName ?? profile.ProductName;
             ApplyLocalProductTooltip();
         }
         _liftMinimum = 25;
