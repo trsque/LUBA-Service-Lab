@@ -140,6 +140,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private long _uiFlushCount;
     private DateTimeOffset _uiRateWindowStarted = DateTimeOffset.Now;
     private double _uiUpdatesPerSecond;
+    private string _lastTelemetryFlushSlowSegments = "";
     private readonly System.Windows.Threading.DispatcherTimer _telemetryUiTimer = new()
     {
         Interval = TimeSpan.FromMilliseconds(200)
@@ -3055,29 +3056,32 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             _lastPacketListUpdate = item.Time;
             ApplyLiftResponse(item.PayloadText);
         }
-        // Apply each stream independently. One experimental firmware/UI renderer must never
-        // suppress wheel/cutter/lift/BMS updates from the same 200 ms coalescing window.
-        if (snapshot is not null)
+        // Keep the fast dispatcher work measurable by STREAM. Aggregated flush time by
+        // itself was insufficient to identify which UI renderer caused scrolling freezes.
+        var slowSegments = new List<string>(3);
+        void MeasureUi(string key, Action apply)
         {
-            try { ApplySnapshot(snapshot); }
-            catch (Exception error) { ReportTelemetryUiError("robot_state", error); }
-        }
-        if (bms is not null)
-        {
-            try { ApplyBmsSnapshot(bms, item?.Time ?? DateTimeOffset.Now); }
-            catch (Exception error) { ReportTelemetryUiError("bms", error); }
-        }
-        if (stationTemperature is not null)
-        {
-            try { ApplyStationTemperature(stationTemperature); }
-            catch (Exception error) { ReportTelemetryUiError("station_temperature", error); }
-        }
-        foreach (var entry in telemetry)
-        {
-            try { ApplyTelemetry(entry.Snapshot, entry.Time); }
-            catch (Exception error) { ReportTelemetryUiError(entry.Snapshot.Node, error); }
+            var begin = System.Diagnostics.Stopwatch.GetTimestamp();
+            try { apply(); }
+            catch (Exception error) { ReportTelemetryUiError(key, error); }
+            var duration = System.Diagnostics.Stopwatch.GetElapsedTime(begin);
+            if (duration >= TimeSpan.FromMilliseconds(50))
+                slowSegments.Add($"{key}={duration.TotalMilliseconds:0}ms");
         }
 
+        // Apply each independent stream, preserving the previous isolation behavior.
+        if (snapshot is not null)
+            MeasureUi("robot_state", () => ApplySnapshot(snapshot));
+        if (bms is not null)
+            MeasureUi("bms", () => ApplyBmsSnapshot(bms, item?.Time ?? DateTimeOffset.Now));
+        if (stationTemperature is not null)
+            MeasureUi("station_temperature", () => ApplyStationTemperature(stationTemperature));
+        foreach (var entry in telemetry)
+            MeasureUi(entry.Snapshot.Node, () => ApplyTelemetry(entry.Snapshot, entry.Time));
+
+        _lastTelemetryFlushSlowSegments = string.Join(", ", slowSegments.OrderByDescending(x =>
+            double.TryParse(x.Split('=')[1].TrimEnd('m', 's'), out var milliseconds)
+                ? milliseconds : 0).Take(8));
         _uiFlushCount++;
         var elapsed = DateTimeOffset.Now - _uiRateWindowStarted;
         if (elapsed.TotalSeconds >= 1)
@@ -3124,7 +3128,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 _lastUiLagWarningAt = now;
                 CaptureUiMarker("UI PERFORMANCE · slow telemetry flush",
                     $"WPF telemetry flush {elapsed.TotalMilliseconds:0} ms; " +
-                    $"node count {_telemetryUiConfirmedNodes.Count}");
+                    $"node count {_telemetryUiConfirmedNodes.Count}; " +
+                    $"slow segments: {_lastTelemetryFlushSlowSegments}");
             }
         }
         catch (Exception error)
@@ -4016,12 +4021,23 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
         if (!string.IsNullOrWhiteSpace(snapshot.HardwareProfile) && _connectedDevice is not null)
         {
-            var product = _connectedIdentity?.ProductName;
-            if (string.IsNullOrWhiteSpace(product) || product is "Unknown product" or "Модель не найдена")
-                product = ProductNameHeaderText.Text;
-            if (product == "Модель не найдена") product = null;
-            _robot.ConfigureProductModel(product, snapshot.HardwareProfile);
-            ApplyRobotIdentity(_connectedDevice, _robot.Profile);
+            // A firmware report repeats the SAME hardware component on every status poll.
+            // Re-running ApplyRobotIdentity in that hot path synchronously reloads charging
+            // and discharge JSON, repopulates MamoSuite/Connect Checking, resets LoRa
+            // widgets and rebuilds gauges/charts on the WPF dispatcher. That caused
+            // measured >1100ms telemetry flushes while users were scrolling.
+            // Normalize the component (e.g. LB2PMcuH5 -> LB2P) before comparison.
+            var desired = RobotProfileCatalog.Resolve(_robot.Profile.ProductName, snapshot.HardwareProfile);
+            if (!string.Equals(desired.HardwareCode, _robot.Profile.HardwareCode,
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                var product = _connectedIdentity?.ProductName;
+                if (string.IsNullOrWhiteSpace(product) || product is "Unknown product" or "Модель не найдена")
+                    product = ProductNameHeaderText.Text;
+                if (product == "Модель не найдена") product = null;
+                _robot.ConfigureProductModel(product, snapshot.HardwareProfile);
+                ApplyRobotIdentity(_connectedDevice, _robot.Profile);
+            }
         }
         _lastRobotSystemStatus = snapshot.SystemStatus;
         _lastSystemStatusAt = DateTimeOffset.Now;

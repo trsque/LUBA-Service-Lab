@@ -6971,6 +6971,17 @@ public partial class NodesWindow : Window
 
     public void SetRobotIdentity(RobotIdentity identity, RobotProfile profile)
     {
+        // Hardware and product metadata are re-announced in every firmware snapshot.
+        // Full reinitialization re-reads sessions/warranty from disk and rebuilds chart,
+        // lift gauge and large catalog bindings on WPF, which blocks scrolling.
+        // Identity/setup work is only necessary when an actual robot/profile changes.
+        if (string.Equals(_robotIdentity.StableKey, identity.StableKey, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(_robotIdentity.RobotName, identity.RobotName, StringComparison.Ordinal) &&
+            string.Equals(_robotIdentity.ProductName, identity.ProductName, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(_robotProfile.HardwareCode, profile.HardwareCode, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(_robotProfile.ProductName, profile.ProductName, StringComparison.OrdinalIgnoreCase))
+            return;
+
         if (!string.Equals(_robotIdentity.StableKey, identity.StableKey, StringComparison.OrdinalIgnoreCase))
         {
             _liveChargingSamples.Clear();
