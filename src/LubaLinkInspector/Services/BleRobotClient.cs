@@ -2044,9 +2044,21 @@ public sealed class BleRobotClient : IAsyncDisposable
                 var legacy = await TryLegacyBatteryPdtInfoAsync(cancellationToken);
                 if (legacy is not null)
                 {
-                    _detailedBmsTransportUnavailable = false;
-                    StateChanged?.Invoke(
-                        $"LUBA 3 BMS fallback LIVE · PDT_INFO 2 · {legacy.Values.Count} полей");
+                    // A two-field battery_soc/battery_state report is genuine but
+                    // NOT detailed BMS telemetry. Disable repeated detailed-BMS
+                    // probes for this connection while regular SOC polling continues.
+                    var hasDetailed = legacy.Values.Keys.Any(key =>
+                        key.Contains("voltage", StringComparison.OrdinalIgnoreCase) ||
+                        key.Contains("current", StringComparison.OrdinalIgnoreCase) ||
+                        key.Contains("cell", StringComparison.OrdinalIgnoreCase) ||
+                        key.Contains("temperature", StringComparison.OrdinalIgnoreCase) ||
+                        key.Contains("capacity", StringComparison.OrdinalIgnoreCase));
+                    _detailedBmsTransportUnavailable = !hasDetailed;
+                    StateChanged?.Invoke(hasDetailed
+                        ? $"LUBA 3 BMS DETAILS · PDT_INFO 2 · {legacy.Values.Count} полей"
+                        : "LUBA 3 BMS SOC LIVE · PDT_INFO 2 · только процент и RAW состояние. " +
+                          "Напряжение, ток и ячейки не предоставлены; повторные detailed-BMS опросы выключены " +
+                          "на эту BLE-сессию.");
                     return;
                 }
 
@@ -2121,7 +2133,11 @@ public sealed class BleRobotClient : IAsyncDisposable
                 }
         }
 
-        Alias("level", "bat_level", "soc", "battery_level", "battery_percent");
+        // HM442 LUBA 3 answers PDT_INFO 2 as "battery_soc:78 battery_state:0".
+        // Keep the firmware raw key, but also map it to both canonical and
+        // explicit BMS SOC so a fresh state snapshot cannot mask actual BMS SOC.
+        Alias("bat_level", "battery_soc");
+        Alias("level", "bat_level", "battery_soc", "soc", "battery_level", "battery_percent");
         Alias("voltage", "bat_voltage", "pack_voltage", "PackVol", "battery_voltage");
         Alias("current", "bat_current", "pack_current", "battery_current");
         Alias("temperature", "bat_temperature", "battery_temperature", "bms_temperature", "Temp", "temp");
