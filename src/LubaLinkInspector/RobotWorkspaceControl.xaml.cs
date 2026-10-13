@@ -298,6 +298,15 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         // Keep Connect Checking exception propagation intact so the button can show the
         // real MamoSuite/PDT failure instead of a generic swallowed UI error.
         _nodesWindow.ConnectCheckingRequested += () => _robot.RequestConnectivityCheckAsync();
+        _nodesWindow.QuickMotorLinksRequested += async () =>
+        {
+            if (!_robot.IsConnected) throw new InvalidOperationException("Робот не подключён по BLE.");
+            await _robot.RequestConnectivityCheckAsync();
+            await _robot.RequestDiagnosticAsync(SafeDiagnosticCommand.WheelMotors);
+            await _robot.RequestDiagnosticAsync(SafeDiagnosticCommand.CuttingMotors);
+            // Short receive window, no motor movement command.
+            await Task.Delay(350);
+        };
         _nodesWindow.ElectronicsEndTaskRequested += EndCurrentTaskFromElectronicsAsync;
         _nodesWindow.StartAutoMapRunRequested += StartAutoMapRunAsync;
         _nodesWindow.StopAutoMapRunRequested += StopAutoMapRunAsync;
