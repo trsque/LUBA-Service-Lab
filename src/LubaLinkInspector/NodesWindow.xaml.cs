@@ -194,6 +194,8 @@ public partial class NodesWindow : Window
     private double? _lastMonitorCellularRssi;
     private RobotSnapshot? _lastPositioningSnapshot;
     private DateTimeOffset _lastPositioningUpdatedAt = DateTimeOffset.MinValue;
+    private bool _powerReadoutStaleApplied;
+    private int _lastTimedMotorFreshnessMask = -1;
     private IReadOnlyList<RobotErrorOccurrence> _errorHistoryEntries = Array.Empty<RobotErrorOccurrence>();
     private IReadOnlyList<RobotErrorOccurrence> _filteredErrorHistoryEntries = Array.Empty<RobotErrorOccurrence>();
     private int _errorHistoryVersion;
@@ -9502,6 +9504,7 @@ public partial class NodesWindow : Window
 
     private void SetMonitorPowerReadout(double? voltage, double? current, double? soc, bool fresh)
     {
+        _powerReadoutStaleApplied = !fresh;
         var muted = (MediaBrush)FindResource("MutedBrush");
         var voltageBrush = fresh ? VoltageBrush(voltage) : muted;
         var currentBrush = fresh ? CurrentBrush(current) : muted;
@@ -9530,6 +9533,9 @@ public partial class NodesWindow : Window
             _ = Dispatcher.BeginInvoke(new Action(MarkLivePowerTelemetryStale));
             return;
         }
+        // Without this guard the 1-Hz connection-health timer redundantly rewrites
+        // every power indicator even after it has already shown NO DATA.
+        if (_powerReadoutStaleApplied) return;
         SetMonitorPowerReadout(null, null, null, false);
     }
 
@@ -9582,11 +9588,22 @@ public partial class NodesWindow : Window
             RtkPdt60StatusText.Text = "STALE · " + RtkPdt60StatusText.Text;
             RtkPdt60StatusText.Foreground = (MediaBrush)FindResource("MutedBrush");
         }
-        // Re-evaluate passive Electronics health even if telemetry stops arriving.
-        // Otherwise the last motor packet can incorrectly leave PASS latched forever.
-        if (_lastWheelTelemetryAt is not null || _lastCutterSampleAt is not null ||
-            _nativeWheelSelfCheckFault || _nativeCutterSelfCheckFault)
-            RefreshMotorSelfChecks(now);
+        // Re-check only when an 8-second freshness window or the active validation
+        // window transitions. Incoming RX already refreshes the actual motor cards.
+        // Recomputing dozens of WPF bindings on every 1-Hz tick causes scrolling jank.
+        var timedMotorFreshnessMask =
+            (_lastWheelTelemetryAt is { } w && (now - w).TotalSeconds <= 8 ? 1 : 0) |
+            (_lastCutterSampleAt is { } c && (now - c).TotalSeconds <= 8 ? 2 : 0) |
+            (_lastWheelExtendedTelemetryAt is { } ew && (now - ew).TotalSeconds <= 8 ? 4 : 0) |
+            (_lastCutterExtendedTelemetryAt is { } ec && (now - ec).TotalSeconds <= 8 ? 8 : 0) |
+            (_lastWheelActiveValidation is { } v && (now - v.Time).TotalSeconds <= 20 ? 16 : 0);
+        if (_lastTimedMotorFreshnessMask != timedMotorFreshnessMask)
+        {
+            _lastTimedMotorFreshnessMask = timedMotorFreshnessMask;
+            if (_lastWheelTelemetryAt is not null || _lastCutterSampleAt is not null ||
+                _nativeWheelSelfCheckFault || _nativeCutterSelfCheckFault)
+                RefreshMotorSelfChecks(now);
+        }
         if (_lastStationIrProbeAt is { } irTimestamp && (now - irTimestamp).TotalSeconds > 8 &&
             CheckIrSensorText.Text == "PASS")
             SetConnectionCheck(CheckIrSensorDot, CheckIrSensorText, null,
@@ -9597,7 +9614,10 @@ public partial class NodesWindow : Window
         if (_lastBmsTelemetryAt is null || now - _lastBmsTelemetryAt.Value > staleAfter)
             MarkLivePowerTelemetryStale();
 
-        if (_lastPositioningUpdatedAt == DateTimeOffset.MinValue || now - _lastPositioningUpdatedAt > staleAfter)
+        // The stale routine resets dozens of texts, signal dots and animations.
+        // Once it has cleared the state (timestamp MinValue), do not repeat each second.
+        if (_lastPositioningUpdatedAt != DateTimeOffset.MinValue &&
+            now - _lastPositioningUpdatedAt > staleAfter)
             MarkPositioningTelemetryStale();
 
         // AGCL arrives from a dedicated sampled diagnostic request (normally every ~60 s).
@@ -9685,6 +9705,10 @@ public partial class NodesWindow : Window
             return;
         }
 
+        // This function was called once every second while positioning was missing,
+        // invalidating more than 30 WPF elements each time. Once cleared, no work.
+        if (_lastPositioningUpdatedAt == DateTimeOffset.MinValue &&
+            _lastPositioningSnapshot is null) return;
         _lastPositioningSnapshot = null;
         _lastPositioningUpdatedAt = DateTimeOffset.MinValue;
         ResetLiveRtkSignalReadouts();

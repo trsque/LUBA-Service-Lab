@@ -30,6 +30,7 @@ public partial class MainWindow : Window
         public required TextBlock Lidar { get; init; }
         public required TextBlock Rtk { get; init; }
         public required TextBlock Issues { get; init; }
+        public string? LastObservedSignature { get; set; }
     }
 
     private readonly Dictionary<RobotWorkspaceControl, RobotTabState> _tabs = new();
@@ -239,6 +240,20 @@ public partial class MainWindow : Window
             _ = Dispatcher.BeginInvoke(new Action(() => WorkspaceOnHeaderChanged(sender, e)));
             return;
         }
+        if (!_tabs.TryGetValue(workspace, out var state)) return;
+        // A periodic 1-Hz health tick used to rebuild the entire robot tab even if
+        // none of its values changed. Skip redundant layout invalidation during scroll.
+        var signature = string.Join("|", new object?[]
+        {
+            workspace.WorkspaceConnected, workspace.WorkspaceRobotName,
+            workspace.WorkspaceProductName, workspace.WorkspaceSoc,
+            workspace.WorkspaceRobotState, workspace.WorkspaceWifiConnected,
+            workspace.WorkspaceCellularConnected, workspace.WorkspaceVioHealthy,
+            workspace.WorkspaceLidarHealthy, workspace.WorkspaceRtk,
+            workspace.WorkspaceUnreadErrors
+        });
+        if (state.LastObservedSignature == signature) return;
+        state.LastObservedSignature = signature;
         UpdateTabHeader(workspace, GetWorkspaceNumber(workspace));
     }
 
