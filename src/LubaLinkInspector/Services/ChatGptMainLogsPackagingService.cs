@@ -29,6 +29,8 @@ internal sealed class ChatGptMainLogsPackagingService
     // 500,000,000 bytes is intentionally below 512,000,000 bytes.
     public const long MaximumUploadBytes = 500_000_000L;
 
+    internal static bool ShouldRemoveMini(long compressedSourceBytes) => compressedSourceBytes >= MaximumUploadBytes;
+
     private readonly ArchiveExtractionService _archiveExtraction = new();
     private sealed record MiniRemovedFile(string Path, long Bytes);
 
@@ -45,7 +47,7 @@ internal sealed class ChatGptMainLogsPackagingService
             throw new FileNotFoundException("Сервисный архив не найден или пуст.", sourcePath);
 
         // The MINI decision belongs to the original compressed source size, never the repacked ZIP.
-        var removeMini = source.Length >= MaximumUploadBytes;
+        var removeMini = ShouldRemoveMini(source.Length);
         Directory.CreateDirectory(destinationFolder);
         var safeRobot = SafeFileName(string.IsNullOrWhiteSpace(robotName) ? "LUBA" : robotName);
         var stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
