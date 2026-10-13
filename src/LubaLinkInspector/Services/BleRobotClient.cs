@@ -2494,7 +2494,7 @@ public sealed class BleRobotClient : IAsyncDisposable
             var waiter = Volatile.Read(ref _wifiConnectWaiter);
             if (waiter is not null) waiter.TrySetResult(wifiConnection);
         }
-        if (decoded.TaskControlAck is { Action: 4 } taskAck)
+        if (decoded.TaskControlAck is { Type: 1, Action: 4 } taskAck)
         {
             var waiter = Volatile.Read(ref _endTaskWaiter);
             if (waiter is not null) waiter.TrySetResult(taskAck);
