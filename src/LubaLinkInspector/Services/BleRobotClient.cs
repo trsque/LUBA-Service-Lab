@@ -70,6 +70,7 @@ public sealed class BleRobotClient : IAsyncDisposable
     private double _lastWheelCurrent;
     private WheelMotorValidationSnapshot? _lastWheelValidation;
     private TaskCompletionSource<RobotErrorHistorySnapshot>? _errorHistoryWaiter;
+    private DateTimeOffset? _lastErrorHistoryAckAt;
     private RobotErrorHistorySnapshot? _reportErrorHistoryFallback;
     private bool _errorHistoryRequestActive;
     private int _fastTelemetryCycle;
@@ -708,6 +709,7 @@ public sealed class BleRobotClient : IAsyncDisposable
             _reportErrorHistoryFallback = null;
         }
 
+        var requestStarted = DateTimeOffset.UtcNow;
         var requestId = Guid.NewGuid().ToString("N")[..8];
         var entries = new Dictionary<(int Code, long? Timestamp), RobotErrorOccurrence>();
         var rawValues = new List<long>();
@@ -810,8 +812,10 @@ public sealed class BleRobotClient : IAsyncDisposable
                     TotalEventCounter: totalEventCounter, BufferLength: bufferLength);
             }
             var pdtDetails = string.IsNullOrWhiteSpace(pdtWarning) ? string.Empty : $" PDT: {pdtWarning}";
-            throw new InvalidOperationException(
-                $"Робот не вернул полную историю get_errorcode.{pdtDetails} Сырой BLE-журнал сохранён.");
+            var ackOnly = _lastErrorHistoryAckAt >= requestStarted;
+            throw new InvalidOperationException(ackOnly
+                ? $"GET_ERRORCODE ACK ONLY · Команда подтверждена, но память ошибок type=2 не получена.{pdtDetails} RAW BLE сохранён."
+                : $"GET_ERRORCODE NO HISTORY RESPONSE · Робот не вернул полную историю.{pdtDetails} RAW BLE сохранён.");
         }
         finally
         {
@@ -2487,6 +2491,11 @@ public sealed class BleRobotClient : IAsyncDisposable
                 _profile = resolved;
                 ProfileChanged?.Invoke(_profile);
             }
+        }
+        if (decoded.ErrorHistoryAck)
+        {
+            _lastErrorHistoryAckAt = DateTimeOffset.UtcNow;
+            StateChanged?.Invoke("GET_ERRORCODE ACK ONLY · ожидаю systemUpdateBuf type 2; ACK не означает список ошибок");
         }
         if (decoded.ErrorHistory is not null)
         {
