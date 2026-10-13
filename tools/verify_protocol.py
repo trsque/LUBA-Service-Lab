@@ -644,6 +644,35 @@ def check_project() -> None:
         "Per-fragment remaining-length prefix is not removed"
     receiver = (ROOT / "src/LubaLinkInspector/Services/LocalLogReceiver.cs").read_text(encoding="utf-8")
     assert "GetBuffer().AsSpan" not in receiver, "C# 13-only ref struct local remains in async method"
+    # v0.56 accumulated-regression guardrails: real evidence and safe controls.
+    packager = (ROOT / "src/LubaLinkInspector/Services/ChatGptMainLogsPackagingService.cs").read_text(encoding="utf-8")
+    workspace = (ROOT / "src/LubaLinkInspector/RobotWorkspaceControl.xaml.cs").read_text(encoding="utf-8")
+    credentials = (ROOT / "src/LubaLinkInspector/Services/ProtectedWifiCredentialStore.cs").read_text(encoding="utf-8")
+    preflight = (ROOT / "src/LubaLinkInspector/Services/LogDownloadNetworkPreflight.cs").read_text(encoding="utf-8")
+    assert "ShouldRemoveMini(source.Length)" in packager and "removeMini ? IsMiniPath : null" in packager \
+        and "KEPT_SOURCE_UNDER_500MB" in packager and "removeMini && files.Any" in packager, \
+        "MINI retention must follow original compressed source size in extract AND validators"
+    assert "PickArchiveDestination" in workspace and "CheckAsync(bindIp" in workspace \
+        and "GetRobotNetworkInfoAsync" in workspace and "DownloadRobotArchiveForAiAsync" in workspace, \
+        "Folder picker or real robot/PC network preflight missing before log transfer"
+    assert "ProtectedData.Protect" in credentials and "DataProtectionScope.CurrentUser" in credentials \
+        and "ProtectedData.Unprotect" in credentials and "RobotWifiPasswordBox.Password" in workspace, \
+        "WiFi password must be encrypted by Windows and auto-filled from trusted SSID vault"
+    assert "NetworkInterface.GetAllNetworkInterfaces" in preflight and "SSID" in preflight, \
+        "PC receiver interface selection / associated SSID checks missing"
+    assert "LB2P" in decoder and "raw[0] != 2" in decoder \
+        and "get_errorcode ACK" in decoder and "ErrorHistoryAck" in decoder, \
+        "LB2P identity or type-1 false-history protection missing"
+    assert "CreateOneTouchLeaveDockRequest" in protocol and ".Varint(26, 1)" in protocol \
+        and "await _robot.LeaveDockAsync()" in workspace, \
+        "Parking complex test must use OEM one-touch dock departure"
+    assert "QuickMotorLinkCheckButton" in nodes_xaml and "IsEnabled=\"False\" Content=\"FWD / REV + CUTTERS" in nodes_xaml, \
+        "Unverified motor impulse must remain visibly disabled, read-only quick check available"
+    assert all(name in nodes_xaml for name in (
+        "UltrasonicBeamFrontRight", "BumperLeftValueText", "BumperCenterValueText",
+        "BumperRightValueText", "RainDropBodyVisual")), \
+        "Illustrated sensor zones must show actual per-sensor readings"
+
     event_names = {
         element.attrib[event]
         for element in main_xaml.iter()
