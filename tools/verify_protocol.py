@@ -685,6 +685,16 @@ def check_project() -> None:
         "BumperRightValueText", "RainDropBodyVisual")), \
         "Illustrated sensor zones must show actual per-sensor readings"
 
+    # Each firmware status snapshot can include the same hardware code.
+    # Rebuilding the robot identity/catalog/history on WPF for every packet
+    # caused >1s telemetry flush stalls while the technician scrolled.
+    assert "var desired = RobotProfileCatalog.Resolve(_robot.Profile.ProductName, snapshot.HardwareProfile);" in workspace
+    assert "desired.HardwareCode, _robot.Profile.HardwareCode" in workspace
+    assert "slow segments: {_lastTelemetryFlushSlowSegments}" in workspace
+    nodes_code = (ROOT / "src/LubaLinkInspector/NodesWindow.xaml.cs").read_text(encoding="utf-8")
+    assert 'string.Equals(_robotIdentity.ProductName, identity.ProductName' in nodes_code
+    assert 'string.Equals(_robotProfile.HardwareCode, profile.HardwareCode' in nodes_code
+
     event_names = {
         element.attrib[event]
         for element in main_xaml.iter()
