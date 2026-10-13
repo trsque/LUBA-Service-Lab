@@ -3776,8 +3776,6 @@ public partial class NodesWindow : Window
     public void ApplyBmsSnapshot(BmsSnapshot snapshot, DateTimeOffset time)
     {
         _lastBmsTelemetryAt = time;
-        if (_luba3ConnectivityFallbackActive)
-            UpdateLuba3ConnectivityFallback(time);
         PulseFreshness(MonitorSocIcon, "bms-fresh", time);
 
         // Detailed type252 and lightweight PDT46 are complementary.  Never replace the
@@ -3799,6 +3797,8 @@ public partial class NodesWindow : Window
         RefreshFirmwareChargingDetails();
         SetConnectionCheck(CheckBmsDot, CheckBmsText, numeric.Count == 0 ? null : true);
         foreach (var item in numeric) _latestBmsValues[item.Key] = item.Value;
+        if (_luba3ConnectivityFallbackActive)
+            UpdateLuba3ConnectivityFallback(time);
         if (numeric.TryGetValue("design_cap", out var designCapacity))
         {
             var capacityAh = designCapacity > 100 ? designCapacity / 1000d : designCapacity;
