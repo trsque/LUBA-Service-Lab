@@ -576,8 +576,20 @@ public partial class NodesWindow : Window
         {
             RainVisualStatusText.Text = $"{result.StatusText} · {result.Summary} · {result.Time:HH:mm:ss}";
             RainVisualStatusText.Foreground = MamoSuiteRunStatusText.Foreground;
-            if (result.Values.Count > 0)
-                PulseSensorVisual(RainSensorVisual);
+            // A real PASS from the OEM rain factory test is the only
+            // positive evidence that the complete wet-sensor criterion was met.
+            if (result.Passed == true)
+            {
+                RainDropBodyVisual.BeginAnimation(System.Windows.UIElement.OpacityProperty, null);
+                RainDropBodyVisual.Opacity = 1;
+                RainSensorVisual.Opacity = 0.95;
+                PulseSensorVisual(RainDropBodyVisual);
+            }
+            else if (result.Passed == false)
+            {
+                RainDropBodyVisual.Opacity = 0.25;
+                RainSensorVisual.Opacity = 0.15;
+            }
         }
     }
 
@@ -773,7 +785,7 @@ public partial class NodesWindow : Window
             $"Общий размер ZIP: {FormatAiBytes(result.PackageBytes)}\n" +
             $"Файлов исходника: {result.ExtractedFiles:N0}\n" +
             $"Файлов сохранено: {result.IncludedFiles:N0}\n" +
-            $"MINI удалено: {result.MiniEntriesRemoved:N0} файлов · {FormatAiBytes(result.MiniBytesRemoved)}\n" +
+            $"MINI: {(result.SourceBytes < ChatGptMainLogsPackagingService.MaximumUploadBytes ? "СОХРАНЕНА" : "УДАЛЕНА")} · удалено {result.MiniEntriesRemoved:N0} файлов / {FormatAiBytes(result.MiniBytesRemoved)}\n" +
             $"CHARGING_FORENSIC.json: {result.ChargingForensicVerdict ?? "NO DATA"}\n\n" +
             "Каждый ZIP проверен после закрытия: <500 MB. Никакие другие исходные логи не удалялись.\n" +
             (split ? "ЗАГРУЗИ ВСЕ PART ZIP в один чат. Если один исходный файл разделён на сегменты, собери его по PACKAGE_MANIFEST.json.\n" : "") +
