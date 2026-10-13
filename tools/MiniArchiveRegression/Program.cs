@@ -43,6 +43,10 @@ namespace LubaMiniRegression
                 Assert(!ChatGptMainLogsPackagingService.IsMiniPath("userdata/log/miniature.log"),
                     "miniature wrongly excluded");
 
+                Assert(!ChatGptMainLogsPackagingService.ShouldRemoveMini(499_999_999), "small input must retain MINI");
+                Assert(ChatGptMainLogsPackagingService.ShouldRemoveMini(500_000_000), "500MB boundary must filter MINI");
+                Assert(ChatGptMainLogsPackagingService.ShouldRemoveMini(500_000_001), "large input must filter MINI");
+
                 // Reproduce exact owner-supplied path: TAR.ZST / userdata / log / mini.
                 var tar = Path.Combine(root, "input.tar");
                 await using (var output = File.Create(tar))
@@ -72,7 +76,7 @@ namespace LubaMiniRegression
                     WriteZip(zip, "userdata/device_info.txt", Encoding.UTF8.GetBytes("LUBA2"));
                 }
                 await VerifyPackageAsync(zipInput, Path.Combine(root, "out-zip"));
-                Console.WriteLine("PASS: TAR.ZST and ZIP both exclude MINI, preserve all other files, and keep input");
+                Console.WriteLine("PASS: small TAR.ZST/ZIP keep MINI, all other files preserved; threshold separately verified");
                 return 0;
             }
             finally
@@ -85,14 +89,14 @@ namespace LubaMiniRegression
         {
             var result = await new ChatGptMainLogsPackagingService().BuildAsync(
                 input, "VPSWU693", "LUBA 2 AWD", output, null, CancellationToken.None);
-            Assert(result.MiniEntriesRemoved == 1,
-                $"MINI count expected 1, actual {result.MiniEntriesRemoved} for {input}");
-            Assert(result.MiniBytesRemoved == MiniPayload.Length,
-                $"MINI bytes mismatch for {input}: {result.MiniBytesRemoved}");
+            Assert(result.MiniEntriesRemoved == 0,
+                $"Small source must keep MINI: removed {result.MiniEntriesRemoved} for {input}");
+            Assert(result.MiniBytesRemoved == 0,
+                $"Small source must keep MINI bytes: {result.MiniBytesRemoved}");
             using var zip = ZipFile.OpenRead(result.OutputPath);
             var names = zip.Entries.Select(e => e.FullName).ToHashSet();
-            Assert(!names.Any(ChatGptMainLogsPackagingService.IsMiniPath),
-                "mini content survived in prepared upload ZIP");
+            Assert(names.Any(ChatGptMainLogsPackagingService.IsMiniPath),
+                "small source lost MINI from prepared upload ZIP");
             Assert(names.Contains("userdata/log/full/76_20261001_152308/mcu_proxy/mcu_system_1.txt"),
                 "main MCU logs lost");
             Assert(names.Contains("userdata/log/full/76_20261001_152308/system_io/system_io_1.txt"),
@@ -103,10 +107,12 @@ namespace LubaMiniRegression
                 throw new Exception("missing manifest");
             using var reader = new StreamReader(manifest.Open());
             using var parsed = JsonDocument.Parse(await reader.ReadToEndAsync());
-            Assert(parsed.RootElement.GetProperty("mini_files_removed").GetInt32() == 1,
-                "manifest MINI count wrong");
-            Assert(parsed.RootElement.GetProperty("mini_bytes_removed").GetInt64() == MiniPayload.Length,
-                "manifest MINI bytes wrong");
+            Assert(parsed.RootElement.GetProperty("mini_files_removed").GetInt32() == 0,
+                "small-source manifest MINI count wrong");
+            Assert(parsed.RootElement.GetProperty("mini_policy").GetString() == "KEPT_SOURCE_UNDER_500MB",
+                "small-source manifest MINI policy wrong");
+            Assert(parsed.RootElement.GetProperty("mini_bytes_removed").GetInt64() == 0,
+                "small-source manifest MINI bytes wrong");
         }
 
         private static void WriteFile(TarWriter writer, string path, byte[] bytes)
