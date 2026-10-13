@@ -122,6 +122,7 @@ public sealed class BleRobotClient : IAsyncDisposable
     /// </summary>
     public event Action<WheelMotorValidationSnapshot>? WheelMotorValidationReceived;
     public event Action<RobotErrorHistorySnapshot>? ErrorHistoryReceived;
+    public event Action<string>? FactoryKeysLiveReceived;
     public event Action<RobotErrorHistorySnapshot>? ActiveErrorsChanged;
     public event Action<RobotProfile>? ProfileChanged;
     public event Action<bool, string>? ConnectionChanged;
@@ -2523,7 +2524,12 @@ public sealed class BleRobotClient : IAsyncDisposable
             {
                 var part = CleanResponse(messageBus.Data);
                 if (!string.IsNullOrWhiteSpace(part))
+                {
                     collector.Enqueue(part);
+                    // Only a matching factory key-test RX drives live button animation.
+                    if (type == 130 && subCommand == 80)
+                        FactoryKeysLiveReceived?.Invoke(part);
+                }
             }
 
             if (_messageBusWaiters.TryRemove((type, subCommand), out var waiter))
