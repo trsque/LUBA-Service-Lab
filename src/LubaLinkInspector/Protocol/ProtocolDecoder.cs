@@ -16,7 +16,9 @@ public sealed record ProtocolDecodeResult(string Summary, string? Text, RobotSna
     IReadOnlyList<RobotNotification>? Notifications = null,
     RobotWifiScanResult? WifiScan = null,
     RobotWifiConnectResult? WifiConnection = null,
-    RobotTaskControlAck? TaskControlAck = null);
+    RobotTaskControlAck? TaskControlAck = null,
+    bool ErrorHistoryAck = false,
+    RobotWifiNetworkInfo? WifiNetworkInfo = null);
 
 public static class ProtocolDecoder
 {
@@ -47,6 +49,17 @@ public static class ProtocolDecoder
         if (type.Value.Varint == 248 && ProtoReader.Find(fields, 8)?.Bytes is { } networkBytes)
         {
             var network = ProtoReader.ReadFields(networkBytes);
+            // Association information: different from scan results (a scan alone does not
+            // establish which access point the mower is currently using).
+            if (ProtoReader.Find(network, 18)?.Bytes is { } wifiNetworkInfoBytes)
+            {
+                var info = ProtoReader.ReadFields(wifiNetworkInfoBytes);
+                var ssid = ProtoReader.Find(info, 2)?.Utf8?.Trim('\0', ' ', '\r', '\n') ?? string.Empty;
+                var requestId = Int(info, 1) ?? 0;
+                return new ProtocolDecodeResult(summary + " — Wi-Fi network info",
+                    $"current SSID={(ssid.Length == 0 ? "NO DATA" : ssid)}; request id={requestId}", null,
+                    WifiNetworkInfo: new RobotWifiNetworkInfo(requestId, ssid, Int(info, 4) ?? 0));
+            }
             if (ProtoReader.Find(network, 35)?.Bytes is { } scanBytes)
             {
                 var response = ProtoReader.ReadFields(scanBytes);
@@ -116,9 +129,13 @@ public static class ProtocolDecoder
                 var ack = new RobotTaskControlAck(
                     Int(ctrlAckFields, 1) ?? 0, Int(ctrlAckFields, 2) ?? 0,
                     Int(ctrlAckFields, 3) ?? -1, Int(ctrlAckFields, 4));
-                return new ProtocolDecodeResult(summary + " — TaskCtrl ACK",
-                    $"type={ack.Type}; action={ack.Action}; result RAW={ack.ResultCode}; navState={ack.NavState}",
-                    null, TaskControlAck: ack);
+                // Raw field 57 alone is NOT proof of a TaskCtrl ACK.
+                // Capture evidence showed nonsensical type/action on other navigation RX.
+                if (ack is { Type: 1, Action: 4 or 5 } &&
+                    ack.ResultCode is >= 0 and <= 255)
+                    return new ProtocolDecodeResult(summary + " — TaskCtrl ACK",
+                        $"type={ack.Type}; action={ack.Action}; result RAW={ack.ResultCode}; navState={ack.NavState}",
+                        null, TaskControlAck: ack);
             }
             var borderBytes = ProtoReader.Find(navigation, 28)?.Bytes;
             if (borderBytes is not null)
@@ -156,12 +173,28 @@ public static class ProtocolDecoder
         if (errorHistoryBytes is not null)
         {
             var history = DecodeErrorHistory(errorHistoryBytes);
+            // The device sends multiple systemUpdateBuf kinds. Type 1 is NOT an error ring.
+            if (history.FormatVersion != 2)
+                return new ProtocolDecodeResult(summary + " — системный буфер (не история ошибок)",
+                    $"Raw systemUpdateBuf type={(history.RawValues.Count > 0 ? history.RawValues[0].ToString() : "?")}, values={history.RawValues.Count}",
+                    null, Notifications: robotNotifications);
             var text = history.Entries.Count == 0
                 ? $"История получена, но записи не распознаны. Значений: {history.RawValues.Count}."
                 : $"Получено записей: {history.Entries.Count}" +
                   (history.DeclaredCount is null ? string.Empty : $" (буфер робота: {history.DeclaredCount} знач.)");
             return new ProtocolDecodeResult(summary + " — история ошибок", text, null,
                 ErrorHistory: history, Notifications: robotNotifications);
+        }
+
+        // SysCommCmd (rw=1, id=5, context=2) can be a command ACK only.
+        // Do not treat it as the memory error ring (systemUpdateBuf type 2).
+        if (ProtoReader.Find(sys, 12)?.Bytes is { } errorRequestAck)
+        {
+            var cmd = ProtoReader.ReadFields(errorRequestAck);
+            if (Int(cmd, 1) == 1 && Int(cmd, 2) == 5 && Int(cmd, 3) == 2)
+                return new ProtocolDecodeResult(summary + " — get_errorcode ACK",
+                    "Команда чтения истории принята; сами записи истории ещё не получены.",
+                    null, ErrorHistoryAck: true);
         }
 
         var reportBytes = ProtoReader.Find(sys, 39)?.Bytes;
@@ -355,6 +388,11 @@ public static class ProtocolDecoder
             return new RobotErrorHistorySnapshot(exactEntries, declaredCount, 2, raw,
                 TotalEventCounter: totalEventCounter, BufferLength: bufferLength);
         }
+
+        // Other systemUpdateBuf types (including type 1) are NOT error memory.
+        // Never infer codes from arbitrary numbers in an unrelated buffer.
+        if (raw.Length == 0 || raw[0] != 2)
+            return new RobotErrorHistorySnapshot([], null, null, raw);
 
         // Compatibility fallback for firmware generations with pair/triplet/nested layouts.
         // Locate plausible error codes next to plausible timestamps and preserve unknown-time
@@ -620,7 +658,7 @@ public static class ProtocolDecoder
                     Version = ProtoReader.Find(fields, 3)?.Utf8
                 }).ToArray();
             var hardware = components.FirstOrDefault(component =>
-                component.Name is not null && Regex.IsMatch(component.Name, @"HM(?:430|431|432|434|441|442)",
+                component.Name is not null && Regex.IsMatch(component.Name, @"HM(?:430|431|432|434|441|442)|LB2P",
                     RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
             var lidar = components.FirstOrDefault(component =>
                 component.Name?.Contains("LdMid", StringComparison.OrdinalIgnoreCase) == true ||

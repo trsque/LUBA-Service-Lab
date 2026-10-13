@@ -920,31 +920,35 @@
                                     <TextBlock Style="{StaticResource MetricTitle}" Text="ULTRASONIC SENSORS"/>
                                     <TextBlock DockPanel.Dock="Right" Foreground="{StaticResource MutedBrush}" Text="RAW · единицы пока не подтверждены"/>
                                 </DockPanel>
-                                <Border Background="#091B2D" BorderBrush="#355672" BorderThickness="1" CornerRadius="10" Padding="8" Margin="4,0,4,8">
-                                    <Grid Height="92" ClipToBounds="True">
-                                        <Canvas Width="300" Height="88" HorizontalAlignment="Center">
-                                            <Path Data="M 102,27 Q 150,5 198,27 L 209,63 Q 150,83 91,63 Z" Fill="#1B3D59" Stroke="#73A4CA" StrokeThickness="2"/>
-                                            <Ellipse x:Name="UltrasonicBeamLeft" Width="55" Height="55" Canvas.Left="34" Canvas.Top="13" Stroke="#4DCCF4" StrokeThickness="3" Fill="#184E69" Opacity="0.14"/>
-                                            <Ellipse x:Name="UltrasonicBeamMiddle" Width="55" Height="55" Canvas.Left="122" Canvas.Top="-10" Stroke="#4DCCF4" StrokeThickness="3" Fill="#184E69" Opacity="0.14"/>
-                                            <Ellipse x:Name="UltrasonicBeamRight" Width="55" Height="55" Canvas.Left="211" Canvas.Top="13" Stroke="#4DCCF4" StrokeThickness="3" Fill="#184E69" Opacity="0.14"/>
-                                            <TextBlock Canvas.Left="47" Canvas.Top="70" Text="LEFT" FontSize="10" Foreground="#92AFC8"/>
-                                            <TextBlock Canvas.Left="135" Canvas.Top="70" Text="FRONT" FontSize="10" Foreground="#92AFC8"/>
-                                            <TextBlock Canvas.Left="219" Canvas.Top="70" Text="RIGHT" FontSize="10" Foreground="#92AFC8"/>
-                                        </Canvas>
-                                    </Grid>
-                                </Border>
-                                <UniformGrid Columns="4">
-                                    <Border Background="#0E1D30" CornerRadius="8" Padding="12" Margin="4">
-                                        <StackPanel><TextBlock Foreground="{StaticResource MutedBrush}" Text="FRONT LEFT"/><TextBlock x:Name="UltrasonicFrontLeftText" FontSize="21" FontWeight="Bold" Text="—"/></StackPanel>
+                                <TextBlock Foreground="#8DBBDA" Margin="6,3,0,8" FontSize="13" Text="LIVE · четыре канала · значения внутри активных зон"/>
+                                <UniformGrid Columns="4" Margin="0,0,0,8">
+                                    <Border Background="#122E47" BorderBrush="#4A7296" CornerRadius="13" BorderThickness="1.5" Padding="12" Margin="4">
+                                        <StackPanel HorizontalAlignment="Center">
+                                            <TextBlock Text="FRONT LEFT" Foreground="#C2D8ED" FontWeight="Bold" FontSize="13" HorizontalAlignment="Center"/>
+                                            <Ellipse x:Name="UltrasonicBeamMiddle" Height="34" Width="75" Fill="#19597D" Stroke="#5BD9FF" StrokeThickness="2.5" Margin="0,10" Opacity=".3"/>
+                                            <TextBlock x:Name="UltrasonicFrontLeftText" FontWeight="Bold" FontSize="26" HorizontalAlignment="Center" Text="—"/>
+                                        </StackPanel>
                                     </Border>
-                                    <Border Background="#0E1D30" CornerRadius="8" Padding="12" Margin="4">
-                                        <StackPanel><TextBlock Foreground="{StaticResource MutedBrush}" Text="FRONT RIGHT"/><TextBlock x:Name="UltrasonicFrontRightText" FontSize="21" FontWeight="Bold" Text="—"/></StackPanel>
+                                    <Border Background="#122E47" BorderBrush="#4A7296" CornerRadius="13" BorderThickness="1.5" Padding="12" Margin="4">
+                                        <StackPanel HorizontalAlignment="Center">
+                                            <TextBlock Text="FRONT RIGHT" Foreground="#C2D8ED" FontWeight="Bold" FontSize="13" HorizontalAlignment="Center"/>
+                                            <Ellipse x:Name="UltrasonicBeamFrontRight" Height="34" Width="75" Fill="#19597D" Stroke="#5BD9FF" StrokeThickness="2.5" Margin="0,10" Opacity=".3"/>
+                                            <TextBlock x:Name="UltrasonicFrontRightText" FontWeight="Bold" FontSize="26" HorizontalAlignment="Center" Text="—"/>
+                                        </StackPanel>
                                     </Border>
-                                    <Border Background="#0E1D30" CornerRadius="8" Padding="12" Margin="4">
-                                        <StackPanel><TextBlock Foreground="{StaticResource MutedBrush}" Text="LEFT"/><TextBlock x:Name="UltrasonicLeftText" FontSize="21" FontWeight="Bold" Text="—"/></StackPanel>
+                                    <Border Background="#122E47" BorderBrush="#4A7296" CornerRadius="13" BorderThickness="1.5" Padding="12" Margin="4">
+                                        <StackPanel HorizontalAlignment="Center">
+                                            <TextBlock Text="LEFT SIDE" Foreground="#C2D8ED" FontWeight="Bold" FontSize="13" HorizontalAlignment="Center"/>
+                                            <Ellipse x:Name="UltrasonicBeamLeft" Height="34" Width="75" Fill="#19597D" Stroke="#5BD9FF" StrokeThickness="2.5" Margin="0,10" Opacity=".3"/>
+                                            <TextBlock x:Name="UltrasonicLeftText" FontWeight="Bold" FontSize="26" HorizontalAlignment="Center" Text="—"/>
+                                        </StackPanel>
                                     </Border>
-                                    <Border Background="#0E1D30" CornerRadius="8" Padding="12" Margin="4">
-                                        <StackPanel><TextBlock Foreground="{StaticResource MutedBrush}" Text="RIGHT"/><TextBlock x:Name="UltrasonicRightText" FontSize="21" FontWeight="Bold" Text="—"/></StackPanel>
+                                    <Border Background="#122E47" BorderBrush="#4A7296" CornerRadius="13" BorderThickness="1.5" Padding="12" Margin="4">
+                                        <StackPanel HorizontalAlignment="Center">
+                                            <TextBlock Text="RIGHT SIDE" Foreground="#C2D8ED" FontWeight="Bold" FontSize="13" HorizontalAlignment="Center"/>
+                                            <Ellipse x:Name="UltrasonicBeamRight" Height="34" Width="75" Fill="#19597D" Stroke="#5BD9FF" StrokeThickness="2.5" Margin="0,10" Opacity=".3"/>
+                                            <TextBlock x:Name="UltrasonicRightText" FontWeight="Bold" FontSize="26" HorizontalAlignment="Center" Text="—"/>
+                                        </StackPanel>
                                     </Border>
                                 </UniformGrid>
                                 <WrapPanel Margin="4,8,4,0">
@@ -969,15 +973,29 @@
                                 </DockPanel>
                                 <Border Background="#0E1D30" CornerRadius="8" Padding="12" Margin="4">
                                     <StackPanel>
-                                        <Canvas Width="300" Height="74" HorizontalAlignment="Center">
-                                            <Path Data="M 46,24 Q 150,-1 254,24 L 248,59 Q 150,74 52,59 Z" Fill="#1B3D59" Stroke="#73A4CA" StrokeThickness="2"/>
-                                            <Border x:Name="BumperLeftVisual" Canvas.Left="55" Canvas.Top="37" Width="55" Height="17" Background="#36516D" CornerRadius="7" Opacity="0.35"/>
-                                            <Border x:Name="BumperCenterVisual" Canvas.Left="122" Canvas.Top="42" Width="55" Height="17" Background="#36516D" CornerRadius="7" Opacity="0.35"/>
-                                            <Border x:Name="BumperRightVisual" Canvas.Left="190" Canvas.Top="37" Width="55" Height="17" Background="#36516D" CornerRadius="7" Opacity="0.35"/>
-                                            <TextBlock Canvas.Left="56" Canvas.Top="1" Text="LEFT" FontSize="10" Foreground="#A5BDD3"/>
-                                            <TextBlock Canvas.Left="135" Canvas.Top="1" Text="CENTER" FontSize="10" Foreground="#A5BDD3"/>
-                                            <TextBlock Canvas.Left="211" Canvas.Top="1" Text="RIGHT" FontSize="10" Foreground="#A5BDD3"/>
-                                        </Canvas>
+                                        <UniformGrid Columns="3" Margin="0,2,0,12">
+                                            <Border Background="#173851" BorderBrush="#4B7592" BorderThickness="1" CornerRadius="12" Padding="12" Margin="4">
+                                                <StackPanel HorizontalAlignment="Center">
+                                                    <TextBlock Text="LEFT" FontSize="14" FontWeight="Bold" Foreground="#C1D9EA"/>
+                                                    <Ellipse x:Name="BumperLeftVisual" Width="60" Height="22" Fill="#5E8AA6" Opacity=".25" Stroke="#78D3F5" StrokeThickness="2" Margin="0,12,0,8"/>
+                                                    <TextBlock x:Name="BumperLeftValueText" FontSize="24" FontWeight="Bold" Text="—" HorizontalAlignment="Center"/>
+                                                </StackPanel>
+                                            </Border>
+                                            <Border Background="#173851" BorderBrush="#4B7592" BorderThickness="1" CornerRadius="12" Padding="12" Margin="4">
+                                                <StackPanel HorizontalAlignment="Center">
+                                                    <TextBlock Text="CENTER" FontSize="14" FontWeight="Bold" Foreground="#C1D9EA"/>
+                                                    <Ellipse x:Name="BumperCenterVisual" Width="60" Height="22" Fill="#5E8AA6" Opacity=".25" Stroke="#78D3F5" StrokeThickness="2" Margin="0,12,0,8"/>
+                                                    <TextBlock x:Name="BumperCenterValueText" FontSize="24" FontWeight="Bold" Text="—" HorizontalAlignment="Center"/>
+                                                </StackPanel>
+                                            </Border>
+                                            <Border Background="#173851" BorderBrush="#4B7592" BorderThickness="1" CornerRadius="12" Padding="12" Margin="4">
+                                                <StackPanel HorizontalAlignment="Center">
+                                                    <TextBlock Text="RIGHT" FontSize="14" FontWeight="Bold" Foreground="#C1D9EA"/>
+                                                    <Ellipse x:Name="BumperRightVisual" Width="60" Height="22" Fill="#5E8AA6" Opacity=".25" Stroke="#78D3F5" StrokeThickness="2" Margin="0,12,0,8"/>
+                                                    <TextBlock x:Name="BumperRightValueText" FontSize="24" FontWeight="Bold" Text="—" HorizontalAlignment="Center"/>
+                                                </StackPanel>
+                                            </Border>
+                                        </UniformGrid>
                                         <TextBlock Foreground="{StaticResource MutedBrush}" Text="ТЕКУЩИЙ ОТВЕТ"/>
                                         <TextBlock x:Name="FrontBumperRawText" FontFamily="Consolas" FontSize="15"
                                                    FontWeight="SemiBold" TextWrapping="Wrap" Text="—"/>
@@ -1005,7 +1023,7 @@
                                     <Grid Height="100" Margin="0,8">
                                         <Canvas Width="220" Height="96" HorizontalAlignment="Center">
                                             <Path Data="M 110,8 C 99,25 86,42 86,58 C 86,76 96,84 110,84 C 124,84 134,76 134,58 C 134,42 121,25 110,8 Z"
-                                                  Fill="#286590" Stroke="#65C6F5" StrokeThickness="2"/>
+                                                  x:Name="RainDropBodyVisual" Fill="#286590" Stroke="#65C6F5" StrokeThickness="2" Opacity="0.32"/>
                                             <Ellipse x:Name="RainSensorVisual" Width="82" Height="19" Canvas.Left="69" Canvas.Top="76"
                                                      Stroke="#75D4FF" StrokeThickness="2" Opacity="0.15"/>
                                         </Canvas>
@@ -1170,7 +1188,7 @@
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
                                             <Border Background="#0E1D30" BorderBrush="#2A4261" BorderThickness="1"
-                                                    CornerRadius="9" Padding="11,8" Margin="3"
+                                                    CornerRadius="11" Padding="16,12" Margin="3,5"
                                                     Opacity="{Binding RowOpacity}" IsEnabled="{Binding IsHardwareEnabled}"
                                                     ToolTip="{Binding HardwareTooltip}">
                                                 <Grid>
@@ -1179,21 +1197,20 @@
                                                         <ColumnDefinition Width="*"/>
                                                         <ColumnDefinition Width="Auto"/>
                                                     </Grid.ColumnDefinitions>
-                                                    <Border Width="34" Height="34" CornerRadius="17" Background="#172A45"
-                                                            VerticalAlignment="Center">
-                                                        <TextBlock Text="{Binding NodeNumber}" HorizontalAlignment="Center"
-                                                                   VerticalAlignment="Center" FontWeight="Bold" FontSize="13"/>
-                                                    </Border>
+                                                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                                        <Ellipse Width="22" Height="22" Fill="{Binding HardwareBrush}"/>
+                                                        <TextBlock Text="{Binding NodeNumber}" FontSize="11" HorizontalAlignment="Center" Foreground="#92A7BC"/>
+                                                    </StackPanel>
                                                     <StackPanel Grid.Column="1" Margin="10,0,10,0" VerticalAlignment="Center">
-                                                        <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                                                        <TextBlock Text="{Binding Group}" Foreground="#819DB8" FontSize="10"/>
-                                                        <TextBlock Text="{Binding HardwareRaw}" Foreground="#A0B6CF" FontSize="11" TextTrimming="CharacterEllipsis"/>
-                                                        <TextBlock Text="{Binding ExtraDiagnostics}" Foreground="#90C6D9" FontSize="11" TextWrapping="Wrap"/>
+                                                        <TextBlock Text="{Binding Name}" FontSize="18" FontWeight="Bold" TextWrapping="Wrap"/>
+                                                        <TextBlock Text="{Binding Group}" Foreground="#819DB8" FontSize="12"/>
+                                                        <TextBlock Text="{Binding HardwareRaw}" Foreground="#A0B6CF" FontSize="13" TextTrimming="CharacterEllipsis"/>
+                                                        <TextBlock Text="{Binding ExtraDiagnostics}" Foreground="#90C6D9" FontSize="13" TextWrapping="Wrap"/>
                                                         <TextBlock Text="{Binding Source}" Foreground="#7F96B3" FontSize="10" TextTrimming="CharacterEllipsis"/>
                                                     </StackPanel>
                                                     <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right">
-                                                        <TextBlock Text="{Binding DisplayHardwareStatus}" Foreground="{Binding HardwareBrush}" FontWeight="Bold" FontSize="12" HorizontalAlignment="Right"/>
-                                                        <TextBlock Text="{Binding HardwareTimeText}" Foreground="#819DB8" FontSize="10" HorizontalAlignment="Right"/>
+                                                        <TextBlock Text="{Binding DisplayHardwareStatus}" Foreground="{Binding HardwareBrush}" FontWeight="Bold" FontSize="19" HorizontalAlignment="Right"/>
+                                                        <TextBlock Text="{Binding HardwareTimeText}" Foreground="#819DB8" FontSize="12" HorizontalAlignment="Right"/>
                                                     </StackPanel>
                                                 </Grid>
                                             </Border>
@@ -1382,6 +1399,25 @@
                         <GroupBox Header="CPU, RAM и eMMC · %" Margin="0,0,0,10" Visibility="Collapsed"><controls:RealtimeChart x:Name="SystemComputeChart" Height="260"/></GroupBox>
                         <GroupBox Header="IMU · ускорения и гироскоп" Margin="0,0,0,10" Visibility="Collapsed"><controls:RealtimeChart x:Name="SystemImuChart" Height="280"/></GroupBox>
                         <GroupBox Header="Связь · Bluetooth, Wi‑Fi и 4G RSSI" Visibility="Collapsed"><controls:RealtimeChart x:Name="SystemNetworkChart" Height="260"/></GroupBox>
+                        <Border Style="{StaticResource MetricCard}" Margin="0,12,0,10"
+                                BorderBrush="#397795" BorderThickness="1.4">
+                            <StackPanel>
+                                <TextBlock Text="MOTOR HEALTH · QUICK CHECK" FontWeight="Bold" FontSize="19"/>
+                                <TextBlock Text="Связь и реальные ответы колёсных и режущих контроллеров · без вращения моторов"
+                                           Foreground="#A6C1DA" FontSize="13" TextWrapping="Wrap" Margin="0,5,0,10"/>
+                                <WrapPanel>
+                                    <Button x:Name="QuickMotorLinkCheckButton" Content="● ПРОВЕРИТЬ КОНТРОЛЛЕРЫ · БЕЗ ВРАЩЕНИЯ"
+                                            Padding="14,9" Click="QuickMotorLinkCheckButton_Click" Margin="0,0,9,6"/>
+                                    <Button IsEnabled="False" Content="FWD / REV + CUTTERS · PULSE"
+                                            Padding="14,9" Margin="0,0,9,6"
+                                            ToolTip="Автоматические импульсы отключены: не подтверждён аппаратный watchdog / автоматическое ограничение времени вращения при потере BLE."/>
+                                </WrapPanel>
+                                <TextBlock x:Name="QuickMotorLinkStatusText" Text="Ожидание запроса"
+                                           TextWrapping="Wrap" FontSize="14" Foreground="#9CB9D0" Margin="0,8,0,0"/>
+                                <TextBlock Text="PASS означает только подтверждённую связь и полученные данные, не исправность механики. Импульсы колёс и дисков включим после доказанной независимой остановки."
+                                           FontSize="12" Foreground="#89A6BF" TextWrapping="Wrap" Margin="0,7,0,0"/>
+                            </StackPanel>
+                        </Border>
                         <Border Style="{StaticResource MetricCard}" Margin="0,14,0,12"
                                 BorderBrush="#A9754C" BorderThickness="1.4">
                             <StackPanel>

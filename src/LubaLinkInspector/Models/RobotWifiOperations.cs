@@ -14,6 +14,9 @@ public sealed record RobotWifiNetwork(string Ssid, int Rssi, int BandMode, bool 
     public bool IsSupportedBand => BandMode is 1 or 3;
 }
 
+/// <summary>Current Wi-Fi association information returned by the mower, not a nearby scan.</summary>
+public sealed record RobotWifiNetworkInfo(int RequestId, string Ssid, int Rssi);
+
 public sealed record RobotWifiScanResult(int RequestId, IReadOnlyList<RobotWifiNetwork> Networks);
 public sealed record RobotWifiConnectResult(int RequestId, int ResultCode)
 {

@@ -56,6 +56,10 @@ public sealed class MamoSuiteConnectivityRow : INotifyPropertyChanged
     public bool IsHardwareEnabled => !UnsupportedByModel;
     public double RowOpacity => UnsupportedByModel ? 0.40 : 1;
     public string DisplayHardwareStatus => UnsupportedByModel ? "NOT SUPPORTED" : HardwareStatus;
+    public int SortPriority => UnsupportedByModel ? 9 : HardwareStatus.ToUpperInvariant() switch
+    {
+        "PASS" => 0, "FAIL" => 1, "NONE" => 2, "NO DATA" => 3, _ => 4
+    };
     public string ExtraDiagnostics
     {
         get => _extraDiagnostics;
@@ -73,6 +77,8 @@ public sealed class MamoSuiteConnectivityRow : INotifyPropertyChanged
             OnPropertyChanged();
             OnPropertyChanged(nameof(HardwareBrush));
             OnPropertyChanged(nameof(HardwareTooltip));
+            OnPropertyChanged(nameof(DisplayHardwareStatus));
+            OnPropertyChanged(nameof(SortPriority));
         }
     }
 
@@ -163,7 +169,7 @@ public sealed class MamoSuiteConnectivityRow : INotifyPropertyChanged
             status.Contains("ERROR", StringComparison.OrdinalIgnoreCase))
             return new MediaSolidColorBrush(MediaColor.FromRgb(255, 100, 110));
         if (status is "N/A" or "NO DATA" or "NONE" or "STALE")
-            return new MediaSolidColorBrush(MediaColor.FromRgb(143, 160, 181));
+            return new MediaSolidColorBrush(MediaColor.FromRgb(255, 190, 77));
         return new MediaSolidColorBrush(MediaColor.FromRgb(255, 182, 72));
     }
 

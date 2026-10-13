@@ -162,6 +162,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private int? _lastRobotSystemStatus;
     private bool? _workspaceWifiConnected;
     private string? _lastRobotWifiSsid;
+    private DateTimeOffset? _lastRobotWifiReportedAt;
+    private readonly ProtectedWifiCredentialStore _wifiPasswords = new();
     private bool? _workspaceCellularConnected;
     private int? _workspaceVioStatus;
     private bool? _workspaceLidarHealthy;
@@ -240,6 +242,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             new Action(() => _nodesWindow.ApplyWheelMotorValidation(validation)));
         _robot.PerformanceStatsChanged += RobotOnPerformanceStatsChanged;
         _robot.ErrorHistoryReceived += RobotOnErrorHistoryReceived;
+        _robot.FactoryKeysLiveReceived += raw =>
+            _ = Dispatcher.BeginInvoke(new Action(() => _nodesWindow.ObserveFactoryKeyResponse(raw)));
         _robot.ActiveErrorsChanged += RobotOnActiveErrorsChanged;
         _robot.RobotNotificationReceived += RobotOnRobotNotificationReceived;
         _robot.ProfileChanged += RobotOnProfileChanged;
@@ -294,6 +298,15 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         // Keep Connect Checking exception propagation intact so the button can show the
         // real MamoSuite/PDT failure instead of a generic swallowed UI error.
         _nodesWindow.ConnectCheckingRequested += () => _robot.RequestConnectivityCheckAsync();
+        _nodesWindow.QuickMotorLinksRequested += async () =>
+        {
+            if (!_robot.IsConnected) throw new InvalidOperationException("Робот не подключён по BLE.");
+            await _robot.RequestConnectivityCheckAsync();
+            await _robot.RequestDiagnosticAsync(SafeDiagnosticCommand.WheelMotors);
+            await _robot.RequestDiagnosticAsync(SafeDiagnosticCommand.CuttingMotors);
+            // Short receive window, no motor movement command.
+            await Task.Delay(350);
+        };
         _nodesWindow.ElectronicsEndTaskRequested += EndCurrentTaskFromElectronicsAsync;
         _nodesWindow.StartAutoMapRunRequested += StartAutoMapRunAsync;
         _nodesWindow.StopAutoMapRunRequested += StopAutoMapRunAsync;
@@ -497,6 +510,13 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         var selected = RobotWifiNetworksList.SelectedItem as RobotWifiNetwork;
         RobotWifiPasswordBox.Clear();
         RobotWifiPasswordBox.IsEnabled = selected?.HasPassword == true;
+        RobotWifiForgetPasswordButton.IsEnabled = selected?.HasPassword == true &&
+            _wifiPasswords.TryGet(selected.Ssid, out _);
+        if (selected is { HasPassword: true } && _wifiPasswords.TryGet(selected.Ssid, out var savedPassword))
+        {
+            RobotWifiPasswordBox.Password = savedPassword;
+            RobotWifiStatusText.Text = "Сохранённый пароль этой сети подставлен из защищённого хранилища Windows.";
+        }
         RobotWifiConnectButton.IsEnabled = selected is { IsSupportedBand: true } && _robot.IsConnected
             && !_robot.ReadOnlyFieldMode;
         if (selected is null) return;
@@ -504,6 +524,15 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             ? $"{selected.Ssid}: сеть 5 GHz недоступна для LUBA 2. Выберите 2.4 GHz."
             : $"Выбрана {selected.Ssid} · {selected.BandLabel}. " +
               (selected.HasPassword ? "Введите пароль." : "Сеть без пароля.");
+    }
+
+    private void RobotWifiForgetPasswordButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (RobotWifiNetworksList.SelectedItem is not RobotWifiNetwork selected) return;
+        _wifiPasswords.Forget(selected.Ssid);
+        RobotWifiPasswordBox.Clear();
+        RobotWifiForgetPasswordButton.IsEnabled = false;
+        RobotWifiStatusText.Text = $"Пароль сети «{selected.Ssid}» удалён из хранилища приложения.";
     }
 
     private async void RobotWifiConnectButton_Click(object sender, RoutedEventArgs e)
@@ -527,6 +556,15 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             {
                 RobotWifiStatusText.Text = result.Description;
                 return;
+            }
+
+            if (selected.HasPassword && RobotWifiRememberPasswordCheck.IsChecked == true)
+            {
+                try { _wifiPasswords.Save(selected.Ssid, password); }
+                catch (Exception error)
+                {
+                    RobotWifiStatusText.Text = $"ESP подключение подтверждено, но пароль не сохранён: {error.Message}";
+                }
             }
 
             // The ESP connection response confirms the attempt, not independently
@@ -653,7 +691,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private void ApplyConnectedRobotMetadata(string robotName, MammotionServiceMetadata? serviceMetadata)
     {
-        var normalizedModel = RobotProfileCatalog.NormalizeProductName(serviceMetadata?.ProductModelName);
+        var normalizedModel = RobotProfileCatalog.NormalizeProductName(serviceMetadata?.ProductModelName)
+            ?? RobotProfileCatalog.NormalizeProductName(_connectedDevice?.ProductModelName);
         if (serviceMetadata is not null) serviceMetadata = serviceMetadata with { ProductModelName = normalizedModel };
         if (!string.IsNullOrWhiteSpace(normalizedModel) && _connectedDevice is not null)
         {
@@ -666,13 +705,12 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _lastTotalMileageMeters = null;
         _lastTotalWorkSeconds = null;
         _lastBatteryCycles = null;
-        _robot.ConfigureProductModel(serviceMetadata?.ProductModelName);
+        _robot.ConfigureProductModel(normalizedModel ?? (_robot.Profile.Generation > 0 ? _robot.Profile.ProductName : null));
         _liftMinimum = 25;
         _liftMaximum = 70;
         _nodesWindow.ConfigureProductModel(serviceMetadata?.ProductModelName, _liftMinimum, _liftMaximum);
-        ProductNameHeaderText.Text = string.IsNullOrWhiteSpace(serviceMetadata?.ProductModelName)
-            ? "Модель не найдена"
-            : serviceMetadata.ProductModelName;
+        ProductNameHeaderText.Text = normalizedModel ?? (_robot.Profile.Generation > 0
+            ? _robot.Profile.ProductName : "Модель не найдена");
         ProductNameHeaderText.ToolTip = serviceMetadata?.ProductModelName is null
             ? "Product Name отсутствует в локальных данных Mammotion Kit для этого робота."
             : $"Product Name из локального ответа Mammotion Kit\n{serviceMetadata.Source}";
@@ -746,7 +784,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             ApplyServerRobotDetails(_serverSelectedDetails, configureProductProfile: false);
         else
         {
-            ProductNameHeaderText.Text = profile.ProductName;
+            var trustedName = RobotProfileCatalog.NormalizeProductName(_connectedDevice?.ProductModelName);
+            ProductNameHeaderText.Text = trustedName ?? profile.ProductName;
             ApplyLocalProductTooltip();
         }
         _liftMinimum = 25;
@@ -886,6 +925,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _lastRobotSystemStatus = null;
         _lastSystemStatusAt = null;
         _workspaceWifiConnected = null;
+        _lastRobotWifiSsid = null;
+        _lastRobotWifiReportedAt = null;
         _workspaceCellularConnected = null;
         _workspaceVioStatus = null;
         _workspaceLidarHealthy = null;
@@ -2180,21 +2221,23 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             if (!_robot.IsConnected)
                 throw new InvalidOperationException("Нет BLE-связи перед выездом со станции.");
 
-            var exitSeconds = Math.Clamp(request.ParkingExitDistanceMeters / request.ParkingExitSpeed, 0.7, 20.0);
+            // The OEM undock sequence controls the exit trajectory; do not try to
+            // fake a station exit with wheelSet while the dock interlock is active.
+            var exitSeconds = 25.0;
             await RunComplexStageAsync(index++, count,
-                $"Цикл {cycle}: сервисная команда выезда · скорость {request.ParkingExitSpeed:0.0}", 1, token,
+                $"Цикл {cycle}: OEM ONE-TOUCH LEAVE DOCK · однократный выезд", 1, token,
                 async () =>
                 {
-                    // Verified service wheel-test path, NOT a guessed undock opcode.
-                    await _robot.StartWheelMotorTestAsync(request.ParkingExitSpeed);
-                    _wheelsStartedByApp = true;
+                    // MctlNav.todev_one_touch_leave_pile field 26, sourced from
+                    // official navigation schema. Docked wheelSet can be blocked by interlocks.
+                    await _robot.LeaveDockAsync();
                     _nodesWindow.AddComplexScenarioEvent(
                         $"{DateTimeOffset.Now:HH:mm:ss.fff} · цикл {cycle} · выезд запрошен, ожидаю движения");
                 });
 
             _nodesWindow.UpdateComplexScenarioStep(index, "ВЫПОЛНЯЕТСЯ",
-                $"Цикл {cycle}: выезд ~{request.ParkingExitDistanceMeters:0.0} м · " +
-                $"максимум {exitSeconds:0.0} с · контролирую фактические изменения",
+                $"Цикл {cycle}: автономный выезд со станции · " +
+                $"ожидание перехода charging/dock до {exitSeconds:0.0} с",
                 index * 100d / count);
             var sawWheelMotion = false;
             var sawDockClear = false;
@@ -2209,11 +2252,11 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                     // Require a post-undock robot sample, not the expiration of cached dock data.
                     sawDockClear |= (_lastBmsSampleAt >= started || _lastSystemStatusAt >= started) &&
                                     !HasFreshDockEvidence();
+                    if (sawDockClear) break;
                     await Task.Delay(200, token);
                 }
-                await _robot.StopWheelMotorsImmediatelyAsync();
-                _wheelsStartedByApp = false;
-
+                // No direct wheelSet was started by this scenario. The OEM
+                // undock operation ends itself; don't interrupt it with an unrelated drive STOP.
                 var deadline = DateTimeOffset.Now.AddSeconds(12);
                 while (DateTimeOffset.Now < deadline && HasFreshDockEvidence())
                 {
@@ -2496,27 +2539,55 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     }
 
     private async void DownloadLogsButton_Click(object sender, RoutedEventArgs e)
-        => await DownloadLogsAsync(BindIpBox.Text.Trim(), LogFolderBox.Text.Trim());
+    {
+        var folder = PickArchiveDestination();
+        if (folder is not null)
+            await DownloadLogsAsync(BindIpBox.Text.Trim(), folder);
+    }
 
-    private async Task DownloadLogsFromNodesAsync() =>
-        _ = await DownloadLogsAsync(_nodesWindow.BindIp, _nodesWindow.LogFolder, true);
+    private string? PickArchiveDestination(string? title = null)
+    {
+        using var dialog = new System.Windows.Forms.FolderBrowserDialog
+        {
+            Description = title ?? "Выберите папку для выгрузки логов",
+            SelectedPath = Directory.Exists(_nodesWindow.LogFolder)
+                ? _nodesWindow.LogFolder
+                : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+            UseDescriptionForTitle = true
+        };
+        if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK) return null;
+        LogFolderBox.Text = dialog.SelectedPath;
+        _nodesWindow.SetLogFolder(dialog.SelectedPath);
+        return dialog.SelectedPath;
+    }
+
+    private async Task DownloadLogsFromNodesAsync()
+    {
+        var folder = PickArchiveDestination();
+        if (folder is not null)
+            _ = await DownloadLogsAsync(_nodesWindow.BindIp, folder, true);
+    }
 
     private async Task DownloadAndAnalyzeConnectedRobotAsync()
     {
-        var path = await DownloadLogsAsync(_nodesWindow.BindIp, _nodesWindow.LogFolder, false);
+        var folder = PickArchiveDestination();
+        if (folder is null) return;
+        var path = await DownloadLogsAsync(_nodesWindow.BindIp, folder, false);
         if (path is null) return;
         await _nodesWindow.AnalyzeSourceAsync(path);
     }
 
     private Task<string?> DownloadRobotArchiveForAiAsync(IProgress<AiWorkflowProgress> progress)
     {
-        // The "prepare upload archive" workflow must not ask for a file/folder.
+        // The destination is the final ZIP location; the original is downloaded to staging.
+        var folder = PickArchiveDestination("Куда сохранить подготовленный ZIP-архив?");
+        if (folder is null) return Task.FromResult<string?>(null);
         // Download the large source archive into app-local staging; only the verified
         // <512 MB repacked result is written to the user's configured Logs folder.
         var incoming = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "LUBA Service Lab", "Upload Archive", "incoming");
-        Directory.CreateDirectory(incoming);
+        // The receiver creates staging only after Wi-Fi preflight was approved.
         return DownloadLogsAsync(_nodesWindow.BindIp, incoming, false, progress);
     }
 
@@ -2548,6 +2619,37 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             MessageBox.Show(OwnerWindow, "Сначала подключитесь к роботу.", "LUBA Link Inspector");
             return null;
         }
+
+        // Common preflight before allocating any listener, staging or robot upload request.
+        // A matching SSID is useful evidence, but never proof HTTP transport is reachable.
+        if (_lastRobotWifiReportedAt is null ||
+            DateTimeOffset.UtcNow - _lastRobotWifiReportedAt > TimeSpan.FromSeconds(25))
+        {
+            try
+            {
+                await _robot.RequestSystemSnapshotAsync();
+                await Task.Delay(650);
+            }
+            catch { /* A stale state is explicitly surfaced as unknown in the preflight. */ }
+        }
+        // OEM DevNet field 18 reports the *associated* SSID. A nearby scan is not evidence.
+        try
+        {
+            var associated = await _robot.GetRobotNetworkInfoAsync();
+            if (associated is { Ssid.Length: > 0 })
+            {
+                _lastRobotWifiSsid = associated.Ssid;
+                _lastRobotWifiReportedAt = DateTimeOffset.UtcNow;
+            }
+        }
+        catch (Exception) { /* Preflight visibly reports UNKNOWN rather than guessing. */ }
+        var network = await LogDownloadNetworkPreflightService.CheckAsync(bindIp,
+            _workspaceWifiConnected, _lastRobotWifiSsid, _lastRobotWifiReportedAt);
+        if (network.NeedsConfirmation && MessageBox.Show(OwnerWindow,
+                network.Warning, "Сеть перед выгрузкой логов",
+                MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No)
+            != MessageBoxResult.Yes)
+            return null;
 
         _logCancellation?.Cancel();
         _logCancellation?.Dispose();
@@ -3863,8 +3965,16 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _lastRobotSystemStatus = snapshot.SystemStatus;
         _lastSystemStatusAt = DateTimeOffset.Now;
         _lastRtkStatus = snapshot.RtkStatus;
-        _workspaceWifiConnected = snapshot.WifiConnected;
-        _lastRobotWifiSsid = snapshot.WifiSsid;
+        if (snapshot.WifiConnected.HasValue)
+        {
+            _workspaceWifiConnected = snapshot.WifiConnected;
+            _lastRobotWifiReportedAt = DateTimeOffset.UtcNow;
+        }
+        if (!string.IsNullOrWhiteSpace(snapshot.WifiSsid))
+        {
+            _lastRobotWifiSsid = snapshot.WifiSsid;
+            _lastRobotWifiReportedAt = DateTimeOffset.UtcNow;
+        }
         _workspaceCellularConnected = snapshot.CellularConnected;
         _workspaceVioStatus = snapshot.VioQualityStatus;
         _workspaceLidarHealthy = string.IsNullOrWhiteSpace(snapshot.LidarFirmware) ? null : true;

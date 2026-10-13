@@ -70,6 +70,7 @@ public sealed class BleRobotClient : IAsyncDisposable
     private double _lastWheelCurrent;
     private WheelMotorValidationSnapshot? _lastWheelValidation;
     private TaskCompletionSource<RobotErrorHistorySnapshot>? _errorHistoryWaiter;
+    private DateTimeOffset? _lastErrorHistoryAckAt;
     private RobotErrorHistorySnapshot? _reportErrorHistoryFallback;
     private bool _errorHistoryRequestActive;
     private int _fastTelemetryCycle;
@@ -78,6 +79,7 @@ public sealed class BleRobotClient : IAsyncDisposable
     private bool _readOnlyFieldMode;
     private int _wifiRequestId;
     private TaskCompletionSource<RobotWifiScanResult>? _wifiScanWaiter;
+    private TaskCompletionSource<RobotWifiNetworkInfo>? _wifiInfoWaiter;
     private TaskCompletionSource<RobotWifiConnectResult>? _wifiConnectWaiter;
     private TaskCompletionSource<RobotTaskControlAck>? _endTaskWaiter;
     private int _agcTransportMode; // 0 unknown, 1 direct MessageBus, 2 legacy PDT_INFO
@@ -122,6 +124,7 @@ public sealed class BleRobotClient : IAsyncDisposable
     /// </summary>
     public event Action<WheelMotorValidationSnapshot>? WheelMotorValidationReceived;
     public event Action<RobotErrorHistorySnapshot>? ErrorHistoryReceived;
+    public event Action<string>? FactoryKeysLiveReceived;
     public event Action<RobotErrorHistorySnapshot>? ActiveErrorsChanged;
     public event Action<RobotProfile>? ProfileChanged;
     public event Action<bool, string>? ConnectionChanged;
@@ -521,6 +524,18 @@ public sealed class BleRobotClient : IAsyncDisposable
     public Task SendSyncAsync() => RunSerializedAsync(() => SendPayloadAsync(
         LubaProtocol.CreateBleSync(NextSequence()), "Синхронизация BLE"));
 
+    public Task LeaveDockAsync() => RunSerializedAsync(async () =>
+    {
+        if (_readOnlyFieldMode)
+            throw new InvalidOperationException("Выезд со станции запрещён при выполнении рабочего задания.");
+        if (!IsConnected) throw new InvalidOperationException("Робот не подключён.");
+        if (_wheelTestActive || _cuttingTestActive || _autoMapRunActive)
+            throw new InvalidOperationException("Завершите другие моторные испытания.");
+        await SendPayloadAsync(
+            LubaProtocol.CreateOneTouchLeaveDockRequest(NextSequence(), _profile.IsLuba3),
+            "MctlNav one-touch leave dock · OEM field 26 / 1");
+    });
+
     public Task ReturnToDockAsync() => RunSerializedAsync(async () =>
     {
         if (_readOnlyFieldMode)
@@ -531,6 +546,29 @@ public sealed class BleRobotClient : IAsyncDisposable
             LubaProtocol.CreateReturnToDockRequest(NextSequence(), _profile.IsLuba3),
             "Автоматическая команда возврата на зарядную станцию");
     });
+
+    public async Task<RobotWifiNetworkInfo?> GetRobotNetworkInfoAsync(CancellationToken cancellationToken = default)
+    {
+        await _operationGate.WaitAsync(cancellationToken);
+        try
+        {
+            if (!IsConnected) return null;
+            var id = Interlocked.Increment(ref _wifiRequestId) & 0x7FFFFFFF;
+            if (id == 0) id = Interlocked.Increment(ref _wifiRequestId);
+            var waiter = new TaskCompletionSource<RobotWifiNetworkInfo>(TaskCreationOptions.RunContinuationsAsynchronously);
+            Interlocked.Exchange(ref _wifiInfoWaiter, waiter)?.TrySetCanceled();
+            try
+            {
+                await SendPayloadAsync(LubaProtocol.CreateRobotNetworkInfoRequest(NextSequence(), id),
+                    "Wi-Fi: читаю SSID текущего соединения робота");
+                var result = await waiter.Task.WaitAsync(TimeSpan.FromSeconds(4), cancellationToken);
+                return result.RequestId == id ? result : null;
+            }
+            catch (TimeoutException) { return null; }
+            finally { Interlocked.CompareExchange(ref _wifiInfoWaiter, null, waiter); }
+        }
+        finally { _operationGate.Release(); }
+    }
 
     public async Task<IReadOnlyList<RobotWifiNetwork>> ScanRobotWifiAsync(
         CancellationToken cancellationToken = default)
@@ -707,6 +745,7 @@ public sealed class BleRobotClient : IAsyncDisposable
             _reportErrorHistoryFallback = null;
         }
 
+        var requestStarted = DateTimeOffset.UtcNow;
         var requestId = Guid.NewGuid().ToString("N")[..8];
         var entries = new Dictionary<(int Code, long? Timestamp), RobotErrorOccurrence>();
         var rawValues = new List<long>();
@@ -809,8 +848,10 @@ public sealed class BleRobotClient : IAsyncDisposable
                     TotalEventCounter: totalEventCounter, BufferLength: bufferLength);
             }
             var pdtDetails = string.IsNullOrWhiteSpace(pdtWarning) ? string.Empty : $" PDT: {pdtWarning}";
-            throw new InvalidOperationException(
-                $"Робот не вернул полную историю get_errorcode.{pdtDetails} Сырой BLE-журнал сохранён.");
+            var ackOnly = _lastErrorHistoryAckAt >= requestStarted;
+            throw new InvalidOperationException(ackOnly
+                ? $"GET_ERRORCODE ACK ONLY · Команда подтверждена, но память ошибок type=2 не получена.{pdtDetails} RAW BLE сохранён."
+                : $"GET_ERRORCODE NO HISTORY RESPONSE · Робот не вернул полную историю.{pdtDetails} RAW BLE сохранён.");
         }
         finally
         {
@@ -2441,6 +2482,8 @@ public sealed class BleRobotClient : IAsyncDisposable
     private void ProcessDecodedPayload(byte[] payload)
     {
         var decoded = ProtocolDecoder.Decode(payload);
+        if (decoded.WifiNetworkInfo is { } networkInfo)
+            Volatile.Read(ref _wifiInfoWaiter)?.TrySetResult(networkInfo);
         if (decoded.WifiScan is { } scan)
         {
             var waiter = Volatile.Read(ref _wifiScanWaiter);
@@ -2451,7 +2494,7 @@ public sealed class BleRobotClient : IAsyncDisposable
             var waiter = Volatile.Read(ref _wifiConnectWaiter);
             if (waiter is not null) waiter.TrySetResult(wifiConnection);
         }
-        if (decoded.TaskControlAck is { Action: 4 } taskAck)
+        if (decoded.TaskControlAck is { Type: 1, Action: 4 } taskAck)
         {
             var waiter = Volatile.Read(ref _endTaskWaiter);
             if (waiter is not null) waiter.TrySetResult(taskAck);
@@ -2486,6 +2529,11 @@ public sealed class BleRobotClient : IAsyncDisposable
                 _profile = resolved;
                 ProfileChanged?.Invoke(_profile);
             }
+        }
+        if (decoded.ErrorHistoryAck)
+        {
+            _lastErrorHistoryAckAt = DateTimeOffset.UtcNow;
+            StateChanged?.Invoke("GET_ERRORCODE ACK ONLY · ожидаю systemUpdateBuf type 2; ACK не означает список ошибок");
         }
         if (decoded.ErrorHistory is not null)
         {
@@ -2523,7 +2571,12 @@ public sealed class BleRobotClient : IAsyncDisposable
             {
                 var part = CleanResponse(messageBus.Data);
                 if (!string.IsNullOrWhiteSpace(part))
+                {
                     collector.Enqueue(part);
+                    // Only a matching factory key-test RX drives live button animation.
+                    if (type == 130 && subCommand == 80)
+                        FactoryKeysLiveReceived?.Invoke(part);
+                }
             }
 
             if (_messageBusWaiters.TryRemove((type, subCommand), out var waiter))
