@@ -123,6 +123,14 @@ public static class RobotProfileCatalog
         if (string.IsNullOrWhiteSpace(text)) return null;
 
         var compact = text.Replace(" ", string.Empty, StringComparison.OrdinalIgnoreCase);
+        // Mammotion Kit can return factory hardware identifiers as product names.
+        // HM441xx belongs to the confirmed LB2P/LUBA 2 generation, but does NOT
+        // identify a retail AWD capacity/SKU. Show its family instead of HM44102.
+        if (System.Text.RegularExpressions.Regex.IsMatch(compact, @"^HM441[0-9]*$",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase |
+                System.Text.RegularExpressions.RegexOptions.CultureInvariant))
+            return "LUBA 2";
+
         if (compact.StartsWith("LUBA", StringComparison.OrdinalIgnoreCase))
         {
             var tail = compact[4..];
