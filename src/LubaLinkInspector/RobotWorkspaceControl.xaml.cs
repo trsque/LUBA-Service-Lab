@@ -97,7 +97,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         var state = GetFriendlyRobotState();
         MainRobotStateText.Text = state;
         var brushKey = !_robot.IsConnected ? "MutedBrush" :
-            state.Contains("RAW", StringComparison.OrdinalIgnoreCase) || state.Contains("ПАУЗ", StringComparison.OrdinalIgnoreCase)
+            state.Contains("НЕИЗВЕСТ", StringComparison.OrdinalIgnoreCase) || state.Contains("ПАУЗ", StringComparison.OrdinalIgnoreCase)
                 ? "WarnBrush" :
             state.Contains("ОШИБ", StringComparison.OrdinalIgnoreCase) || state.Contains("АВАР", StringComparison.OrdinalIgnoreCase)
                 ? "ErrorBrush" : "AccentBrush";
@@ -107,7 +107,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         MainRobotStateBorder.BorderBrush = brush;
         MainRobotStateBorder.ToolTip = _lastRobotSystemStatus is null
             ? "Ожидание системного статуса робота"
-            : "Числовой код статуса сохранён. Неизвестные коды показываются как RAW до проверки по прошивке.";
+            : $"Mammotion DeviceWorkState: {_lastRobotSystemStatus}. Код проверяется по таблице состояний прошивки.";
     }
 
     private readonly BleRobotClient _robot = new();
@@ -338,7 +338,20 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _nodesWindow.NavigationChanged += HighlightNavigation;
         // Inferred Service Lab alerts remain inside Field Monitor. The header is reserved
         // for notifications that arrived directly from the robot.
-        _connectionHealthTimer.Tick += (_, _) => UpdateConnectionHealth();
+        _connectionHealthTimer.Tick += (_, _) =>
+        {
+            var started = System.Diagnostics.Stopwatch.GetTimestamp();
+            UpdateConnectionHealth();
+            var elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(started);
+            var now = DateTimeOffset.UtcNow;
+            if (elapsed >= TimeSpan.FromMilliseconds(120) &&
+                now - _lastUiLagWarningAt > TimeSpan.FromSeconds(15))
+            {
+                _lastUiLagWarningAt = now;
+                CaptureUiMarker("UI PERFORMANCE · slow health timer",
+                    $"WPF health/connection/header refresh {elapsed.TotalMilliseconds:0} ms");
+            }
+        };
         _connectionHealthTimer.Start();
         _telemetryUiTimer.Tick += (_, _) => FlushPendingTelemetryToUiSafely();
         _telemetryUiTimer.Start();
