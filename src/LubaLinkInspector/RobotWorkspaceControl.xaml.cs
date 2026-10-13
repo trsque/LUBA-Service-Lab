@@ -2587,7 +2587,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         var incoming = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "LUBA Service Lab", "Upload Archive", "incoming");
-        Directory.CreateDirectory(incoming);
+        // The receiver creates staging only after Wi-Fi preflight was approved.
         return DownloadLogsAsync(_nodesWindow.BindIp, incoming, false, progress);
     }
 
