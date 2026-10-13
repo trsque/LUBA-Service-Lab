@@ -70,6 +70,8 @@ public static class RobotProfileCatalog
             ["HM441"] = Profile("HM441", "Mammotion mower", 2, 25, 70, "knifeSet 1 3000", false, true),
             ["HM442"] = Profile("HM442", "LUBA 3", 3, 25, 70, "knifeSet 1", true, true),
             ["LUBA_2"] = Profile("LUBA_2", "LUBA 2", 2, 25, 70, "knifeSet 1", false, true),
+            // Hardware firmware component family, not an exact retail model/SKU.
+            ["LB2P"] = Profile("LB2P", "LUBA 2", 2, 25, 70, "knifeSet 1", false, true),
             ["LUBA_PLUS"] = Profile("LUBA_PLUS", "LUBA Plus", 2, 25, 70, "knifeSet 1 3000", false, true),
             ["LUBA_MINI"] = Profile("LUBA_MINI", "LUBA MINI AWD", 2, 25, 70, "knifeSet 1", false, false)
         };
