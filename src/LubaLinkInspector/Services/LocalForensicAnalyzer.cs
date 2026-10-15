@@ -164,17 +164,20 @@ public static class ForensicUnitDiagnostics
                 // Only explicitly identified wheel positions can be attributed.
                 // A generic chassis alert must never become a made-up LF diagnosis.
                 var body = string.Join(" ", incident.Evidence.Select(e => e.Original));
-                if (Regex.IsMatch(body, @"(?i)(?:\b(?:lf|fl)\b|left[\s_-]*front|front[\s_-]*left)")) return "wheel-lf";
-                if (Regex.IsMatch(body, @"(?i)(?:\b(?:rf|fr)\b|right[\s_-]*front|front[\s_-]*right)")) return "wheel-rf";
-                if (Regex.IsMatch(body, @"(?i)(?:\b(?:lr|rl|lb)\b|left[\s_-]*(?:rear|back)|(?:rear|back)[\s_-]*left)")) return "wheel-lr";
-                if (Regex.IsMatch(body, @"(?i)(?:\b(?:rr|br|rb)\b|right[\s_-]*(?:rear|back)|(?:rear|back)[\s_-]*right)")) return "wheel-rr";
+                var positions = new List<string>(4);
+                if (Regex.IsMatch(body, @"(?i)(?:\b(?:lf|fl)\b|left[\s_-]*front|front[\s_-]*left)")) positions.Add("wheel-lf");
+                if (Regex.IsMatch(body, @"(?i)(?:\b(?:rf|fr)\b|right[\s_-]*front|front[\s_-]*right)")) positions.Add("wheel-rf");
+                if (Regex.IsMatch(body, @"(?i)(?:\b(?:lr|rl|lb)\b|left[\s_-]*(?:rear|back)|(?:rear|back)[\s_-]*left)")) positions.Add("wheel-lr");
+                if (Regex.IsMatch(body, @"(?i)(?:\b(?:rr|br|rb)\b|right[\s_-]*(?:rear|back)|(?:rear|back)[\s_-]*right)")) positions.Add("wheel-rr");
+                if (positions.Count == 1) return positions[0];
                 return "wheel-unknown";
             }
             case "CutterDriveAbnormal":
             {
                 var body = string.Join(" ", incident.Evidence.Select(e => e.Original));
-                if (Regex.IsMatch(body, @"(?i)(?:\b(?:left|lh)\b|left[\s_-]*knife)")) return "cutting-left";
-                if (Regex.IsMatch(body, @"(?i)(?:\b(?:right|rh)\b|right[\s_-]*knife)")) return "cutting-right";
+                var left = Regex.IsMatch(body, @"(?i)(?:\b(?:left|lh)\b|left[\s_-]*knife)");
+                var right = Regex.IsMatch(body, @"(?i)(?:\b(?:right|rh)\b|right[\s_-]*knife)");
+                if (left != right) return left ? "cutting-left" : "cutting-right";
                 return "cutting-unknown";
             }
             case "BatteryUndervoltage": return "battery";
