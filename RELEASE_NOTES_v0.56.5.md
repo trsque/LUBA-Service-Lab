@@ -5,7 +5,7 @@ Analysis of genuine Luba-VAG25P2T BLE capture from v0.56.3, FW **2.3.31.69**, sh
 - BLE connection and real responses worked: state, firmware, wheel/cutter telemetry, BMS, IMU and PDT_INFO.
 - The installed module inventory contains **LB2PLX5MidWare, LB2PLX5Bsp, LB2PLMCuH5, LB2PLWheelG4 and LB2PLFCutterG4**, but not an explicit `HM442` name in captured frame strings. v0.56.4 favored literal HM442; with LB2PL-only responses it could therefore leave the profile UNKNOWN or retain an incorrect cached LUBA 2 identity.
 - One instrumented UI telemetry update took **1037 ms**, of which **1027 ms** was `robot_state`. This is direct evidence of a slow update, not proof that every freeze has the same cause.
-- A requested lift height of 25 mm returned a factory `ok` but a subsequent `liftMotorShow` still reported 70 mm. No confirmed movement on that attempt; an ACK is not proof of actuator response.
+- On one early lift request, a factory `ok` returned but the next sample still showed 70 mm. Later in the capture, **25 mm, 45 mm and intervening heights were independently observed**; the lift is capable of moving. A single ACK is not proof that a movement command has completed at the requested position.
 - At 17:37 on that same capture, the cutter command `knifeSet 1` was accepted and left/right measured RPM rose to roughly 2700/-2700 **several seconds later**. Under-one-second blade impulses would neither establish successful spin-up nor ensure physical stop. Do not enable unsafe unverified automated cutter pulse testing.
 
 ## Fixes in this version
@@ -17,7 +17,7 @@ Analysis of genuine Luba-VAG25P2T BLE capture from v0.56.3, FW **2.3.31.69**, sh
 - Defer allocating and assigning LUBA 3 firmware-module DataGrid items while the separate diagnostic window is hidden; rebuild when visible and a genuine snapshot arrives.
 
 ## Validation boundaries
-- This version does **not** claim the LUBA 3 lift is repaired: the captured `liftMotorSet 25` received `ok` but the live height remained at 70 mm. Additional supervised model-specific testing is needed to determine why.
+- This version does **not** change lift motor control. The log records actual lift movement and multiple height setpoints later in the session; early ACK-only responses can precede physical position changes. Confirm actual final height and movement timing on hardware before declaring success or failure.
 - Do not treat firmware ACK alone as proof of motor motion.
 - UI responsiveness improvements require checking on the user's Windows machine with the same LUBA 3 and long capture; automated CI only validates compile/regression structure, not physical robot behavior.
 - Quick physical wheel+cutter pulse mode remains **disabled** pending proof of reliable independent stop, blade guarding and firmware watchdog.
