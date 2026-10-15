@@ -1,0 +1,410 @@
+using System.Globalization;
+using System.IO.Compression;
+using System.Text;
+using System.Text.RegularExpressions;
+using LubaLinkInspector.Models;
+
+namespace LubaLinkInspector.Services;
+
+/// <summary>Offline, read-only forensic scan. Every asserted incident retains source evidence.</summary>
+public sealed class ForensicArchiveReport
+{
+    public string SourceName { get; set; } = "";
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.Now;
+    public long FilesScanned { get; set; }
+    public long TextLinesRead { get; set; }
+    public long MatchingLogLines { get; set; }
+    public long SkippedFiles { get; set; }
+    public long UnparsedImageFiles { get; set; }
+    public long UnparsedImageBytes { get; set; }
+    public long UnparsedBinaryFiles { get; set; }
+    public long TruncatedEventCount { get; set; }
+    public long TruncatedContextCount { get; set; }
+    public Dictionary<string, long> BlackBoxTopics { get; set; } = new(StringComparer.Ordinal);
+    public List<ForensicIncident> Incidents { get; set; } = [];
+    public List<ForensicSystemFinding> Findings { get; set; } = [];
+    public string Coverage { get; set; } = "";
+    public string Conclusion { get; set; } = "";
+    public long IncidentCount => Incidents.Count;
+    public long Occurrences => Incidents.Sum(x => x.Occurrences);
+}
+public sealed record ForensicEvidence(
+    string Session, DateTimeOffset? Time, string File, long Line, string Original);
+public sealed class ForensicIncident
+{
+    public string Subsystem { get; set; } = "";
+    public string Signature { get; set; } = "";
+    public string Session { get; set; } = "";
+    public DateTimeOffset? StartedAt { get; set; }
+    public DateTimeOffset? LastAt { get; set; }
+    public long Occurrences { get; set; }
+    public string Severity { get; set; } = "WARNING";
+    public string Confidence { get; set; } = "Подтверждённое сообщение журнала; причина не доказана";
+    public string Recommendation { get; set; } = "";
+    public List<ForensicEvidence> Evidence { get; set; } = [];
+    public List<ForensicEvidence> NearbyParameters { get; set; } = [];
+    public List<string> RelatedIncidents { get; set; } = [];
+    public string TimeText => StartedAt?.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss.fff") ?? "Время неизвестно";
+    public string Display => $"{Subsystem} · {Signature}";
+}
+public sealed class ForensicSystemFinding
+{
+    public string Subsystem { get; set; } = "";
+    public long Incidents { get; set; }
+    public long Occurrences { get; set; }
+    public long Sessions { get; set; }
+    public string Assessment { get; set; } = "";
+}
+
+public sealed class LocalForensicAnalyzer
+{
+    private const int MaxEvents = 100_000;
+    private const int MaxContext = 60_000;
+    private const int MaxPerIncidentEvidence = 8;
+    private const int MaxPerIncidentContext = 14;
+    private static readonly Regex DateInPath = new(@"(?<date>20\d{6})", RegexOptions.Compiled);
+    private static readonly Regex SessionInPath = new(@"(?:^|[/\\])(?<session>\d{1,6}_(?:20\d{6}|19700101)_\d{6})",
+        RegexOptions.Compiled);
+    private static readonly Regex Timestamp = new(
+        @"(?<stamp>(?:20\d{2}|1970)[-/]\d{2}[-/]\d{2}[ T_]\d{2}:\d{2}:\d{2}(?:[.,]\d{1,6})?)",
+        RegexOptions.Compiled);
+    private static readonly Regex TimeOnly = new(
+        @"(?<!\d)(?<clock>\d{2}:\d{2}:\d{2}(?:[.,]\d{1,6})?)(?!\d)", RegexOptions.Compiled);
+    private static readonly Regex Context = new(
+        @"(?i)\b(voltage|current|speed|rpm|rtk|gnss|satellites|imu|motor|battery|wheel|chassis|mos|wifi|4g|lora|charge)\b",
+        RegexOptions.Compiled);
+    private static readonly Regex Error = new(
+        @"(?i)\b(error|fault|failed|failure|exception|timeout|panic)\b", RegexOptions.Compiled);
+    private static readonly (string Id, string System, string Severity, string Pattern, string Recommendation)[] Rules =
+    [
+        ("SaChassisMotorAbnormal", "Моторы/шасси", "FAIL", @"(?i)SaChassisMotorAbnormal|chassis.{0,20}motor.{0,20}abnormal",
+            "Сопоставить заданную и фактическую скорость каждого колеса, токи/MOS, питание и защитные статусы."),
+        ("MotorStopProtection", "Моторы/шасси", "WARNING", @"(?i)motor:\s*stop control by error check|motor.{0,24}(stall|overcurrent|jammed)",
+            "Проверить непосредственную предысторию защитной остановки и повторение по отдельным моторам."),
+        ("RtkBaseDisconnected", "Позиционирование", "WARNING", @"(?i)SaRTKBaseStationDisconnected|rtk.{0,32}(disconnect|correction.{0,12}lost)",
+            "Проверить поступление коррекций RTK, LoRa и состояние GNSS до события."),
+        ("RobotNotFixed", "Позиционирование", "WARNING", @"(?i)SaRobotNotFixed|lost rtk fix|gnss.{0,20}(not fixed|fix lost)",
+            "Сопоставить GNSS Fix, INS, одометрию и VIO в пределах времени инцидента."),
+        ("RtkBaseRangeMissing", "Позиционирование", "WARNING", @"(?i)can't receive baserange from unicore|rtk_common error",
+            "Проверить обмен данными RTK-базы и устойчивость RTK Fix."),
+        ("ChargingFailure", "Зарядка/питание", "WARNING", @"(?i)wait charge fall timeout|charging.{0,35}(timeout|failed|fault)|charge.{0,24}(timeout|failure|failed)",
+            "Сопоставить события зарядки, контакты, ток BMS и команды возврата на станцию."),
+        ("BatteryUndervoltage", "Зарядка/питание", "WARNING", @"(?i)(undervoltage|under.voltage|brownout|low battery voltage)",
+            "Проверить реальное напряжение пакета под нагрузкой и исключить просадку/отключение."),
+        ("ConnectionFailure", "Связь", "WARNING", @"(?i)(?:wifi|wi-fi|bluetooth|ble|4g|lte|mqtt|lora).{0,45}(disconnect|timeout|fail|lost)",
+            "Проверить длительность разрывов, сеть, маршрут к серверу и наличие повторных подключений."),
+        ("SystemRestart", "Система", "WARNING", @"(?i)(?:watchdog|kernel panic|unexpected reboot|system reboot|crash loop)",
+            "Проверить питание и программные причины перезагрузки перед этим событием.")
+    ];
+    private static readonly (string Id, string System, string Severity, Regex Pattern, string Recommendation)[] CompiledRules =
+        Rules.Select(x => (x.Id, x.System, x.Severity,
+            new Regex(x.Pattern, RegexOptions.Compiled | RegexOptions.CultureInvariant), x.Recommendation)).ToArray();
+    private static readonly HashSet<string> TextTypes = new(StringComparer.OrdinalIgnoreCase)
+        { ".txt", ".log", ".jsonl", ".json", ".csv", ".trace", ".out", ".err", ".yaml", ".yml" };
+    private readonly ArchiveExtractionService _extractor = new();
+
+    public async Task<ForensicArchiveReport> AnalyzeAsync(string sourcePath,
+        IProgress<AnalysisProgress>? progress = null, CancellationToken ct = default)
+    {
+        if (!Directory.Exists(sourcePath) && !File.Exists(sourcePath))
+            throw new FileNotFoundException("Архив или каталог не найден.", sourcePath);
+        var report = new ForensicArchiveReport { SourceName = Path.GetFileName(sourcePath.TrimEnd('\\', '/')) };
+        var events = new List<(string Rule, string System, string Severity, string Recommendation, ForensicEvidence Evidence)>();
+        var samples = new List<ForensicEvidence>();
+        var temporary = Path.Combine(Path.GetTempPath(), "LubaForensicLab", Guid.NewGuid().ToString("N"));
+        try
+        {
+            progress?.Report(new AnalysisProgress(2, "Открываю полный архив · OFFLINE", null, report.SourceName));
+            if (Directory.Exists(sourcePath))
+                await ScanFolderAsync(sourcePath, "", report, events, samples, progress, ct);
+            else if (sourcePath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                await ScanZipAsync(sourcePath, "", report, events, samples, progress, ct);
+            else if (sourcePath.EndsWith(".tar.zst", StringComparison.OrdinalIgnoreCase) ||
+                     sourcePath.EndsWith(".zst", StringComparison.OrdinalIgnoreCase) ||
+                     sourcePath.EndsWith(".tar", StringComparison.OrdinalIgnoreCase))
+            {
+                Directory.CreateDirectory(temporary);
+                await _extractor.ExtractTarOrZstdAsync(sourcePath, temporary, progress, ct,
+                    ChatGptMainLogsPackagingService.IsMiniSensorpubRawPath,
+                    (_, size) => { report.UnparsedImageFiles++; report.UnparsedImageBytes += size; });
+                await ScanFolderAsync(temporary, "", report, events, samples, progress, ct);
+            }
+            else
+                await ScanFileAsync(sourcePath, Path.GetFileName(sourcePath), report, events, samples, ct);
+
+            progress?.Report(new AnalysisProgress(85, "Восстанавливаю отдельные инциденты", null,
+                $"{events.Count} сохранённых событий, {samples.Count} контекстных записей"));
+            Reconstruct(report, events, samples);
+            report.Coverage = $"OFFLINE · файлы {report.FilesScanned:N0}, строк {report.TextLinesRead:N0}, " +
+                              $"пропущено/неподдержано {report.SkippedFiles:N0}, RAW изображений без разбора {report.UnparsedImageFiles:N0}, " +
+                              $"бинарных файлов без интерпретации {report.UnparsedBinaryFiles:N0}. " +
+                              "MINI BlackBox темы подсчитаны; их числовые поля не интерпретируются без валидированной схемы.";
+            if (report.TruncatedEventCount > 0 || report.TruncatedContextCount > 0)
+                report.Coverage += $" ВНИМАНИЕ: лимит сохранения событий ({report.TruncatedEventCount}) " +
+                                   $"или контекста ({report.TruncatedContextCount}) достигнут; число инцидентов НЕПОЛНОЕ.";
+            report.Conclusion = report.Incidents.Count == 0
+                ? "Подтверждённых сигнатур неисправностей в распознанных журналах не найдено. Это НЕ доказывает исправность робота."
+                : $"Найдено {report.Incidents.Count:N0} отдельных эпизодов и {report.Occurrences:N0} строк событий. " +
+                  "Сигнатуры подтверждены исходными строками; первопричину нужно определять по сопутствующей телеметрии.";
+            progress?.Report(new AnalysisProgress(100, "FORENSIC LAB · разбор готов", 100, report.Conclusion));
+            return report;
+        }
+        finally
+        {
+            try { if (Directory.Exists(temporary)) Directory.Delete(temporary, true); } catch { }
+        }
+    }
+
+    private async Task ScanFolderAsync(string folder, string prefix, ForensicArchiveReport report,
+        List<(string Rule, string System, string Severity, string Recommendation, ForensicEvidence Evidence)> events,
+        List<ForensicEvidence> samples, IProgress<AnalysisProgress>? progress, CancellationToken ct)
+    {
+        foreach (var path in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
+        {
+            ct.ThrowIfCancellationRequested();
+            var relative = prefix + Path.GetRelativePath(folder, path).Replace('\\', '/');
+            if (IsEncodedImage(relative))
+            {
+                report.UnparsedImageFiles++; report.UnparsedImageBytes += new FileInfo(path).Length;
+            }
+            else if (path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                await ScanZipAsync(path, relative + "/", report, events, samples, progress, ct);
+            else
+                await ScanFileAsync(path, relative, report, events, samples, ct);
+            if (report.FilesScanned % 30 == 0 && report.FilesScanned > 0)
+                progress?.Report(new AnalysisProgress(35, "Читаю журналы", null,
+                    $"{report.FilesScanned:N0} файлов · {report.MatchingLogLines:N0} событий"));
+        }
+    }
+
+    private async Task ScanZipAsync(string path, string prefix, ForensicArchiveReport report,
+        List<(string Rule, string System, string Severity, string Recommendation, ForensicEvidence Evidence)> events,
+        List<ForensicEvidence> samples, IProgress<AnalysisProgress>? progress, CancellationToken ct)
+    {
+        using var zip = ZipFile.OpenRead(path);
+        foreach (var entry in zip.Entries.Where(e => !string.IsNullOrEmpty(e.Name)))
+        {
+            ct.ThrowIfCancellationRequested();
+            var relative = prefix + entry.FullName;
+            if (IsEncodedImage(relative))
+            {
+                report.UnparsedImageFiles++; report.UnparsedImageBytes += entry.Length;
+                continue;
+            }
+            if (entry.FullName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+            {
+                // Recursive ZIP requires a seekable copy; limit nesting for protection.
+                if (entry.Length > 128L * 1024 * 1024 || prefix.Count(c => c == '!') >= 2)
+                { report.SkippedFiles++; continue; }
+                var inner = Path.Combine(Path.GetTempPath(), "forensic-" + Guid.NewGuid().ToString("N") + ".zip");
+                try
+                {
+                    await using (var target = File.Create(inner))
+                    await using (var input = entry.Open()) await input.CopyToAsync(target, ct);
+                    await ScanZipAsync(inner, relative + "!/", report, events, samples, progress, ct);
+                }
+                finally { try { File.Delete(inner); } catch { } }
+                continue;
+            }
+            await using var stream = entry.Open();
+            await ScanStreamAsync(stream, relative, report, events, samples, ct);
+        }
+    }
+
+    private async Task ScanFileAsync(string path, string relative, ForensicArchiveReport report,
+        List<(string Rule, string System, string Severity, string Recommendation, ForensicEvidence Evidence)> events,
+        List<ForensicEvidence> samples, CancellationToken ct)
+    {
+        await using var stream = File.OpenRead(path);
+        await ScanStreamAsync(stream, relative, report, events, samples, ct);
+    }
+
+    private static bool IsEncodedImage(string path) =>
+        ChatGptMainLogsPackagingService.IsMiniSensorpubRawPath(path);
+
+    private static async Task ScanStreamAsync(Stream stream, string path, ForensicArchiveReport report,
+        List<(string Rule, string System, string Severity, string Recommendation, ForensicEvidence Evidence)> events,
+        List<ForensicEvidence> samples, CancellationToken ct)
+    {
+        report.FilesScanned++;
+        if (path.EndsWith(".record", StringComparison.OrdinalIgnoreCase))
+        {
+            report.UnparsedBinaryFiles++; // the payload itself requires generation-specific schema
+            await CountBlackBoxTopicsAsync(stream, report.BlackBoxTopics, ct);
+            return;
+        }
+        if (!TextTypes.Contains(Path.GetExtension(path)))
+        {
+            report.UnparsedBinaryFiles++;
+            return;
+        }
+        using var reader = new StreamReader(stream, Encoding.UTF8, true, 128 * 1024, leaveOpen: true);
+        long lineNo = 0;
+        while (await reader.ReadLineAsync(ct) is { } line)
+        {
+            ct.ThrowIfCancellationRequested();
+            lineNo++;
+            report.TextLinesRead++;
+            if (line.Length > 16_384) { report.SkippedFiles++; continue; }
+            if (line.IndexOf('\0') >= 0) { report.SkippedFiles++; continue; }
+            var time = ParseTime(line, path);
+            var session = ExtractSession(path);
+            var evidence = new ForensicEvidence(session, time, path, lineNo,
+                line.Length > 500 ? line[..500] : line);
+            // One classified event per source line; prevent generic double-counting.
+            var found = false;
+            foreach (var rule in CompiledRules)
+            {
+                if (!rule.Pattern.IsMatch(line)) continue;
+                report.MatchingLogLines++;
+                if (events.Count < MaxEvents)
+                    events.Add((rule.Id, rule.System, rule.Severity, rule.Recommendation, evidence));
+                else report.TruncatedEventCount++;
+                found = true;
+                break;
+            }
+            if (!found && Error.IsMatch(line) &&
+                !Regex.IsMatch(line, @"(?i)(?:no\s+errors?|errors?\s*[:=]\s*0\b|error\s+rate)") )
+            {
+                report.MatchingLogLines++;
+                if (events.Count < MaxEvents)
+                    events.Add(("UnclassifiedFault", "Система/прочее", "WARNING",
+                        "Требуется ручная проверка полного исходного сообщения ошибки.", evidence));
+                else report.TruncatedEventCount++;
+                found = true;
+            }
+            if (Context.IsMatch(line) && !found && time is not null)
+            {
+                if (samples.Count < MaxContext)
+                    samples.Add(evidence);
+                else report.TruncatedContextCount++;
+            }
+        }
+    }
+
+    // BlackBox framing observed in MINI logs: topic\0 + timestamp(double) + payload length(uint32).
+    // Count topics only. Never reinterpret undocumented binary payload into physical measurements.
+    private static async Task CountBlackBoxTopicsAsync(Stream stream,
+        Dictionary<string, long> topics, CancellationToken ct)
+    {
+        if (!stream.CanRead) return;
+        using var reader = new BinaryReader(stream, Encoding.ASCII, leaveOpen: true);
+        var seen = 0;
+        try
+        {
+            while (seen < 3_000_000)
+            {
+                ct.ThrowIfCancellationRequested();
+                var bytes = new List<byte>(64);
+                byte next;
+                while ((next = reader.ReadByte()) != 0)
+                {
+                    if (bytes.Count >= 96 || next < 32 || next > 126) return;
+                    bytes.Add(next);
+                }
+                if (bytes.Count == 0) return;
+                var stamp = reader.ReadDouble();
+                var length = reader.ReadUInt32();
+                if (!double.IsFinite(stamp) || length > 64L * 1024 * 1024) return;
+                var key = Encoding.ASCII.GetString(bytes.ToArray());
+                topics[key] = topics.GetValueOrDefault(key) + 1;
+                var skipped = 0L;
+                var buffer = new byte[64 * 1024];
+                while (skipped < length)
+                {
+                    var got = await stream.ReadAsync(buffer.AsMemory(0,
+                        (int)Math.Min(length - skipped, buffer.Length)), ct);
+                    if (got == 0) return;
+                    skipped += got;
+                }
+                seen++;
+            }
+        }
+        catch (EndOfStreamException) { }
+    }
+
+    private static void Reconstruct(ForensicArchiveReport report,
+        List<(string Rule, string System, string Severity, string Recommendation, ForensicEvidence Evidence)> events,
+        List<ForensicEvidence> samples)
+    {
+        // Clustering avoids counting 40 identical log lines in two seconds as 40 failures.
+        foreach (var group in events.GroupBy(x => (x.Evidence.Session, x.System, x.Rule)))
+        {
+            ForensicIncident? current = null;
+            foreach (var item in group.OrderBy(x => x.Evidence.Time ?? DateTimeOffset.MinValue)
+                         .ThenBy(x => x.Evidence.File, StringComparer.Ordinal)
+                         .ThenBy(x => x.Evidence.Line))
+            {
+                var time = item.Evidence.Time;
+                var near = current is not null && time.HasValue && current.LastAt.HasValue &&
+                           time.Value >= current.LastAt.Value &&
+                           time.Value - current.LastAt.Value <= TimeSpan.FromSeconds(12);
+                // Unknown timestamps cannot be reliably clustered across files.
+                if (!near)
+                {
+                    current = new ForensicIncident
+                    {
+                        Signature = item.Rule, Subsystem = item.System, Session = item.Evidence.Session,
+                        StartedAt = time, LastAt = time, Severity = item.Severity,
+                        Recommendation = item.Recommendation
+                    };
+                    report.Incidents.Add(current);
+                }
+                current!.Occurrences++;
+                current.LastAt = time ?? current.LastAt;
+                if (current.Evidence.Count < MaxPerIncidentEvidence)
+                    current.Evidence.Add(item.Evidence);
+            }
+        }
+        foreach (var incident in report.Incidents)
+        {
+            if (incident.StartedAt is null) continue;
+            var start = incident.StartedAt.Value.AddSeconds(-20);
+            var end = (incident.LastAt ?? incident.StartedAt.Value).AddSeconds(20);
+            incident.NearbyParameters = samples.Where(s => s.Session == incident.Session &&
+                    s.Time.HasValue && s.Time.Value >= start && s.Time.Value <= end)
+                .OrderBy(s => Math.Abs((s.Time!.Value - incident.StartedAt.Value).TotalSeconds))
+                .Take(MaxPerIncidentContext).OrderBy(s => s.Time).ToList();
+            incident.RelatedIncidents = report.Incidents.Where(other =>
+                    !ReferenceEquals(other, incident) && other.Session == incident.Session &&
+                    other.StartedAt is not null &&
+                    Math.Abs((other.StartedAt.Value - incident.StartedAt.Value).TotalSeconds) <= 25)
+                .Select(other => $"{other.Subsystem}: {other.Signature} ({other.TimeText})")
+                .Distinct().Take(6).ToList();
+        }
+        report.Incidents = report.Incidents
+            .OrderByDescending(x => x.StartedAt ?? DateTimeOffset.MinValue).ToList();
+        report.Findings = report.Incidents.GroupBy(x => x.Subsystem)
+            .Select(g => new ForensicSystemFinding
+            {
+                Subsystem = g.Key,
+                Incidents = g.Count(),
+                Occurrences = g.Sum(x => x.Occurrences),
+                Sessions = g.Select(x => x.Session).Distinct().Count(),
+                Assessment = "Обнаружены сообщения неисправностей. Причина не подтверждается одним кодом."
+            }).OrderByDescending(x => x.Incidents).ToList();
+    }
+
+    private static string ExtractSession(string path)
+    {
+        var match = SessionInPath.Match(path.Replace('\\', '/'));
+        return match.Success ? match.Groups["session"].Value : "UNKNOWN";
+    }
+
+    private static DateTimeOffset? ParseTime(string line, string path)
+    {
+        var match = Timestamp.Match(line);
+        if (match.Success && DateTimeOffset.TryParse(match.Groups["stamp"].Value.Replace('_', ' ').Replace(',', '.'),
+                CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var result) && result.Year >= 2020)
+            return result;
+        var dateMatch = DateInPath.Match(path);
+        var clockMatch = TimeOnly.Match(line);
+        if (dateMatch.Success && clockMatch.Success &&
+            DateTimeOffset.TryParseExact(dateMatch.Groups["date"].Value + " " +
+                clockMatch.Groups["clock"].Value.Replace(',', '.'), ["yyyyMMdd HH:mm:ss", "yyyyMMdd HH:mm:ss.FFFFFFF"],
+                CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out result) &&
+            result.Year >= 2020)
+            return result;
+        return null; // 1970 clock reset -> unknown, not treated as real chronological time
+    }
+}
