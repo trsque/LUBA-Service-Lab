@@ -744,11 +744,20 @@ def check_project() -> None:
         assert re.search(rf"\b{re.escape(event_name)}\s*\(", code_behind), \
             f"Missing XAML event handler: {event_name}"
 
+    forensic = (ROOT / "src/LubaLinkInspector/Services/LocalForensicAnalyzer.cs").read_text(encoding="utf-8")
+    forensic_ui = (ROOT / "src/LubaLinkInspector/NodesWindow.Forensic.cs").read_text(encoding="utf-8")
+    assert 'x:Name="ForensicLabTab"' in nodes_xaml and 'x:Name="ForensicIncidentsGrid"' in nodes_xaml \
+        and "LocalForensicAnalyzer" in forensic_ui and "ForensicIncidentsGrid_SelectionChanged" in forensic_ui \
+        and "ForensicEvidence" in forensic and "CountBlackBoxTopicsAsync" in forensic, \
+        "Local forensic incident explorer / evidence parser is missing"
+
     for xaml_name, code_name in (("NodesWindow.xaml", "NodesWindow.xaml.cs"),
                                  ("ErrorsWindow.xaml", "ErrorsWindow.xaml.cs")):
         xaml_path = ROOT / "src/LubaLinkInspector" / xaml_name
         window = ET.parse(xaml_path)
         window_code = (ROOT / "src/LubaLinkInspector" / code_name).read_text(encoding="utf-8")
+        if xaml_name == "NodesWindow.xaml":
+            window_code += "\n" + (ROOT / "src/LubaLinkInspector/NodesWindow.Forensic.cs").read_text(encoding="utf-8")
         window_events = {
             element.attrib[event]
             for element in window.iter()
