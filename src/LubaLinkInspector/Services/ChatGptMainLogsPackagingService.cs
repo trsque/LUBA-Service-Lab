@@ -80,17 +80,47 @@ internal sealed class ChatGptMainLogsPackagingService
             progress?.Report(new AiWorkflowProgress(25, "РАСПАКОВКА ПОЛНОГО АРХИВА",
                 $"{source.Name} · {FormatBytes(source.Length)}", true));
             // Always extract the complete archive first; the input itself is NEVER changed.
-            await ExtractSourceAsync(source.FullName, extractedRoot, cancellationToken,
-                (_, _) => { }, removeMini: false);
+            // Source inventory is recorded while extracting, BEFORE sensorpub filtering.
+            // A missing source member must fail the export instead of producing an
+            // apparently successful archive with only one MINI subfolder.
+            var sourceFiles = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+            var sourceDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            void TrackSourceEntry(string path, long size, bool directory)
+            {
+                var relative = NormalizeArchivePath(path).TrimEnd('/');
+                if (string.IsNullOrWhiteSpace(relative)) return;
+                if (directory)
+                {
+                    sourceDirs.Add(relative);
+                    return;
+                }
+                if (!sourceFiles.TryAdd(relative, size))
+                    throw new InvalidDataException($"В исходном архиве повторяется путь: {relative}");
+            }
+            await ExtractSourceAsync(source.FullName, extractedRoot, cancellationToken, TrackSourceEntry);
 
             var before = Directory.EnumerateFiles(extractedRoot, "*", SearchOption.AllDirectories)
                 .Select(path => new FileInfo(path))
                 .ToArray();
+            var beforeByPath = before.ToDictionary(
+                file => NormalizeArchivePath(Path.GetRelativePath(extractedRoot, file.FullName)),
+                file => file.Length, StringComparer.OrdinalIgnoreCase);
+            var missingSource = sourceFiles.Where(entry =>
+                !beforeByPath.TryGetValue(entry.Key, out var size) || size != entry.Value)
+                .Select(entry => entry.Key).Take(6).ToArray();
+            if (missingSource.Length > 0 || beforeByPath.Count != sourceFiles.Count)
+                throw new InvalidDataException("Не все файлы исходного архива извлечены. " +
+                    $"Ожидается {sourceFiles.Count}, найдено {beforeByPath.Count}. " +
+                    $"Пример: {string.Join(", ", missingSource)}");
+            foreach (var folder in sourceDirs)
+                if (!Directory.Exists(Path.Combine(extractedRoot,
+                        folder.Replace('/', Path.DirectorySeparatorChar))))
+                    throw new InvalidDataException($"Исчезла директория исходного архива: {folder}");
             if (before.Length == 0)
                 throw new InvalidDataException("После распаковки сервисного архива не найдено файлов.");
 
-            // Exclude only the known encoded-image RAW payload in MINI/sensorpub.
-            // Empty files elsewhere retain existing behavior (excluded from GPT ZIP).
+            // Only MINI/sensorpub/*.raw can be removed. Zero-length files,
+            // all other MINI/FULL files and the entire directory tree are retained.
             var imageRaw = before.Where(file =>
                 IsMiniSensorpubRawPath(Path.GetRelativePath(extractedRoot, file.FullName)))
                 .OrderBy(file => file.FullName, StringComparer.OrdinalIgnoreCase)
@@ -109,9 +139,21 @@ internal sealed class ChatGptMainLogsPackagingService
 
             var remaining = Directory.EnumerateFiles(extractedRoot, "*", SearchOption.AllDirectories)
                 .Select(path => new FileInfo(path))
-                .Where(file => file.Length > 0)
                 .OrderBy(file => file.FullName, StringComparer.OrdinalIgnoreCase)
                 .ToArray();
+            var directories = Directory.EnumerateDirectories(extractedRoot, "*",
+                    SearchOption.AllDirectories)
+                .Select(path => NormalizeArchivePath(Path.GetRelativePath(extractedRoot, path)))
+                .OrderBy(path => path, StringComparer.OrdinalIgnoreCase).ToArray();
+            if (remaining.Length != before.Length - imageRaw.Length)
+                throw new InvalidDataException("При исключении RAW затронуты другие файлы архива.");
+            foreach (var file in remaining)
+            {
+                var relative = NormalizeArchivePath(Path.GetRelativePath(extractedRoot, file.FullName));
+                if (!sourceFiles.TryGetValue(relative, out var expectedSize) ||
+                    expectedSize != file.Length)
+                    throw new InvalidDataException($"Файл MINI/FULL отсутствовал в исходной копии: {relative}");
+            }
             if (remaining.Length == 0)
                 throw new InvalidDataException("В архиве не осталось непустых диагностических файлов.");
             if (remaining.Any(file =>
@@ -131,10 +173,12 @@ internal sealed class ChatGptMainLogsPackagingService
                 upload_limit_bytes = MaximumUploadBytes,
                 extracted_files = before.Length,
                 included_files = remaining.Length,
+                included_directories = directories.Length,
+                included_empty_files = remaining.Count(file => file.Length == 0),
                 mini_policy = "KEEP_ALL_EXCEPT_MINI_SENSORPUB_RAW",
                 mini_files_removed = excluded.Length,
                 mini_bytes_removed = excludedBytes,
-                rule = "Only *.raw inside MINI/.../sensorpub/ removed from GPT staging copy. All other nonempty MINI and FULL files retained. The original source is untouched.",
+                rule = "Only *.raw inside MINI/.../sensorpub/ removed from GPT staging copy. ALL other MINI/FULL files, including empty files and folder hierarchy, retained. The original source is untouched.",
                 excluded_sensorpub_raw = excluded.Select(e => new { path = e.Path, bytes = e.Bytes }).ToArray()
             };
 
@@ -153,6 +197,9 @@ internal sealed class ChatGptMainLogsPackagingService
                 await WriteTextEntryAsync(archive, "PACKAGE_MANIFEST.json",
                     JsonSerializer.Serialize(manifest, new JsonSerializerOptions { WriteIndented = true }),
                     cancellationToken);
+
+                foreach (var dir in directories)
+                    archive.CreateEntry(dir.TrimEnd('/') + "/");
 
                 for (var index = 0; index < remaining.Length; index++)
                 {
@@ -173,7 +220,7 @@ internal sealed class ChatGptMainLogsPackagingService
             }
 
             // Verify content inventory and actual, closed ZIP size.
-            await VerifyFlatZipAsync(outputPath, extractedRoot, remaining,
+            await VerifyFlatZipAsync(outputPath, extractedRoot, remaining, directories,
                 cancellationToken, removeMini: true);
             var packageBytes = new FileInfo(outputPath).Length;
             IReadOnlyList<string> produced = [outputPath];
@@ -182,7 +229,7 @@ internal sealed class ChatGptMainLogsPackagingService
                 File.Delete(outputPath);
                 progress?.Report(new AiWorkflowProgress(97, "СВЫШЕ 500 MB · ДЕЛЮ БЕЗ НОВОЙ ПОТЕРИ ДАННЫХ",
                     "Удаление дополнительных диагностических файлов запрещено. Упаковываю части <500 MB.", true));
-                produced = await BuildBoundedPartsAsync(outputPath, extractedRoot, remaining,
+                produced = await BuildBoundedPartsAsync(outputPath, extractedRoot, remaining, directories,
                     starterPrompt, chargingJson, manifest, cancellationToken, progress, removeMini: true);
                 packageBytes = produced.Sum(p => new FileInfo(p).Length);
             }
