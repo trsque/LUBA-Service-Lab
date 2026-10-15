@@ -2811,6 +2811,7 @@ public partial class NodesWindow : Window
             "mamosuite" or "factory" => MamoSuiteLabTab,
             "battery" or "bms" => BatteryDiagnosticsTab,
             "ai" or "logs" => AiDiagnosticsTab,
+            "forensic" => ForensicLabTab,
             "analyzer" => LogAnalysisTab,
             "history" => ErrorHistoryTab,
             _ => NodeTabs.SelectedItem
@@ -8219,6 +8220,7 @@ public partial class NodesWindow : Window
             "electronics" => SystemMonitorTab,
             "errors" => ErrorHistoryTab,
             "ai" => AiDiagnosticsTab,
+            "forensic" => ForensicLabTab,
             _ => NodeTabs.SelectedItem
         };
         if (!string.IsNullOrWhiteSpace(mode)) NavigationChanged?.Invoke(mode);
