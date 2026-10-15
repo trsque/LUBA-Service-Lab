@@ -358,8 +358,10 @@ internal sealed class ChatGptMainLogsPackagingService
     {
         using var zip = ZipFile.OpenRead(zipPath);
         var files = zip.Entries.Where(e => !string.IsNullOrEmpty(e.Name)).ToArray();
-        if (removeMini && files.Any(e => IsMiniPath(e.FullName)))
-            throw new InvalidDataException($"MINI detected in prepared ZIP: {zipPath}");
+        // "removeMini" is retained as an internal compatibility flag for the
+        // bounded-part writer: it NOW means exclude only MINI/sensorpub/*.raw.
+        if (removeMini && files.Any(e => IsMiniSensorpubRawPath(e.FullName)))
+            throw new InvalidDataException($"Forbidden MINI/sensorpub RAW found in GPT ZIP: {zipPath}");
         foreach (var sourceFile in sourceFiles)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -373,11 +375,8 @@ internal sealed class ChatGptMainLogsPackagingService
             zip.GetEntry("CHARGING_FORENSIC.json") is null)
             throw new InvalidDataException("ZIP is missing required analysis/manifest entries.");
         if (files.Length != sourceFiles.Length + 3)
-            throw new InvalidDataException("Prepared ZIP entry count does not match source manifest.");
-        // Do not quietly embed a nested compressed archive containing the excluded folder.
-        // Future nested-source handling may unpack/rebuild that container, but must
-        // never falsely claim its MINI payload was removed.
-        if (removeMini) await CheckNestedContainersForMiniAsync(sourceFiles.Select(x => x.FullName), cancellationToken);
+            throw new InvalidDataException("Prepared ZIP entry count does not match source inventory.");
+        if (removeMini) await CheckNestedContainersForSensorpubRawAsync(root, sourceFiles, cancellationToken);
     }
 
     private static async Task VerifyPartZipAsync(string zipPath, List<UploadSegment> segments,
@@ -385,8 +384,8 @@ internal sealed class ChatGptMainLogsPackagingService
     {
         using var zip = ZipFile.OpenRead(zipPath);
         var files = zip.Entries.Where(e => !string.IsNullOrEmpty(e.Name)).ToArray();
-        if (removeMini && files.Any(e => IsMiniPath(e.FullName)))
-            throw new InvalidDataException($"MINI detected in prepared ZIP part: {zipPath}");
+        if (removeMini && files.Any(e => IsMiniSensorpubRawPath(e.FullName)))
+            throw new InvalidDataException($"Forbidden MINI/sensorpub RAW in GPT part: {zipPath}");
         foreach (var segment in segments)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -402,46 +401,48 @@ internal sealed class ChatGptMainLogsPackagingService
             throw new InvalidDataException("ZIP part verification failed: content or metadata missing.");
     }
 
-    private static async Task CheckNestedContainersForMiniAsync(IEnumerable<string> paths,
-        CancellationToken cancellationToken)
+    private static async Task CheckNestedContainersForSensorpubRawAsync(
+        string root, FileInfo[] files, CancellationToken cancellationToken)
     {
-        // Validate the common inner archive formats when the outer TAR contains one.
-        // Explicit failure is safer than mislabeling a second compressed MINI as removed.
-        foreach (var path in paths)
+        // Do not claim that excluded image data is gone when it is hidden
+        // inside an inner archive: fail explicitly rather than silently retain it.
+        foreach (var file in files)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+            var relative = Path.GetRelativePath(root, file.FullName).Replace('\\', '/');
+            if (relative.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
             {
-                using var zip = ZipFile.OpenRead(path);
-                if (zip.Entries.Any(e => IsMiniPath(e.FullName)))
+                using var zip = ZipFile.OpenRead(file.FullName);
+                if (zip.Entries.Any(e => IsMiniSensorpubRawPath(relative + "/" + e.FullName)))
                     throw new InvalidDataException(
-                        $"MINI is inside nested ZIP {Path.GetFileName(path)}; refusing an unclean result.");
+                        $"Nested ZIP contains excluded MINI sensorpub RAW: {relative}");
             }
-            else if (path.EndsWith(".tar", StringComparison.OrdinalIgnoreCase) ||
-                     path.EndsWith(".tar.zst", StringComparison.OrdinalIgnoreCase))
+            else if (relative.EndsWith(".tar", StringComparison.OrdinalIgnoreCase) ||
+                     relative.EndsWith(".tar.zst", StringComparison.OrdinalIgnoreCase))
             {
-                await using var input = File.OpenRead(path);
-                if (path.EndsWith(".tar.zst", StringComparison.OrdinalIgnoreCase))
+                await using var input = File.OpenRead(file.FullName);
+                if (relative.EndsWith(".tar.zst", StringComparison.OrdinalIgnoreCase))
                 {
                     await using var decompressed = new ZstdSharp.DecompressionStream(input);
-                    if (await ContainsMiniTarEntryAsync(decompressed, cancellationToken))
+                    if (await ContainsSensorpubRawTarEntryAsync(decompressed, relative, cancellationToken))
                         throw new InvalidDataException(
-                            $"MINI is inside nested TAR.ZST {Path.GetFileName(path)}; refusing an unclean result.");
+                            $"Nested TAR.ZST contains excluded MINI sensorpub RAW: {relative}");
                 }
-                else if (await ContainsMiniTarEntryAsync(input, cancellationToken))
+                else if (await ContainsSensorpubRawTarEntryAsync(input, relative, cancellationToken))
                     throw new InvalidDataException(
-                        $"MINI is inside nested TAR {Path.GetFileName(path)}; refusing an unclean result.");
+                        $"Nested TAR contains excluded MINI sensorpub RAW: {relative}");
             }
         }
     }
 
-    private static async Task<bool> ContainsMiniTarEntryAsync(Stream tar, CancellationToken ct)
+    private static async Task<bool> ContainsSensorpubRawTarEntryAsync(
+        Stream tar, string outerPath, CancellationToken ct)
     {
         using var reader = new System.Formats.Tar.TarReader(tar, leaveOpen: true);
         while (await reader.GetNextEntryAsync(copyData: false, cancellationToken: ct) is { } entry)
         {
             ct.ThrowIfCancellationRequested();
-            if (IsMiniPath(entry.Name)) return true;
+            if (IsMiniSensorpubRawPath(outerPath + "/" + entry.Name)) return true;
         }
         return false;
     }
@@ -556,9 +557,10 @@ internal sealed class ChatGptMainLogsPackagingService
 Робот: {robot}
 Модель: {product}
 
-MINI не удалён. MINI перенесён в отдельный companion ZIP с тем же идентификатором
-робота и временем. Для полного диагноза загрузи MAIN и MINI (и все части каждого).
-Остальные исходные файлы MAIN сохранены без фильтрации. Если архив был разделён, загрузить ВСЕ
+Из GPT-копии исключены только файлы *.raw внутри MINI/.../sensorpub.
+Все прочие файлы MINI, включая BlackBox .record, GNSS/RTK, INS, IMU и VIO,
+сохранены вместе с FULL в одном GPT ZIP. Оригинальный архив робота не изменён.
+Если итог превышал лимит, загрузи ВСЕ созданные ZIP PART. Если архив был разделён, загрузить ВСЕ
 PART ZIP и прочитай PACKAGE_MANIFEST.json в каждой части. Фрагменты из
 __LUBA_FILE_SEGMENTS__ нужно соединить в порядке part0001...partNNNN, используя
 original_path/offset/length из манифеста. Один архив PART НЕ представляет полный объём.
