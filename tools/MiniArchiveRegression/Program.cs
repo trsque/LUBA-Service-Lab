@@ -23,6 +23,25 @@ namespace LubaMiniRegression
         private const string FullRawImage = "userdata/log/full/session/sensorpub/encode_img_003.raw";
         private const string MiniOtherRaw = "userdata/log/mini/session/other_sensorpub/encode_img_004.raw";
         private const string MiniNonRaw = "userdata/log/mini/session/sensorpub/metadata.record";
+        private const string MiniEmptyFile = "userdata/log/mini/67_20261002/gnss/empty_status.txt";
+        private const string MiniOtherBlackBox = "userdata/log/mini/68_20261003/blackbox/ins.record";
+        private const string MiniVio = "userdata/log/mini/67_20261002/vio/state.json";
+        private const string MiniIns = "userdata/log/mini/67_20261002/ins/ins_state.bin";
+        private const string MiniRtk = "userdata/log/mini/68_20261003/rtk/corrections.txt";
+        private static readonly string[] MiniDirectories =
+        [
+            "userdata/log/mini/67_20261002/blackbox",
+            "userdata/log/mini/67_20261002/gnss",
+            "userdata/log/mini/67_20261002/imu",
+            "userdata/log/mini/67_20261002/ins",
+            "userdata/log/mini/67_20261002/vio",
+            "userdata/log/mini/67_20261002/empty_subsystem",
+            "userdata/log/mini/68_20261003/blackbox",
+            "userdata/log/mini/68_20261003/rtk",
+            "userdata/log/mini/session/sensorpub",
+            "userdata/log/mini/67_20261002/sensorpub",
+            "userdata/log/MINI/69/SENSORPUB"
+        ];
 
         private static readonly byte[] ImagePayload = MakeRandom(640_000, 42);
         private static readonly byte[] McuPayload = Encoding.UTF8.GetBytes(
@@ -47,6 +66,10 @@ namespace LubaMiniRegression
             Directory.CreateDirectory(root);
             try
             {
+                Assert(ChatGptMainLogsPackagingService.CountFileSegments(0, 160_000_000L) == 1,
+                    "Multipart GPT ZIP must retain zero-length MINI files");
+                Assert(ChatGptMainLogsPackagingService.CountFileSegments(160_000_001L, 160_000_000L) == 2,
+                    "Multipart segmentation must retain all bytes");
                 Assert(ChatGptMainLogsPackagingService.IsMiniSensorpubRawPath(MiniRawImage),
                     "MINI session sensorpub RAW not classified");
                 Assert(ChatGptMainLogsPackagingService.IsMiniSensorpubRawPath(UppercaseRawImage),
@@ -75,6 +98,11 @@ namespace LubaMiniRegression
                     [FullRawImage] = ImagePayload,
                     [MiniOtherRaw] = RawTelemetry,
                     [MiniNonRaw] = RecordPayload,
+                    [MiniEmptyFile] = [],
+                    [MiniOtherBlackBox] = RecordPayload,
+                    [MiniVio] = Encoding.UTF8.GetBytes("vio evidence"),
+                    [MiniIns] = MakeRandom(43, 66),
+                    [MiniRtk] = Encoding.UTF8.GetBytes("rtk corrections"),
                     ["userdata/device_info.txt"] = Encoding.UTF8.GetBytes("LUBA 2 AWD"),
                 };
 
@@ -83,6 +111,8 @@ namespace LubaMiniRegression
                 await using (var target = File.Create(tar))
                 using (var writer = new TarWriter(target, leaveOpen: true))
                 {
+                    foreach (var folder in MiniDirectories)
+                        writer.WriteEntry(new PaxTarEntry(TarEntryType.Directory, folder + "/"));
                     foreach (var file in files)
                         WriteFile(writer, file.Key, file.Value);
                 }
@@ -91,13 +121,17 @@ namespace LubaMiniRegression
                 await using (var source = File.OpenRead(tar))
                 using (var compressor = new CompressionStream(compressed, 3))
                     await source.CopyToAsync(compressor);
-                await VerifyPackageAsync(zst, Path.Combine(root, "zst-export"), files);
+                await VerifyPackageAsync(zst, Path.Combine(root, "zst-export"), files, MiniDirectories);
 
                 var zipPath = Path.Combine(root, "input.zip");
                 using (var zip = ZipFile.Open(zipPath, ZipArchiveMode.Create))
+                {
+                    foreach (var folder in MiniDirectories)
+                        zip.CreateEntry(folder + "/");
                     foreach (var file in files)
                         WriteZip(zip, file.Key, file.Value);
-                await VerifyPackageAsync(zipPath, Path.Combine(root, "zip-export"), files);
+                }
+                await VerifyPackageAsync(zipPath, Path.Combine(root, "zip-export"), files, MiniDirectories);
 
                 // No MINI should be necessary: FULL-only sources remain supported.
                 var noMini = Path.Combine(root, "without-mini.zip");
@@ -122,7 +156,7 @@ namespace LubaMiniRegression
         }
 
         private static async Task VerifyPackageAsync(string input, string output,
-            IReadOnlyDictionary<string, byte[]> sourceFiles)
+            IReadOnlyDictionary<string, byte[]> sourceFiles, IReadOnlyCollection<string> sourceDirectories)
         {
             var originalSize = new FileInfo(input).Length;
             var result = await new ChatGptMainLogsPackagingService().BuildAsync(
@@ -144,6 +178,9 @@ namespace LubaMiniRegression
 
             using var zip = ZipFile.OpenRead(result.OutputPath);
             var names = zip.Entries.Select(e => e.FullName).ToHashSet();
+            foreach (var folder in sourceDirectories)
+                Assert(names.Contains(folder + "/"),
+                    $"A MINI folder disappeared from repacked ZIP: {folder}");
             Assert(!names.Contains(MiniRawImage) && !names.Contains(UppercaseRawImage),
                 "Encoded MINI/sensorpub RAW leaked to GPT ZIP");
             foreach (var (name, bytes) in sourceFiles)
@@ -157,6 +194,10 @@ namespace LubaMiniRegression
                 Assert(saved.ToArray().SequenceEqual(bytes),
                     $"File changed during GPT repack: {name}");
             }
+            Assert(zip.Entries.Count(e => !string.IsNullOrEmpty(e.Name)) == sourceFiles.Count - 2 + 3,
+                "Unexpected file deletion/addition in repacked ZIP");
+            Assert(zip.Entries.Count(e => string.IsNullOrEmpty(e.Name)) >= sourceDirectories.Count,
+                "The complete MINI directory tree must survive export");
             var manifest = zip.GetEntry("PACKAGE_MANIFEST.json")
                 ?? throw new Exception("Missing ZIP manifest");
             using var reader = new StreamReader(manifest.Open());
@@ -170,6 +211,10 @@ namespace LubaMiniRegression
                 ImagePayload.Length * 2L, "Manifest excluded byte count incorrect");
             Assert(json.GetProperty("included_files").GetInt32() == sourceFiles.Count - 2,
                 "Manifest included count incorrect");
+            Assert(json.GetProperty("included_empty_files").GetInt32() == 1,
+                "Zero-length MINI diagnostic files must not disappear");
+            Assert(json.GetProperty("included_directories").GetInt32() >= sourceDirectories.Count,
+                "Manifest did not preserve all MINI directories");
         }
 
         private static async Task VerifyForensicEngineAsync(string root)
