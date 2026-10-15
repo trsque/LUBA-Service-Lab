@@ -17,6 +17,7 @@ public sealed class ForensicSessionRow
     public string AggregatesText { get; set; } = "—";
     public int FileCount { get; set; }
     public bool IsShortEmpty { get; set; }
+    public bool IsQuiet { get; set; }
     public int ConfirmedRestartMarkers { get; set; }
     public bool HasClockEvidence { get; set; }
     public DateTimeOffset? SortTime { get; set; }
@@ -225,9 +226,10 @@ internal sealed class ForensicSessionRecorder
                 obs.Transitions.Any(t => t.Kind.StartsWith("CHARGE", StringComparison.Ordinal))
                     ? "Зарядка/станция" :
                 row.Incidents > 0 ? "Сессия с ошибками" : "Без подтверждённой работы";
-            row.IsShortEmpty = row.Incidents == 0 && !everWorked &&
-                !obs.Transitions.Any(t => t.Kind.StartsWith("CHARGE", StringComparison.Ordinal)) &&
-                span is { } duration && duration <= TimeSpan.FromMinutes(5);
+            row.IsQuiet = row.Incidents == 0 && !everWorked &&
+                !obs.Transitions.Any(t => t.Kind.StartsWith("CHARGE", StringComparison.Ordinal));
+            row.IsShortEmpty = row.IsQuiet && span is { } duration &&
+                               duration <= TimeSpan.FromMinutes(5);
             row.Errors = unitReport.Units.Where(u => u.Episodes > 0)
                 .SelectMany(unit => unit.Problems.Select(problem =>
                 {
@@ -271,6 +273,7 @@ internal sealed class ForensicSessionRecorder
         }
         report.Sessions = rows.OrderByDescending(s => s.SortTime ?? DateTimeOffset.MinValue)
             .ThenByDescending(s => s.Id, StringComparer.Ordinal).ToList();
+        report.EmptySessions = rows.Count(s => s.IsQuiet);
         report.ShortEmptySessions = rows.Count(s => s.IsShortEmpty);
         report.ConfirmedRestartMarkers = rows.Sum(s => s.ConfirmedRestartMarkers);
     }
