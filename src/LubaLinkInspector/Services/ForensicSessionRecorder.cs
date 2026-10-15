@@ -275,22 +275,8 @@ internal sealed class ForensicSessionRecorder
         report.ConfirmedRestartMarkers = rows.Sum(s => s.ConfirmedRestartMarkers);
     }
 
-    // Problem labels are derived exclusively from named signature translation.
     private static bool HumanDescriptionMatches(string signature, string name) =>
-        signature switch
-        {
-            "SaChassisMotorAbnormal" => name == "Ненормальная работа колёсного привода",
-            "MotorStopProtection" => name == "Защитная остановка привода",
-            "CutterDriveAbnormal" => name == "Отклонение работы режущего двигателя",
-            "RtkBaseDisconnected" => name == "Прерывалась связь с RTK-базой",
-            "RobotNotFixed" => name == "Позиционирование теряло точную фиксацию",
-            "RtkBaseRangeMissing" => name == "Отсутствовали данные коррекций RTK",
-            "ChargingFailure" => name == "Сбои процесса зарядки",
-            "BatteryUndervoltage" => name == "Снижение напряжения питания",
-            "ConnectionFailure" => name == "Обрывы или тайм-ауты связи",
-            "SystemRestart" => name == "Аварийный перезапуск или сбой системы",
-            _ => name == "Неустановленное сообщение об ошибке"
-        };
+        ForensicUnitDiagnostics.HumanProblem(signature) == name;
 
     private static string DurationText(TimeSpan elapsed)
     {
