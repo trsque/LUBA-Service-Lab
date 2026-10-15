@@ -705,7 +705,7 @@ def check_project() -> None:
     assert 'Profiles.Keys.OrderByDescending(key => key.Length)' in profile_source
     assert 'code == "HM442" || code == "LB2PL"' in profile_source
     assert 'profile.HardwareCode == "LB2PL"' in workspace
-    assert 'if (!IsVisible) return;' in nodes_code or 'if (!IsVisible) return;' in (
+    assert 'if (!IsVisible) return;' in (
         ROOT / "src/LubaLinkInspector/NodesWindow.xaml.cs").read_text(encoding="utf-8")
 
     assert 'component.Name?.Contains("HM442"' in decoder
