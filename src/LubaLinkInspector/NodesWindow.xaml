@@ -2983,6 +2983,9 @@
                                         Click="ForensicChooseArchive_Click" Margin="0,0,8,0"/>
                                 <Button x:Name="ForensicAnalyzeButton" Content="▶ Анализировать архив"
                                         Background="#145F55" Click="ForensicAnalyze_Click" Margin="0,0,8,0"/>
+                                <Button x:Name="ForensicDownloadButton" Content="⇩ Выгрузить и анализировать"
+                                        Background="#184A7A" Click="ForensicDownloadAndAnalyze_Click"
+                                        Margin="0,0,8,0" ToolTip="Получить полный исходный архив напрямую с подключённого робота, сохранить и автоматически запустить локальный Forensic Lab"/>
                                 <Button x:Name="ForensicCancelButton" Content="■ Отменить"
                                         IsEnabled="False" Click="ForensicCancel_Click" Margin="0,0,8,0"/>
                                 <Button x:Name="ForensicExportButton" Content="↓ Экспорт JSON"
