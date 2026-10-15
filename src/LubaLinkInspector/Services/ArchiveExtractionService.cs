@@ -10,7 +10,8 @@ public sealed class ArchiveExtractionService
 
     public async Task ExtractTarOrZstdAsync(string sourcePath, string destination,
         IProgress<AnalysisProgress>? progress, CancellationToken cancellationToken,
-        Func<string, bool>? excludeEntry = null, Action<string, long>? onExcluded = null)
+        Func<string, bool>? excludeEntry = null, Action<string, long>? onExcluded = null,
+        Action<string, long, bool>? onIncluded = null)
     {
         Directory.CreateDirectory(destination);
         if (HasSignature(sourcePath, ZstdMagic))
@@ -28,24 +29,26 @@ public sealed class ArchiveExtractionService
             if (LooksLikeTar(decodedPath))
             {
                 await ExtractTarSafelyAsync(decodedPath, destination, progress, cancellationToken,
-                    excludeEntry, onExcluded);
+                    excludeEntry, onExcluded, onIncluded);
                 File.Delete(decodedPath);
             }
             else
             {
                 var payload = Path.Combine(destination, SafeSegment(Path.GetFileNameWithoutExtension(sourcePath)) + ".log");
                 File.Move(decodedPath, payload, true);
+                onIncluded?.Invoke(Path.GetFileName(payload), new FileInfo(payload).Length, false);
             }
             return;
         }
 
         await ExtractTarSafelyAsync(sourcePath, destination, progress, cancellationToken,
-            excludeEntry, onExcluded);
+            excludeEntry, onExcluded, onIncluded);
     }
 
     private static async Task ExtractTarSafelyAsync(string sourcePath, string destination,
         IProgress<AnalysisProgress>? progress, CancellationToken cancellationToken,
-        Func<string, bool>? excludeEntry, Action<string, long>? onExcluded)
+        Func<string, bool>? excludeEntry, Action<string, long>? onExcluded,
+        Action<string, long, bool>? onIncluded)
     {
         var root = Path.GetFullPath(destination) + Path.DirectorySeparatorChar;
         await using var input = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read,
@@ -75,16 +78,25 @@ public sealed class ArchiveExtractionService
             if (entry.EntryType is TarEntryType.Directory)
             {
                 Directory.CreateDirectory(target);
+                onIncluded?.Invoke(relative.Replace(Path.DirectorySeparatorChar, '/'), 0, true);
                 continue;
             }
             if (entry.EntryType is TarEntryType.SymbolicLink or TarEntryType.HardLink or
                 TarEntryType.BlockDevice or TarEntryType.CharacterDevice or TarEntryType.Fifo)
                 continue;
-            if (entry.DataStream is null) continue;
+            // A valid zero-byte file may have no TAR data stream.
+            // Preserve it exactly; it is not a sensorpub RAW deletion.
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            await using var output = new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.None,
-                256 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
-            await entry.DataStream.CopyToAsync(output, 256 * 1024, cancellationToken);
+            if (File.Exists(target))
+                throw new InvalidDataException($"Повторяющийся путь в TAR — нельзя молча перезаписывать: {entry.Name}");
+            await using (var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                256 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan))
+            {
+                if (entry.DataStream is not null)
+                    await entry.DataStream.CopyToAsync(output, 256 * 1024, cancellationToken);
+            }
+            onIncluded?.Invoke(relative.Replace(Path.DirectorySeparatorChar, '/'),
+                new FileInfo(target).Length, false);
             count++;
             if (count % 25 == 0)
                 progress?.Report(new AnalysisProgress(14, "Извлекаю безопасные записи TAR…", null,
