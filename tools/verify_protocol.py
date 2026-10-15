@@ -458,13 +458,14 @@ def check_project() -> None:
         "Connected compact-archive workflow must stay local and must not launch external analysis"
     assert "MaximumUploadBytes = 500_000_000L" in chatgpt_packager \
         and "IsMiniPath" in chatgpt_packager \
-        and "MINI УДАЛЁН" in chatgpt_packager \
+        and "MINI СОХРАНЁН ОТДЕЛЬНО" in chatgpt_packager \
+        and "BuildCompanionMiniAsync" in chatgpt_packager \
         and "packageBytes >= MaximumUploadBytes" in chatgpt_packager \
         and "File.Delete(outputPath)" in chatgpt_packager \
         and "CHATGPT_STARTER.txt" in chatgpt_packager \
         and "PACKAGE_MANIFEST.json" in chatgpt_packager \
         and "PRECURSOR → TRIGGER → PRIMARY EVENT" in chatgpt_packager, \
-        "MINI stripping / post-pack size verification / forensic starter prompt is incomplete"
+        "MAIN/MINI companion packaging / post-pack size verification / forensic starter prompt is incomplete"
     assert "OPENAI_API_KEY" not in workflow, \
         "Windows build must not embed or require an OpenAI API key for manual ChatGPT workflow"
     assert 'Header="PDT_INFO 53 · все реально полученные поля и источник"' not in nodes_xaml_source \
@@ -649,9 +650,11 @@ def check_project() -> None:
     workspace = (ROOT / "src/LubaLinkInspector/RobotWorkspaceControl.xaml.cs").read_text(encoding="utf-8")
     credentials = (ROOT / "src/LubaLinkInspector/Services/ProtectedWifiCredentialStore.cs").read_text(encoding="utf-8")
     preflight = (ROOT / "src/LubaLinkInspector/Services/LogDownloadNetworkPreflight.cs").read_text(encoding="utf-8")
-    assert "ShouldRemoveMini(source.Length)" in packager and "removeMini ? IsMiniPath : null" in packager \
-        and "KEPT_SOURCE_UNDER_500MB" in packager and "removeMini && files.Any" in packager, \
-        "MINI retention must follow original compressed source size in extract AND validators"
+    assert "BuildCompanionMiniAsync" in packager and "removeMini: false" in packager \
+        and 'mini_policy = "SPLIT_TO_LOSSLESS_COMPANION"' in packager \
+        and "removeMini && files.Any" in packager \
+        and "miniProduced" in packager, \
+        "Every MINI must be retained in a separate, validated companion archive"
     assert "PickArchiveDestination" in workspace and "CheckAsync(bindIp" in workspace \
         and "GetRobotNetworkInfoAsync" in workspace and "DownloadRobotArchiveForAiAsync" in workspace, \
         "Folder picker or real robot/PC network preflight missing before log transfer"
