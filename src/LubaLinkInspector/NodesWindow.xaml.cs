@@ -7788,6 +7788,7 @@ public partial class NodesWindow : Window
         if (string.IsNullOrWhiteSpace(path)) return;
         _selectedAnalysisPath = path;
         LogArchivePathBox.Text = path;
+        ForensicSourceText.Text = path;
         AnalyzeLogButton.IsEnabled = File.Exists(path) || Directory.Exists(path);
         AnalysisStatusText.Text = "Архив получен от робота и готов к анализу.";
     }

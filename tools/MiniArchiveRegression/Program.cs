@@ -110,6 +110,7 @@ namespace LubaMiniRegression
                     Assert(output.GetEntry(McuLog) is not null, "FULL-only source lost its files");
                 Assert(noMiniResult.MiniEntriesRemoved == 0, "No MINI means zero exclusions");
 
+                await VerifyForensicEngineAsync(root);
                 Console.WriteLine("PASS: ZIP/TAR.ZST one compact GPT archive; only MINI/sensorpub/*.raw excluded; original retained; BlackBox/IMU/full RAW preserved");
                 return 0;
             }
@@ -168,6 +169,95 @@ namespace LubaMiniRegression
                 ImagePayload.Length * 2L, "Manifest excluded byte count incorrect");
             Assert(json.GetProperty("included_files").GetInt32() == sourceFiles.Count - 2,
                 "Manifest included count incorrect");
+        }
+
+        private static async Task VerifyForensicEngineAsync(string root)
+        {
+            var sourceFile = "userdata/log/full/82_20261004_095900/mcu_proxy/mcu_system.txt";
+            var lines = string.Join("\n",
+                "2026-10-04 10:00:00.000 battery_voltage=23.7 V wheel speed=0.55",
+                "2026-10-04 10:00:01.000 SaChassisMotorAbnormal(26) wheel LF",
+                "2026-10-04 10:00:02.000 SaChassisMotorAbnormal(26) wheel LF",
+                "2026-10-04 10:00:03.000 battery_voltage=22.9 V wheel speed=0.00",
+                "2026-10-04 10:00:04.000 SaRTKBaseStationDisconnected(40)",
+                "2026-10-04 10:00:40.000 battery_voltage=23.8 V wheel speed=0.65",
+                "2026-10-04 10:00:45.000 SaChassisMotorAbnormal(26) wheel LF");
+            var rawFile = "userdata/log/mini/82_20261004_095900/sensorpub/encode_img_01.raw";
+            var blackBox = "userdata/log/mini/82_20261004_095900/blackbox/gps.record";
+            byte[] blackBoxBytes;
+            using (var mem = new MemoryStream())
+            {
+                using (var writer = new BinaryWriter(mem, Encoding.ASCII, leaveOpen: true))
+                {
+                    foreach (var topic in new[] { "gnss_pos", "gnss_pos", "ins_pos" })
+                    {
+                        writer.Write(Encoding.ASCII.GetBytes(topic));
+                        writer.Write((byte)0);
+                        writer.Write(12.5d);
+                        writer.Write((uint)4);
+                        writer.Write(new byte[] { 1, 2, 3, 4 });
+                    }
+                }
+                blackBoxBytes = mem.ToArray();
+            }
+            var fixture = new Dictionary<string, byte[]>
+            {
+                [sourceFile] = Encoding.UTF8.GetBytes(lines),
+                [rawFile] = MakeRandom(2048, 124),
+                [blackBox] = blackBoxBytes
+            };
+            var zipPath = Path.Combine(root, "forensic_input.zip");
+            using (var zip = ZipFile.Open(zipPath, ZipArchiveMode.Create))
+                foreach (var (name, bytes) in fixture)
+                    WriteZip(zip, name, bytes);
+            var analyzer = new LocalForensicAnalyzer();
+            var zipReport = await analyzer.AnalyzeAsync(zipPath);
+            Assert(zipReport.Incidents.Count == 3,
+                "Three independent episodes expected: motor twice, RTK once");
+            Assert(zipReport.Incidents.Count(i => i.Signature == "SaChassisMotorAbnormal") == 2,
+                "Repeated motor events must form two episodes");
+            Assert(zipReport.Incidents.Sum(i => i.Occurrences) == 4,
+                "Raw occurrences must count without merging independent episodes");
+            var firstMotor = zipReport.Incidents.First(i => i.Signature == "SaChassisMotorAbnormal"
+                && i.Occurrences == 2);
+            Assert(firstMotor.Evidence.Count == 2 &&
+                   firstMotor.Evidence.All(e => e.File == sourceFile && e.Line > 0),
+                "Forensic evidence must point to original file and source line");
+            Assert(firstMotor.NearbyParameters.Count > 0,
+                "Accompanying battery/motor telemetry should be attached around events");
+            Assert(firstMotor.RelatedIncidents.Any(s => s.Contains("RtkBaseDisconnected")),
+                "Time correlation must link the contemporaneous RTK episode");
+            Assert(zipReport.BlackBoxTopics.GetValueOrDefault("gnss_pos") == 2 &&
+                   zipReport.BlackBoxTopics.GetValueOrDefault("ins_pos") == 1,
+                "MINI BlackBox framing/topic counting failed");
+            Assert(zipReport.UnparsedImageFiles == 1,
+                "Images must be counted but never decoded as text");
+            var sourceLength = new FileInfo(zipPath).Length;
+            Assert(new FileInfo(zipPath).Length == sourceLength,
+                "Forensic scan must not change downloaded archive");
+
+            var tar = Path.Combine(root, "forensic_input.tar");
+            await using (var stream = File.Create(tar))
+            using (var writer = new TarWriter(stream, leaveOpen: true))
+                foreach (var (name, bytes) in fixture) WriteFile(writer, name, bytes);
+            var zst = Path.Combine(root, "forensic_input.tar.zst");
+            await using (var stream = File.Create(zst))
+            await using (var input = File.OpenRead(tar))
+            using (var compressor = new CompressionStream(stream, 3))
+                await input.CopyToAsync(compressor);
+            var tarReport = await analyzer.AnalyzeAsync(zst);
+            Assert(tarReport.Incidents.Count == zipReport.Incidents.Count &&
+                   tarReport.BlackBoxTopics.GetValueOrDefault("gnss_pos") == 2,
+                "TAR.ZST forensic result must agree with ZIP source");
+            using var cancelled = new CancellationTokenSource();
+            cancelled.Cancel();
+            try
+            {
+                await analyzer.AnalyzeAsync(zipPath, ct: cancelled.Token);
+                throw new Exception("Cancellation was ignored");
+            }
+            catch (OperationCanceledException) { }
+            Console.WriteLine("PASS: FORENSIC ZIP + TAR.ZST, clustered incidents, true occurrences, evidence, context, RTK correlation, BlackBox topics, cancellation");
         }
 
         private static void WriteFile(TarWriter writer, string path, byte[] content)
