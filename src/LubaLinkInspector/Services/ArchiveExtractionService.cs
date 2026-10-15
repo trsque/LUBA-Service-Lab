@@ -83,7 +83,9 @@ public sealed class ArchiveExtractionService
             }
             if (entry.EntryType is TarEntryType.SymbolicLink or TarEntryType.HardLink or
                 TarEntryType.BlockDevice or TarEntryType.CharacterDevice or TarEntryType.Fifo)
-                continue;
+                throw new InvalidDataException(
+                    $"Неподдерживаемый элемент TAR ({entry.EntryType}): {entry.Name}. " +
+                    "Архив нельзя считать полным, поэтому перепаковка остановлена.");
             // A valid zero-byte file may have no TAR data stream.
             // Preserve it exactly; it is not a sensorpub RAW deletion.
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
