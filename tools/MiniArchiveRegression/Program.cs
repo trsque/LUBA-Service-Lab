@@ -371,6 +371,8 @@ namespace LubaMiniRegression
             var workLines = new[]
             {
                 "2026-10-05 10:00:00.000 Start mowing",
+                "2026-10-05 10:10:00.000 errorCode=113", // official left-front wheel overload
+                "2026-10-05 10:11:00.000 voltage=23.7 RPM=2300", // must NOT become a robot error
                 "2026-10-05 10:44:59.000 SaChassisMotorAbnormal wheel LF",
                 "2026-10-05 10:45:00.000 battery entry charge state",
                 "2026-10-05 10:45:01.000 battery entry charge state",
@@ -413,8 +415,13 @@ namespace LubaMiniRegression
             Assert(completed.RechargeCount == 1, "Duplicate battery-charge state lines must count ONE recharge");
             Assert(completed.WorkTimeText.StartsWith("1 ч. 45 мин", StringComparison.Ordinal),
                 "Sum only bracketed mowing intervals 45+60min; never use overall session span");
-            Assert(completed.Errors.Where(e => e.Unit.Contains("передний левый")).Sum(e => e.Records) == 2,
+            Assert(completed.Errors.Where(e => e.Unit.Contains("передний левый")).Sum(e => e.Records) == 3,
                 "LF repeated motor errors must be attributed within the original session");
+            Assert(completed.Errors.Any(e => e.Unit.Contains("передний левый") &&
+                       e.Problem.Contains("Перегрузка")),
+                "Manufacturer code 113 must resolve to LF wheel overload within the same session");
+            Assert(!completed.Errors.Any(e => e.Problem.Contains("voltage", StringComparison.OrdinalIgnoreCase)),
+                "Unlabeled telemetry numbers must never be recorded as robot error codes");
             Assert(completed.Errors.Where(e => e.Unit.Contains("передний правый")).Sum(e => e.Records) == 1,
                 "RF motor event must NOT be merged into an LF error");
             Assert(report.Sessions[0].Errors.Single().Unit == "RTK / GNSS",
