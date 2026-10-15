@@ -130,36 +130,19 @@ public partial class NodesWindow
             var result = await Task.Run(() =>
                 _localForensicAnalyzer.AnalyzeAsync(source, progress, token), token);
             _lastForensicReport = result;
-            ForensicIncidentsGrid.ItemsSource = result.Units;
-            ForensicFindingsGrid.ItemsSource = null;
-            ForensicIncidentCountText.Text = result.IncidentCount.ToString("N0");
-            ForensicOccurrenceCountText.Text = result.Occurrences.ToString("N0");
-            ForensicSessionCountText.Text = result.Units.Count(u => u.Episodes > 0).ToString("N0");
-            ForensicBlackBoxCountText.Text = result.Units.Sum(u => u.ProblemKinds).ToString("N0");
+            RefreshForensicSessions();
+            ForensicIncidentCountText.Text = result.Sessions.Count.ToString("N0");
+            ForensicOccurrenceCountText.Text = result.Sessions.Count(s => s.SessionType == "Рабочая").ToString("N0");
+            ForensicSessionCountText.Text = result.ShortEmptySessions.ToString("N0");
+            ForensicBlackBoxCountText.Text = result.ConfirmedRestartMarkers.ToString("N0");
 
-            var diagnosed = result.Units.Where(u => u.Episodes > 0)
-                .OrderByDescending(u => u.Episodes).ToArray();
-            var overview = new StringBuilder();
-            overview.AppendLine(diagnosed.Length == 0
-                ? "В распознанных логах ошибок не обнаружено."
-                : $"ПРОБЛЕМНЫХ АГРЕГАТОВ: {diagnosed.Length}\nСЛУЧАЕВ: {result.IncidentCount:N0}\n");
-            foreach (var unit in diagnosed)
-                overview.AppendLine($"• {unit.Unit}: {unit.Episodes:N0} случаев, {unit.ProblemKinds} типов проблем.");
-            overview.AppendLine();
-            if (result.SkippedFiles > 0 || result.TruncatedEventCount > 0 ||
-                result.ReadWarnings.Count > 0)
-                overview.AppendLine("ВНИМАНИЕ: часть данных не прочитана. Выводы неполные.");
-            overview.AppendLine("Статус «нет ошибок» означает только отсутствие совпадений в прочитанных данных.");
-            overview.AppendLine("Аппаратная первопричина подтверждается отдельными проверками, а не количеством сообщений.");
-            ForensicSummaryText.Text = overview.ToString();
-            ForensicEvidenceText.Text = diagnosed.Length == 0
-                ? "Распознанных проблем не найдено. Это не гарантирует исправность всех агрегатов."
-                : "Выберите агрегат и проблему, чтобы увидеть заключение и рекомендации.";
-            ForensicStatusText.Text = $"Анализ завершён: {diagnosed.Length:N0} проблемных агрегатов, " +
-                $"{result.IncidentCount:N0} отдельных случаев, {result.Occurrences:N0} повторных сообщений. " +
-                (result.ReadWarnings.Count > 0 ? "Есть предупреждения о неполном чтении." : "Оригинал не изменён.");
-            var initial = diagnosed.FirstOrDefault() ?? result.Units.FirstOrDefault();
-            if (initial is not null) ForensicIncidentsGrid.SelectedItem = initial;
+            ForensicStatusText.Text =
+                $"Найдено {result.Sessions.Count:N0} сессий (рабочих " +
+                $"{result.Sessions.Count(s => s.SessionType == "Рабочая"):N0}); " +
+                $"пустых коротких {result.ShortEmptySessions:N0}, прямых признаков перезапуска " +
+                $"{result.ConfirmedRestartMarkers:N0}. " +
+                (result.ReadWarnings.Count > 0 ? "Есть непрочитанные файлы — охват неполный." :
+                    "Архив не изменён.");
             ForensicProgressBar.Value = 100;
             ForensicExportButton.IsEnabled = true;
         }
@@ -214,34 +197,70 @@ public partial class NodesWindow
         ForensicStatusText.Text = "Отменяю разбор архива…";
     }
 
+    private void RefreshForensicSessions()
+    {
+        if (_lastForensicReport is null) return;
+        var rows = _lastForensicReport.Sessions
+            .Where(s => ForensicShowEmptyCheckBox.IsChecked == true || !s.IsShortEmpty)
+            .ToArray();
+        ForensicIncidentsGrid.ItemsSource = rows;
+        ForensicFindingsGrid.ItemsSource = null;
+        if (rows.Length > 0)
+            ForensicIncidentsGrid.SelectedItem = rows[0];
+        else
+        {
+            ForensicSummaryText.Text = "В архиве только короткие пустые сессии либо сессии не распознаны. " +
+                "Включи «Показывать короткие пустые сессии».";
+            ForensicEvidenceText.Text = "";
+        }
+    }
+
+    private void ForensicShowEmptyChanged(object sender, RoutedEventArgs e)
+    {
+        if (_lastForensicReport is not null && ForensicIncidentsGrid is not null)
+            RefreshForensicSessions();
+    }
+
     private void ForensicIncidentsGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (ForensicIncidentsGrid.SelectedItem is not ForensicUnitFinding unit) return;
-        ForensicFindingsGrid.ItemsSource = unit.Problems;
-        ForensicEvidenceText.Text =
-            $"{unit.Unit}\n\nОтдельных случаев: {unit.Episodes:N0}\n" +
-            $"Повторных сообщений: {unit.ErrorRecords:N0}\n" +
-            $"Видов проблем: {unit.ProblemKinds:N0}\n" +
-            $"Повторяемость: {unit.Frequency}\n\n{unit.Status}\n\n" +
-            (unit.Episodes == 0
-                ? "Отсутствие зафиксированных ошибок не является подтверждением исправности."
-                : "Выберите конкретную проблему в правой таблице для заключения и рекомендаций.");
-        if (unit.Problems.Count > 0)
-            ForensicFindingsGrid.SelectedItem = unit.Problems[0];
+        if (ForensicIncidentsGrid.SelectedItem is not ForensicSessionRow session) return;
+        ForensicFindingsGrid.ItemsSource = session.Errors;
+        ForensicSummaryText.Text =
+            $"СЕССИЯ {session.DisplayId}\n\n" +
+            $"Тип: {session.SessionType}\n" +
+            $"Начало: {session.StartedText}\n" +
+            $"Общая наблюдаемая длительность: {session.ElapsedText}\n" +
+            $"Подтверждённая работа: {session.WorkTimeText}\n" +
+            $"Перезарядок после работы: {session.RechargeCount}\n" +
+            $"Сообщений об ошибках: {session.ErrorRecords:N0}\n" +
+            $"Отдельных случаев: {session.Incidents:N0}\n" +
+            $"Признаков перезапуска: {session.ConfirmedRestartMarkers}\n\n" +
+            (session.Incomplete ? "ВНИМАНИЕ: часть журналов недоступна / сработал лимит анализа.\n" : "") +
+            (session.IsShortEmpty
+                ? "Короткая сессия без распознанных событий. Это возможный признак перезапуска, но не подтверждение.\n"
+                : "") +
+            "Количество перезарядок считается только по переходам к зарядке после подтверждённой работы. " +
+            "Длительность работы показывается только по зарегистрированным переходам.";
+        ForensicEvidenceText.Text = session.Errors.Count == 0
+            ? "В этой сессии распознанных ошибок агрегатов нет. Это не доказывает их исправность."
+            : "Выбери строку ошибки: увидишь количество случаев, время регистрации и вывод.";
+        if (session.Errors.Count > 0)
+            ForensicFindingsGrid.SelectedItem = session.Errors[0];
     }
 
     private void ForensicFindingsGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (ForensicFindingsGrid.SelectedItem is not ForensicProblemFinding problem) return;
+        if (ForensicFindingsGrid.SelectedItem is not ForensicSessionErrorRow error) return;
         ForensicEvidenceText.Text =
-            $"ПРОБЛЕМА\n{problem.Problem}\n\n" +
-            $"Зарегистрировано отдельных случаев: {problem.Episodes:N0}\n" +
-            $"Повторных сообщений: {problem.ErrorRecords:N0}\n" +
-            $"Частота: {problem.Frequency}\n" +
-            $"Встречалась в сессиях: {problem.Sessions:N0}\n\n" +
-            $"НАШЕ ЗАКЛЮЧЕНИЕ\n{problem.Assessment}\n\n" +
-            $"ЧТО ПРОВЕРИТЬ\n{problem.ToCheck}\n\n" +
-            $"ДОСТОВЕРНОСТЬ\n{problem.Confidence}";
+            $"АГРЕГАТ\n{error.Unit}\n\n" +
+            $"ОШИБКА\n{error.Problem}\n\n" +
+            $"Зафиксировано сообщений: {error.Records:N0}\n" +
+            $"Отдельных случаев: {error.Incidents:N0}\n" +
+            $"Первое сообщение: {error.FirstTime}\n" +
+            $"Последнее сообщение: {error.LastTime}\n\n" +
+            $"АНАЛИЗ\n{error.Assessment}\n\n" +
+            $"ЧТО ПРОВЕРИТЬ\n{error.ToCheck}\n\n" +
+            $"НАДЁЖНОСТЬ ВЫВОДА\n{error.Confidence}";
         ForensicEvidenceText.ScrollToHome();
     }
 
@@ -263,15 +282,17 @@ public partial class NodesWindow
             // raw protocol values, passwords or proprietary diagnostic records.
             var summary = new
             {
-                format = "LUBA Service Lab · technician diagnosis v1",
+                format = "LUBA Service Lab · session diagnostics v2",
                 source = _lastForensicReport.SourceName,
                 created_at = _lastForensicReport.CreatedAt,
-                problem_units = _lastForensicReport.Units.Count(u => u.Episodes > 0),
-                incident_count = _lastForensicReport.IncidentCount,
-                repeated_messages = _lastForensicReport.Occurrences,
+                session_count = _lastForensicReport.Sessions.Count,
+                work_sessions = _lastForensicReport.Sessions.Count(s => s.SessionType == "Рабочая"),
+                short_empty_sessions = _lastForensicReport.ShortEmptySessions,
+                confirmed_restart_markers = _lastForensicReport.ConfirmedRestartMarkers,
                 coverage_incomplete = _lastForensicReport.SkippedFiles > 0 ||
-                                      _lastForensicReport.TruncatedEventCount > 0,
-                units = _lastForensicReport.Units
+                                      _lastForensicReport.TruncatedEventCount > 0 ||
+                                      _lastForensicReport.ReadWarnings.Count > 0,
+                sessions = _lastForensicReport.Sessions
             };
             var text = JsonSerializer.Serialize(summary,
                 new JsonSerializerOptions { WriteIndented = true });
