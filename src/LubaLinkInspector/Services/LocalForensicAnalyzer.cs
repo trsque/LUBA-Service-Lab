@@ -27,6 +27,7 @@ public sealed class ForensicArchiveReport
     // Presentation-only synthesis: no error codes or log excerpts are exposed.
     public List<ForensicUnitFinding> Units { get; set; } = [];
     public List<ForensicSessionRow> Sessions { get; set; } = [];
+    public int EmptySessions { get; set; }
     public int ShortEmptySessions { get; set; }
     public int ConfirmedRestartMarkers { get; set; }
     [System.Text.Json.Serialization.JsonIgnore]
