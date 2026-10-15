@@ -658,8 +658,9 @@ def check_project() -> None:
     assert "ProtectedData.Protect" in credentials and "DataProtectionScope.CurrentUser" in credentials \
         and "ProtectedData.Unprotect" in credentials and "RobotWifiPasswordBox.Password" in workspace, \
         "WiFi password must be encrypted by Windows and auto-filled from trusted SSID vault"
-    assert "RobotWifiSavePasswordButton" in main_xaml_source \
-        and 'PasswordChanged="RobotWifiPasswordBox_PasswordChanged"' in main_xaml_source \
+    workspace_wifi_xaml = (ROOT / "src/LubaLinkInspector/RobotWorkspaceControl.xaml").read_text(encoding="utf-8")
+    assert "RobotWifiSavePasswordButton" in workspace_wifi_xaml \
+        and 'PasswordChanged="RobotWifiPasswordBox_PasswordChanged"' in workspace_wifi_xaml \
         and "RobotWifiSavePasswordButton_Click" in workspace \
         and "RobotWifiPasswordBox_PasswordChanged" in workspace \
         and 'Сохранение пароля не означает, что робот подключён' in workspace \
