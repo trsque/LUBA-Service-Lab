@@ -259,6 +259,23 @@ namespace LubaMiniRegression
                    generalized.Units.Where(u => u.Key.StartsWith("wheel-") && u.Key != "wheel-unknown")
                        .All(u => u.Episodes == 0),
                 "Unspecified chassis errors must NEVER be assigned to an individual wheel");
+            var mixed = new ForensicArchiveReport
+            {
+                Incidents =
+                [
+                    new ForensicIncident
+                    {
+                        Signature = "SaChassisMotorAbnormal",
+                        Subsystem = "Моторы/шасси", Session = "S",
+                        Occurrences = 2,
+                        Evidence = [new ForensicEvidence("S", null, "x", 1, "wheel LF wheel RF motor abnormal")]
+                    }
+                ]
+            };
+            ForensicUnitDiagnostics.Build(mixed);
+            Assert(mixed.Units.Single(u => u.Key == "wheel-unknown").Episodes == 1,
+                "Mixed LF and RF source evidence must not be falsely assigned to a single motor");
+
 
             var sourceLength = new FileInfo(zipPath).Length;
             Assert(new FileInfo(zipPath).Length == sourceLength,
