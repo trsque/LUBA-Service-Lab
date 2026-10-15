@@ -741,7 +741,11 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _lastTotalMileageMeters = null;
         _lastTotalWorkSeconds = null;
         _lastBatteryCycles = null;
-        _robot.ConfigureProductModel(normalizedModel ?? (_robot.Profile.Generation > 0 ? _robot.Profile.ProductName : null));
+        // Never let an absent/stale service lookup discard a family backed by
+        // firmware RX (especially LB2PL / LUBA 3).
+        var verifiedHardware = _robot.Profile.HardwareCode;
+        _robot.ConfigureProductModel(normalizedModel ?? (_robot.Profile.Generation > 0 ? _robot.Profile.ProductName : null),
+            verifiedHardware == "UNKNOWN" ? null : verifiedHardware);
         _liftMinimum = 25;
         _liftMaximum = 70;
         _nodesWindow.ConfigureProductModel(serviceMetadata?.ProductModelName, _liftMinimum, _liftMaximum);
@@ -821,6 +825,15 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         else
         {
             var trustedName = RobotProfileCatalog.NormalizeProductName(_connectedDevice?.ProductModelName);
+            // Cached product labels written by v0.56.3 may say LUBA 2 even
+            // though current LB2PL firmware proves this is a LUBA 3 chassis.
+            if (profile.HardwareCode == "LB2PL" &&
+                trustedName?.StartsWith("LUBA 2", StringComparison.OrdinalIgnoreCase) == true)
+            {
+                trustedName = null;
+                _connectedDevice!.ProductModelName = profile.ProductName;
+                _robotModelCache.Save(_connectedDevice.Address, _connectedDevice.Name, profile.ProductName);
+            }
             var displayProductName = trustedName ?? profile.ProductName;
             ProductNameHeaderText.Text =
                 displayProductName.Equals("Unknown product", StringComparison.OrdinalIgnoreCase) ||
@@ -3814,7 +3827,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             }
             if (configureProductProfile)
             {
-                _robot.ConfigureProductModel(normalizedModel);
+                _robot.ConfigureProductModel(normalizedModel,
+                    _robot.Profile.HardwareCode == "UNKNOWN" ? null : _robot.Profile.HardwareCode);
                 _nodesWindow.ConfigureProductModel(normalizedModel, _liftMinimum, _liftMaximum);
                 _nodesWindow.ConfigureTelemetryPerformance(_robot.Profile.IsMini);
             }
@@ -4093,7 +4107,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         }
         RobotStateText.Text = snapshot.SystemText;
         UpdateCurrentStateHeader(snapshot.SystemText);
-        WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
+        // UpdateConnectionHealth already propagates the workspace header once per
+        // second; doing so again for every system snapshot causes redundant
+        // parent-tab layout while the user is scrolling.
         SocText.Text = snapshot.BatteryPercent is null ? "— %" : $"{snapshot.BatteryPercent}%";
         var headerSatellites = snapshot.GnssR ?? snapshot.GpsStars;
         RtkText.Text = snapshot.RtkText + (headerSatellites is null ? string.Empty : $" · R {headerSatellites} sat");
