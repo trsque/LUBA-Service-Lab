@@ -477,6 +477,10 @@ def check_project() -> None:
     assert 'Tag="ai" Content="✦  ChatGPT логи"' in workspace_xaml \
         and '(NavLogsButton, "✦", "ChatGPT логи")' in workspace_source, \
         "ChatGPT logs navigation entry is missing"
+    assert 'x:Name="NavForensicButton" Tag="forensic"' in workspace_xaml \
+        and '(NavForensicButton, "⌕", "Forensic Lab")' in workspace_source \
+        and '"forensic" => ForensicLabTab' in nodes_source, \
+        "Forensic Lab tab exists but is not reachable via workspace navigation"
     assert "using MediaColor = System.Windows.Media.Color;" in nodes_source \
         and "using MediaColorConverter = System.Windows.Media.ColorConverter;" in nodes_source \
         and "using MediaBrush = System.Windows.Media.Brush;" in nodes_source, \
