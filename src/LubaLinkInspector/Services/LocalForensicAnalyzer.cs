@@ -24,6 +24,8 @@ public sealed class ForensicArchiveReport
     public Dictionary<string, long> BlackBoxTopics { get; set; } = new(StringComparer.Ordinal);
     public List<ForensicIncident> Incidents { get; set; } = [];
     public List<ForensicSystemFinding> Findings { get; set; } = [];
+    // Presentation-only synthesis: no error codes or log excerpts are exposed.
+    public List<ForensicUnitFinding> Units { get; set; } = [];
     public string Coverage { get; set; } = "";
     public string Conclusion { get; set; } = "";
     public string McuMotorSummary { get; set; } = "AGLX MCU: нет декодируемых данных.";
@@ -58,6 +60,198 @@ public sealed class ForensicSystemFinding
     public string Assessment { get; set; } = "";
 }
 
+/// <summary>Technician-oriented diagnosis of one named robot unit. Zero is not proof of health.</summary>
+public sealed class ForensicUnitFinding
+{
+    public string Key { get; set; } = "";
+    public string Unit { get; set; } = "";
+    public long Episodes { get; set; }
+    public long ErrorRecords { get; set; }
+    public int ProblemKinds { get; set; }
+    public int Sessions { get; set; }
+    public string Frequency { get; set; } = "Нет повторов";
+    public string Status { get; set; } = "Нет подтверждённых ошибок в доступных журналах";
+    public List<ForensicProblemFinding> Problems { get; set; } = [];
+}
+public sealed class ForensicProblemFinding
+{
+    public string UnitKey { get; set; } = "";
+    public string Problem { get; set; } = "";
+    public long Episodes { get; set; }
+    public long ErrorRecords { get; set; }
+    public int Sessions { get; set; }
+    public string Frequency { get; set; } = "";
+    public string Assessment { get; set; } = "";
+    public string ToCheck { get; set; } = "";
+    public string Confidence { get; set; } = "Событие подтверждено журналом; аппаратная первопричина не определена";
+    public string Severity { get; set; } = "WARNING";
+}
+
+/// <summary>
+/// Deterministic, human-readable findings for the technician overview.
+/// Source lines stay in internal ForensicIncident.Evidence, never presented as diagnoses.
+/// </summary>
+public static class ForensicUnitDiagnostics
+{
+    private static readonly (string Key, string Name)[] Catalog =
+    [
+        ("wheel-lf", "Колёсный двигатель · передний левый"),
+        ("wheel-rf", "Колёсный двигатель · передний правый"),
+        ("wheel-lr", "Колёсный двигатель · задний левый"),
+        ("wheel-rr", "Колёсный двигатель · задний правый"),
+        ("wheel-unknown", "Колёсные двигатели · сторона не определена"),
+        ("cutting-left", "Режущий двигатель · левый"),
+        ("cutting-right", "Режущий двигатель · правый"),
+        ("cutting-unknown", "Режущие двигатели · сторона не определена"),
+        ("battery", "Аккумулятор / BMS"),
+        ("charging", "Зарядка и станция"),
+        ("rtk", "RTK / GNSS"),
+        ("connection", "Связь / Wi-Fi / BLE / 4G"),
+        ("system", "Контроллеры и электроника"),
+        ("unknown", "Остальные неисправности · узел не определён")
+    ];
+
+    public static void Build(ForensicArchiveReport report)
+    {
+        var results = report.Incidents.GroupBy(incident => IdentifyUnit(incident))
+            .ToDictionary(group => group.Key, group => group.ToArray(), StringComparer.Ordinal);
+        report.Units = Catalog.Select(unit =>
+        {
+            var incidents = results.GetValueOrDefault(unit.Key) ?? [];
+            var problems = incidents.GroupBy(i => i.Signature)
+                .Select(g =>
+                {
+                    var related = g.ToArray();
+                    var desc = Interpret(g.Key);
+                    return new ForensicProblemFinding
+                    {
+                        UnitKey = unit.Key,
+                        Problem = desc.Problem,
+                        Episodes = related.Length,
+                        ErrorRecords = related.Sum(i => i.Occurrences),
+                        Sessions = related.Select(i => i.Session).Distinct().Count(),
+                        Frequency = FormatFrequency(related),
+                        Assessment = desc.Assessment,
+                        ToCheck = desc.Check,
+                        Severity = related.Any(i => i.Severity == "FAIL") ? "HIGH" : "WARNING",
+                        Confidence = "Зафиксировано событие; причина неисправности требует подтверждения"
+                    };
+                }).OrderByDescending(p => p.Episodes).ThenBy(p => p.Problem).ToList();
+            return new ForensicUnitFinding
+            {
+                Key = unit.Key,
+                Unit = unit.Name,
+                Episodes = incidents.Length,
+                ErrorRecords = incidents.Sum(i => i.Occurrences),
+                ProblemKinds = problems.Count,
+                Sessions = incidents.Select(i => i.Session).Distinct().Count(),
+                Frequency = FormatFrequency(incidents),
+                Status = incidents.Length == 0 ? "Ошибок в распознанных данных не найдено" :
+                    incidents.Any(i => i.Severity == "FAIL") ? "Есть серьёзные события · нужна проверка" :
+                    "Зафиксированы отклонения · нужна проверка",
+                Problems = problems
+            };
+        }).ToList();
+    }
+
+    private static string IdentifyUnit(ForensicIncident incident)
+    {
+        switch (incident.Signature)
+        {
+            case "SaChassisMotorAbnormal":
+            case "MotorStopProtection":
+            {
+                // Only explicitly identified wheel positions can be attributed.
+                // A generic chassis alert must never become a made-up LF diagnosis.
+                var body = string.Join(" ", incident.Evidence.Select(e => e.Original));
+                if (Regex.IsMatch(body, @"(?i)(?:\b(?:lf|fl)\b|left[\s_-]*front|front[\s_-]*left)")) return "wheel-lf";
+                if (Regex.IsMatch(body, @"(?i)(?:\b(?:rf|fr)\b|right[\s_-]*front|front[\s_-]*right)")) return "wheel-rf";
+                if (Regex.IsMatch(body, @"(?i)(?:\b(?:lr|rl|lb)\b|left[\s_-]*(?:rear|back)|(?:rear|back)[\s_-]*left)")) return "wheel-lr";
+                if (Regex.IsMatch(body, @"(?i)(?:\b(?:rr|br|rb)\b|right[\s_-]*(?:rear|back)|(?:rear|back)[\s_-]*right)")) return "wheel-rr";
+                return "wheel-unknown";
+            }
+            case "CutterDriveAbnormal":
+            {
+                var body = string.Join(" ", incident.Evidence.Select(e => e.Original));
+                if (Regex.IsMatch(body, @"(?i)(?:\b(?:left|lh)\b|left[\s_-]*knife)")) return "cutting-left";
+                if (Regex.IsMatch(body, @"(?i)(?:\b(?:right|rh)\b|right[\s_-]*knife)")) return "cutting-right";
+                return "cutting-unknown";
+            }
+            case "BatteryUndervoltage": return "battery";
+            case "ChargingFailure": return "charging";
+            case "RtkBaseDisconnected":
+            case "RobotNotFixed":
+            case "RtkBaseRangeMissing": return "rtk";
+            case "ConnectionFailure": return "connection";
+            case "SystemRestart": return "system";
+            default: return "unknown";
+        }
+    }
+
+    private static (string Problem, string Assessment, string Check) Interpret(string signature) => signature switch
+    {
+        "SaChassisMotorAbnormal" =>
+            ("Ненормальная работа колёсного привода",
+             "Контроллер зарегистрировал неисправность привода. Какой компонент вызвал сбой, пока не подтверждено.",
+             "Проверить привод, разъёмы, сопротивление вращению, скорость под нагрузкой и питание."),
+        "MotorStopProtection" =>
+            ("Защитная остановка привода",
+             "Движение привода остановлено системой защиты. Возможна перегрузка или проблема управления.",
+             "Проверить двигатель и механику на заклинивание, а затем параметры под нагрузкой."),
+        "CutterDriveAbnormal" =>
+            ("Отклонение работы режущего двигателя",
+             "Зафиксирован сбой режущего привода. Причина по одному событию не установлена.",
+             "Проверить свободное вращение, крепление диска, загрязнение, питание и контроллер."),
+        "RtkBaseDisconnected" =>
+            ("Прерывалась связь с RTK-базой",
+             "Робот сообщил о потере связи с базовой станцией. Это не доказывает потери собственной позиции.",
+             "Проверить питание базы, радиообмен и наличие RTK-коррекций во время остановок."),
+        "RobotNotFixed" =>
+            ("Позиционирование теряло точную фиксацию",
+             "Зафиксировано отсутствие подтверждённого точного GNSS/RTK-положения.",
+             "Проверить видимость неба, качество коррекций и согласование с инерциальными датчиками."),
+        "RtkBaseRangeMissing" =>
+            ("Отсутствовали данные коррекций RTK",
+             "Система не получила ожидаемые базовые данные позиционирования.",
+             "Проверить цепочку RTK-приёмника, базу и связь между ними."),
+        "ChargingFailure" =>
+            ("Сбои процесса зарядки",
+             "Зафиксировано нарушение или тайм-аут зарядки. Источник пока не определён.",
+             "Проверить контакты, питание станции, ток и напряжение батареи во время зарядки."),
+        "BatteryUndervoltage" =>
+            ("Снижение напряжения питания",
+             "В журнале присутствует сигнал пониженного напряжения. Реальный провал требует проверки измерений.",
+             "Сопоставить напряжение и ток батареи при нагрузке и во время перезагрузки."),
+        "ConnectionFailure" =>
+            ("Обрывы или тайм-ауты связи",
+             "Зафиксирован сбой соединения; тип канала и последствия зависят от записи.",
+             "Проверить стабильность Wi-Fi/BLE/4G, качество сигнала и повторные подключения."),
+        "SystemRestart" =>
+            ("Аварийный перезапуск или сбой системы",
+             "Обнаружен признак системного сбоя или watchdog; его источник не установлен.",
+             "Проверить питание контроллеров, температуру и историю программных сбоев."),
+        _ =>
+            ("Неустановленное сообщение об ошибке",
+             "Журнал содержит сообщение об ошибке, но распознаваемой диагностики агрегата пока нет.",
+             "Провести проверку связанной подсистемы; автоматическая локализация недостаточна.")
+    };
+
+    private static string FormatFrequency(IReadOnlyCollection<ForensicIncident> incidents)
+    {
+        if (incidents.Count == 0) return "Нет найденных случаев";
+        if (incidents.Count == 1) return "Один случай";
+        var times = incidents.Where(i => i.StartedAt.HasValue).Select(i => i.StartedAt!.Value)
+            .OrderBy(t => t).ToArray();
+        var sessions = incidents.Select(i => i.Session).Distinct().Count();
+        if (times.Length != incidents.Count || sessions > 1)
+            return $"{incidents.Count} случаев в {sessions} сессиях";
+        var duration = times[^1] - times[0];
+        if (duration.TotalDays >= 1) return $"{incidents.Count} за {Math.Max(1, Math.Ceiling(duration.TotalDays)):0} дн.";
+        if (duration.TotalHours >= 1) return $"{incidents.Count} за {Math.Max(1, Math.Ceiling(duration.TotalHours)):0} ч";
+        return $"{incidents.Count} за {Math.Max(1, Math.Ceiling(duration.TotalMinutes)):0} мин";
+    }
+}
+
 public sealed class LocalForensicAnalyzer
 {
     private const int MaxEvents = 100_000;
@@ -81,6 +275,9 @@ public sealed class LocalForensicAnalyzer
     [
         ("SaChassisMotorAbnormal", "Моторы/шасси", "FAIL", @"(?i)SaChassisMotorAbnormal|chassis.{0,20}motor.{0,20}abnormal",
             "Сопоставить заданную и фактическую скорость каждого колеса, токи/MOS, питание и защитные статусы."),
+        ("CutterDriveAbnormal", "Режущие двигатели", "WARNING",
+            @"(?i)SaCuttingMotorAbnormal|(?:cutting|blade|knife).{0,30}motor.{0,30}(?:abnormal|fault|overload|overcurrent|stall)",
+            "Проверить свободное вращение ножевых дисков, нагрузку, проводку и контроллер."),
         ("MotorStopProtection", "Моторы/шасси", "WARNING", @"(?i)motor:\s*stop control by error check|motor.{0,24}(stall|overcurrent|jammed)",
             "Проверить непосредственную предысторию защитной остановки и повторение по отдельным моторам."),
         ("RtkBaseDisconnected", "Позиционирование", "WARNING", @"(?i)SaRTKBaseStationDisconnected|rtk.{0,32}(disconnect|correction.{0,12}lost)",
@@ -161,6 +358,7 @@ public sealed class LocalForensicAnalyzer
             progress?.Report(new AnalysisProgress(85, "Восстанавливаю отдельные инциденты", null,
                 $"{events.Count} сохранённых событий, {samples.Count} контекстных записей"));
             Reconstruct(report, events, samples);
+            ForensicUnitDiagnostics.Build(report);
             report.Coverage = $"OFFLINE · файлы {report.FilesScanned:N0}, строк {report.TextLinesRead:N0}, " +
                               $"пропущено/неподдержано {report.SkippedFiles:N0}, RAW изображений без разбора {report.UnparsedImageFiles:N0}, " +
                               $"бинарных файлов без интерпретации {report.UnparsedBinaryFiles:N0}. " +
