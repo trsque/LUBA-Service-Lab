@@ -16,7 +16,7 @@ public partial class NodesWindow
 
     private void ForensicChooseArchive_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFileDialog
+        var dialog = new Microsoft.Win32.OpenFileDialog
         {
             Title = "Выберите исходный полный архив LUBA",
             Filter = "Сервисные архивы и журналы (*.zip;*.tar.zst;*.zst;*.tar;*.log;*.txt)|*.zip;*.tar.zst;*.zst;*.tar;*.log;*.txt|Все файлы (*.*)|*.*",
@@ -132,7 +132,7 @@ public partial class NodesWindow
     private async void ForensicExport_Click(object sender, RoutedEventArgs e)
     {
         if (_lastForensicReport is null) return;
-        var dialog = new SaveFileDialog
+        var dialog = new Microsoft.Win32.SaveFileDialog
         {
             Title = "Экспорт локального диагностического отчёта",
             Filter = "JSON report (*.json)|*.json",
