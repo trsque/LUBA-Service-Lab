@@ -133,13 +133,13 @@ public partial class NodesWindow
             RefreshForensicSessions();
             ForensicIncidentCountText.Text = result.Sessions.Count.ToString("N0");
             ForensicOccurrenceCountText.Text = result.Sessions.Count(s => s.SessionType == "Рабочая").ToString("N0");
-            ForensicSessionCountText.Text = result.ShortEmptySessions.ToString("N0");
+            ForensicSessionCountText.Text = result.EmptySessions.ToString("N0");
             ForensicBlackBoxCountText.Text = result.ConfirmedRestartMarkers.ToString("N0");
 
             ForensicStatusText.Text =
                 $"Найдено {result.Sessions.Count:N0} сессий (рабочих " +
                 $"{result.Sessions.Count(s => s.SessionType == "Рабочая"):N0}); " +
-                $"пустых коротких {result.ShortEmptySessions:N0}, прямых признаков перезапуска " +
+                $"без значимых событий {result.EmptySessions:N0} (коротких {result.ShortEmptySessions:N0}), признаков перезапуска " +
                 $"{result.ConfirmedRestartMarkers:N0}. " +
                 (result.ReadWarnings.Count > 0 ? "Есть непрочитанные файлы — охват неполный." :
                     "Архив не изменён.");
@@ -201,7 +201,7 @@ public partial class NodesWindow
     {
         if (_lastForensicReport is null) return;
         var rows = _lastForensicReport.Sessions
-            .Where(s => ForensicShowEmptyCheckBox.IsChecked == true || !s.IsShortEmpty)
+            .Where(s => ForensicShowEmptyCheckBox.IsChecked == true || !s.IsQuiet)
             .ToArray();
         ForensicIncidentsGrid.ItemsSource = rows;
         ForensicFindingsGrid.ItemsSource = null;
@@ -237,8 +237,10 @@ public partial class NodesWindow
             $"Признаков перезапуска: {session.ConfirmedRestartMarkers}\n\n" +
             (session.Incomplete ? "ВНИМАНИЕ: часть журналов недоступна / сработал лимит анализа.\n" : "") +
             (session.IsShortEmpty
-                ? "Короткая сессия без распознанных событий. Это возможный признак перезапуска, но не подтверждение.\n"
-                : "") +
+                ? "Короткая сессия без распознанных событий — возможный, но НЕ подтверждённый признак перезапуска.\n"
+                : session.IsQuiet
+                    ? "Значимых событий не найдено; длительность/причина остановки не доказаны.\n"
+                    : "") +
             "Количество перезарядок считается только по переходам к зарядке после подтверждённой работы. " +
             "Длительность работы показывается только по зарегистрированным переходам.";
         ForensicEvidenceText.Text = session.Errors.Count == 0
@@ -287,6 +289,7 @@ public partial class NodesWindow
                 created_at = _lastForensicReport.CreatedAt,
                 session_count = _lastForensicReport.Sessions.Count,
                 work_sessions = _lastForensicReport.Sessions.Count(s => s.SessionType == "Рабочая"),
+                empty_sessions = _lastForensicReport.EmptySessions,
                 short_empty_sessions = _lastForensicReport.ShortEmptySessions,
                 confirmed_restart_markers = _lastForensicReport.ConfirmedRestartMarkers,
                 coverage_incomplete = _lastForensicReport.SkippedFiles > 0 ||
