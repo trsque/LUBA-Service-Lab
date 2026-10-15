@@ -160,6 +160,26 @@ public static class ForensicUnitDiagnostics
         }).ToList();
     }
 
+    private static string OfficialUnit(string title)
+    {
+        var name = title.ToLowerInvariant();
+        if (name.Contains("left front wheel") || name.Contains("front left wheel")) return "wheel-lf";
+        if (name.Contains("right front wheel") || name.Contains("front right wheel")) return "wheel-rf";
+        if (name.Contains("left rear wheel") || name.Contains("rear left wheel")) return "wheel-lr";
+        if (name.Contains("right rear wheel") || name.Contains("rear right wheel")) return "wheel-rr";
+        if (name.Contains("left cutting") || name.Contains("left blade")) return "cutting-left";
+        if (name.Contains("right cutting") || name.Contains("right blade")) return "cutting-right";
+        if (name.Contains("wheel") || name.Contains("hub motor")) return "wheel-unknown";
+        if (name.Contains("cutting") || name.Contains("blade")) return "cutting-unknown";
+        if (name.Contains("battery") || name.Contains("bms")) return "battery";
+        if (name.Contains("charging") || name.Contains("station") || name.Contains("dock")) return "charging";
+        if (name.Contains("rtk") || name.Contains("gnss") || name.Contains("positioning")) return "rtk";
+        if (name.Contains("bluetooth") || name.Contains("wifi") || name.Contains("network")) return "connection";
+        return "unknown";
+    }
+
+    public static string HumanProblem(string signature) => Interpret(signature).Problem;
+
     public static string IdentifyUnit(ForensicIncident incident)
     {
         var keys = incident.Evidence.Select(e => e.UnitKey).Where(k => !string.IsNullOrWhiteSpace(k))
@@ -167,6 +187,10 @@ public static class ForensicUnitDiagnostics
         if (keys.Length == 1) return keys[0];
         if (keys.Length > 1)
             return incident.Signature == "CutterDriveAbnormal" ? "cutting-unknown" : "wheel-unknown";
+        if (incident.Signature.StartsWith("RobotError:", StringComparison.Ordinal) &&
+            int.TryParse(incident.Signature["RobotError:".Length..], out var robotErrorCode) &&
+            ErrorCatalog.All.TryGetValue(robotErrorCode, out var robotError))
+            return OfficialUnit(robotError.Name);
         switch (incident.Signature)
         {
             case "SaChassisMotorAbnormal":
@@ -212,7 +236,37 @@ public static class ForensicUnitDiagnostics
         return IdentifyUnit(incident);
     }
 
-    private static (string Problem, string Assessment, string Check) Interpret(string signature) => signature switch
+    private static (string Problem, string Assessment, string Check) Interpret(string signature)
+    {
+        if (signature.StartsWith("RobotError:", StringComparison.Ordinal) &&
+            int.TryParse(signature["RobotError:".Length..], out var code) &&
+            ErrorCatalog.All.TryGetValue(code, out var definition))
+        {
+            var unit = OfficialUnit(definition.Name);
+            var problem = OfficialReadableProblem(definition.Name, unit);
+            return (problem, "Робот зарегистрировал эту ошибку. Само сообщение не доказывает аппаратную первопричину.",
+                definition.Recommendation);
+        }
+        return InterpretKnown(signature);
+    }
+
+    private static string OfficialReadableProblem(string officialTitle, string unit)
+    {
+        // Translation is deliberately limited to well-established vendor error categories.
+        // The original official title is the fallback, never a fabricated failure cause.
+        var lower = officialTitle.ToLowerInvariant();
+        var prefix = lower.Contains("overheating") || lower.Contains("temperature is too high") ? "Перегрев" :
+                     lower.Contains("overcurrent") || lower.Contains("overloaded") ? "Перегрузка" :
+                     lower.Contains("stalled") || lower.Contains("jammed") ? "Заклинивание" :
+                     lower.Contains("sensor failed") || lower.Contains("sensor error") ? "Неисправность датчика" :
+                     lower.Contains("failed to start") ? "Не запустился" : "";
+        if (prefix.Length == 0) return officialTitle;
+        var target = unit.StartsWith("wheel-") ? "колёсного двигателя" :
+                     unit.StartsWith("cutting-") ? "режущего двигателя" : "";
+        return target.Length == 0 ? officialTitle : $"{prefix} {target}";
+    }
+
+    private static (string Problem, string Assessment, string Check) InterpretKnown(string signature) => signature switch
     {
         "SaChassisMotorAbnormal" =>
             ("Ненормальная работа колёсного привода",
@@ -295,6 +349,12 @@ public sealed class LocalForensicAnalyzer
         RegexOptions.Compiled);
     private static readonly Regex Error = new(
         @"(?i)\b(error|fault|failed|failure|exception|timeout|panic)\b", RegexOptions.Compiled);
+    // Only an explicitly labeled robot error-code field is accepted; never
+    // treat voltage, RPM, timestamps or free-standing numbers as error codes.
+    private static readonly Regex RobotErrorCode = new(
+        @"(?i)(?:\b(?:error[_\s-]*code|err[_\s-]*code|errorCode|robot[_\s-]*error|public[_\s-]*error)\b" +
+        @"\s*[""':=\s]+)(?<code>\d{2,8})\b",
+        RegexOptions.Compiled);
     private static readonly (string Id, string System, string Severity, string Pattern, string Recommendation)[] Rules =
     [
         ("SaChassisMotorAbnormal", "Моторы/шасси", "FAIL", @"(?i)SaChassisMotorAbnormal|chassis.{0,20}motor.{0,20}abnormal",
@@ -569,6 +629,24 @@ public sealed class LocalForensicAnalyzer
                 else report.TruncatedEventCount++;
                 found = true;
                 break;
+            }
+            if (!found)
+            {
+                var match = RobotErrorCode.Match(line);
+                if (match.Success && int.TryParse(match.Groups["code"].Value, out var code) &&
+                    ErrorCatalog.All.ContainsKey(code))
+                {
+                    report.MatchingLogLines++;
+                    if (events.Count < MaxEvents)
+                        events.Add(($"RobotError:{code}", "Ошибка робота", "WARNING",
+                            ErrorCatalog.All[code].Recommendation,
+                            evidence with
+                            {
+                                UnitKey = ForensicUnitDiagnostics.ResolveLineUnit($"RobotError:{code}", line)
+                            }));
+                    else report.TruncatedEventCount++;
+                    found = true;
+                }
             }
             if (!found && Error.IsMatch(line) &&
                 !Regex.IsMatch(line, @"(?i)(?:no\s+errors?|errors?\s*[:=]\s*0\b|error\s+rate)") )
