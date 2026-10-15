@@ -546,20 +546,59 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         var selected = RobotWifiNetworksList.SelectedItem as RobotWifiNetwork;
         RobotWifiPasswordBox.Clear();
         RobotWifiPasswordBox.IsEnabled = selected?.HasPassword == true;
-        RobotWifiForgetPasswordButton.IsEnabled = selected?.HasPassword == true &&
-            _wifiPasswords.TryGet(selected.Ssid, out _);
-        if (selected is { HasPassword: true } && _wifiPasswords.TryGet(selected.Ssid, out var savedPassword))
-        {
-            RobotWifiPasswordBox.Password = savedPassword;
-            RobotWifiStatusText.Text = "Сохранённый пароль этой сети подставлен из защищённого хранилища Windows.";
-        }
+        var hasStored = selected is { HasPassword: true } &&
+                        _wifiPasswords.TryGet(selected.Ssid, out var savedPassword);
+        RobotWifiForgetPasswordButton.IsEnabled = hasStored;
+        if (hasStored)
+            RobotWifiPasswordBox.Password = savedPassword!;
         RobotWifiConnectButton.IsEnabled = selected is { IsSupportedBand: true } && _robot.IsConnected
             && !_robot.ReadOnlyFieldMode;
-        if (selected is null) return;
+        if (selected is null)
+        {
+            RobotWifiStatusText.Text = "Выберите Wi-Fi сеть из списка робота.";
+            return;
+        }
         RobotWifiStatusText.Text = !selected.IsSupportedBand
             ? $"{selected.Ssid}: сеть 5 GHz недоступна для LUBA 2. Выберите 2.4 GHz."
-            : $"Выбрана {selected.Ssid} · {selected.BandLabel}. " +
-              (selected.HasPassword ? "Введите пароль." : "Сеть без пароля.");
+            : hasStored
+                ? $"Сеть {selected.Ssid} · сохранённый пароль автоматически подставлен."
+                : $"Выбрана {selected.Ssid} · {selected.BandLabel}. " +
+                  (selected.HasPassword ? "Введите пароль и сохраните его либо подключите робота." : "Сеть без пароля.");
+    }
+
+    private void RobotWifiPasswordBox_PasswordChanged(object sender, RoutedEventArgs e)
+    {
+        // Saving the user's selected SSID is allowed even when no robot is connected.
+        // It never sends the credential over BLE and requires an explicit click.
+        RobotWifiSavePasswordButton.IsEnabled =
+            RobotWifiNetworksList.SelectedItem is RobotWifiNetwork { HasPassword: true } &&
+            RobotWifiPasswordBox.Password.Length >= 8 &&
+            System.Text.Encoding.UTF8.GetByteCount(RobotWifiPasswordBox.Password) <= 63;
+    }
+
+    private void RobotWifiSavePasswordButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (RobotWifiNetworksList.SelectedItem is not RobotWifiNetwork { HasPassword: true } network)
+            return;
+        var password = RobotWifiPasswordBox.Password;
+        if (password.Length < 8 || System.Text.Encoding.UTF8.GetByteCount(password) > 63)
+        {
+            RobotWifiStatusText.Text = "Пароль WPA должен содержать от 8 до 63 байт UTF-8.";
+            return;
+        }
+        try
+        {
+            _wifiPasswords.Save(network.Ssid, password);
+            RobotWifiForgetPasswordButton.IsEnabled = true;
+            RobotWifiStatusText.Text =
+                $"Пароль Wi-Fi «{network.Ssid}» сохранён и будет подставлен при следующем выборе сети. " +
+                "Сохранение пароля не означает, что робот подключён.";
+        }
+        catch (Exception error)
+        {
+            RobotWifiStatusText.Text = $"Пароль не удалось сохранить: {error.Message}";
+        }
+        finally { password = string.Empty; }
     }
 
     private void RobotWifiForgetPasswordButton_Click(object sender, RoutedEventArgs e)
@@ -583,24 +622,32 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         }
         RobotWifiConnectButton.IsEnabled = false;
         RobotWifiScanButton.IsEnabled = false;
-        RobotWifiStatusText.Text = $"Подключаю робот к «{selected.Ssid}»…";
+        // "Remember" stores the password the operator entered, independently of
+        // device ACK. Some firmware never sends toapp_wificonnect; this must not
+        // silently discard the explicitly requested local password.
+        // It does NOT imply that the robot connected or that the password is valid.
+        string? passwordSaveWarning = null;
+        if (selected.HasPassword && RobotWifiRememberPasswordCheck.IsChecked == true)
+        {
+            try
+            {
+                _wifiPasswords.Save(selected.Ssid, password);
+                RobotWifiForgetPasswordButton.IsEnabled = true;
+            }
+            catch (Exception saveError) { passwordSaveWarning = saveError.Message; }
+        }
+        RobotWifiStatusText.Text = $"Подключаю робот к «{selected.Ssid}»…" +
+            (passwordSaveWarning is null ? "" : $" Пароль не сохранён: {passwordSaveWarning}");
         try
         {
             var result = await _robot.ConnectRobotWifiAsync(
                 selected.Ssid, password, selected.HasPassword);
             if (!result.IsSuccess)
             {
-                RobotWifiStatusText.Text = result.Description;
+                RobotWifiStatusText.Text = result.Description +
+                    (passwordSaveWarning is null ? " · сохранённый пароль — только локально" :
+                        $" · пароль не сохранён: {passwordSaveWarning}");
                 return;
-            }
-
-            if (selected.HasPassword && RobotWifiRememberPasswordCheck.IsChecked == true)
-            {
-                try { _wifiPasswords.Save(selected.Ssid, password); }
-                catch (Exception error)
-                {
-                    RobotWifiStatusText.Text = $"ESP подключение подтверждено, но пароль не сохранён: {error.Message}";
-                }
             }
 
             // The ESP connection response confirms the attempt, not independently
@@ -621,7 +668,11 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         }
         finally
         {
+            // Keep the masked field ready for another try when a saved credential
+            // exists. No plaintext is included in the diagnostic capture.
             RobotWifiPasswordBox.Clear();
+            if (selected.HasPassword && _wifiPasswords.TryGet(selected.Ssid, out var savedPassword))
+                RobotWifiPasswordBox.Password = savedPassword;
             password = string.Empty;
             RobotWifiScanButton.IsEnabled = _robot.IsConnected;
             RobotWifiConnectButton.IsEnabled = _robot.IsConnected && !_robot.ReadOnlyFieldMode
