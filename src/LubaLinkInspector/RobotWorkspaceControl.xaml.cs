@@ -3817,6 +3817,13 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private void ApplyServerRobotDetails(MammotionMowerDetails details, bool configureProductProfile = true)
     {
         var normalizedModel = RobotProfileCatalog.NormalizeProductName(details.Model);
+        if (_robot.Profile.HardwareCode == "LB2PL" &&
+            normalizedModel?.StartsWith("LUBA 2", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            // Old service caches can disagree with the live LUBA 3 X5/MCU
+            // firmware signature. Keep the verified generation visible.
+            normalizedModel = _robot.Profile.ProductName;
+        }
         if (!string.IsNullOrWhiteSpace(normalizedModel))
         {
             ProductNameHeaderText.Text = normalizedModel;
