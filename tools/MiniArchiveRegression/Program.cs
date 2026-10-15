@@ -66,6 +66,10 @@ namespace LubaMiniRegression
             Directory.CreateDirectory(root);
             try
             {
+                Assert(ChatGptMainLogsPackagingService.CountFileSegments(0, 160_000_000L) == 1,
+                    "Multipart GPT ZIP must retain zero-length MINI files");
+                Assert(ChatGptMainLogsPackagingService.CountFileSegments(160_000_001L, 160_000_000L) == 2,
+                    "Multipart segmentation must retain all bytes");
                 Assert(ChatGptMainLogsPackagingService.IsMiniSensorpubRawPath(MiniRawImage),
                     "MINI session sensorpub RAW not classified");
                 Assert(ChatGptMainLogsPackagingService.IsMiniSensorpubRawPath(UppercaseRawImage),
