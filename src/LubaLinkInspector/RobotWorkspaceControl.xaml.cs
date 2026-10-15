@@ -187,6 +187,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private string? _lastRobotWifiSsid;
     private DateTimeOffset? _lastRobotWifiReportedAt;
     private readonly ProtectedWifiCredentialStore _wifiPasswords = new();
+    private CancellationTokenSource? _preferredWifiCheckCancellation;
+    private string? _wifiCredentialStorageWarning;
     private bool? _workspaceCellularConnected;
     private int? _workspaceVioStatus;
     private bool? _workspaceLidarHealthy;
@@ -242,6 +244,15 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         var workspace = _nodesWindow.Content;
         _nodesWindow.Content = null;
         WorkspaceHost.Content = workspace;
+        // Provision the workshop SSID under the current Windows user's DPAPI key.
+        // The bundled fallback is used only if Windows prevents saving the secret.
+        try { _wifiPasswords.Save(WorkshopWifiSettings.Ssid, WorkshopWifiSettings.InitialPassword); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException
+                                      or System.Security.Cryptography.CryptographicException)
+        {
+            _wifiCredentialStorageWarning = "Windows не разрешила сохранить Wi-Fi пароль: " +
+                                            error.GetType().Name;
+        }
         DeviceList.ItemsSource = _visibleDevices;
         PacketGrid.ItemsSource = _packets;
         // The Notifications popup is a journal, like MamoSuite Error Code Prompt:
@@ -546,20 +557,33 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         var selected = RobotWifiNetworksList.SelectedItem as RobotWifiNetwork;
         RobotWifiPasswordBox.Clear();
         RobotWifiPasswordBox.IsEnabled = selected?.HasPassword == true;
-        RobotWifiForgetPasswordButton.IsEnabled = selected?.HasPassword == true &&
-            _wifiPasswords.TryGet(selected.Ssid, out _);
-        if (selected is { HasPassword: true } && _wifiPasswords.TryGet(selected.Ssid, out var savedPassword))
-        {
-            RobotWifiPasswordBox.Password = savedPassword;
-            RobotWifiStatusText.Text = "Сохранённый пароль этой сети подставлен из защищённого хранилища Windows.";
-        }
         RobotWifiConnectButton.IsEnabled = selected is { IsSupportedBand: true } && _robot.IsConnected
             && !_robot.ReadOnlyFieldMode;
+        RobotWifiForgetPasswordButton.IsEnabled = false;
         if (selected is null) return;
+        var workshop = string.Equals(selected.Ssid, WorkshopWifiSettings.Ssid, StringComparison.Ordinal);
+        var knownPassword = false;
+        if (selected.HasPassword)
+        {
+            if (workshop)
+            {
+                RobotWifiPasswordBox.Password = WorkshopWifiSettings.InitialPassword;
+                knownPassword = true;
+            }
+            else if (_wifiPasswords.TryGet(selected.Ssid, out var savedPassword))
+            {
+                RobotWifiPasswordBox.Password = savedPassword;
+                knownPassword = true;
+                RobotWifiForgetPasswordButton.IsEnabled = true;
+            }
+        }
         RobotWifiStatusText.Text = !selected.IsSupportedBand
-            ? $"{selected.Ssid}: сеть 5 GHz недоступна для LUBA 2. Выберите 2.4 GHz."
+            ? $"{selected.Ssid}: сеть 5 GHz недоступна для робота. Выберите 2.4 GHz."
             : $"Выбрана {selected.Ssid} · {selected.BandLabel}. " +
-              (selected.HasPassword ? "Введите пароль." : "Сеть без пароля.");
+              (knownPassword ? "Пароль подставлен автоматически."
+               : selected.HasPassword ? "Введите пароль." : "Сеть без пароля.");
+        if (workshop && _wifiCredentialStorageWarning is not null)
+            RobotWifiStatusText.Text += " " + _wifiCredentialStorageWarning;
     }
 
     private void RobotWifiForgetPasswordButton_Click(object sender, RoutedEventArgs e)
@@ -586,21 +610,23 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         RobotWifiStatusText.Text = $"Подключаю робот к «{selected.Ssid}»…";
         try
         {
+            // Persist before network I/O, even if the mower's acknowledgement times out.
+            if (selected.HasPassword && RobotWifiRememberPasswordCheck.IsChecked == true)
+            {
+                try { _wifiPasswords.Save(selected.Ssid, password); }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException
+                                              or System.Security.Cryptography.CryptographicException)
+                {
+                    _wifiCredentialStorageWarning = "Windows не разрешила сохранить Wi-Fi пароль: " +
+                                                    error.GetType().Name;
+                }
+            }
             var result = await _robot.ConnectRobotWifiAsync(
                 selected.Ssid, password, selected.HasPassword);
             if (!result.IsSuccess)
             {
                 RobotWifiStatusText.Text = result.Description;
                 return;
-            }
-
-            if (selected.HasPassword && RobotWifiRememberPasswordCheck.IsChecked == true)
-            {
-                try { _wifiPasswords.Save(selected.Ssid, password); }
-                catch (Exception error)
-                {
-                    RobotWifiStatusText.Text = $"ESP подключение подтверждено, но пароль не сохранён: {error.Message}";
-                }
             }
 
             // The ESP connection response confirms the attempt, not independently
@@ -621,11 +647,129 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         }
         finally
         {
-            RobotWifiPasswordBox.Clear();
+            // Retain the entered password for retry, and re-populate it on next scan.
             password = string.Empty;
             RobotWifiScanButton.IsEnabled = _robot.IsConnected;
             RobotWifiConnectButton.IsEnabled = _robot.IsConnected && !_robot.ReadOnlyFieldMode
                 && selected.IsSupportedBand;
+        }
+    }
+
+    private void BeginPreferredRobotWifiCheck(long generation)
+    {
+        _preferredWifiCheckCancellation?.Cancel();
+        var cancellation = new CancellationTokenSource();
+        _preferredWifiCheckCancellation = cancellation;
+        _ = CheckPreferredRobotWifiAsync(generation, cancellation);
+    }
+
+    /// <summary>
+    /// Uses the mower's BLE network-info and scan, never the PC's Wi-Fi list.
+    /// Reconfiguration requires a confirmed mismatch/disconnect and an idle mower.
+    /// </summary>
+    private async Task CheckPreferredRobotWifiAsync(long generation, CancellationTokenSource cancellation)
+    {
+        var token = cancellation.Token;
+        bool IsCurrent() =>
+            !token.IsCancellationRequested && !_isShuttingDown && !_manualDisconnectInProgress &&
+            _robot.IsConnected && generation == Interlocked.Read(ref _connectedRobotGeneration);
+        bool IsBusy() =>
+            _robot.ReadOnlyFieldMode || WorkspaceBusy ||
+            _lastRobotSystemStatus is 13 or 14 or 19 or 20 or 39 or 45 or 46 or 47 ||
+            _lastWheelSpeedAbs is > 0.02 || _lastCutterRpm is > 100;
+        void Report(string message)
+        {
+            if (!IsCurrent()) return;
+            RobotWifiStatusText.Text = message;
+            WifiHeaderButton.ToolTip = message;
+        }
+
+        try
+        {
+            if (!IsCurrent()) return;
+            var current = await _robot.GetRobotNetworkInfoAsync(token);
+            if (!IsCurrent()) return;
+            if (current is { Ssid.Length: > 0 })
+            {
+                _lastRobotWifiSsid = current.Ssid;
+                _lastRobotWifiReportedAt = DateTimeOffset.UtcNow;
+                _workspaceWifiConnected = true;
+            }
+
+            var associated = current?.Ssid;
+            if (string.IsNullOrWhiteSpace(associated) && _workspaceWifiConnected == true)
+                associated = _lastRobotWifiSsid;
+            if (string.Equals(associated, WorkshopWifiSettings.Ssid, StringComparison.Ordinal))
+            {
+                Report($"Wi-Fi проверен: робот уже подключён к «{WorkshopWifiSettings.Ssid}».");
+                return;
+            }
+            // Unknown network state must not overwrite a mower's existing configuration.
+            if (string.IsNullOrWhiteSpace(associated) && _workspaceWifiConnected != false)
+            {
+                Report("Автопроверка Wi-Fi: текущий SSID неизвестен; сеть робота не изменялась.");
+                return;
+            }
+            if (IsBusy())
+            {
+                Report($"Wi-Fi отличается от «{WorkshopWifiSettings.Ssid}». " +
+                       "Робот занят или в READ ONLY; переключение отложено.");
+                return;
+            }
+
+            Report($"Wi-Fi: ищу «{WorkshopWifiSettings.Ssid}» сканированием робота…");
+            var networks = await _robot.ScanRobotWifiAsync(token);
+            if (!IsCurrent()) return;
+            var target = networks.FirstOrDefault(n =>
+                string.Equals(n.Ssid, WorkshopWifiSettings.Ssid, StringComparison.Ordinal));
+            if (target is null)
+            {
+                Report($"Wi-Fi: «{WorkshopWifiSettings.Ssid}» не найдена роботом, сеть не изменена.");
+                return;
+            }
+            if (!target.IsSupportedBand || !target.HasPassword)
+            {
+                Report($"Wi-Fi: «{WorkshopWifiSettings.Ssid}» недоступна как защищённая сеть 2.4 GHz.");
+                return;
+            }
+            if (IsBusy()) return;
+
+            Report($"Wi-Fi: подключаю робот к «{WorkshopWifiSettings.Ssid}»…");
+            var result = await _robot.ConnectRobotWifiAsync(
+                WorkshopWifiSettings.Ssid, WorkshopWifiSettings.InitialPassword, true, token);
+            if (!IsCurrent()) return;
+            if (!result.IsSuccess)
+            {
+                Report($"Wi-Fi: переключение не удалось. {result.Description}");
+                return;
+            }
+
+            for (var attempt = 0; attempt < 3; attempt++)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(attempt == 0 ? 1 : 2), token);
+                var confirmed = await _robot.GetRobotNetworkInfoAsync(token);
+                if (!IsCurrent()) return;
+                if (!string.Equals(confirmed?.Ssid, WorkshopWifiSettings.Ssid, StringComparison.Ordinal))
+                    continue;
+                _workspaceWifiConnected = true;
+                _lastRobotWifiSsid = confirmed.Ssid;
+                _lastRobotWifiReportedAt = DateTimeOffset.UtcNow;
+                Report($"Wi-Fi: робот подключён к «{WorkshopWifiSettings.Ssid}», SSID подтверждён.");
+                return;
+            }
+            Report("Wi-Fi: команда принята, но фактический SSID пока не подтверждён.");
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception error)
+        {
+            // Do not record credentials, outgoing protobuf frames, or their contents.
+            Report($"Автопроверка Wi-Fi не завершена ({error.GetType().Name}).");
+        }
+        finally
+        {
+            if (ReferenceEquals(_preferredWifiCheckCancellation, cancellation))
+                _preferredWifiCheckCancellation = null;
+            cancellation.Dispose();
         }
     }
 
@@ -714,6 +858,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             StartAutomaticPolling();
             StartSystemMonitoring();
             var connectionGeneration = Interlocked.Read(ref _connectedRobotGeneration);
+            BeginPreferredRobotWifiCheck(connectionGeneration);
             _ = RefreshErrorHistoryAfterConnectAsync(connectionGeneration);
             _ = RefreshConnectedRobotMetadataAsync(device, connectionGeneration);
             _ = RefreshMatchingServerRobotAsync();
@@ -961,6 +1106,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         try
         {
         _reconnectCancellation?.Cancel();
+        _preferredWifiCheckCancellation?.Cancel();
         _complexScenarioCancellation?.Cancel();
         await StopLiftCycleAsync();
         await StopWheelTestAsync();
@@ -1034,6 +1180,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private void ClearDisconnectedTelemetryUi()
     {
+        _preferredWifiCheckCancellation?.Cancel();
         _lastRobotReportedSoc = null;
         _lastRobotReportedSocAt = null;
         _lastBmsLevel = null;
@@ -2959,6 +3106,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                             "Windows открыл GATT, но робот не вернул ни одного пакета телеметрии");
                     StartAutomaticPolling();
                     StartSystemMonitoring();
+                    BeginPreferredRobotWifiCheck(Interlocked.Read(ref _connectedRobotGeneration));
                     _ = RefreshErrorHistoryAfterConnectAsync(Interlocked.Read(ref _connectedRobotGeneration));
                     if (_connectedDevice is not null)
                     {
