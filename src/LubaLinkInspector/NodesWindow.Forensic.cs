@@ -22,17 +22,28 @@ public partial class NodesWindow
 
     private void ForensicChooseArchive_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new Microsoft.Win32.OpenFileDialog
+        // NodesWindow is only a detached XAML container; its Content lives in
+        // RobotWorkspaceControl. WPF CommonDialog.ShowDialog(this) crashes because
+        // this Window is not an actual opened HWND. Use native WinForms dialog.
+        try
         {
-            Title = "Выберите исходный полный архив LUBA",
-            Filter = "Сервисные архивы и журналы (*.zip;*.tar.zst;*.zst;*.tar;*.log;*.txt)|*.zip;*.tar.zst;*.zst;*.tar;*.log;*.txt|Все файлы (*.*)|*.*",
-            CheckFileExists = true
-        };
-        if (dialog.ShowDialog(this) != true) return;
-        _selectedAnalysisPath = dialog.FileName;
-        ForensicSourceText.Text = dialog.FileName;
-        ForensicStatusText.Text = "Архив выбран. Анализ будет выполнен локально без команд роботу.";
-        ForensicExportButton.IsEnabled = false;
+            using var dialog = new System.Windows.Forms.OpenFileDialog
+            {
+                Title = "Выберите полный архив или журнал LUBA",
+                Filter = "Архивы и журналы (*.zip;*.tar.zst;*.zst;*.tar;*.log;*.txt;*.jsonl)|*.zip;*.tar.zst;*.zst;*.tar;*.log;*.txt;*.jsonl|Все файлы (*.*)|*.*",
+                CheckFileExists = true,
+                Multiselect = false
+            };
+            if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
+            _selectedAnalysisPath = dialog.FileName;
+            ForensicSourceText.Text = dialog.FileName;
+            ForensicStatusText.Text = "Архив выбран. Нажмите «Анализировать архив».";
+            ForensicExportButton.IsEnabled = false;
+        }
+        catch (Exception exception)
+        {
+            ShowForensicException(exception, "Не удалось выбрать файл");
+        }
     }
 
     private async void ForensicDownloadAndAnalyze_Click(object sender, RoutedEventArgs e)
@@ -119,27 +130,36 @@ public partial class NodesWindow
             var result = await Task.Run(() =>
                 _localForensicAnalyzer.AnalyzeAsync(source, progress, token), token);
             _lastForensicReport = result;
-            ForensicIncidentsGrid.ItemsSource = result.Incidents;
-            ForensicFindingsGrid.ItemsSource = result.Findings;
+            ForensicIncidentsGrid.ItemsSource = result.Units;
+            ForensicFindingsGrid.ItemsSource = null;
             ForensicIncidentCountText.Text = result.IncidentCount.ToString("N0");
             ForensicOccurrenceCountText.Text = result.Occurrences.ToString("N0");
-            ForensicSessionCountText.Text =
-                result.Incidents.Select(i => i.Session).Distinct().Count().ToString("N0");
-            ForensicBlackBoxCountText.Text = result.BlackBoxTopics.Count.ToString("N0");
-            var topics = result.BlackBoxTopics.Count == 0 ? "Нет распознанных тем BlackBox." :
-                string.Join("\n", result.BlackBoxTopics.OrderByDescending(kv => kv.Value)
-                    .Take(18).Select(kv => $"{kv.Key}: {kv.Value:N0}"));
-            ForensicSummaryText.Text =
-                $"{result.Conclusion}\n\n{result.Coverage}\n\n" +
-                $"MOTOR / MCU TELEMETRY:\n{result.McuMotorSummary}\n\n" +
-                $"BLACKBOX TOPICS (без интерпретации неизвестных полей):\n{topics}\n\n" +
-                "Важно: причина аппаратной неисправности не подтверждается одним текстовым кодом. " +
-                "Отсутствие совпадений не подтверждает исправность робота.";
-            ForensicEvidenceText.Text = result.Incidents.Count == 0
-                ? "Подходящих сигнатур нет. Проверьте охват справа."
-                : "Выберите событие, чтобы увидеть исходные доказательства и сопутствующие параметры.";
-            ForensicStatusText.Text = $"Разбор готов: {result.IncidentCount:N0} эпизодов, " +
-                                      $"{result.Occurrences:N0} строк событий; исходный архив не изменён.";
+            ForensicSessionCountText.Text = result.Units.Count(u => u.Episodes > 0).ToString("N0");
+            ForensicBlackBoxCountText.Text = result.Units.Sum(u => u.ProblemKinds).ToString("N0");
+
+            var diagnosed = result.Units.Where(u => u.Episodes > 0)
+                .OrderByDescending(u => u.Episodes).ToArray();
+            var overview = new StringBuilder();
+            overview.AppendLine(diagnosed.Length == 0
+                ? "В распознанных логах ошибок не обнаружено."
+                : $"ПРОБЛЕМНЫХ АГРЕГАТОВ: {diagnosed.Length}\nСЛУЧАЕВ: {result.IncidentCount:N0}\n");
+            foreach (var unit in diagnosed)
+                overview.AppendLine($"• {unit.Unit}: {unit.Episodes:N0} случаев, {unit.ProblemKinds} типов проблем.");
+            overview.AppendLine();
+            if (result.SkippedFiles > 0 || result.TruncatedEventCount > 0 ||
+                result.ReadWarnings.Count > 0)
+                overview.AppendLine("ВНИМАНИЕ: часть данных не прочитана. Выводы неполные.");
+            overview.AppendLine("Статус «нет ошибок» означает только отсутствие совпадений в прочитанных данных.");
+            overview.AppendLine("Аппаратная первопричина подтверждается отдельными проверками, а не количеством сообщений.");
+            ForensicSummaryText.Text = overview.ToString();
+            ForensicEvidenceText.Text = diagnosed.Length == 0
+                ? "Распознанных проблем не найдено. Это не гарантирует исправность всех агрегатов."
+                : "Выберите агрегат и проблему, чтобы увидеть заключение и рекомендации.";
+            ForensicStatusText.Text = $"Анализ завершён: {diagnosed.Length:N0} проблемных агрегатов, " +
+                $"{result.IncidentCount:N0} отдельных случаев, {result.Occurrences:N0} повторных сообщений. " +
+                (result.ReadWarnings.Count > 0 ? "Есть предупреждения о неполном чтении." : "Оригинал не изменён.");
+            var initial = diagnosed.FirstOrDefault() ?? result.Units.FirstOrDefault();
+            if (initial is not null) ForensicIncidentsGrid.SelectedItem = initial;
             ForensicProgressBar.Value = 100;
             ForensicExportButton.IsEnabled = true;
         }
@@ -196,45 +216,72 @@ public partial class NodesWindow
 
     private void ForensicIncidentsGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (ForensicIncidentsGrid.SelectedItem is not ForensicIncident incident) return;
-        var sb = new StringBuilder();
-        sb.AppendLine($"{incident.Subsystem} · {incident.Signature} [{incident.Severity}]");
-        sb.AppendLine($"Сессия: {incident.Session}");
-        sb.AppendLine($"Начало: {incident.TimeText}");
-        sb.AppendLine($"Строк событий: {incident.Occurrences:N0} · независимость эпизодов: окно 12 секунд");
-        sb.AppendLine($"Уверенность: {incident.Confidence}");
-        sb.AppendLine($"Проверить: {incident.Recommendation}");
-        sb.AppendLine("\nИСХОДНЫЕ СТРОКИ ОШИБОК");
-        foreach (var item in incident.Evidence)
-            sb.AppendLine($"[{item.Time:yyyy-MM-dd HH:mm:ss.fff}] {item.File}:{item.Line}\n{item.Original}\n");
-        sb.AppendLine("\nСОСЕДНИЕ ПАРАМЕТРЫ (±20 СЕК, НЕ УТВЕРЖДЕНИЕ ПЕРВОПРИЧИНЫ)");
-        if (incident.NearbyParameters.Count == 0) sb.AppendLine("Нет достоверных соседних текстовых параметров.");
-        foreach (var item in incident.NearbyParameters)
-            sb.AppendLine($"[{item.Time:HH:mm:ss.fff}] {item.File}:{item.Line} · {item.Original}");
-        sb.AppendLine("\nДРУГИЕ СОБЫТИЯ ПОБЛИЗОСТИ (±25 СЕК)");
-        if (incident.RelatedIncidents.Count == 0) sb.AppendLine("Нет событий с подтверждённым пересечением по времени.");
-        foreach (var item in incident.RelatedIncidents) sb.AppendLine(item);
-        ForensicEvidenceText.Text = sb.ToString();
+        if (ForensicIncidentsGrid.SelectedItem is not ForensicUnitFinding unit) return;
+        ForensicFindingsGrid.ItemsSource = unit.Problems;
+        ForensicEvidenceText.Text =
+            $"{unit.Unit}\n\nОтдельных случаев: {unit.Episodes:N0}\n" +
+            $"Повторных сообщений: {unit.ErrorRecords:N0}\n" +
+            $"Видов проблем: {unit.ProblemKinds:N0}\n" +
+            $"Повторяемость: {unit.Frequency}\n\n{unit.Status}\n\n" +
+            (unit.Episodes == 0
+                ? "Отсутствие зафиксированных ошибок не является подтверждением исправности."
+                : "Выберите конкретную проблему в правой таблице для заключения и рекомендаций.");
+        if (unit.Problems.Count > 0)
+            ForensicFindingsGrid.SelectedItem = unit.Problems[0];
+    }
+
+    private void ForensicFindingsGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ForensicFindingsGrid.SelectedItem is not ForensicProblemFinding problem) return;
+        ForensicEvidenceText.Text =
+            $"ПРОБЛЕМА\n{problem.Problem}\n\n" +
+            $"Зарегистрировано отдельных случаев: {problem.Episodes:N0}\n" +
+            $"Повторных сообщений: {problem.ErrorRecords:N0}\n" +
+            $"Частота: {problem.Frequency}\n" +
+            $"Встречалась в сессиях: {problem.Sessions:N0}\n\n" +
+            $"НАШЕ ЗАКЛЮЧЕНИЕ\n{problem.Assessment}\n\n" +
+            $"ЧТО ПРОВЕРИТЬ\n{problem.ToCheck}\n\n" +
+            $"ДОСТОВЕРНОСТЬ\n{problem.Confidence}";
         ForensicEvidenceText.ScrollToHome();
     }
 
     private async void ForensicExport_Click(object sender, RoutedEventArgs e)
     {
         if (_lastForensicReport is null) return;
-        var dialog = new Microsoft.Win32.SaveFileDialog
-        {
-            Title = "Экспорт локального диагностического отчёта",
-            Filter = "JSON report (*.json)|*.json",
-            FileName = $"LUBA_FORENSIC_{DateTime.Now:yyyyMMdd_HHmmss}.json"
-        };
-        if (dialog.ShowDialog(this) != true) return;
         try
         {
-            var text = JsonSerializer.Serialize(_lastForensicReport,
+            using var dialog = new System.Windows.Forms.SaveFileDialog
+            {
+                Title = "Экспорт сервисного заключения LUBA",
+                Filter = "JSON report (*.json)|*.json",
+                FileName = $"LUBA_DIAGNOSTICS_{DateTime.Now:yyyyMMdd_HHmmss}.json",
+                AddExtension = true,
+                DefaultExt = "json"
+            };
+            if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
+            // Export only interpreted findings, not source lines, binary topics,
+            // raw protocol values, passwords or proprietary diagnostic records.
+            var summary = new
+            {
+                format = "LUBA Service Lab · technician diagnosis v1",
+                source = _lastForensicReport.SourceName,
+                created_at = _lastForensicReport.CreatedAt,
+                problem_units = _lastForensicReport.Units.Count(u => u.Episodes > 0),
+                incident_count = _lastForensicReport.IncidentCount,
+                repeated_messages = _lastForensicReport.Occurrences,
+                coverage_incomplete = _lastForensicReport.SkippedFiles > 0 ||
+                                      _lastForensicReport.TruncatedEventCount > 0,
+                units = _lastForensicReport.Units
+            };
+            var text = JsonSerializer.Serialize(summary,
                 new JsonSerializerOptions { WriteIndented = true });
             await File.WriteAllTextAsync(dialog.FileName, text, Encoding.UTF8);
-            ForensicStatusText.Text = $"Отчёт сохранён: {dialog.FileName}. Содержит исходные строки, проверяйте перед передачей третьим лицам.";
+            ForensicStatusText.Text = $"Заключение сохранено: {dialog.FileName} (без RAW и строк исходных журналов).";
         }
-        catch (Exception error) { ForensicStatusText.Text = $"Экспорт не выполнен: {error.Message}"; }
+        catch (Exception error)
+        {
+            ShowForensicException(error, "Не удалось сохранить сервисное заключение");
+        }
     }
+
 }
