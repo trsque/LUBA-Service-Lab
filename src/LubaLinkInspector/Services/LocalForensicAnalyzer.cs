@@ -370,10 +370,16 @@ public sealed class LocalForensicAnalyzer
             var when = incident.StartedAt.Value;
             if (sampleIndex.TryGetValue(incident.Session, out var rows))
             {
-                var cursor = Array.FindLastIndex(rows, row => row.Time!.Value <= when);
-                if (cursor < 0) cursor = 0;
-                var left = cursor;
-                var right = cursor + 1;
+                var low = 0;
+                var high = rows.Length;
+                while (low < high)
+                {
+                    var mid = low + (high - low) / 2;
+                    if (rows[mid].Time!.Value <= when) low = mid + 1;
+                    else high = mid;
+                }
+                var left = low - 1;
+                var right = low;
                 var near = new List<ForensicEvidence>(MaxPerIncidentContext);
                 // Collect nearest samples on BOTH sides of the event without a full scan.
                 while (near.Count < MaxPerIncidentContext && (left >= 0 || right < rows.Length))
@@ -392,12 +398,28 @@ public sealed class LocalForensicAnalyzer
             }
             if (incidentIndex.TryGetValue(incident.Session, out var candidates))
             {
-                // Correlate same-session incidents in a narrow time window only.
-                var nearby = candidates.Where(other => !ReferenceEquals(other, incident) &&
-                    Math.Abs((other.StartedAt!.Value - when).TotalSeconds) <= 25)
+                var low = 0;
+                var high = candidates.Length;
+                var earliest = when.AddSeconds(-25);
+                var latest = when.AddSeconds(25);
+                while (low < high)
+                {
+                    var mid = low + (high - low) / 2;
+                    if (candidates[mid].StartedAt!.Value < earliest) low = mid + 1;
+                    else high = mid;
+                }
+                var related = new List<ForensicIncident>();
+                for (var i = low; i < candidates.Length; i++)
+                {
+                    var other = candidates[i];
+                    if (other.StartedAt!.Value > latest) break;
+                    if (!ReferenceEquals(other, incident)) related.Add(other);
+                }
+                incident.RelatedIncidents = related
                     .OrderBy(other => Math.Abs((other.StartedAt!.Value - when).TotalSeconds))
-                    .Take(6).Select(other => $"{other.Subsystem}: {other.Signature} ({other.TimeText})");
-                incident.RelatedIncidents = nearby.Distinct().ToList();
+                    .Take(6)
+                    .Select(other => $"{other.Subsystem}: {other.Signature} ({other.TimeText})")
+                    .Distinct().ToList();
             }
         }
         report.Incidents = report.Incidents
