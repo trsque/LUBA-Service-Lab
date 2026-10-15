@@ -311,6 +311,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _nodesWindow.DownloadLogsRequested += DownloadLogsFromNodesAsync;
         _nodesWindow.DownloadAndAnalyzeLogsRequested += DownloadAndAnalyzeConnectedRobotAsync;
         _nodesWindow.DownloadForensicArchiveRequested += DownloadFullArchiveForForensicAsync;
+        _nodesWindow.CancelForensicDownloadRequested += () => _logCancellation?.Cancel();
         _nodesWindow.DownloadRobotArchiveForAiRequested += DownloadRobotArchiveForAiAsync;
         _nodesWindow.ExportRobotArchiveRequested += ExportRobotArchiveWithFolderChoiceAsync;
         _nodesWindow.StartDischargeLoadRequested += StartDischargeLoadAsync;
@@ -2804,13 +2805,15 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         await _nodesWindow.AnalyzeSourceAsync(path);
     }
 
-    private async Task<string?> DownloadFullArchiveForForensicAsync()
+    private async Task<string?> DownloadFullArchiveForForensicAsync(IProgress<AiWorkflowProgress> progress)
     {
         // Forensic analysis requires the complete original archive, including
         // MINI BlackBox and sensorpub RAW; it must not use the lossy GPT ZIP flow.
         var folder = PickArchiveDestination("Выберите папку для ПОЛНОГО исходного архива робота");
         if (folder is null) return null;
-        return await DownloadLogsAsync(_nodesWindow.BindIp, folder, showCompletion: false);
+        progress.Report(new AiWorkflowProgress(1, "ПОЛНЫЕ ЛОГИ",
+            "Сохраняю исходный архив без удаления MINI или sensorpub RAW"));
+        return await DownloadLogsAsync(_nodesWindow.BindIp, folder, showCompletion: false, progress);
     }
 
     private Task<string?> DownloadRobotArchiveForAiAsync(IProgress<AiWorkflowProgress> progress)
