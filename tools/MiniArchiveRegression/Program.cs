@@ -249,6 +249,60 @@ namespace LubaMiniRegression
             Assert(tarReport.Incidents.Count == zipReport.Incidents.Count &&
                    tarReport.BlackBoxTopics.GetValueOrDefault("gnss_pos") == 2,
                 "TAR.ZST forensic result must agree with ZIP source");
+            // A downloaded ZIP can itself contain a TAR.ZST. This must not be
+            // silently treated as opaque binary and reported as NO FAULTS.
+            var nestedZip = Path.Combine(root, "forensic_nested.zip");
+            using (var nested = ZipFile.Open(nestedZip, ZipArchiveMode.Create))
+            {
+                var entry = nested.CreateEntry("userdata/archive/download.tar.zst",
+                    CompressionLevel.NoCompression);
+                await using var inside = entry.Open();
+                await using var original = File.OpenRead(zst);
+                await original.CopyToAsync(inside);
+            }
+            var nestedReport = await analyzer.AnalyzeAsync(nestedZip);
+            Assert(nestedReport.Incidents.Count == 3 &&
+                   nestedReport.Incidents.Sum(i => i.Occurrences) == 4,
+                "Nested TAR.ZST in downloaded ZIP was not forensically analyzed");
+
+            var partialZip = Path.Combine(root, "forensic_partial.zip");
+            using (var partial = ZipFile.Open(partialZip, ZipArchiveMode.Create))
+            {
+                WriteZip(partial, sourceFile, Encoding.UTF8.GetBytes(lines));
+                WriteZip(partial, "userdata/nested/corrupt.zip",
+                    Encoding.UTF8.GetBytes("This is not a valid ZIP file."));
+            }
+            var partialReport = await analyzer.AnalyzeAsync(partialZip);
+            Assert(partialReport.Incidents.Count == 3 &&
+                   partialReport.ReadWarnings.Count > 0 &&
+                   partialReport.SkippedFiles > 0,
+                "Malformed nested archive must be reported but preserve readable evidence");
+
+            // Valid AGLX frames across a 256KB buffer boundary; prevents
+            // reintroducing the old whole-file MemoryStream implementation.
+            var rawPath = Path.Combine(root, "mcu_nav_streaming.raw");
+            var data = new byte[256 * 1024 - 10];
+            var frame = new byte[16 + 36];
+            frame[0] = 0x5A;
+            frame[1] = 0x90;
+            frame[2] = 0x01;
+            frame[11] = 36;
+            frame[13] = AglxTelemetryDecoder.Crc8Dallas(frame.AsSpan(0, 13));
+            frame[14 + 24] = 45; // LF temperature
+            var crc = AglxTelemetryDecoder.Crc16Modbus(frame.AsSpan(0, 50));
+            frame[50] = (byte)(crc & 0xFF);
+            frame[51] = (byte)(crc >> 8);
+            await using (var raw = File.Create(rawPath))
+            {
+                await raw.WriteAsync(data);
+                await raw.WriteAsync(frame);
+                await raw.WriteAsync(new byte[2 * 1024 * 1024]);
+            }
+            var aglx = await new AglxTelemetryDecoder().AnalyzeAsync(rawPath);
+            Assert(aglx.ValidFrames == 1 && aglx.MotorCurrentTemperatureFrames == 1 &&
+                   aglx.MaxWheelTemperatures[0] == 45,
+                "AGLX streaming must decode valid 0x190 frame across chunk boundary");
+
             using var cancelled = new CancellationTokenSource();
             cancelled.Cancel();
             try
@@ -257,7 +311,7 @@ namespace LubaMiniRegression
                 throw new Exception("Cancellation was ignored");
             }
             catch (OperationCanceledException) { }
-            Console.WriteLine("PASS: FORENSIC ZIP + TAR.ZST, clustered incidents, true occurrences, evidence, context, RTK correlation, BlackBox topics, cancellation");
+            Console.WriteLine("PASS: FORENSIC ZIP + TAR.ZST + nested archives + malformed member warning; 256KB-bounded AGLX streaming, event evidence, cancellation");
         }
 
         private static void WriteFile(TarWriter writer, string path, byte[] content)

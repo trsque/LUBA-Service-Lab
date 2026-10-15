@@ -13,6 +13,12 @@ public partial class NodesWindow
     private readonly LocalForensicAnalyzer _localForensicAnalyzer = new();
     private CancellationTokenSource? _forensicCancellation;
     private ForensicArchiveReport? _lastForensicReport;
+    // Download supplies the untouched original robot archive; GPT cleanup is never used here.
+    public event Func<IProgress<AiWorkflowProgress>, Task<string?>>? DownloadForensicArchiveRequested;
+    public event Action? CancelForensicDownloadRequested;
+    private bool _forensicBusy;
+    private bool _forensicDownloading;
+
 
     private void ForensicChooseArchive_Click(object sender, RoutedEventArgs e)
     {
@@ -29,20 +35,74 @@ public partial class NodesWindow
         ForensicExportButton.IsEnabled = false;
     }
 
+    private async void ForensicDownloadAndAnalyze_Click(object sender, RoutedEventArgs e)
+    {
+        if (_forensicBusy) return;
+        if (DownloadForensicArchiveRequested is null)
+        {
+            ForensicStatusText.Text = "Выгрузка недоступна. Откройте рабочее окно робота.";
+            return;
+        }
+        _forensicDownloading = true;
+        ForensicDownloadButton.IsEnabled = false;
+        ForensicAnalyzeButton.IsEnabled = false;
+        ForensicChooseButton.IsEnabled = false;
+        ForensicCancelButton.IsEnabled = true;
+        ForensicStatusText.Text = "Подготовка полной выгрузки; оригинальный архив будет сохранён.";
+        var progress = new Progress<AiWorkflowProgress>(update =>
+        {
+            ForensicProgressBar.IsIndeterminate = update.IsIndeterminate;
+            ForensicProgressBar.Value = update.ClampedPercent;
+            ForensicStatusText.Text = $"{update.Stage}: {update.Detail}";
+        });
+        try
+        {
+            var archive = await DownloadForensicArchiveRequested.Invoke(progress);
+            if (string.IsNullOrWhiteSpace(archive))
+            {
+                ForensicStatusText.Text = "Выгрузка отменена или не выполнена; анализ не запускался.";
+                return;
+            }
+            _forensicDownloading = false;
+            ForensicProgressBar.IsIndeterminate = false;
+            await AnalyzeForensicSourceAsync(archive);
+        }
+        catch (Exception exception)
+        {
+            ShowForensicException(exception, "Сбой выгрузки архива");
+        }
+        finally
+        {
+            _forensicDownloading = false;
+            ForensicProgressBar.IsIndeterminate = false;
+            ForensicCancelButton.IsEnabled = _forensicBusy;
+            ForensicDownloadButton.IsEnabled = true;
+            ForensicAnalyzeButton.IsEnabled = true;
+            ForensicChooseButton.IsEnabled = true;
+        }
+    }
+
     private async void ForensicAnalyze_Click(object sender, RoutedEventArgs e)
     {
-        var source = _selectedAnalysisPath;
+        await AnalyzeForensicSourceAsync(_selectedAnalysisPath);
+    }
+
+    public async Task AnalyzeForensicSourceAsync(string? source)
+    {
+        if (_forensicBusy) return;
         if (string.IsNullOrWhiteSpace(source) || (!File.Exists(source) && !Directory.Exists(source)))
         {
             ForensicStatusText.Text = "Выберите существующий архив или папку с журналами.";
             return;
         }
+        _forensicBusy = true;
         _forensicCancellation?.Cancel();
         _forensicCancellation?.Dispose();
         _forensicCancellation = new CancellationTokenSource();
         var token = _forensicCancellation.Token;
         ForensicAnalyzeButton.IsEnabled = false;
         ForensicChooseButton.IsEnabled = false;
+        ForensicDownloadButton.IsEnabled = false;
         ForensicCancelButton.IsEnabled = true;
         ForensicExportButton.IsEnabled = false;
         ForensicProgressBar.Value = 0;
@@ -89,19 +149,47 @@ public partial class NodesWindow
         }
         catch (Exception exception)
         {
-            ForensicStatusText.Text = $"Ошибка FORENSIC LAB: {exception.Message}";
-            ForensicEvidenceText.Text = exception.ToString();
+            ShowForensicException(exception, "Ошибка при чтении или анализе архива");
         }
         finally
         {
+            _forensicBusy = false;
             ForensicAnalyzeButton.IsEnabled = true;
             ForensicChooseButton.IsEnabled = true;
+            ForensicDownloadButton.IsEnabled = true;
             ForensicCancelButton.IsEnabled = false;
         }
     }
 
+    private void ShowForensicException(Exception error, string context)
+    {
+        // Visible full error, not only a generic UI banner. Save a local diagnostic
+        // with stack trace (potentially sensitive paths; never auto-upload).
+        var details = $"{DateTimeOffset.Now:O} · {context}\n" +
+            $"Source: {_selectedAnalysisPath ?? "(none)"}\n\n{error}";
+        string? diagnosticPath = null;
+        try
+        {
+            var folder = Path.Combine(Environment.GetFolderPath(
+                Environment.SpecialFolder.LocalApplicationData), "LUBA Service Lab", "Forensic Errors");
+            Directory.CreateDirectory(folder);
+            diagnosticPath = Path.Combine(folder, $"ForensicError_{DateTime.Now:yyyyMMdd_HHmmss}.txt");
+            File.WriteAllText(diagnosticPath, details, Encoding.UTF8);
+        }
+        catch { /* Still display details on screen if logging fails. */ }
+        ForensicStatusText.Text = $"{context}: {error.GetType().Name}: {error.Message}" +
+            (diagnosticPath is null ? "" : $" · Диагностика: {diagnosticPath}");
+        ForensicEvidenceText.Text = details;
+    }
+
     private void ForensicCancel_Click(object sender, RoutedEventArgs e)
     {
+        if (_forensicDownloading)
+        {
+            CancelForensicDownloadRequested?.Invoke();
+            ForensicStatusText.Text = "Отменяю получение полного архива…";
+            return;
+        }
         _forensicCancellation?.Cancel();
         ForensicStatusText.Text = "Отменяю разбор архива…";
     }

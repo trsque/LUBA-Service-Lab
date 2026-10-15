@@ -20,6 +20,7 @@ public sealed class ForensicArchiveReport
     public long UnparsedBinaryFiles { get; set; }
     public long TruncatedEventCount { get; set; }
     public long TruncatedContextCount { get; set; }
+    public List<string> ReadWarnings { get; set; } = [];
     public Dictionary<string, long> BlackBoxTopics { get; set; } = new(StringComparer.Ordinal);
     public List<ForensicIncident> Incidents { get; set; } = [];
     public List<ForensicSystemFinding> Findings { get; set; } = [];
@@ -167,6 +168,8 @@ public sealed class LocalForensicAnalyzer
             if (report.TruncatedEventCount > 0 || report.TruncatedContextCount > 0)
                 report.Coverage += $" ВНИМАНИЕ: лимит сохранения событий ({report.TruncatedEventCount}) " +
                                    $"или контекста ({report.TruncatedContextCount}) достигнут; число инцидентов НЕПОЛНОЕ.";
+            if (report.ReadWarnings.Count > 0)
+                report.Coverage += "\nПРЕДУПРЕЖДЕНИЯ: " + string.Join(" | ", report.ReadWarnings.Take(12));
             report.Conclusion = report.Incidents.Count == 0
                 ? "Подтверждённых сигнатур неисправностей в распознанных журналах не найдено. Это НЕ доказывает исправность робота."
                 : $"Найдено {report.Incidents.Count:N0} отдельных эпизодов и {report.Occurrences:N0} строк событий. " +
@@ -180,6 +183,13 @@ public sealed class LocalForensicAnalyzer
         }
     }
 
+    private static void Warn(ForensicArchiveReport report, string relativePath, Exception problem)
+    {
+        report.SkippedFiles++;
+        if (report.ReadWarnings.Count < 40)
+            report.ReadWarnings.Add($"{relativePath}: {problem.GetType().Name}: {problem.Message}");
+    }
+
     private async Task ScanFolderAsync(string folder, string prefix, ForensicArchiveReport report,
         List<(string Rule, string System, string Severity, string Recommendation, ForensicEvidence Evidence)> events,
         List<ForensicEvidence> samples, IProgress<AnalysisProgress>? progress, CancellationToken ct)
@@ -188,14 +198,21 @@ public sealed class LocalForensicAnalyzer
         {
             ct.ThrowIfCancellationRequested();
             var relative = prefix + Path.GetRelativePath(folder, path).Replace('\\', '/');
-            if (IsEncodedImage(relative))
+            try
             {
-                report.UnparsedImageFiles++; report.UnparsedImageBytes += new FileInfo(path).Length;
+                if (IsEncodedImage(relative))
+                {
+                    report.UnparsedImageFiles++; report.UnparsedImageBytes += new FileInfo(path).Length;
+                }
+                else if (path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                    await ScanZipAsync(path, relative + "!/", report, events, samples, progress, ct);
+                else
+                    await ScanFileAsync(path, relative, report, events, samples, ct);
             }
-            else if (path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
-                await ScanZipAsync(path, relative + "/", report, events, samples, progress, ct);
-            else
-                await ScanFileAsync(path, relative, report, events, samples, ct);
+            catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException)
+            {
+                Warn(report, relative, error);
+            }
             if (report.FilesScanned % 30 == 0 && report.FilesScanned > 0)
                 progress?.Report(new AnalysisProgress(35, "Читаю журналы", null,
                     $"{report.FilesScanned:N0} файлов · {report.MatchingLogLines:N0} событий"));
@@ -206,33 +223,70 @@ public sealed class LocalForensicAnalyzer
         List<(string Rule, string System, string Severity, string Recommendation, ForensicEvidence Evidence)> events,
         List<ForensicEvidence> samples, IProgress<AnalysisProgress>? progress, CancellationToken ct)
     {
+        // OpenRead detects a damaged/non-ZIP file rather than interpreting bytes as text.
         using var zip = ZipFile.OpenRead(path);
         foreach (var entry in zip.Entries.Where(e => !string.IsNullOrEmpty(e.Name)))
         {
             ct.ThrowIfCancellationRequested();
             var relative = prefix + entry.FullName;
-            if (IsEncodedImage(relative))
+            try
             {
-                report.UnparsedImageFiles++; report.UnparsedImageBytes += entry.Length;
-                continue;
-            }
-            if (entry.FullName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
-            {
-                // Recursive ZIP requires a seekable copy; limit nesting for protection.
-                if (entry.Length > 128L * 1024 * 1024 || prefix.Count(c => c == '!') >= 2)
-                { report.SkippedFiles++; continue; }
-                var inner = Path.Combine(Path.GetTempPath(), "forensic-" + Guid.NewGuid().ToString("N") + ".zip");
-                try
+                if (IsEncodedImage(relative))
                 {
-                    await using (var target = File.Create(inner))
-                    await using (var input = entry.Open()) await input.CopyToAsync(target, ct);
-                    await ScanZipAsync(inner, relative + "!/", report, events, samples, progress, ct);
+                    report.UnparsedImageFiles++; report.UnparsedImageBytes += entry.Length;
+                    continue;
                 }
-                finally { try { File.Delete(inner); } catch { } }
-                continue;
+
+                var isZip = entry.FullName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
+                var isTar = entry.FullName.EndsWith(".tar", StringComparison.OrdinalIgnoreCase) ||
+                            entry.FullName.EndsWith(".tar.zst", StringComparison.OrdinalIgnoreCase) ||
+                            entry.FullName.EndsWith(".zst", StringComparison.OrdinalIgnoreCase);
+                if (isZip || isTar)
+                {
+                    // Nested diagnostic archives are common; use bounded temporary
+                    // storage and never mutate the source or silently ignore them.
+                    if (entry.Length > 2_000_000_000L || prefix.Count(ch => ch == '!') >= 2)
+                    {
+                        report.SkippedFiles++;
+                        if (report.ReadWarnings.Count < 40)
+                            report.ReadWarnings.Add($"Вложенный архив пропущен (лимит 2 GB / глубина 2): {relative}");
+                        continue;
+                    }
+                    var nestedRoot = Path.Combine(Path.GetTempPath(), "LubaForensicNested",
+                        Guid.NewGuid().ToString("N"));
+                    Directory.CreateDirectory(nestedRoot);
+                    try
+                    {
+                        var filename = isZip ? "nested.zip" :
+                            entry.FullName.EndsWith(".tar", StringComparison.OrdinalIgnoreCase) ? "nested.tar" : "nested.tar.zst";
+                        var nestedFile = Path.Combine(nestedRoot, filename);
+                        await using (var output = File.Create(nestedFile))
+                        await using (var input = entry.Open())
+                            await input.CopyToAsync(output, ct);
+                        if (isZip)
+                        {
+                            await ScanZipAsync(nestedFile, relative + "!/", report, events, samples, progress, ct);
+                        }
+                        else
+                        {
+                            var extractRoot = Path.Combine(nestedRoot, "contents");
+                            await _extractor.ExtractTarOrZstdAsync(nestedFile, extractRoot, progress, ct,
+                                ChatGptMainLogsPackagingService.IsMiniSensorpubRawPath,
+                                (_, size) => { report.UnparsedImageFiles++; report.UnparsedImageBytes += size; });
+                            await ScanFolderAsync(extractRoot, relative + "!/", report, events, samples, progress, ct);
+                        }
+                    }
+                    finally { try { Directory.Delete(nestedRoot, recursive: true); } catch { } }
+                    continue;
+                }
+
+                await using var stream = entry.Open();
+                await ScanStreamAsync(stream, relative, report, events, samples, ct);
             }
-            await using var stream = entry.Open();
-            await ScanStreamAsync(stream, relative, report, events, samples, ct);
+            catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException)
+            {
+                Warn(report, relative, error);
+            }
         }
     }
 

@@ -72,55 +72,83 @@ public sealed class AglxTelemetryDecoder
     private static async Task ScanStreamAsync(Stream input, AglxTelemetrySummary summary,
         CancellationToken cancellationToken)
     {
-        using var memory = new MemoryStream();
-        await input.CopyToAsync(memory, cancellationToken);
-        var data = memory.ToArray();
-        var offset = FindDataStart(data);
-        while (offset + 16 <= data.Length)
+        // Previously CopyToAsync(MemoryStream) loaded each entire mcu_nav_*.raw file.
+        // Field archives can contain hundreds of megabytes of binary telemetry.
+        // Parse incrementally with a bounded buffer and retain incomplete frames.
+        const int BufferSize = 256 * 1024;
+        var data = new byte[BufferSize];
+        var buffered = 0;
+        var firstWindow = true;
+        while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (data[offset] != 0x5A) { offset++; continue; }
-            if (offset + 14 > data.Length) break;
-            var payloadLength = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(offset + 11, 2));
-            var frameLength = payloadLength + 16;
-            if (payloadLength > 4096 || offset + frameLength > data.Length) { offset++; continue; }
+            var read = await input.ReadAsync(data.AsMemory(buffered, BufferSize - buffered),
+                cancellationToken);
+            buffered += read;
+            var offset = 0;
 
-            var expectedCrc8 = data[offset + 13];
-            var actualCrc8 = Crc8Dallas(data.AsSpan(offset, 13));
-            if (expectedCrc8 != actualCrc8)
+            if (firstWindow && buffered >= 8)
             {
-                summary.Crc8Failures++;
-                offset++;
-                continue;
+                // The AGLX_DAT prefix is optional. If absent, search for 0x5A frames.
+                var start = data.AsSpan(0, buffered).IndexOf("AGLX_DAT"u8);
+                if (start >= 0) offset = start + 8;
+                firstWindow = false;
             }
 
-            var expectedCrc16 = BinaryPrimitives.ReadUInt16LittleEndian(
-                data.AsSpan(offset + 14 + payloadLength, 2));
-            var actualCrc16 = Crc16Modbus(data.AsSpan(offset, 14 + payloadLength));
-            if (expectedCrc16 != actualCrc16)
+            while (offset + 16 <= buffered)
             {
-                summary.Crc16Failures++;
-                offset++;
-                continue;
+                if (data[offset] != 0x5A) { offset++; continue; }
+                if (offset + 14 > buffered) break;
+                var payloadLength = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(offset + 11, 2));
+                var frameLength = payloadLength + 16;
+                if (payloadLength > 4096) { offset++; continue; }
+                if (offset + frameLength > buffered) break;
+
+                var expectedCrc8 = data[offset + 13];
+                var actualCrc8 = Crc8Dallas(data.AsSpan(offset, 13));
+                if (expectedCrc8 != actualCrc8)
+                {
+                    summary.Crc8Failures++;
+                    offset++;
+                    continue;
+                }
+                var expectedCrc16 = BinaryPrimitives.ReadUInt16LittleEndian(
+                    data.AsSpan(offset + 14 + payloadLength, 2));
+                var actualCrc16 = Crc16Modbus(data.AsSpan(offset, 14 + payloadLength));
+                if (expectedCrc16 != actualCrc16)
+                {
+                    summary.Crc16Failures++;
+                    offset++;
+                    continue;
+                }
+
+                summary.ValidFrames++;
+                var recordId = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(offset + 1, 2));
+                switch (recordId)
+                {
+                    case 0x0190 when payloadLength == 36:
+                        summary.MotorCurrentTemperatureFrames++;
+                        Decode190(data.AsSpan(offset + 14, payloadLength), summary);
+                        break;
+                    case 0x0191 when payloadLength == 27:
+                        summary.MotorSpeedFrames++;
+                        break;
+                    case 0x0078 when payloadLength == 25:
+                        summary.BatteryPowerFrames++;
+                        Decode078(data.AsSpan(offset + 14, payloadLength), summary);
+                        break;
+                }
+                offset += frameLength;
             }
 
-            summary.ValidFrames++;
-            var recordId = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(offset + 1, 2));
-            switch (recordId)
+            if (read == 0) break;
+            if (offset > 0)
             {
-                case 0x0190 when payloadLength == 36:
-                    summary.MotorCurrentTemperatureFrames++;
-                    Decode190(data.AsSpan(offset + 14, payloadLength), summary);
-                    break;
-                case 0x0191 when payloadLength == 27:
-                    summary.MotorSpeedFrames++;
-                    break;
-                case 0x0078 when payloadLength == 25:
-                    summary.BatteryPowerFrames++;
-                    Decode078(data.AsSpan(offset + 14, payloadLength), summary);
-                    break;
+                Buffer.BlockCopy(data, offset, data, 0, buffered - offset);
+                buffered -= offset;
             }
-            offset += frameLength;
+            if (buffered == BufferSize)
+                throw new InvalidDataException("AGLX frame exceeds safe bounded buffer.");
         }
     }
 
