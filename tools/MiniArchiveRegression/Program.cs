@@ -111,6 +111,7 @@ namespace LubaMiniRegression
                 Assert(noMiniResult.MiniEntriesRemoved == 0, "No MINI means zero exclusions");
 
                 await VerifyForensicEngineAsync(root);
+                await VerifySessionTimelineAsync(root);
                 Console.WriteLine("PASS: ZIP/TAR.ZST one compact GPT archive; only MINI/sensorpub/*.raw excluded; original retained; BlackBox/IMU/full RAW preserved");
                 return 0;
             }
@@ -357,6 +358,78 @@ namespace LubaMiniRegression
             }
             catch (OperationCanceledException) { }
             Console.WriteLine("PASS: FORENSIC ZIP + TAR.ZST + nested archives + malformed member warning; 256KB-bounded AGLX streaming, event evidence, cancellation");
+        }
+
+        private static async Task VerifySessionTimelineAsync(string root)
+        {
+            // A complete mowing session with one confirmed recharge, 105 minutes
+            // of bracketed work, duplicate messages and separately attributed LF/RF.
+            const string working = "userdata/log/full/77_20261005_100000/mcu_proxy/mcu_system_1.txt";
+            const string mini = "userdata/log/mini/77_20261005_100000/blackbox/nav.record";
+            const string empty = "userdata/log/full/78_20261006_140000/mcu_proxy/mcu_system_1.txt";
+            const string recent = "userdata/log/full/79_20261007_083000/mcu_proxy/mcu_system_1.txt";
+            var workLines = new[]
+            {
+                "2026-10-05 10:00:00.000 Start mowing",
+                "2026-10-05 10:10:00.000 errorCode=113", // official left-front wheel overload
+                "2026-10-05 10:11:00.000 voltage=23.7 RPM=2300", // must NOT become a robot error
+                "2026-10-05 10:44:59.000 SaChassisMotorAbnormal wheel LF",
+                "2026-10-05 10:45:00.000 battery entry charge state",
+                "2026-10-05 10:45:01.000 battery entry charge state",
+                "2026-10-05 10:46:00.000 battery entry charge state",
+                "2026-10-05 11:00:00.000 battery exit charge",
+                "2026-10-05 11:00:00.000 Start mowing",
+                "2026-10-05 11:00:02.000 SaChassisMotorAbnormal wheel RF",
+                "2026-10-05 11:00:03.000 SaChassisMotorAbnormal wheel LF",
+                "2026-10-05 12:00:00.000 Stop mowing"
+            };
+            var contents = new Dictionary<string, byte[]>
+            {
+                [working] = Encoding.UTF8.GetBytes(string.Join("\n", workLines)),
+                [mini] = Encoding.UTF8.GetBytes("BlackBox opaque fixture"),
+                [empty] = Encoding.UTF8.GetBytes(string.Join("\n", new[]
+                {
+                    "2026-10-06 14:00:00.000 boot normal",
+                    "2026-10-06 14:01:00.000 hello"
+                })),
+                [recent] = Encoding.UTF8.GetBytes(string.Join("\n", new[]
+                {
+                    "2026-10-07 08:30:00.000 Start mowing",
+                    "2026-10-07 08:30:10.000 SaRTKBaseStationDisconnected",
+                    "2026-10-07 09:00:00.000 Stop mowing"
+                }))
+            };
+            var zipName = Path.Combine(root, "forensic_session_timeline.zip");
+            using (var zip = ZipFile.Open(zipName, ZipArchiveMode.Create))
+                foreach (var (name, bytes) in contents) WriteZip(zip, name, bytes);
+            var report = await new LocalForensicAnalyzer().AnalyzeAsync(zipName);
+            Assert(report.Sessions.Count == 3, "Three technical session folders must be indexed including empty");
+            Assert(report.Sessions[0].Id == "79_20261007_083000" &&
+                   report.Sessions[1].Id == "78_20261006_140000" &&
+                   report.Sessions[2].Id == "77_20261005_100000",
+                "Sessions must sort newest-to-oldest, including short empty session");
+            Assert(report.EmptySessions == 1 && report.ShortEmptySessions == 1 && report.Sessions[1].IsShortEmpty,
+                "Short session without events must be counted, not displayed as mower work");
+            var completed = report.Sessions[2];
+            Assert(completed.SessionType == "Рабочая", "Mowing session must be classified from work transitions");
+            Assert(completed.RechargeCount == 1, "Duplicate battery-charge state lines must count ONE recharge");
+            Assert(completed.WorkTimeText.StartsWith("1 ч. 45 мин", StringComparison.Ordinal),
+                "Sum only bracketed mowing intervals 45+60min; never use overall session span");
+            Assert(completed.Errors.Where(e => e.Unit.Contains("передний левый")).Sum(e => e.Records) == 3,
+                "LF repeated motor errors must be attributed within the original session");
+            Assert(completed.Errors.Any(e => e.Unit.Contains("передний левый") &&
+                       e.Problem.Contains("Перегрузка")),
+                "Manufacturer code 113 must resolve to LF wheel overload within the same session");
+            Assert(!completed.Errors.Any(e => e.Problem.Contains("voltage", StringComparison.OrdinalIgnoreCase)),
+                "Unlabeled telemetry numbers must never be recorded as robot error codes");
+            Assert(completed.Errors.Where(e => e.Unit.Contains("передний правый")).Sum(e => e.Records) == 1,
+                "RF motor event must NOT be merged into an LF error");
+            Assert(report.Sessions[0].Errors.Single().Unit == "RTK / GNSS",
+                "RTK failure must link to the correct NEW session, not global totals");
+            var unchanged = File.ReadAllBytes(zipName);
+            Assert(unchanged.Length > 0 && report.Sessions.Sum(s => s.ErrorRecords) == report.Occurrences,
+                "Session error counts must reconcile with global occurrences");
+            Console.WriteLine("PASS: 3 chronological sessions, 1 short-empty, 1 recharge, 105min mowing, LF/RF/RTK per-session errors");
         }
 
         private static void WriteFile(TarWriter writer, string path, byte[] content)

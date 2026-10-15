@@ -26,6 +26,12 @@ public sealed class ForensicArchiveReport
     public List<ForensicSystemFinding> Findings { get; set; } = [];
     // Presentation-only synthesis: no error codes or log excerpts are exposed.
     public List<ForensicUnitFinding> Units { get; set; } = [];
+    public List<ForensicSessionRow> Sessions { get; set; } = [];
+    public int EmptySessions { get; set; }
+    public int ShortEmptySessions { get; set; }
+    public int ConfirmedRestartMarkers { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    internal ForensicSessionRecorder SessionRecorder { get; } = new();
     public string Coverage { get; set; } = "";
     public string Conclusion { get; set; } = "";
     public string McuMotorSummary { get; set; } = "AGLX MCU: нет декодируемых данных.";
@@ -33,7 +39,8 @@ public sealed class ForensicArchiveReport
     public long Occurrences => Incidents.Sum(x => x.Occurrences);
 }
 public sealed record ForensicEvidence(
-    string Session, DateTimeOffset? Time, string File, long Line, string Original);
+    string Session, DateTimeOffset? Time, string File, long Line, string Original,
+    string UnitKey = "");
 public sealed class ForensicIncident
 {
     public string Subsystem { get; set; } = "";
@@ -154,8 +161,37 @@ public static class ForensicUnitDiagnostics
         }).ToList();
     }
 
-    private static string IdentifyUnit(ForensicIncident incident)
+    private static string OfficialUnit(string title)
     {
+        var name = title.ToLowerInvariant();
+        if (name.Contains("left front wheel") || name.Contains("front left wheel")) return "wheel-lf";
+        if (name.Contains("right front wheel") || name.Contains("front right wheel")) return "wheel-rf";
+        if (name.Contains("left rear wheel") || name.Contains("rear left wheel")) return "wheel-lr";
+        if (name.Contains("right rear wheel") || name.Contains("rear right wheel")) return "wheel-rr";
+        if (name.Contains("left cutting") || name.Contains("left blade")) return "cutting-left";
+        if (name.Contains("right cutting") || name.Contains("right blade")) return "cutting-right";
+        if (name.Contains("wheel") || name.Contains("hub motor")) return "wheel-unknown";
+        if (name.Contains("cutting") || name.Contains("blade")) return "cutting-unknown";
+        if (name.Contains("battery") || name.Contains("bms")) return "battery";
+        if (name.Contains("charging") || name.Contains("station") || name.Contains("dock")) return "charging";
+        if (name.Contains("rtk") || name.Contains("gnss") || name.Contains("positioning")) return "rtk";
+        if (name.Contains("bluetooth") || name.Contains("wifi") || name.Contains("network")) return "connection";
+        return "unknown";
+    }
+
+    public static string HumanProblem(string signature) => Interpret(signature).Problem;
+
+    public static string IdentifyUnit(ForensicIncident incident)
+    {
+        var keys = incident.Evidence.Select(e => e.UnitKey).Where(k => !string.IsNullOrWhiteSpace(k))
+            .Distinct(StringComparer.Ordinal).ToArray();
+        if (keys.Length == 1) return keys[0];
+        if (keys.Length > 1)
+            return incident.Signature == "CutterDriveAbnormal" ? "cutting-unknown" : "wheel-unknown";
+        if (incident.Signature.StartsWith("RobotError:", StringComparison.Ordinal) &&
+            int.TryParse(incident.Signature["RobotError:".Length..], out var robotErrorCode) &&
+            ErrorCatalog.All.TryGetValue(robotErrorCode, out var robotError))
+            return OfficialUnit(robotError.Name);
         switch (incident.Signature)
         {
             case "SaChassisMotorAbnormal":
@@ -191,7 +227,47 @@ public static class ForensicUnitDiagnostics
         }
     }
 
-    private static (string Problem, string Assessment, string Check) Interpret(string signature) => signature switch
+    internal static string ResolveLineUnit(string signature, string line)
+    {
+        var incident = new ForensicIncident
+        {
+            Signature = signature,
+            Evidence = [new ForensicEvidence("S", null, "", 0, line)]
+        };
+        return IdentifyUnit(incident);
+    }
+
+    private static (string Problem, string Assessment, string Check) Interpret(string signature)
+    {
+        if (signature.StartsWith("RobotError:", StringComparison.Ordinal) &&
+            int.TryParse(signature["RobotError:".Length..], out var code) &&
+            ErrorCatalog.All.TryGetValue(code, out var definition))
+        {
+            var unit = OfficialUnit(definition.Name);
+            var problem = OfficialReadableProblem(definition.Name, unit);
+            return (problem, "Робот зарегистрировал эту ошибку. Само сообщение не доказывает аппаратную первопричину.",
+                definition.Recommendation);
+        }
+        return InterpretKnown(signature);
+    }
+
+    private static string OfficialReadableProblem(string officialTitle, string unit)
+    {
+        // Translation is deliberately limited to well-established vendor error categories.
+        // The original official title is the fallback, never a fabricated failure cause.
+        var lower = officialTitle.ToLowerInvariant();
+        var prefix = lower.Contains("overheating") || lower.Contains("temperature is too high") ? "Перегрев" :
+                     lower.Contains("overcurrent") || lower.Contains("overloaded") ? "Перегрузка" :
+                     lower.Contains("stalled") || lower.Contains("jammed") ? "Заклинивание" :
+                     lower.Contains("sensor failed") || lower.Contains("sensor error") ? "Неисправность датчика" :
+                     lower.Contains("failed to start") ? "Не запустился" : "";
+        if (prefix.Length == 0) return officialTitle;
+        var target = unit.StartsWith("wheel-") ? "колёсного двигателя" :
+                     unit.StartsWith("cutting-") ? "режущего двигателя" : "";
+        return target.Length == 0 ? officialTitle : $"{prefix} {target}";
+    }
+
+    private static (string Problem, string Assessment, string Check) InterpretKnown(string signature) => signature switch
     {
         "SaChassisMotorAbnormal" =>
             ("Ненормальная работа колёсного привода",
@@ -274,6 +350,12 @@ public sealed class LocalForensicAnalyzer
         RegexOptions.Compiled);
     private static readonly Regex Error = new(
         @"(?i)\b(error|fault|failed|failure|exception|timeout|panic)\b", RegexOptions.Compiled);
+    // Only an explicitly labeled robot error-code field is accepted; never
+    // treat voltage, RPM, timestamps or free-standing numbers as error codes.
+    private static readonly Regex RobotErrorCode = new(
+        @"(?i)(?:\b(?:error[_\s-]*code|err[_\s-]*code|errorCode|robot[_\s-]*error|public[_\s-]*error)\b" +
+        @"\s*[""':=\s]+)(?<code>\d{2,8})\b",
+        RegexOptions.Compiled);
     private static readonly (string Id, string System, string Severity, string Pattern, string Recommendation)[] Rules =
     [
         ("SaChassisMotorAbnormal", "Моторы/шасси", "FAIL", @"(?i)SaChassisMotorAbnormal|chassis.{0,20}motor.{0,20}abnormal",
@@ -362,6 +444,7 @@ public sealed class LocalForensicAnalyzer
                 $"{events.Count} сохранённых событий, {samples.Count} контекстных записей"));
             Reconstruct(report, events, samples);
             ForensicUnitDiagnostics.Build(report);
+            ForensicSessionRecorder.Build(report);
             report.Coverage = $"OFFLINE · файлы {report.FilesScanned:N0}, строк {report.TextLinesRead:N0}, " +
                               $"пропущено/неподдержано {report.SkippedFiles:N0}, RAW изображений без разбора {report.UnparsedImageFiles:N0}, " +
                               $"бинарных файлов без интерпретации {report.UnparsedBinaryFiles:N0}. " +
@@ -404,6 +487,7 @@ public sealed class LocalForensicAnalyzer
                 if (IsEncodedImage(relative))
                 {
                     report.UnparsedImageFiles++; report.UnparsedImageBytes += new FileInfo(path).Length;
+                    report.SessionRecorder.ObserveFile(relative);
                 }
                 else if (path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
                     await ScanZipAsync(path, relative + "!/", report, events, samples, progress, ct);
@@ -435,6 +519,7 @@ public sealed class LocalForensicAnalyzer
                 if (IsEncodedImage(relative))
                 {
                     report.UnparsedImageFiles++; report.UnparsedImageBytes += entry.Length;
+                    report.SessionRecorder.ObserveFile(relative);
                     continue;
                 }
 
@@ -507,6 +592,7 @@ public sealed class LocalForensicAnalyzer
         List<ForensicEvidence> samples, CancellationToken ct)
     {
         report.FilesScanned++;
+        report.SessionRecorder.ObserveFile(path);
         if (path.EndsWith(".record", StringComparison.OrdinalIgnoreCase))
         {
             report.UnparsedBinaryFiles++; // the payload itself requires generation-specific schema
@@ -529,6 +615,7 @@ public sealed class LocalForensicAnalyzer
             if (line.IndexOf('\0') >= 0) { report.SkippedFiles++; continue; }
             var time = ParseTime(line, path);
             var session = ExtractSession(path);
+            report.SessionRecorder.ObserveLine(session, time, line);
             var evidence = new ForensicEvidence(session, time, path, lineNo,
                 line.Length > 500 ? line[..500] : line);
             // One classified event per source line; prevent generic double-counting.
@@ -538,10 +625,29 @@ public sealed class LocalForensicAnalyzer
                 if (!rule.Pattern.IsMatch(line)) continue;
                 report.MatchingLogLines++;
                 if (events.Count < MaxEvents)
-                    events.Add((rule.Id, rule.System, rule.Severity, rule.Recommendation, evidence));
+                    events.Add((rule.Id, rule.System, rule.Severity, rule.Recommendation,
+                        evidence with { UnitKey = ForensicUnitDiagnostics.ResolveLineUnit(rule.Id, line) }));
                 else report.TruncatedEventCount++;
                 found = true;
                 break;
+            }
+            if (!found)
+            {
+                var match = RobotErrorCode.Match(line);
+                if (match.Success && int.TryParse(match.Groups["code"].Value, out var code) &&
+                    ErrorCatalog.All.ContainsKey(code))
+                {
+                    report.MatchingLogLines++;
+                    if (events.Count < MaxEvents)
+                        events.Add(($"RobotError:{code}", "Ошибка робота", "WARNING",
+                            ErrorCatalog.All[code].Recommendation,
+                            evidence with
+                            {
+                                UnitKey = ForensicUnitDiagnostics.ResolveLineUnit($"RobotError:{code}", line)
+                            }));
+                    else report.TruncatedEventCount++;
+                    found = true;
+                }
             }
             if (!found && Error.IsMatch(line) &&
                 !Regex.IsMatch(line, @"(?i)(?:no\s+errors?|errors?\s*[:=]\s*0\b|error\s+rate)") )
@@ -549,7 +655,8 @@ public sealed class LocalForensicAnalyzer
                 report.MatchingLogLines++;
                 if (events.Count < MaxEvents)
                     events.Add(("UnclassifiedFault", "Система/прочее", "WARNING",
-                        "Требуется ручная проверка полного исходного сообщения ошибки.", evidence));
+                        "Требуется ручная проверка полного исходного сообщения ошибки.",
+                        evidence with { UnitKey = "unknown" }));
                 else report.TruncatedEventCount++;
                 found = true;
             }
@@ -608,7 +715,7 @@ public sealed class LocalForensicAnalyzer
         List<ForensicEvidence> samples)
     {
         // Clustering avoids counting 40 identical log lines in two seconds as 40 failures.
-        foreach (var group in events.GroupBy(x => (x.Evidence.Session, x.System, x.Rule)))
+        foreach (var group in events.GroupBy(x => (x.Evidence.Session, x.System, x.Rule, x.Evidence.UnitKey)))
         {
             ForensicIncident? current = null;
             foreach (var item in group.OrderBy(x => x.Evidence.Time ?? DateTimeOffset.MinValue)

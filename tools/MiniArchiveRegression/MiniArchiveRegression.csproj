@@ -11,6 +11,12 @@
     <Compile Include="../../src/LubaLinkInspector/Services/ChatGptMainLogsPackagingService.cs" Link="ChatGptMainLogsPackagingService.cs" />
     <Compile Include="../../src/LubaLinkInspector/Services/ChargeForensicAnalyzer.cs" Link="ChargeForensicAnalyzer.cs" />
     <Compile Include="../../src/LubaLinkInspector/Services/LocalForensicAnalyzer.cs" Link="LocalForensicAnalyzer.cs" />
+    <Compile Include="../../src/LubaLinkInspector/Services/ForensicSessionRecorder.cs" Link="ForensicSessionRecorder.cs" />
+    <Compile Include="../../src/LubaLinkInspector/Models/ErrorCatalog.cs" Link="ErrorCatalog.cs" />
+    <EmbeddedResource Include="../../src/LubaLinkInspector/Assets/ErrorCatalog.en.jsonl">
+      <LogicalName>LubaLinkInspector.Assets.ErrorCatalog.en.jsonl</LogicalName>
+      <WithCulture>false</WithCulture>
+    </EmbeddedResource>
     <Compile Include="../../src/LubaLinkInspector/Services/AglxTelemetryDecoder.cs" Link="AglxTelemetryDecoder.cs" />
     <Compile Include="../../src/LubaLinkInspector/Models/AiWorkflowProgress.cs" Link="AiWorkflowProgress.cs" />
   </ItemGroup>
