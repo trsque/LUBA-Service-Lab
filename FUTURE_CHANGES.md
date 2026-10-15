@@ -83,3 +83,30 @@
 3. Prove that active cutter mode remains unavailable until blade guarding, independent stop and watchdog have been verified on physical hardware. Do not substitute an arbitrary short software timeout.
 4. Preserve existing read-only Motor Health Quick Check as a safe fallback.
 5. Add mock/regression tests for workflow/state/timeout/UI and document real-hardware measurements separately. **Do not compile or ship a build until the user explicitly requests one.**
+
+## Electronics · END TASK button does not actually end the task (reported 2026-10-15)
+
+### Field symptom / user requirement
+- The "ЗАВЕРШИТЬ ЗАДАНИЕ · END TASK" button is effectively non-functional: the expected result is a real, verified end/cancellation of the **current job on the selected connected mower**, not just an ACK, physical STOP, pause or return to dock.
+- Show explicit technician confirmation before discarding unfinished job progress.
+
+### Likely code-level causes, pending live validation
+- RobotWorkspaceControl.EndCurrentTaskFromElectronicsAsync blocks when _robot.ReadOnlyFieldMode is true; BleRobotClient.EndCurrentTaskAsync independently blocks READ ONLY too.
+- During normal connect, the app enters READ ONLY for an active job based on system status 13/14/19/20/39/45/46/47 or actual wheel/cutter activity, so active jobs are exactly where END TASK is currently blocked.
+- END TASK result verification presently expects legacy pre-status values 3/4/5/7/8 and post-status values 0/2/6, despite newer DeviceWorkState mapping (including 13=WORKING, 11=READY). This can falsely make completion appear unconfirmed. Verify generation-specific expected terminal states.
+- Existing documented command is NavTaskCtrl type=1/action=4 via LubaProtocol.CreateEndTaskRequest; do not invent opcodes or assume firmware ACK means the task ended.
+
+### Required implementation
+1. Read fresh task/status information before END TASK. The technician explicitly confirms cancellation of the current job; display pre-state and warn about possible loss of job progress.
+2. Allow only a specifically confirmed END TASK while an active job is running, without globally disabling READ ONLY or enabling motor commands. Retain robot identity, correct firmware/controller, active service-test interlocks and connection checks.
+3. Verify correct routing/encoding for LUBA generations with genuine TX/RX captures; correlate TX time/sequence and matched NavTaskCtrl ACK (type, action, raw result and navState).
+4. Poll fresh post-command state and verified task lifecycle indicators. Require independent confirmation that the job was *terminated*, not simply paused or docked. Stale telemetry, an ACK and a UI text change alone do not equal success.
+5. Present explicit result states: TASK ENDED / PASS, REJECTED, NO ACK, TIMEOUT, NO STATE CHANGE, BLE LOST and INCONCLUSIVE, with error reason. Do not automatically retry a cancellation on timeout; check state first and let the operator retry manually.
+6. Keep END TASK distinct from emergency STOP. Never imply moving wheels/blades are physically stopped until measured/confirmed; retain separate safety actions.
+7. Disable repeat button presses during the pending command; after a confirmed result refresh task UI and recalculate field READ ONLY based on fresh status without auto-enabling physical motor tests.
+8. Record a timestamped diagnostic timeline: pre-state, operator confirmation, command TX, ACK, live state transitions, final result. Include with service logs/GPT export.
+
+### Acceptance tests / release gate
+- Verify on a real mower with an active job that a deliberate END TASK click actually ends the job, and that fresh robot telemetry confirms it.
+- Regression tests must cover active WORKING task, PAUSED task, no current task, READ ONLY interlocks, LUBA 2/3 controller routing, ACK with no state change, rejected ACK, stale snapshot, timeout and BLE loss.
+- Mark TO IMPLEMENT / not yet validated on hardware. Do NOT compile or ship until the user explicitly requests the next build.
