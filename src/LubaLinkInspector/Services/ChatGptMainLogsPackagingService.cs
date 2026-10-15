@@ -270,6 +270,7 @@ internal sealed class ChatGptMainLogsPackagingService
         string requestedPath,
         string extractedRoot,
         FileInfo[] files,
+        string[] directories,
         string starterPrompt,
         string chargeJson,
         object originalManifest,
@@ -352,6 +353,11 @@ internal sealed class ChatGptMainLogsPackagingService
                     await WriteTextEntryAsync(zip, "PACKAGE_MANIFEST.json",
                         JsonSerializer.Serialize(partManifest, new JsonSerializerOptions { WriteIndented = true }),
                         cancellationToken);
+                    // Explicit directories, including those emptied by RAW filtering,
+                    // belong to the first multipart ZIP and are reconstructible.
+                    if (i == 0)
+                        foreach (var folder in directories)
+                            zip.CreateEntry(folder.TrimEnd('/') + "/");
                     foreach (var segment in groups[i])
                     {
                         var entry = zip.CreateEntry(segment.EntryPath, CompressionLevel.SmallestSize);
@@ -364,7 +370,8 @@ internal sealed class ChatGptMainLogsPackagingService
                 if (actualSize >= MaximumUploadBytes)
                     throw new InvalidDataException(
                         $"Часть {i + 1} превышает 500 MB ({actualSize} bytes). Данные не сокращены; пакет не готов.");
-                await VerifyPartZipAsync(candidate, groups[i], cancellationToken, removeMini);
+                await VerifyPartZipAsync(candidate, groups[i], i == 0 ? directories : [],
+                    cancellationToken, removeMini);
                 outputs.Add(candidate);
                 progress?.Report(new AiWorkflowProgress(97 + (i + 1) * 2d / groups.Count,
                     "АРХИВ РАЗДЕЛЁН", $"{i + 1}/{groups.Count} · {FormatBytes(actualSize)}"));
@@ -401,7 +408,7 @@ internal sealed class ChatGptMainLogsPackagingService
 
 
     private static async Task VerifyFlatZipAsync(string zipPath, string root,
-        FileInfo[] sourceFiles, CancellationToken cancellationToken, bool removeMini)
+        FileInfo[] sourceFiles, string[] directories, CancellationToken cancellationToken, bool removeMini)
     {
         using var zip = ZipFile.OpenRead(zipPath);
         var files = zip.Entries.Where(e => !string.IsNullOrEmpty(e.Name)).ToArray();
@@ -421,13 +428,16 @@ internal sealed class ChatGptMainLogsPackagingService
             zip.GetEntry("CHATGPT_STARTER.txt") is null ||
             zip.GetEntry("CHARGING_FORENSIC.json") is null)
             throw new InvalidDataException("ZIP is missing required analysis/manifest entries.");
-        if (files.Length != sourceFiles.Length + 3)
-            throw new InvalidDataException("Prepared ZIP entry count does not match source inventory.");
+        foreach (var dir in directories)
+            if (zip.GetEntry(dir.TrimEnd('/') + "/") is null)
+                throw new InvalidDataException($"ZIP lost MINI/FULL directory: {dir}");
+        if (files.Length != sourceFiles.Length + directories.Length + 3)
+            throw new InvalidDataException("Prepared ZIP entry count does not match full source file/directory inventory.");
         if (removeMini) await CheckNestedContainersForSensorpubRawAsync(root, sourceFiles, cancellationToken);
     }
 
     private static async Task VerifyPartZipAsync(string zipPath, List<UploadSegment> segments,
-        CancellationToken cancellationToken, bool removeMini)
+        string[] directories, CancellationToken cancellationToken, bool removeMini)
     {
         using var zip = ZipFile.OpenRead(zipPath);
         var files = zip.Entries.Where(e => !string.IsNullOrEmpty(e.Name)).ToArray();
@@ -441,7 +451,10 @@ internal sealed class ChatGptMainLogsPackagingService
                 throw new InvalidDataException(
                     $"ZIP part missing/size mismatch: {segment.EntryPath}");
         }
-        if (files.Length != segments.Count + 3 ||
+        foreach (var dir in directories)
+            if (zip.GetEntry(dir.TrimEnd('/') + "/") is null)
+                throw new InvalidDataException($"ZIP part lost MINI/FULL directory: {dir}");
+        if (files.Length != segments.Count + directories.Length + 3 ||
             zip.GetEntry("PACKAGE_MANIFEST.json") is null ||
             zip.GetEntry("CHATGPT_STARTER.txt") is null ||
             zip.GetEntry("CHARGING_FORENSIC.json") is null)
