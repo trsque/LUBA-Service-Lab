@@ -431,7 +431,7 @@ internal sealed class ChatGptMainLogsPackagingService
         foreach (var dir in directories)
             if (zip.GetEntry(dir.TrimEnd('/') + "/") is null)
                 throw new InvalidDataException($"ZIP lost MINI/FULL directory: {dir}");
-        if (files.Length != sourceFiles.Length + directories.Length + 3)
+        if (zip.Entries.Count != sourceFiles.Length + directories.Length + 3)
             throw new InvalidDataException("Prepared ZIP entry count does not match full source file/directory inventory.");
         if (removeMini) await CheckNestedContainersForSensorpubRawAsync(root, sourceFiles, cancellationToken);
     }
@@ -454,7 +454,7 @@ internal sealed class ChatGptMainLogsPackagingService
         foreach (var dir in directories)
             if (zip.GetEntry(dir.TrimEnd('/') + "/") is null)
                 throw new InvalidDataException($"ZIP part lost MINI/FULL directory: {dir}");
-        if (files.Length != segments.Count + directories.Length + 3 ||
+        if (zip.Entries.Count != segments.Count + directories.Length + 3 ||
             zip.GetEntry("PACKAGE_MANIFEST.json") is null ||
             zip.GetEntry("CHATGPT_STARTER.txt") is null ||
             zip.GetEntry("CHARGING_FORENSIC.json") is null)
