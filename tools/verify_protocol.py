@@ -658,6 +658,17 @@ def check_project() -> None:
     assert "ProtectedData.Protect" in credentials and "DataProtectionScope.CurrentUser" in credentials \
         and "ProtectedData.Unprotect" in credentials and "RobotWifiPasswordBox.Password" in workspace, \
         "WiFi password must be encrypted by Windows and auto-filled from trusted SSID vault"
+    assert "RobotWifiSavePasswordButton" in main_xaml_source \
+        and 'PasswordChanged="RobotWifiPasswordBox_PasswordChanged"' in main_xaml_source \
+        and "RobotWifiSavePasswordButton_Click" in workspace \
+        and "RobotWifiPasswordBox_PasswordChanged" in workspace \
+        and 'Сохранение пароля не означает, что робот подключён' in workspace \
+        and 'RobotWifiPasswordBox.Password = savedPassword;' in workspace, \
+        "WiFi must offer explicit local password save and auto-fill even without firmware ACK"
+    connect_handler = workspace.split("private async void RobotWifiConnectButton_Click", 1)[1]
+    assert connect_handler.index("_wifiPasswords.Save(selected.Ssid, password)") < connect_handler.index(
+        "await _robot.ConnectRobotWifiAsync("), \
+        "Requested WiFi credential must be remembered before firmware may time out; never falsely report connected"
     assert "NetworkInterface.GetAllNetworkInterfaces" in preflight and "SSID" in preflight, \
         "PC receiver interface selection / associated SSID checks missing"
     # 2026-10-13 LUBA2 capture: sysStatus=11 means MODE_READY, not unknown RAW.
