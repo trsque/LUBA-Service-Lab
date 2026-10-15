@@ -291,6 +291,7 @@ internal sealed class ChatGptMainLogsPackagingService
         string extractedRoot,
         FileInfo[] files,
         string[] directories,
+        IReadOnlyDictionary<string, string> canonicalFiles,
         string starterPrompt,
         string chargeJson,
         object originalManifest,
@@ -305,7 +306,8 @@ internal sealed class ChatGptMainLogsPackagingService
         var segments = new List<UploadSegment>();
         foreach (var file in files)
         {
-            var relative = NormalizeArchivePath(Path.GetRelativePath(extractedRoot, file.FullName));
+            var staged = NormalizeArchivePath(Path.GetRelativePath(extractedRoot, file.FullName));
+            var relative = canonicalFiles[staged];
             var n = checked((int)((file.Length + fragmentBytes - 1) / fragmentBytes));
             if (n == 1)
             {
@@ -428,7 +430,9 @@ internal sealed class ChatGptMainLogsPackagingService
 
 
     private static async Task VerifyFlatZipAsync(string zipPath, string root,
-        FileInfo[] sourceFiles, string[] directories, CancellationToken cancellationToken, bool removeMini)
+        FileInfo[] sourceFiles, string[] directories,
+        IReadOnlyDictionary<string, string> canonicalFiles,
+        CancellationToken cancellationToken, bool removeMini)
     {
         using var zip = ZipFile.OpenRead(zipPath);
         var files = zip.Entries.Where(e => !string.IsNullOrEmpty(e.Name)).ToArray();
@@ -439,7 +443,8 @@ internal sealed class ChatGptMainLogsPackagingService
         foreach (var sourceFile in sourceFiles)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var relative = NormalizeArchivePath(Path.GetRelativePath(root, sourceFile.FullName));
+            var staged = NormalizeArchivePath(Path.GetRelativePath(root, sourceFile.FullName));
+            var relative = canonicalFiles[staged];
             var entry = zip.GetEntry(relative);
             if (entry is null || entry.Length != sourceFile.Length)
                 throw new InvalidDataException($"ZIP missing/size mismatch for {relative}");
