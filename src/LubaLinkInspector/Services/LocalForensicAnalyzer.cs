@@ -26,6 +26,11 @@ public sealed class ForensicArchiveReport
     public List<ForensicSystemFinding> Findings { get; set; } = [];
     // Presentation-only synthesis: no error codes or log excerpts are exposed.
     public List<ForensicUnitFinding> Units { get; set; } = [];
+    public List<ForensicSessionRow> Sessions { get; set; } = [];
+    public int ShortEmptySessions { get; set; }
+    public int ConfirmedRestartMarkers { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    internal ForensicSessionRecorder SessionRecorder { get; } = new();
     public string Coverage { get; set; } = "";
     public string Conclusion { get; set; } = "";
     public string McuMotorSummary { get; set; } = "AGLX MCU: нет декодируемых данных.";
@@ -33,7 +38,8 @@ public sealed class ForensicArchiveReport
     public long Occurrences => Incidents.Sum(x => x.Occurrences);
 }
 public sealed record ForensicEvidence(
-    string Session, DateTimeOffset? Time, string File, long Line, string Original);
+    string Session, DateTimeOffset? Time, string File, long Line, string Original,
+    string UnitKey = "");
 public sealed class ForensicIncident
 {
     public string Subsystem { get; set; } = "";
@@ -154,8 +160,13 @@ public static class ForensicUnitDiagnostics
         }).ToList();
     }
 
-    private static string IdentifyUnit(ForensicIncident incident)
+    public static string IdentifyUnit(ForensicIncident incident)
     {
+        var keys = incident.Evidence.Select(e => e.UnitKey).Where(k => !string.IsNullOrWhiteSpace(k))
+            .Distinct(StringComparer.Ordinal).ToArray();
+        if (keys.Length == 1) return keys[0];
+        if (keys.Length > 1)
+            return incident.Signature == "CutterDriveAbnormal" ? "cutting-unknown" : "wheel-unknown";
         switch (incident.Signature)
         {
             case "SaChassisMotorAbnormal":
@@ -189,6 +200,16 @@ public static class ForensicUnitDiagnostics
             case "SystemRestart": return "system";
             default: return "unknown";
         }
+    }
+
+    internal static string ResolveLineUnit(string signature, string line)
+    {
+        var incident = new ForensicIncident
+        {
+            Signature = signature,
+            Evidence = [new ForensicEvidence("S", null, "", 0, line)]
+        };
+        return IdentifyUnit(incident);
     }
 
     private static (string Problem, string Assessment, string Check) Interpret(string signature) => signature switch
@@ -362,6 +383,7 @@ public sealed class LocalForensicAnalyzer
                 $"{events.Count} сохранённых событий, {samples.Count} контекстных записей"));
             Reconstruct(report, events, samples);
             ForensicUnitDiagnostics.Build(report);
+            ForensicSessionRecorder.Build(report);
             report.Coverage = $"OFFLINE · файлы {report.FilesScanned:N0}, строк {report.TextLinesRead:N0}, " +
                               $"пропущено/неподдержано {report.SkippedFiles:N0}, RAW изображений без разбора {report.UnparsedImageFiles:N0}, " +
                               $"бинарных файлов без интерпретации {report.UnparsedBinaryFiles:N0}. " +
@@ -404,6 +426,7 @@ public sealed class LocalForensicAnalyzer
                 if (IsEncodedImage(relative))
                 {
                     report.UnparsedImageFiles++; report.UnparsedImageBytes += new FileInfo(path).Length;
+                    report.SessionRecorder.ObserveFile(relative);
                 }
                 else if (path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
                     await ScanZipAsync(path, relative + "!/", report, events, samples, progress, ct);
@@ -435,6 +458,7 @@ public sealed class LocalForensicAnalyzer
                 if (IsEncodedImage(relative))
                 {
                     report.UnparsedImageFiles++; report.UnparsedImageBytes += entry.Length;
+                    report.SessionRecorder.ObserveFile(relative);
                     continue;
                 }
 
@@ -507,6 +531,7 @@ public sealed class LocalForensicAnalyzer
         List<ForensicEvidence> samples, CancellationToken ct)
     {
         report.FilesScanned++;
+        report.SessionRecorder.ObserveFile(path);
         if (path.EndsWith(".record", StringComparison.OrdinalIgnoreCase))
         {
             report.UnparsedBinaryFiles++; // the payload itself requires generation-specific schema
@@ -529,6 +554,7 @@ public sealed class LocalForensicAnalyzer
             if (line.IndexOf('\0') >= 0) { report.SkippedFiles++; continue; }
             var time = ParseTime(line, path);
             var session = ExtractSession(path);
+            report.SessionRecorder.ObserveLine(session, time, line);
             var evidence = new ForensicEvidence(session, time, path, lineNo,
                 line.Length > 500 ? line[..500] : line);
             // One classified event per source line; prevent generic double-counting.
@@ -538,7 +564,8 @@ public sealed class LocalForensicAnalyzer
                 if (!rule.Pattern.IsMatch(line)) continue;
                 report.MatchingLogLines++;
                 if (events.Count < MaxEvents)
-                    events.Add((rule.Id, rule.System, rule.Severity, rule.Recommendation, evidence));
+                    events.Add((rule.Id, rule.System, rule.Severity, rule.Recommendation,
+                        evidence with { UnitKey = ForensicUnitDiagnostics.ResolveLineUnit(rule.Id, line) }));
                 else report.TruncatedEventCount++;
                 found = true;
                 break;
@@ -549,7 +576,8 @@ public sealed class LocalForensicAnalyzer
                 report.MatchingLogLines++;
                 if (events.Count < MaxEvents)
                     events.Add(("UnclassifiedFault", "Система/прочее", "WARNING",
-                        "Требуется ручная проверка полного исходного сообщения ошибки.", evidence));
+                        "Требуется ручная проверка полного исходного сообщения ошибки.",
+                        evidence with { UnitKey = "unknown" }));
                 else report.TruncatedEventCount++;
                 found = true;
             }
@@ -608,7 +636,7 @@ public sealed class LocalForensicAnalyzer
         List<ForensicEvidence> samples)
     {
         // Clustering avoids counting 40 identical log lines in two seconds as 40 failures.
-        foreach (var group in events.GroupBy(x => (x.Evidence.Session, x.System, x.Rule)))
+        foreach (var group in events.GroupBy(x => (x.Evidence.Session, x.System, x.Rule, x.Evidence.UnitKey)))
         {
             ForensicIncident? current = null;
             foreach (var item in group.OrderBy(x => x.Evidence.Time ?? DateTimeOffset.MinValue)
