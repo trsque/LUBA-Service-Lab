@@ -356,21 +356,49 @@ public sealed class LocalForensicAnalyzer
                     current.Evidence.Add(item.Evidence);
             }
         }
+        // Index once by session/time. Avoid O(incident-count * all telemetry rows)
+        // on multi-gigabyte robot archives with many incident repetitions.
+        var sampleIndex = samples.Where(s => s.Time.HasValue)
+            .GroupBy(s => s.Session).ToDictionary(g => g.Key,
+                g => g.OrderBy(s => s.Time!.Value).ToArray(), StringComparer.Ordinal);
+        var incidentIndex = report.Incidents.Where(i => i.StartedAt.HasValue)
+            .GroupBy(i => i.Session).ToDictionary(g => g.Key,
+                g => g.OrderBy(i => i.StartedAt!.Value).ToArray(), StringComparer.Ordinal);
         foreach (var incident in report.Incidents)
         {
             if (incident.StartedAt is null) continue;
-            var start = incident.StartedAt.Value.AddSeconds(-20);
-            var end = (incident.LastAt ?? incident.StartedAt.Value).AddSeconds(20);
-            incident.NearbyParameters = samples.Where(s => s.Session == incident.Session &&
-                    s.Time.HasValue && s.Time.Value >= start && s.Time.Value <= end)
-                .OrderBy(s => Math.Abs((s.Time!.Value - incident.StartedAt.Value).TotalSeconds))
-                .Take(MaxPerIncidentContext).OrderBy(s => s.Time).ToList();
-            incident.RelatedIncidents = report.Incidents.Where(other =>
-                    !ReferenceEquals(other, incident) && other.Session == incident.Session &&
-                    other.StartedAt is not null &&
-                    Math.Abs((other.StartedAt.Value - incident.StartedAt.Value).TotalSeconds) <= 25)
-                .Select(other => $"{other.Subsystem}: {other.Signature} ({other.TimeText})")
-                .Distinct().Take(6).ToList();
+            var when = incident.StartedAt.Value;
+            if (sampleIndex.TryGetValue(incident.Session, out var rows))
+            {
+                var cursor = Array.FindLastIndex(rows, row => row.Time!.Value <= when);
+                if (cursor < 0) cursor = 0;
+                var left = cursor;
+                var right = cursor + 1;
+                var near = new List<ForensicEvidence>(MaxPerIncidentContext);
+                // Collect nearest samples on BOTH sides of the event without a full scan.
+                while (near.Count < MaxPerIncidentContext && (left >= 0 || right < rows.Length))
+                {
+                    var hasLeft = left >= 0 &&
+                        Math.Abs((rows[left].Time!.Value - when).TotalSeconds) <= 20;
+                    var hasRight = right < rows.Length &&
+                        Math.Abs((rows[right].Time!.Value - when).TotalSeconds) <= 20;
+                    if (!hasLeft && !hasRight) break;
+                    var selectLeft = hasLeft && (!hasRight ||
+                        Math.Abs((rows[left].Time!.Value - when).TotalSeconds) <=
+                        Math.Abs((rows[right].Time!.Value - when).TotalSeconds));
+                    near.Add(selectLeft ? rows[left--] : rows[right++]);
+                }
+                incident.NearbyParameters = near.OrderBy(row => row.Time).ToList();
+            }
+            if (incidentIndex.TryGetValue(incident.Session, out var candidates))
+            {
+                // Correlate same-session incidents in a narrow time window only.
+                var nearby = candidates.Where(other => !ReferenceEquals(other, incident) &&
+                    Math.Abs((other.StartedAt!.Value - when).TotalSeconds) <= 25)
+                    .OrderBy(other => Math.Abs((other.StartedAt!.Value - when).TotalSeconds))
+                    .Take(6).Select(other => $"{other.Subsystem}: {other.Signature} ({other.TimeText})");
+                incident.RelatedIncidents = nearby.Distinct().ToList();
+            }
         }
         report.Incidents = report.Incidents
             .OrderByDescending(x => x.StartedAt ?? DateTimeOffset.MinValue).ToList();
