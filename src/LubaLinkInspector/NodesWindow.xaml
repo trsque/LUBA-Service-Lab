@@ -3009,7 +3009,7 @@
                                 <TextBlock x:Name="ForensicOccurrenceCountText" Style="{StaticResource MetricValue}" Text="—"/></StackPanel>
                         </Border>
                         <Border Style="{StaticResource MetricCard}">
-                            <StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="КОРОТКИХ ПУСТЫХ СЕССИЙ"/>
+                            <StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="ПУСТЫХ СЕССИЙ"/>
                                 <TextBlock x:Name="ForensicSessionCountText" Style="{StaticResource MetricValue}" Text="—"/></StackPanel>
                         </Border>
                         <Border Style="{StaticResource MetricCard}">
@@ -3024,7 +3024,7 @@
                                        Foreground="#A9CAE9" VerticalAlignment="Center"/>
                             <CheckBox x:Name="ForensicShowEmptyCheckBox"
                                       DockPanel.Dock="Right" Margin="22,0,0,0"
-                                      VerticalAlignment="Center" Content="Показывать короткие пустые сессии"
+                                      VerticalAlignment="Center" Content="Показывать пустые сессии"
                                       Checked="ForensicShowEmptyChanged" Unchecked="ForensicShowEmptyChanged"/>
                         </DockPanel>
                         <DataGrid x:Name="ForensicIncidentsGrid" Grid.Row="1"
