@@ -153,13 +153,20 @@
                                              Background="#091827" Foreground="White" BorderBrush="#38526C"/>
                                     <TextBlock Text="Пароль выбранной сети" Margin="0,10,0,4"/>
                                     <PasswordBox x:Name="RobotWifiPasswordBox" Height="30" Background="#091827"
-                                                 Foreground="White" BorderBrush="#38526C" Padding="6,4"/>
+                                                 Foreground="White" BorderBrush="#38526C" Padding="6,4"
+                                                 PasswordChanged="RobotWifiPasswordBox_PasswordChanged"/>
                                     <CheckBox x:Name="RobotWifiRememberPasswordCheck"
                                               Content="Запомнить пароль в Windows" IsChecked="True"
                                               Margin="0,7,0,0" Foreground="#B6CBE2"/>
-                                    <Button x:Name="RobotWifiForgetPasswordButton" Content="Забыть пароль этой сети"
-                                            IsEnabled="False" Click="RobotWifiForgetPasswordButton_Click"
-                                            HorizontalAlignment="Right" Padding="5,3" Margin="0,4,0,0"/>
+                                    <WrapPanel Margin="0,6,0,0" HorizontalAlignment="Right">
+                                        <Button x:Name="RobotWifiSavePasswordButton" Content="Сохранить пароль"
+                                                IsEnabled="False" Click="RobotWifiSavePasswordButton_Click"
+                                                Padding="9,5" Margin="0,0,7,0"
+                                                ToolTip="Сохранить пароль этой сети сейчас, не ожидая подключения робота"/>
+                                        <Button x:Name="RobotWifiForgetPasswordButton" Content="Забыть пароль"
+                                                IsEnabled="False" Click="RobotWifiForgetPasswordButton_Click"
+                                                Padding="9,5"/>
+                                    </WrapPanel>
                                     <Button x:Name="RobotWifiConnectButton" Content="Подключить робот к Wi‑Fi"
                                             Click="RobotWifiConnectButton_Click" IsEnabled="False"
                                             Margin="0,12,0,6" Padding="10,8"/>
