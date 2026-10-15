@@ -408,7 +408,7 @@ namespace LubaMiniRegression
                    report.Sessions[1].Id == "78_20261006_140000" &&
                    report.Sessions[2].Id == "77_20261005_100000",
                 "Sessions must sort newest-to-oldest, including short empty session");
-            Assert(report.ShortEmptySessions == 1 && report.Sessions[1].IsShortEmpty,
+            Assert(report.EmptySessions == 1 && report.ShortEmptySessions == 1 && report.Sessions[1].IsShortEmpty,
                 "Short session without events must be counted, not displayed as mower work");
             var completed = report.Sessions[2];
             Assert(completed.SessionType == "Рабочая", "Mowing session must be classified from work transitions");
