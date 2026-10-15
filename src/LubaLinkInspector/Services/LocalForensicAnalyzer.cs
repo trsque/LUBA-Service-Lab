@@ -25,6 +25,7 @@ public sealed class ForensicArchiveReport
     public List<ForensicSystemFinding> Findings { get; set; } = [];
     public string Coverage { get; set; } = "";
     public string Conclusion { get; set; } = "";
+    public string McuMotorSummary { get; set; } = "AGLX MCU: нет декодируемых данных.";
     public long IncidentCount => Incidents.Count;
     public long Occurrences => Incidents.Sum(x => x.Occurrences);
 }
@@ -131,6 +132,30 @@ public sealed class LocalForensicAnalyzer
             }
             else
                 await ScanFileAsync(sourcePath, Path.GetFileName(sourcePath), report, events, samples, ct);
+
+            // Reuse verified CRC8/CRC16 MCU decoder. Do NOT equate 0x0190 RAW
+            // phase-current fields with measured amperes.
+            progress?.Report(new AnalysisProgress(78, "Проверяю AGLX motor / MOS / BMS", null,
+                "CRC-валидированные кадры MCU 0x190 / 0x191 / 0x78"));
+            var telemetrySource = Directory.Exists(sourcePath) ||
+                                  sourcePath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
+                ? sourcePath : temporary;
+            var aglx = await new AglxTelemetryDecoder().AnalyzeAsync(telemetrySource, ct);
+            if (aglx.HasData)
+            {
+                var w = aglx.MaxWheelTemperatures;
+                var m = aglx.MaxMosTemperatures;
+                report.McuMotorSummary =
+                    $"AGLX: CRC-valid {aglx.ValidFrames:N0}, CRC8 fail {aglx.Crc8Failures:N0}, CRC16 fail {aglx.Crc16Failures:N0}.\n" +
+                    $"Motor/MOS frames 0x190: {aglx.MotorCurrentTemperatureFrames:N0}; " +
+                    $"speed/command frames 0x191: {aglx.MotorSpeedFrames:N0}; " +
+                    $"battery frames 0x78: {aglx.BatteryPowerFrames:N0}.\n" +
+                    $"Wheel maximum °C: LF={w[0]}, LB={w[1]}, RF={w[2]}, RB={w[3]}. " +
+                    $"MOS maximum °C: L1={m[0]}, L2={m[1]}, L3={m[2]}, R1={m[3]}, R2={m[4]}, R3={m[5]}.\n" +
+                    $"Battery min/max voltage: {aglx.MinBatteryVoltage:0.00}/{aglx.MaxBatteryVoltage:0.00} V. " +
+                    "Phase current remains RAW (physical amperes not validated). " +
+                    "Maxima are archive-wide and not automatically assigned to individual incident timestamps.";
+            }
 
             progress?.Report(new AnalysisProgress(85, "Восстанавливаю отдельные инциденты", null,
                 $"{events.Count} сохранённых событий, {samples.Count} контекстных записей"));
