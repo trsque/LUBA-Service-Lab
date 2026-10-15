@@ -2974,7 +2974,7 @@
                         <StackPanel>
                             <TextBlock FontSize="22" FontWeight="Bold" Text="LOCAL FORENSIC ENGINE · разбор сервисного архива"/>
                             <TextBlock Margin="0,5,0,0" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
-                                       Text="Сервисная диагностика по агрегатам: найденные проблемы, число случаев, повторяемость и рекомендации. Без кодов, RAW-строк и технических выгрузок. Работает локально."/>
+                                       Text="Сессии от новых к старым: рабочие циклы, длительность, перезарядки и ошибки по каждому агрегату. Короткие пустые сессии скрыты по умолчанию, но учитываются отдельно."/>
                             <TextBlock x:Name="ForensicSourceText" Margin="0,8,0,0" Foreground="#9CCCF0"
                                        Text="Источник не выбран · можно использовать ранее скачанный полный архив"
                                        TextWrapping="Wrap" FontFamily="Consolas"/>
@@ -3001,64 +3001,77 @@
                     </StackPanel>
                     <UniformGrid Grid.Row="2" Columns="4" Margin="0,0,0,8">
                         <Border Style="{StaticResource MetricCard}">
-                            <StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="СЛУЧАЕВ НЕИСПРАВНОСТЕЙ"/>
+                            <StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="ВСЕГО СЕССИЙ"/>
                                 <TextBlock x:Name="ForensicIncidentCountText" Style="{StaticResource MetricValue}" Text="—"/></StackPanel>
                         </Border>
                         <Border Style="{StaticResource MetricCard}">
-                            <StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="ЗАПИСЕЙ ОБ ОШИБКАХ"/>
+                            <StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="РАБОЧИХ СЕССИЙ"/>
                                 <TextBlock x:Name="ForensicOccurrenceCountText" Style="{StaticResource MetricValue}" Text="—"/></StackPanel>
                         </Border>
                         <Border Style="{StaticResource MetricCard}">
-                            <StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="АГРЕГАТОВ С ПРОБЛЕМАМИ"/>
+                            <StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="КОРОТКИХ ПУСТЫХ СЕССИЙ"/>
                                 <TextBlock x:Name="ForensicSessionCountText" Style="{StaticResource MetricValue}" Text="—"/></StackPanel>
                         </Border>
                         <Border Style="{StaticResource MetricCard}">
-                            <StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="ВИДОВ НЕИСПРАВНОСТЕЙ"/>
+                            <StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="ПРИЗНАКОВ ПЕРЕЗАПУСКА"/>
                                 <TextBlock x:Name="ForensicBlackBoxCountText" Style="{StaticResource MetricValue}" Text="—"/></StackPanel>
                         </Border>
                     </UniformGrid>
                     <Grid Grid.Row="3" Margin="0,0,0,8">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="1.4*"/><ColumnDefinition Width="1.6*"/></Grid.ColumnDefinitions>
-                        <GroupBox Header="АГРЕГАТЫ · количество выявленных неисправностей" Margin="0,0,6,0">
-                            <DataGrid x:Name="ForensicIncidentsGrid" AutoGenerateColumns="False" IsReadOnly="True"
-                                      SelectionMode="Single" RowHeight="34" ColumnHeaderHeight="34"
-                                      EnableRowVirtualization="True" FontSize="12"
-                                      SelectionChanged="ForensicIncidentsGrid_SelectionChanged">
-                                <DataGrid.Columns>
-                                    <DataGridTextColumn Header="Агрегат" Binding="{Binding Unit}" Width="2.1*"/>
-                                    <DataGridTextColumn Header="Случаев" Binding="{Binding Episodes}" Width="0.62*"/>
-                                    <DataGridTextColumn Header="Ошибок" Binding="{Binding ErrorRecords}" Width="0.62*"/>
-                                    <DataGridTextColumn Header="Частота" Binding="{Binding Frequency}" Width="1.15*"/>
-                                </DataGrid.Columns>
-                            </DataGrid>
-                        </GroupBox>
-                        <GroupBox Grid.Column="1" Header="КОНКРЕТНЫЕ ПРОБЛЕМЫ ВЫБРАННОГО АГРЕГАТА" Margin="6,0,0,0">
+                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                        <DockPanel Grid.Row="0" Margin="0,0,0,6">
+                            <TextBlock DockPanel.Dock="Left" Text="ИСТОРИЯ СЕССИЙ · СНАЧАЛА НОВЫЕ" FontWeight="Bold"
+                                       Foreground="#A9CAE9" VerticalAlignment="Center"/>
+                            <CheckBox x:Name="ForensicShowEmptyCheckBox"
+                                      DockPanel.Dock="Right" Margin="22,0,0,0"
+                                      VerticalAlignment="Center" Content="Показывать короткие пустые сессии"
+                                      Checked="ForensicShowEmptyChanged" Unchecked="ForensicShowEmptyChanged"/>
+                        </DockPanel>
+                        <DataGrid x:Name="ForensicIncidentsGrid" Grid.Row="1"
+                                  AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single"
+                                  RowHeight="36" ColumnHeaderHeight="36" CanUserSortColumns="False"
+                                  EnableRowVirtualization="True" FontSize="12"
+                                  SelectionChanged="ForensicIncidentsGrid_SelectionChanged">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Дата / сессия" Binding="{Binding StartedText}" Width="1.15*"/>
+                                <DataGridTextColumn Header="Тип" Binding="{Binding SessionType}" Width="1.0*"/>
+                                <DataGridTextColumn Header="Длительность" Binding="{Binding ElapsedText}" Width="0.83*"/>
+                                <DataGridTextColumn Header="Работа" Binding="{Binding WorkTimeText}" Width="1.3*"/>
+                                <DataGridTextColumn Header="Перезарядок" Binding="{Binding RechargeCount}" Width="0.75*"/>
+                                <DataGridTextColumn Header="Ошибок" Binding="{Binding ErrorRecords}" Width="0.62*"/>
+                                <DataGridTextColumn Header="Случаев" Binding="{Binding Incidents}" Width="0.62*"/>
+                                <DataGridTextColumn Header="Проблемные агрегаты" Binding="{Binding AggregatesText}" Width="2.5*"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Grid>
+                    <Grid Grid.Row="4">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="1.6*"/><ColumnDefinition Width="1*"/></Grid.ColumnDefinitions>
+                        <GroupBox Header="ОШИБКИ ВЫБРАННОЙ СЕССИИ · ПО АГРЕГАТАМ" Margin="0,0,6,0">
                             <DataGrid x:Name="ForensicFindingsGrid" AutoGenerateColumns="False" IsReadOnly="True"
                                       SelectionMode="Single" EnableRowVirtualization="True"
                                       SelectionChanged="ForensicFindingsGrid_SelectionChanged"
-                                      RowHeight="37" ColumnHeaderHeight="34" FontSize="12">
+                                      RowHeight="34" ColumnHeaderHeight="33" FontSize="12">
                                 <DataGrid.Columns>
-                                    <DataGridTextColumn Header="Установленная проблема" Binding="{Binding Problem}" Width="2.4*"/>
-                                    <DataGridTextColumn Header="Случаев" Binding="{Binding Episodes}" Width="0.6*"/>
-                                    <DataGridTextColumn Header="Повторов" Binding="{Binding ErrorRecords}" Width="0.7*"/>
-                                    <DataGridTextColumn Header="Частота" Binding="{Binding Frequency}" Width="1.05*"/>
+                                    <DataGridTextColumn Header="Агрегат" Binding="{Binding Unit}" Width="1.65*"/>
+                                    <DataGridTextColumn Header="Обнаруженная проблема" Binding="{Binding Problem}" Width="2.25*"/>
+                                    <DataGridTextColumn Header="Ошибок" Binding="{Binding Records}" Width="0.55*"/>
+                                    <DataGridTextColumn Header="Случаев" Binding="{Binding Incidents}" Width="0.55*"/>
+                                    <DataGridTextColumn Header="Первая / последняя" Binding="{Binding FirstTime}" Width="0.8*"/>
                                 </DataGrid.Columns>
                             </DataGrid>
                         </GroupBox>
-                    </Grid>
-                    <Grid Grid.Row="4">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="1.5*"/><ColumnDefinition Width="1*"/></Grid.ColumnDefinitions>
-                        <GroupBox Header="ВЫВОД ПО АГРЕГАТУ · причина и что проверить" Margin="0,0,6,0">
-                            <TextBox x:Name="ForensicEvidenceText" TextWrapping="Wrap" IsReadOnly="True"
-                                     FontSize="14" VerticalScrollBarVisibility="Auto"
-                                     Background="#101D2D" Padding="14"
-                                     Text="После анализа выберите агрегат, затем конкретную проблему."/>
-                        </GroupBox>
-                        <GroupBox Grid.Column="1" Header="ОБЩАЯ ОЦЕНКА РОБОТА" Margin="6,0,0,0">
-                            <TextBox x:Name="ForensicSummaryText" IsReadOnly="True" TextWrapping="Wrap"
-                                     VerticalScrollBarVisibility="Auto" Padding="14"
-                                     Background="#101D2D" FontSize="13"
-                                     Text="После анализа появится список проблемных агрегатов. Отсутствие зарегистрированных ошибок не гарантирует исправности."/>
+                        <GroupBox Grid.Column="1" Header="ИТОГ СЕССИИ / ЗАКЛЮЧЕНИЕ" Margin="6,0,0,0">
+                            <Grid>
+                                <Grid.RowDefinitions><RowDefinition Height="1*"/><RowDefinition Height="1*"/></Grid.RowDefinitions>
+                                <TextBox x:Name="ForensicSummaryText" Grid.Row="0" IsReadOnly="True"
+                                         TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Padding="10"
+                                         Background="#101D2D" FontSize="13"
+                                         Text="После анализа выберите сессию. Краткие пустые сессии учтены в общем счётчике."/>
+                                <TextBox x:Name="ForensicEvidenceText" Grid.Row="1" IsReadOnly="True"
+                                         TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Padding="10"
+                                         Background="#101D2D" FontSize="13"
+                                         Text="Выберите ошибку, чтобы увидеть интерпретацию и что проверить."/>
+                            </Grid>
                         </GroupBox>
                     </Grid>
                 </Grid>
