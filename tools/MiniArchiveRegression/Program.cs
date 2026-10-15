@@ -232,6 +232,51 @@ namespace LubaMiniRegression
                 "MINI BlackBox framing/topic counting failed");
             Assert(zipReport.UnparsedImageFiles == 1,
                 "Images must be counted but never decoded as text");
+            var motorUnit = zipReport.Units.Single(u => u.Key == "wheel-lf");
+            Assert(motorUnit.Episodes == 2 && motorUnit.ErrorRecords == 3 &&
+                   motorUnit.ProblemKinds == 1,
+                "Known LF motor events must be grouped by aggregate, episodes and messages");
+            Assert(motorUnit.Problems.Single().Problem == "Ненормальная работа колёсного привода" &&
+                   !motorUnit.Problems.Single().Problem.Contains("SaChassisMotorAbnormal"),
+                "Technician diagnosis must show human-readable problem, not code signature");
+            Assert(zipReport.Units.Single(u => u.Key == "rtk").Episodes == 1,
+                "RTK incident must be assigned to the correct aggregate");
+            Assert(zipReport.Units.Single(u => u.Key == "wheel-rf").Episodes == 0,
+                "Do not attribute a motor error to other wheels");
+            Assert(zipReport.Units.Single(u => u.Key == "wheel-unknown").Episodes == 0,
+                "Explicit LF label must not be categorized as an unknown wheel");
+            var generalized = new ForensicArchiveReport();
+            generalized.Incidents.Add(new ForensicIncident
+            {
+                Signature = "SaChassisMotorAbnormal",
+                Subsystem = "Моторы/шасси",
+                Session = "S",
+                Occurrences = 3,
+                Evidence = [new ForensicEvidence("S", null, "log.txt", 1, "SaChassisMotorAbnormal")]
+            });
+            ForensicUnitDiagnostics.Build(generalized);
+            Assert(generalized.Units.Single(u => u.Key == "wheel-unknown").Episodes == 1 &&
+                   generalized.Units.Where(u => u.Key.StartsWith("wheel-") && u.Key != "wheel-unknown")
+                       .All(u => u.Episodes == 0),
+                "Unspecified chassis errors must NEVER be assigned to an individual wheel");
+            var mixed = new ForensicArchiveReport
+            {
+                Incidents =
+                [
+                    new ForensicIncident
+                    {
+                        Signature = "SaChassisMotorAbnormal",
+                        Subsystem = "Моторы/шасси", Session = "S",
+                        Occurrences = 2,
+                        Evidence = [new ForensicEvidence("S", null, "x", 1, "wheel LF wheel RF motor abnormal")]
+                    }
+                ]
+            };
+            ForensicUnitDiagnostics.Build(mixed);
+            Assert(mixed.Units.Single(u => u.Key == "wheel-unknown").Episodes == 1,
+                "Mixed LF and RF source evidence must not be falsely assigned to a single motor");
+
+
             var sourceLength = new FileInfo(zipPath).Length;
             Assert(new FileInfo(zipPath).Length == sourceLength,
                 "Forensic scan must not change downloaded archive");
