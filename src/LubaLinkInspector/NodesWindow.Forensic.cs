@@ -14,8 +14,10 @@ public partial class NodesWindow
     private CancellationTokenSource? _forensicCancellation;
     private ForensicArchiveReport? _lastForensicReport;
     // Download supplies the untouched original robot archive; GPT cleanup is never used here.
-    public event Func<Task<string?>>? DownloadForensicArchiveRequested;
+    public event Func<IProgress<AiWorkflowProgress>, Task<string?>>? DownloadForensicArchiveRequested;
+    public event Action? CancelForensicDownloadRequested;
     private bool _forensicBusy;
+    private bool _forensicDownloading;
 
 
     private void ForensicChooseArchive_Click(object sender, RoutedEventArgs e)
@@ -41,18 +43,28 @@ public partial class NodesWindow
             ForensicStatusText.Text = "Выгрузка недоступна. Откройте рабочее окно робота.";
             return;
         }
+        _forensicDownloading = true;
         ForensicDownloadButton.IsEnabled = false;
         ForensicAnalyzeButton.IsEnabled = false;
         ForensicChooseButton.IsEnabled = false;
+        ForensicCancelButton.IsEnabled = true;
         ForensicStatusText.Text = "Подготовка полной выгрузки; оригинальный архив будет сохранён.";
+        var progress = new Progress<AiWorkflowProgress>(update =>
+        {
+            ForensicProgressBar.IsIndeterminate = update.IsIndeterminate;
+            ForensicProgressBar.Value = update.ClampedPercent;
+            ForensicStatusText.Text = $"{update.Stage}: {update.Detail}";
+        });
         try
         {
-            var archive = await DownloadForensicArchiveRequested.Invoke();
+            var archive = await DownloadForensicArchiveRequested.Invoke(progress);
             if (string.IsNullOrWhiteSpace(archive))
             {
                 ForensicStatusText.Text = "Выгрузка отменена или не выполнена; анализ не запускался.";
                 return;
             }
+            _forensicDownloading = false;
+            ForensicProgressBar.IsIndeterminate = false;
             await AnalyzeForensicSourceAsync(archive);
         }
         catch (Exception exception)
@@ -61,6 +73,9 @@ public partial class NodesWindow
         }
         finally
         {
+            _forensicDownloading = false;
+            ForensicProgressBar.IsIndeterminate = false;
+            ForensicCancelButton.IsEnabled = _forensicBusy;
             ForensicDownloadButton.IsEnabled = true;
             ForensicAnalyzeButton.IsEnabled = true;
             ForensicChooseButton.IsEnabled = true;
@@ -169,6 +184,12 @@ public partial class NodesWindow
 
     private void ForensicCancel_Click(object sender, RoutedEventArgs e)
     {
+        if (_forensicDownloading)
+        {
+            CancelForensicDownloadRequested?.Invoke();
+            ForensicStatusText.Text = "Отменяю получение полного архива…";
+            return;
+        }
         _forensicCancellation?.Cancel();
         ForensicStatusText.Text = "Отменяю разбор архива…";
     }
