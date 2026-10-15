@@ -507,14 +507,16 @@ internal sealed class ChatGptMainLogsPackagingService
         return false;
     }
 
+    // The extractor is deliberately lossless. Filtering occurs once, only
+    // after the complete MINI + FULL source inventory has been validated.
     private async Task ExtractSourceAsync(string sourcePath, string destination,
-        CancellationToken cancellationToken, Action<string, long> onMiniExcluded, bool removeMini)
+        CancellationToken cancellationToken, Action<string, long, bool> onIncluded)
     {
         Directory.CreateDirectory(destination);
         var extension = Path.GetExtension(sourcePath);
         if (extension.Equals(".zip", StringComparison.OrdinalIgnoreCase))
         {
-            await ExtractZipSafelyAsync(sourcePath, destination, cancellationToken, onMiniExcluded, removeMini);
+            await ExtractZipSafelyAsync(sourcePath, destination, cancellationToken, onIncluded);
             return;
         }
 
@@ -522,8 +524,8 @@ internal sealed class ChatGptMainLogsPackagingService
             extension.Equals(".tar", StringComparison.OrdinalIgnoreCase) ||
             sourcePath.EndsWith(".tar.zst", StringComparison.OrdinalIgnoreCase))
         {
-            await _archiveExtraction.ExtractTarOrZstdAsync(sourcePath, destination, null, cancellationToken,
-                removeMini ? IsMiniPath : null, removeMini ? onMiniExcluded : null);
+            await _archiveExtraction.ExtractTarOrZstdAsync(sourcePath, destination, null,
+                cancellationToken, onIncluded: onIncluded);
             return;
         }
 
@@ -531,25 +533,29 @@ internal sealed class ChatGptMainLogsPackagingService
             extension.Equals(".gz", StringComparison.OrdinalIgnoreCase))
         {
             var tarPath = Path.Combine(destination, "__decoded.tar");
-            await using (var input = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read,
-                             1024 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan))
-            await using (var gzip = new GZipStream(input, CompressionMode.Decompress))
-            await using (var output = new FileStream(tarPath, FileMode.CreateNew, FileAccess.Write, FileShare.None,
-                             1024 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan))
-                await gzip.CopyToAsync(output, 1024 * 1024, cancellationToken);
-            await _archiveExtraction.ExtractTarOrZstdAsync(tarPath, destination, null, cancellationToken,
-                removeMini ? IsMiniPath : null, removeMini ? onMiniExcluded : null);
-            try { File.Delete(tarPath); } catch { }
+            try
+            {
+                await using (var input = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read,
+                                 1024 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan))
+                await using (var gzip = new GZipStream(input, CompressionMode.Decompress))
+                await using (var output = new FileStream(tarPath, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                                 1024 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan))
+                    await gzip.CopyToAsync(output, 1024 * 1024, cancellationToken);
+                await _archiveExtraction.ExtractTarOrZstdAsync(tarPath, destination, null,
+                    cancellationToken, onIncluded: onIncluded);
+            }
+            finally { try { File.Delete(tarPath); } catch { } }
             return;
         }
 
-        File.Copy(sourcePath, Path.Combine(destination, Path.GetFileName(sourcePath)), overwrite: true);
+        var copy = Path.Combine(destination, Path.GetFileName(sourcePath));
+        File.Copy(sourcePath, copy, overwrite: false);
+        onIncluded(Path.GetFileName(copy), new FileInfo(copy).Length, false);
     }
 
     private static async Task ExtractZipSafelyAsync(
-        string sourcePath,
-        string destination,
-        CancellationToken cancellationToken, Action<string, long> onMiniExcluded, bool removeMini)
+        string sourcePath, string destination,
+        CancellationToken cancellationToken, Action<string, long, bool> onIncluded)
     {
         var root = Path.GetFullPath(destination) + Path.DirectorySeparatorChar;
         await using var input = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read,
@@ -558,21 +564,28 @@ internal sealed class ChatGptMainLogsPackagingService
         foreach (var entry in archive.Entries)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (string.IsNullOrEmpty(entry.Name)) continue;
-            if (removeMini && IsMiniPath(entry.FullName))
-            {
-                onMiniExcluded(entry.FullName, entry.Length);
-                continue;
-            }
+            var path = entry.FullName.Replace('\\', '/').TrimEnd('/');
+            if (string.IsNullOrWhiteSpace(path)) continue;
+            var isDirectory = string.IsNullOrEmpty(entry.Name) ||
+                              entry.FullName.EndsWith("/", StringComparison.Ordinal);
             var target = Path.GetFullPath(Path.Combine(destination,
-                entry.FullName.Replace('/', Path.DirectorySeparatorChar)));
+                path.Replace('/', Path.DirectorySeparatorChar)));
             if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException($"Небезопасный путь в ZIP: {entry.FullName}");
+            if (isDirectory)
+            {
+                Directory.CreateDirectory(target);
+                onIncluded(path, 0, true);
+                continue;
+            }
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            await using var source = entry.Open();
-            await using var output = new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.None,
-                256 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
-            await source.CopyToAsync(output, 256 * 1024, cancellationToken);
+            if (File.Exists(target))
+                throw new InvalidDataException($"Повторяющийся ZIP-путь — нельзя молча перезаписывать: {path}");
+            await using (var source = entry.Open())
+            await using (var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                256 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan))
+                await source.CopyToAsync(output, 256 * 1024, cancellationToken);
+            onIncluded(path, new FileInfo(target).Length, false);
         }
     }
 
