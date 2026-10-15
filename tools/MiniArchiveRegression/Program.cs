@@ -44,8 +44,8 @@ namespace LubaMiniRegression
                     "miniature wrongly excluded");
 
                 Assert(!ChatGptMainLogsPackagingService.ShouldRemoveMini(499_999_999), "small input must retain MINI");
-                Assert(ChatGptMainLogsPackagingService.ShouldRemoveMini(500_000_000), "500MB boundary must filter MINI");
-                Assert(ChatGptMainLogsPackagingService.ShouldRemoveMini(500_000_001), "large input must filter MINI");
+                Assert(!ChatGptMainLogsPackagingService.ShouldRemoveMini(500_000_000), "500MB boundary must never discard MINI");
+                Assert(!ChatGptMainLogsPackagingService.ShouldRemoveMini(500_000_001), "large input must never discard MINI");
 
                 // Reproduce exact owner-supplied path: TAR.ZST / userdata / log / mini.
                 var tar = Path.Combine(root, "input.tar");
@@ -76,7 +76,7 @@ namespace LubaMiniRegression
                     WriteZip(zip, "userdata/device_info.txt", Encoding.UTF8.GetBytes("LUBA2"));
                 }
                 await VerifyPackageAsync(zipInput, Path.Combine(root, "out-zip"));
-                Console.WriteLine("PASS: small TAR.ZST/ZIP keep MINI, all other files preserved; threshold separately verified");
+                Console.WriteLine("PASS: TAR.ZST and ZIP produce independently verified MAIN + lossless MINI companion archives; no deletion at any source size");
                 return 0;
             }
             finally
@@ -89,30 +89,49 @@ namespace LubaMiniRegression
         {
             var result = await new ChatGptMainLogsPackagingService().BuildAsync(
                 input, "VPSWU693", "LUBA 2 AWD", output, null, CancellationToken.None);
-            Assert(result.MiniEntriesRemoved == 0,
-                $"Small source must keep MINI: removed {result.MiniEntriesRemoved} for {input}");
-            Assert(result.MiniBytesRemoved == 0,
-                $"Small source must keep MINI bytes: {result.MiniBytesRemoved}");
-            using var zip = ZipFile.OpenRead(result.OutputPath);
-            var names = zip.Entries.Select(e => e.FullName).ToHashSet();
-            Assert(names.Any(ChatGptMainLogsPackagingService.IsMiniPath),
-                "small source lost MINI from prepared upload ZIP");
-            Assert(names.Contains("userdata/log/full/76_20261001_152308/mcu_proxy/mcu_system_1.txt"),
+            Assert(result.MiniEntriesRemoved == 0 && result.MiniBytesRemoved == 0,
+                "MINI must not be deleted from any upload export");
+            Assert(result.MiniPartPaths is { Count: 1 },
+                "Each source with MINI must produce one MINI companion for small fixtures");
+            Assert(result.PartPaths is { Count: 2 },
+                "MAIN and MINI must both appear in the completed export result");
+            Assert(new FileInfo(result.OutputPath).Length < ChatGptMainLogsPackagingService.MaximumUploadBytes,
+                "MAIN exceeds upload ceiling");
+            Assert(new FileInfo(result.MiniPartPaths![0]).Length < ChatGptMainLogsPackagingService.MaximumUploadBytes,
+                "MINI exceeds upload ceiling");
+            using var main = ZipFile.OpenRead(result.OutputPath);
+            using var mini = ZipFile.OpenRead(result.MiniPartPaths[0]);
+            var mainNames = main.Entries.Select(e => e.FullName).ToHashSet();
+            var miniNames = mini.Entries.Select(e => e.FullName).ToHashSet();
+            Assert(!mainNames.Any(ChatGptMainLogsPackagingService.IsMiniPath),
+                "MAIN must not contain MINI payload");
+            Assert(miniNames.Any(ChatGptMainLogsPackagingService.IsMiniPath),
+                "MINI companion lost MINI payload");
+            Assert(mainNames.Contains("userdata/log/full/76_20261001_152308/mcu_proxy/mcu_system_1.txt"),
                 "main MCU logs lost");
-            Assert(names.Contains("userdata/log/full/76_20261001_152308/system_io/system_io_1.txt"),
+            Assert(mainNames.Contains("userdata/log/full/76_20261001_152308/system_io/system_io_1.txt"),
                 "system_io log lost");
-            Assert(names.Contains("userdata/device_info.txt"), "other robot data lost");
-            Assert(names.Contains("CHARGING_FORENSIC.json"), "missing charge evidence");
-            var manifest = zip.GetEntry("PACKAGE_MANIFEST.json") ??
-                throw new Exception("missing manifest");
+            Assert(mainNames.Contains("userdata/device_info.txt"), "other robot data lost");
+            Assert(mainNames.Contains("CHARGING_FORENSIC.json"), "missing charge evidence");
+            var originalMini = mini.GetEntry("userdata/log/mini/unneeded.bin")
+                ?? mini.GetEntry("userdata/log/mini/more-unneeded.log")
+                ?? throw new InvalidDataException("MINI file missing in companion");
+            using (var miniStream = originalMini.Open())
+            using (var outputBytes = new MemoryStream())
+            {
+                await miniStream.CopyToAsync(outputBytes);
+                Assert(outputBytes.ToArray().SequenceEqual(MiniPayload),
+                    "MINI contents differ from original source");
+            }
+            var manifest = main.GetEntry("PACKAGE_MANIFEST.json") ??
+                throw new Exception("missing main manifest");
             using var reader = new StreamReader(manifest.Open());
             using var parsed = JsonDocument.Parse(await reader.ReadToEndAsync());
+            Assert(parsed.RootElement.GetProperty("mini_policy").GetString() == "SPLIT_TO_LOSSLESS_COMPANION",
+                "MAIN manifest must describe MINI companion");
             Assert(parsed.RootElement.GetProperty("mini_files_removed").GetInt32() == 0,
-                "small-source manifest MINI count wrong");
-            Assert(parsed.RootElement.GetProperty("mini_policy").GetString() == "KEPT_SOURCE_UNDER_500MB",
-                "small-source manifest MINI policy wrong");
-            Assert(parsed.RootElement.GetProperty("mini_bytes_removed").GetInt64() == 0,
-                "small-source manifest MINI bytes wrong");
+                "manifest incorrectly declares removed MINI");
+
         }
 
         private static void WriteFile(TarWriter writer, string path, byte[] bytes)

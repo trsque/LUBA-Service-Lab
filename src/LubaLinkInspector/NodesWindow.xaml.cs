@@ -756,9 +756,7 @@ public partial class NodesWindow : Window
 
         AiSourceText.Text = $"{sourceLabel}\nИсходник: {source.Name} · {FormatAiBytes(source.Length)}";
         AiTranscriptTextBox.Text =
-            source.Length < ChatGptMainLogsPackagingService.MaximumUploadBytes
-                ? "Исходный архив меньше 500 МБ: MINI сохраняется. Перепаковываю все файлы в ZIP."
-                : "Исходный архив от 500 МБ: исключаю только MINI и перепаковываю остальные файлы.";
+            "Готовлю MAIN и отдельный MINI в одной папке. Ни один файл MINI не будет удалён.";
 
         var result = await _chatGptLogsPackaging.BuildAsync(
             sourcePath,
@@ -769,11 +767,12 @@ public partial class NodesWindow : Window
             _aiCancellation.Token);
 
         var parts = result.PartPaths ?? [result.OutputPath];
-        var split = parts.Count > 1;
+        var miniParts = result.MiniPartPaths ?? [];
+        var mainParts = parts.Where(p => !miniParts.Contains(p)).ToArray();
+        var split = mainParts.Length > 1 || miniParts.Count > 1;
         var paths = string.Join("\n", parts.Select(p => $"  {p} · {FormatAiBytes(new FileInfo(p).Length)}"));
-        AiUsageText.Text = split
-            ? $"{parts.Count} ZIP · КАЖДЫЙ <500 MB · суммарно {FormatAiBytes(result.PackageBytes)}"
-            : $"ZIP {FormatAiBytes(result.PackageBytes)} · ПРОВЕРЕНО <500 MB";
+        AiUsageText.Text = $"MAIN {mainParts.Length} ZIP · MINI {miniParts.Count} ZIP · " +
+                           $"все <500 MB · {FormatAiBytes(result.PackageBytes)}";
         AiSourceText.Text =
             $"{sourceLabel}\n" +
             $"Готовых ZIP: {parts.Count}\n{paths}\n" +
@@ -787,11 +786,12 @@ public partial class NodesWindow : Window
             $"Исходный размер: {FormatAiBytes(result.SourceBytes)}\n" +
             $"Общий размер ZIP: {FormatAiBytes(result.PackageBytes)}\n" +
             $"Файлов исходника: {result.ExtractedFiles:N0}\n" +
-            $"Файлов сохранено: {result.IncludedFiles:N0}\n" +
-            $"MINI: {(result.SourceBytes < ChatGptMainLogsPackagingService.MaximumUploadBytes ? "СОХРАНЕНА" : "УДАЛЕНА")} · удалено {result.MiniEntriesRemoved:N0} файлов / {FormatAiBytes(result.MiniBytesRemoved)}\n" +
+            $"Файлов MAIN: {result.IncludedFiles:N0}\n" +
+            $"MINI: {(miniParts.Count == 0 ? "НЕТ В ИСХОДНИКЕ" : $"ОТДЕЛЬНЫЙ АРХИВ ({miniParts.Count} ZIP)")}" +
+            $" · удалено 0 файлов / 0 байт\n" +
             $"CHARGING_FORENSIC.json: {result.ChargingForensicVerdict ?? "NO DATA"}\n\n" +
-            "Каждый ZIP проверен после закрытия: <500 MB. Никакие другие исходные логи не удалялись.\n" +
-            (split ? "ЗАГРУЗИ ВСЕ PART ZIP в один чат. Если один исходный файл разделён на сегменты, собери его по PACKAGE_MANIFEST.json.\n" : "") +
+            "Каждый ZIP проверен после закрытия: <500 MB. MAIN и MINI сохранены раздельно без потерь.\n" +
+            ((split || miniParts.Count > 0) ? "ЗАГРУЗИ ВСЕ MAIN И MINI ZIP В ОДИН ЧАТ. Сегменты файлов восстанавливаются по PACKAGE_MANIFEST.json.\n" : "") +
             "Внутри ZIP есть исходные данные, CHARGING_FORENSIC.json, PACKAGE_MANIFEST.json и CHATGPT_STARTER.txt.\n" +
             "Внутренние логи взяты из архива, это НЕ поток в реальном времени. ChatGPT и Проводник не открывались." +
             (result.ChargingOriginalLines is { Count: > 0 }

@@ -374,35 +374,58 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private async Task<string> EndCurrentTaskFromElectronicsAsync(CancellationToken cancellationToken)
     {
-        if (!_robot.IsConnected) throw new InvalidOperationException("Подключите робота по BLE.");
-        if (_robot.ReadOnlyFieldMode)
-            throw new InvalidOperationException("END TASK заблокирован режимом только чтения.");
+        if (!_robot.IsConnected)
+            throw new InvalidOperationException("Подключите робота по BLE.");
+        if (WorkspaceBusy)
+            throw new InvalidOperationException("END TASK недоступен при активных сервисных тестах.");
 
+        // A fresh status is required: cached pre-connection status cannot authorize
+        // deliberate task termination while other READ ONLY actions stay locked.
+        await _robot.RequestSystemSnapshotAsync();
+        await Task.Delay(400, cancellationToken);
         var before = _lastRobotSystemStatus;
+        var activeJob = before is 13 or 14 or 19 or 20 or 39 or 45 or 46 or 47;
+        if (!activeJob)
+            return $"NO ACTIVE TASK · статус {before?.ToString() ?? "неизвестен"}. " +
+                   "Завершение не отправлено: активное задание не подтверждено.";
+
+        // The operator has already confirmed this specific destructive action in
+        // ElectronicsEndTaskButton_Click. Do not globally turn off READ ONLY.
         var started = DateTimeOffset.Now;
-        var ack = await _robot.EndCurrentTaskAsync(cancellationToken);
+        CaptureUiMarker("END TASK requested", $"pre-state={before}; read-only={_robot.ReadOnlyFieldMode}");
+        var ack = await _robot.EndCurrentTaskAsync(cancellationToken, allowReadOnlyForTaskEnd: true);
         var ackDescription = ack is null
             ? "ACK НЕ ПОЛУЧЕН"
             : $"ACK type={ack.Type} action={ack.Action} result RAW={ack.ResultCode} nav={ack.NavState}";
-        // Navigation ACK is evidence of command receipt, NOT task-completion proof.
-        // Observe an actual fresh state change before claiming TASK ENDED.
-        for (var attempt = 0; attempt < 4; attempt++)
+        CaptureUiMarker("END TASK response", ackDescription);
+
+        // An ACK is command-receipt evidence only. Poll independent, fresh state.
+        // Official DeviceWorkState 11 is READY; the old 0/2/6 result mapping is invalid.
+        for (var attempt = 0; attempt < 12; attempt++)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (!_robot.IsConnected)
-                return $"INCONCLUSIVE · соединение потеряно. {ackDescription}";
+                return $"BLE LOST · завершение не подтверждено. {ackDescription}";
             await _robot.RequestSystemSnapshotAsync();
             await Task.Delay(850, cancellationToken);
-            var fresh = _lastSystemStatusAt is { } t && t >= started;
-            var ended = fresh && before is 3 or 4 or 5 or 7 or 8 &&
-                        _lastRobotSystemStatus is 0 or 2 or 6;
-            if (ended)
-                return $"TASK ENDED · исходное состояние={before} → {_lastRobotSystemStatus}; " +
-                       $"{ackDescription}; RX {_lastSystemStatusAt:HH:mm:ss}.";
+            var fresh = _lastSystemStatusAt is { } t && t > started;
+            var taskIdle = _lastRobotSystemStatus == 11;
+            var motorsStopped = _lastWheelSpeedAbs is not > 0.02 && _lastCutterRpm is not > 100;
+            if (fresh && taskIdle && motorsStopped)
+            {
+                // Recompute the field lock only once verified READY and no movement.
+                _robot.SetReadOnlyFieldMode(false);
+                CaptureUiMarker("TASK ENDED confirmed",
+                    $"state={before}->11; stopped=true; {ackDescription}");
+                return $"TASK ENDED · статус {before} → READY (11); " +
+                       $"движение не обнаружено; {ackDescription}; RX {_lastSystemStatusAt:HH:mm:ss}.";
+            }
         }
+        CaptureUiMarker("END TASK unconfirmed",
+            $"pre={before}; post={_lastRobotSystemStatus}; {ackDescription}");
         return $"INCONCLUSIVE · {ackDescription}; состояние " +
-               $"{before?.ToString() ?? "?"} → {_lastRobotSystemStatus?.ToString() ?? "?"}. " +
-               "Команда отправлена, но завершение текущего задания не подтверждено новой телеметрией.";
+               $"{before} → {_lastRobotSystemStatus?.ToString() ?? "?"}. " +
+               "Команда отправлена, но прекращение задания не подтверждено новой телеметрией.";
     }
 
     private async Task<MamoSuiteEndpointProbeResult> ProbeMamoSuiteEndpointAsync(

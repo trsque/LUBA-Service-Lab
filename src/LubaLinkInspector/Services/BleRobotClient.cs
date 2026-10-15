@@ -632,13 +632,16 @@ public sealed class BleRobotClient : IAsyncDisposable
         finally { _operationGate.Release(); }
     }
 
-    public async Task<RobotTaskControlAck?> EndCurrentTaskAsync(CancellationToken cancellationToken = default)
+    public async Task<RobotTaskControlAck?> EndCurrentTaskAsync(CancellationToken cancellationToken = default,
+        bool allowReadOnlyForTaskEnd = false)
     {
         await _operationGate.WaitAsync(cancellationToken);
         try
         {
             if (!IsConnected) throw new InvalidOperationException("Робот не подключён.");
-            if (_readOnlyFieldMode) throw new InvalidOperationException("END TASK запрещён в режиме только чтения.");
+            // A separately confirmed active-task termination is the ONLY exception to READ ONLY.
+            if (_readOnlyFieldMode && !allowReadOnlyForTaskEnd)
+                throw new InvalidOperationException("END TASK запрещён в режиме только чтения.");
             if (_wheelTestActive || _cuttingTestActive || _autoMapRunActive)
                 throw new InvalidOperationException("Сначала завершите активные сервисные испытания приводов / Auto Map.");
             var waiter = new TaskCompletionSource<RobotTaskControlAck>(TaskCreationOptions.RunContinuationsAsynchronously);

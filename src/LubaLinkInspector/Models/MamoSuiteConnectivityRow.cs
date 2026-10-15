@@ -51,9 +51,16 @@ public sealed class MamoSuiteConnectivityRow : INotifyPropertyChanged
             OnPropertyChanged(nameof(HardwareBrush));
             OnPropertyChanged(nameof(DisplayHardwareStatus));
             OnPropertyChanged(nameof(HardwareTooltip));
+            OnPropertyChanged(nameof(IsFailure));
         }
     }
     public bool IsHardwareEnabled => !UnsupportedByModel;
+    public bool IsFailure => !UnsupportedByModel &&
+        (HardwareStatus.Contains("FAIL", StringComparison.OrdinalIgnoreCase) ||
+         HardwareStatus.Contains("ERROR", StringComparison.OrdinalIgnoreCase) ||
+         LiveStatus.Contains("FAIL", StringComparison.OrdinalIgnoreCase) ||
+         LiveStatus.Contains("FAULT", StringComparison.OrdinalIgnoreCase) ||
+         LiveStatus.Contains("ERROR", StringComparison.OrdinalIgnoreCase));
     public double RowOpacity => UnsupportedByModel ? 0.40 : 1;
     public string DisplayHardwareStatus => UnsupportedByModel ? "NOT SUPPORTED" : HardwareStatus;
     public int SortPriority => UnsupportedByModel ? 9 : HardwareStatus.ToUpperInvariant() switch
@@ -79,6 +86,7 @@ public sealed class MamoSuiteConnectivityRow : INotifyPropertyChanged
             OnPropertyChanged(nameof(HardwareTooltip));
             OnPropertyChanged(nameof(DisplayHardwareStatus));
             OnPropertyChanged(nameof(SortPriority));
+            OnPropertyChanged(nameof(IsFailure));
         }
     }
 
@@ -91,7 +99,7 @@ public sealed class MamoSuiteConnectivityRow : INotifyPropertyChanged
     public string LiveStatus
     {
         get => _liveStatus;
-        set { if (_liveStatus == value) return; _liveStatus = value; OnPropertyChanged(); OnPropertyChanged(nameof(LiveBrush)); }
+        set { if (_liveStatus == value) return; _liveStatus = value; OnPropertyChanged(); OnPropertyChanged(nameof(LiveBrush)); OnPropertyChanged(nameof(IsFailure)); }
     }
 
     public string LiveDetails
