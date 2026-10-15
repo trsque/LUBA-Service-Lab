@@ -49,3 +49,37 @@
 5. Any ZIP failure/cancel leaves source intact and never reports a successful two-archive export unless both outputs validate.
 6. Leave existing direct full original archive export unchanged. Only GPT-focused preparation/export follows these rules.
 7. Do **not** compile, run release CI, or publish an EXE until the user explicitly asks for a build.
+
+## Motor Health Quick Check · short physical motor pulse test (confirmed user requirement 2026-10-15)
+
+### Goal
+- The existing read-only MOTOR HEALTH QUICK CHECK is **not sufficient** as the requested end state.
+- Implement a separate, explicitly started **ACTIVE QUICK MOTOR PULSE** mode: a **brief, controlled physical command** to each installed motor, with immediate live telemetry verification and reliable, verified stop. The test must actually attempt to turn motors, not merely request or display their status.
+- Cover individual left-front / left-rear / right-front / right-rear **drive motors** according to actual robot hardware, and individual left/right **cutting-disc motors** only where supported and independently safe. Unsupported motors are grey/disabled, not falsely marked PASS.
+- Run sequentially, **one motor at a time** (no simultaneous blade/drive commands). Show each motor's requested command, TX time, ACK, measured response and stop confirmation separately.
+
+### Short pulses, without unsafe fixed assumptions
+- Offer a compact one-click guided quick test, with a clearly labelled active/physical-movement mode distinct from the existing non-moving read-only sweep.
+- The user's desired behavior is a **short pulse**; choose duration, motor command strength and observation/settling windows **per generation/firmware and only after validating them on a real compatible robot**. Do not assume a sub-second cutter command makes a blade rotate or stop within a second; observed cutter spin-up can take several seconds.
+- For each motor: verify safe idle/preconditions -> issue independently validated start pulse -> observe actual motor RPM/speed and current -> send independent STOP -> wait until actual telemetry confirms stopped -> record PASS/FAIL/NO DATA with reason.
+- ACK / "ok" alone never counts as real motor movement or confirmed stop. Detect current/speed spikes, slow/no start, asymmetric motor responses, timeout, lost data and residual rotation.
+
+### Mandatory hardware and software safeguards
+- **Do not enable active pulses by default**. Implement and validate safe, fail-closed stopping before exposing test controls.
+- Require explicit technician arming and confirmation of a physically controlled service setup: nobody nearby, wheels supported/restrained appropriately, cutting assemblies guarded/clear, emergency-stop access, mower stationary and not mowing/docking/charging/moving. Do not treat a checkbox as sufficient protection against physical hazards.
+- For cutters, require a separately validated hardware/firmware-side watchdog or equivalent independent stop path, supported guarding and trustworthy measured stop; BLE STOP alone is not a sufficient safety guarantee. If these requirements cannot be demonstrated, keep cutter pulses **disabled** with a clear explanation while preserving the read-only cutter tests. Apply the same stop assurance principle to drive motor movement.
+- Reject active tests on BLE disconnect, abnormal robot state, unrecognized firmware/profile, read-only field mode, active task, unsafe sensor state, missed timeout or unverified post-stop state. Abort remaining pulses; invoke supported emergency/stop behavior and indicate clearly that physical motion may remain until confirmed stopped.
+- No guessed factory commands or unsupported firmware operations. Reuse only hardware-proven motor actuation and independent stop mechanisms; do not bypass robot safety systems.
+
+### Compact UI and diagnostic evidence
+- Add a compact active test panel next to MOTOR HEALTH QUICK CHECK, with distinct sections **WHEELS** and **CUTTERS**, visible individual motor statuses and a prominent **STOP ALL / ABORT** control.
+- For each attempted motor show command/ACK, measured peak speed or RPM, current, latency to movement, pulse duration and **time to confirmed zero speed**. Grey = unsupported, yellow = inconclusive, green = verified start + verified stop, animated red = actual fault/failed safe stop.
+- Keep a timestamped TX/RX/telemetry timeline and export it in diagnostic results and GPT logs without exposing credentials. Compare motors only under supported comparable test conditions.
+- A test is not PASS until actual movement and safe stop are both confirmed. A failed/unknown stop makes the overall test INCOMPLETE/UNSAFE, blocks subsequent active tests and requires manual intervention.
+
+### Acceptance and release gate
+1. Demonstrate validated actuation **and independently reliable automatic stop** for each supported motor on representative real LUBA generations/firmware; validate both normal completion and BLE interruption/reconnection cases.
+2. Verify missing telemetry, missed ACK, blocked movement and safety-state changes do not report PASS or cause a second motor to start.
+3. Prove that active cutter mode remains unavailable until blade guarding, independent stop and watchdog have been verified on physical hardware. Do not substitute an arbitrary short software timeout.
+4. Preserve existing read-only Motor Health Quick Check as a safe fallback.
+5. Add mock/regression tests for workflow/state/timeout/UI and document real-hardware measurements separately. **Do not compile or ship a build until the user explicitly requests one.**
