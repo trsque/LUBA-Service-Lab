@@ -694,7 +694,20 @@ def check_project() -> None:
                   "LB2PLWheelG4", "LB2PLFCutterG4", "GnssUM960E",
                   "LubaGnssUM960", "LdMid360", "LdAK1", "BmsBwCd6S5P"):
         assert token in firmware_catalog, f"Missing package-derived HM442 reference: {token}"
-    assert 'HardwareProfile = hardware?.Name' in decoder
+    # LUBA 3 capture VA 2.3.31.69 omitted explicit HM442 name but supplied
+    # LB2PLX5MidWare + LB2PLMCuH5 + LB2PLWheelG4. Require two distinct
+    # genuine firmware-module groups instead of guessing from one prefix.
+    assert 'HasLuba3FirmwareSignature' in firmware_catalog
+    assert 'linuxPlatform && chassisOrDrive' in firmware_catalog
+    assert 'HasLuba3FirmwareSignature(components.Select(x => x.Name))' in decoder
+    assert 'HardwareProfile = luba3FirmwareVerified ? "LB2PL" : hardware?.Name' in decoder
+    assert '["LB2PL"] = Profile("LB2PL", "LUBA 3", 3' in profile_source
+    assert 'Profiles.Keys.OrderByDescending(key => key.Length)' in profile_source
+    assert 'code == "HM442" || code == "LB2PL"' in profile_source
+    assert 'profile.HardwareCode == "LB2PL"' in workspace
+    assert 'if (!IsVisible) return;' in (
+        ROOT / "src/LubaLinkInspector/NodesWindow.xaml.cs").read_text(encoding="utf-8")
+
     assert 'component.Name?.Contains("HM442"' in decoder
     assert 'FirmwareModules = components' in decoder
     assert 'IReadOnlyList<RobotFirmwareComponent>? FirmwareModules' in robot_model_source

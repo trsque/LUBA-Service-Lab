@@ -72,6 +72,7 @@ public static class RobotProfileCatalog
             ["LUBA_2"] = Profile("LUBA_2", "LUBA 2", 2, 25, 70, "knifeSet 1", false, true),
             // Hardware firmware component family, not an exact retail model/SKU.
             ["LB2P"] = Profile("LB2P", "LUBA 2", 2, 25, 70, "knifeSet 1", false, true),
+            ["LB2PL"] = Profile("LB2PL", "LUBA 3", 3, 25, 70, "knifeSet 1", true, true),
             ["LUBA_PLUS"] = Profile("LUBA_PLUS", "LUBA Plus", 2, 25, 70, "knifeSet 1 3000", false, true),
             ["LUBA_MINI"] = Profile("LUBA_MINI", "LUBA MINI AWD", 2, 25, 70, "knifeSet 1", false, false)
         };
@@ -82,13 +83,16 @@ public static class RobotProfileCatalog
         var candidates = new[] { hardwareProfile, productName };
         foreach (var candidate in candidates.Where(value => !string.IsNullOrWhiteSpace(value)))
         {
-            var code = Profiles.Keys.FirstOrDefault(key => candidate!.Contains(key, StringComparison.OrdinalIgnoreCase));
+            // LB2PL includes LB2P as a prefix. Prefer the most specific
+            // firmware-family key, not dictionary insertion order.
+            var code = Profiles.Keys.OrderByDescending(key => key.Length)
+                .FirstOrDefault(key => candidate!.Contains(key, StringComparison.OrdinalIgnoreCase));
             if (code is null) continue;
             var profile = Profiles[code];
             // The HM442 chassis is confirmed LUBA 3 by the OEM VA firmware manifest.
             // Discard a contradictory stale LUBA 2 product label rather than
             // silently showing LUBA 2 with LUBA 3 hardware/interlocks.
-            var incompatibleWithHm442 = code == "HM442" &&
+            var incompatibleWithHm442 = (code == "HM442" || code == "LB2PL") &&
                 productName?.StartsWith("LUBA 2", StringComparison.OrdinalIgnoreCase) == true;
             var hasUsefulProductName = !incompatibleWithHm442 &&
                                        !string.IsNullOrWhiteSpace(productName) &&

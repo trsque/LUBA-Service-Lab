@@ -660,21 +660,29 @@ public static class ProtocolDecoder
             // HM442 is the confirmed LUBA 3 chassis family in VA 2.3.31.69.
             // Some genuine HM442 modules begin with LB2PL*, which MUST NOT take
             // precedence and make LUBA 3 appear as LUBA 2.
+            var luba3FirmwareVerified =
+                Luba3FirmwareReferenceCatalog.HasLuba3FirmwareSignature(components.Select(x => x.Name));
             var hardware = components.FirstOrDefault(component =>
                 component.Name?.Contains("HM442", StringComparison.OrdinalIgnoreCase) == true)
-                ?? components.FirstOrDefault(component =>
-                    component.Name is not null && Regex.IsMatch(component.Name,
-                        @"HM(?:430|431|432|434|441)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
-                ?? components.FirstOrDefault(component =>
-                    component.Name is not null && Regex.IsMatch(component.Name,
-                        @"^LB2P(?!L)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
+                ?? (!luba3FirmwareVerified
+                    ? components.FirstOrDefault(component =>
+                        component.Name is not null && Regex.IsMatch(component.Name,
+                            @"HM(?:430|431|432|434|441)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+                    : null)
+                ?? (!luba3FirmwareVerified
+                    ? components.FirstOrDefault(component =>
+                        component.Name is not null && Regex.IsMatch(component.Name,
+                            @"^LB2P(?!L)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+                    : null);
             var lidar = components.FirstOrDefault(component =>
                 component.Name?.Contains("LdMid", StringComparison.OrdinalIgnoreCase) == true ||
                 component.Name?.Contains("LiDAR", StringComparison.OrdinalIgnoreCase) == true);
             snapshot = snapshot with
             {
                 Firmware = ProtoReader.Find(firmware, 2)?.Utf8,
-                HardwareProfile = hardware?.Name,
+                // Two independent LB2PL firmware families are a stronger LUBA 3
+                // signature than a stale LB2P label from an earlier model cache.
+                HardwareProfile = luba3FirmwareVerified ? "LB2PL" : hardware?.Name,
                 FirmwareModules = components
                     .Where(component => !string.IsNullOrWhiteSpace(component.Name))
                     .Select(component => new RobotFirmwareComponent(

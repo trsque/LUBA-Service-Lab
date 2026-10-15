@@ -34,6 +34,26 @@ public static class Luba3FirmwareReferenceCatalog
             ["LE270"] = new("LE270", "12007.6113.00.05.37.01", "4G modem alternate")
         };
 
+    /// <summary>
+    /// OEM HM442 / VA 2.3.31.69 reports LB2PLX5 + LB2PLMCuH5/driver modules
+    /// even when its GNSS HM442 module is absent from live firmware inventory.
+    /// Require independent Linux-platform AND actuator-family evidence so that
+    /// a single shared LB2P prefix cannot misidentify an ordinary LUBA 2.
+    /// </summary>
+    public static bool HasLuba3FirmwareSignature(IEnumerable<string?> componentNames)
+    {
+        var names = componentNames.Where(x => !string.IsNullOrWhiteSpace(x)).ToArray();
+        if (HasHm442Identity(names)) return true;
+        var linuxPlatform = names.Any(name =>
+            name!.StartsWith("LB2PLX5MidWare", StringComparison.OrdinalIgnoreCase) ||
+            name.StartsWith("LB2PLX5Bsp", StringComparison.OrdinalIgnoreCase));
+        var chassisOrDrive = names.Any(name =>
+            name!.StartsWith("LB2PLMCuH5", StringComparison.OrdinalIgnoreCase) ||
+            name.StartsWith("LB2PLWheelG4", StringComparison.OrdinalIgnoreCase) ||
+            name.StartsWith("LB2PLFCutterG4", StringComparison.OrdinalIgnoreCase));
+        return linuxPlatform && chassisOrDrive;
+    }
+
     public static bool HasHm442Identity(IEnumerable<string?> componentNames) =>
         componentNames.Any(name => !string.IsNullOrWhiteSpace(name) &&
             name.Contains("HM442", StringComparison.OrdinalIgnoreCase));
