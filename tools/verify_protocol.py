@@ -753,6 +753,17 @@ def check_project() -> None:
         and "CancelForensicDownloadRequested" in (ROOT / "src/LubaLinkInspector/RobotWorkspaceControl.xaml.cs").read_text(encoding="utf-8") \
         and "DownloadFullArchiveForForensicAsync" in (ROOT / "src/LubaLinkInspector/RobotWorkspaceControl.xaml.cs").read_text(encoding="utf-8"), \
         "Full archive download-and-analyze is not connected to Forensic Lab"
+    forensic_window = (ROOT / "src/LubaLinkInspector/NodesWindow.Forensic.cs").read_text(encoding="utf-8")
+    assert 'Header="АГРЕГАТЫ · количество выявленных неисправностей"' in nodes_xaml_source \
+        and 'Header="КОНКРЕТНЫЕ ПРОБЛЕМЫ ВЫБРАННОГО АГРЕГАТА"' in nodes_xaml_source \
+        and 'ForensicFindingsGrid_SelectionChanged' in forensic_window \
+        and 'result.Units' in forensic_window and 'problem.Assessment' in forensic_window \
+        and 'new System.Windows.Forms.OpenFileDialog' in forensic_window \
+        and 'new System.Windows.Forms.SaveFileDialog' in forensic_window \
+        and 'dialog.ShowDialog(this)' not in forensic_window \
+        and 'incident.Original' not in forensic_window \
+        and 'item.Original' not in forensic_window, \
+        "Forensic UI must show summarized unit diagnoses and use safe WinForms dialogs, not detached WPF Window dialogs"
     forensic = (ROOT / "src/LubaLinkInspector/Services/LocalForensicAnalyzer.cs").read_text(encoding="utf-8")
     forensic_ui = (ROOT / "src/LubaLinkInspector/NodesWindow.Forensic.cs").read_text(encoding="utf-8")
     assert 'x:Name="ForensicLabTab"' in nodes_xaml and 'x:Name="ForensicIncidentsGrid"' in nodes_xaml \
