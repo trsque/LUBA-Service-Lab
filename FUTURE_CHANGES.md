@@ -103,3 +103,21 @@
 - Verify on a real mower with an active job that a deliberate END TASK click actually ends the job, and that fresh robot telemetry confirms it.
 - Regression tests must cover active WORKING task, PAUSED task, no current task, READ ONLY interlocks, LUBA 2/3 controller routing, ACK with no state change, rejected ACK, stale snapshot, timeout and BLE loss.
 - Mark TO IMPLEMENT / not yet validated on hardware. Do NOT compile or ship until the user explicitly requests the next build.
+
+## LOCAL FORENSIC LAB · implementation status (2026-10-15)
+
+### Delivered in v0.58.0 initial implementation
+- Independent offline Forensic Lab tab with archive/folder input, cancellation, progress, session-aware incidents, raw occurrence counts and original source file/line evidence.
+- Recognizes preliminary classified events for motors/chassis, positioning/RTK, battery/charge, networking and restart/watchdog; groups repeated same-signature entries inside 12s into incidents.
+- Time-aligns textual nearby parameters within ±20s, related incidents within ±25s, and warns that coincident log messages alone cannot establish root cause.
+- Counts known MINI BlackBox topic framing without inventing numeric payload meanings; reuses CRC-validated AGLX MCU telemetry to show archive-wide motor/MOS max temperatures and BMS voltage readings.
+- Export JSON forensic reports locally; original service archive untouched; no GPT or motor actuation required; ZIP/TAR.ZST regression coverage.
+
+### Mandatory later phases — do not label as completed
+1. Full generation/firmware-aware MINI BlackBox schema decoding for GNSS/INS/VIO/IMU and corrected source timestamps; verify against real logs and OEM definitions.
+2. Correlate individually time-aligned target speed, actual RPM, drive/knife phase current, motor temperature, MOS temperature and battery load; preserve RAW units when physical calibration unavailable. Add real trend charts.
+3. Persistent indexed evidence storage (SQLite or equivalent) for gigabyte-scale archives, robust session clock normalization and case-based error suppression; rigorous incident reconciliation across different log signatures from the same physical stop.
+4. Full positioning, charging, connection and electronics forensic rules, including confidence-level separation between confirmed observation and candidate cause.
+5. Before-versus-after repair comparison for same robot and comparable tests; per-system improvement/regression metrics, incident deltas, reproducible report to PDF/HTML.
+6. Security/privacy audit of report export; sensitive tokens/passwords in log evidence must be redacted for external sharing.
+7. Large real service archive acceptance tests incl. duplicates, truncated streams, 1970 clock resets, nested containers, missing telemetry and faulty encodings. No false PASS from insufficient data.
