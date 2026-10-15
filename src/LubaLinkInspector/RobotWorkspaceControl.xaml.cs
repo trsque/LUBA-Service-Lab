@@ -546,11 +546,12 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         var selected = RobotWifiNetworksList.SelectedItem as RobotWifiNetwork;
         RobotWifiPasswordBox.Clear();
         RobotWifiPasswordBox.IsEnabled = selected?.HasPassword == true;
+        string savedPassword = string.Empty;
         var hasStored = selected is { HasPassword: true } &&
-                        _wifiPasswords.TryGet(selected.Ssid, out var savedPassword);
+                        _wifiPasswords.TryGet(selected.Ssid, out savedPassword);
         RobotWifiForgetPasswordButton.IsEnabled = hasStored;
         if (hasStored)
-            RobotWifiPasswordBox.Password = savedPassword!;
+            RobotWifiPasswordBox.Password = savedPassword;
         RobotWifiConnectButton.IsEnabled = selected is { IsSupportedBand: true } && _robot.IsConnected
             && !_robot.ReadOnlyFieldMode;
         if (selected is null)
