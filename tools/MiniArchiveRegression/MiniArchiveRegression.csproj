@@ -10,6 +10,7 @@
     <Compile Include="../../src/LubaLinkInspector/Services/ArchiveExtractionService.cs" Link="ArchiveExtractionService.cs" />
     <Compile Include="../../src/LubaLinkInspector/Services/ChatGptMainLogsPackagingService.cs" Link="ChatGptMainLogsPackagingService.cs" />
     <Compile Include="../../src/LubaLinkInspector/Services/ChargeForensicAnalyzer.cs" Link="ChargeForensicAnalyzer.cs" />
+    <Compile Include="../../src/LubaLinkInspector/Services/LocalForensicAnalyzer.cs" Link="LocalForensicAnalyzer.cs" />
     <Compile Include="../../src/LubaLinkInspector/Models/AiWorkflowProgress.cs" Link="AiWorkflowProgress.cs" />
   </ItemGroup>
 </Project>
