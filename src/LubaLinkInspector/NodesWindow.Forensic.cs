@@ -71,6 +71,7 @@ public partial class NodesWindow
                     .Take(18).Select(kv => $"{kv.Key}: {kv.Value:N0}"));
             ForensicSummaryText.Text =
                 $"{result.Conclusion}\n\n{result.Coverage}\n\n" +
+                $"MOTOR / MCU TELEMETRY:\n{result.McuMotorSummary}\n\n" +
                 $"BLACKBOX TOPICS (без интерпретации неизвестных полей):\n{topics}\n\n" +
                 "Важно: причина аппаратной неисправности не подтверждается одним текстовым кодом. " +
                 "Отсутствие совпадений не подтверждает исправность робота.";
