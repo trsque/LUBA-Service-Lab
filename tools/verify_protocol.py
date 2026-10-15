@@ -748,6 +748,11 @@ def check_project() -> None:
         assert re.search(rf"\b{re.escape(event_name)}\s*\(", code_behind), \
             f"Missing XAML event handler: {event_name}"
 
+    assert 'x:Name="ForensicDownloadButton"' in nodes_xaml_source \
+        and "DownloadForensicArchiveRequested" in (ROOT / "src/LubaLinkInspector/NodesWindow.Forensic.cs").read_text(encoding="utf-8") \
+        and "CancelForensicDownloadRequested" in (ROOT / "src/LubaLinkInspector/RobotWorkspaceControl.xaml.cs").read_text(encoding="utf-8") \
+        and "DownloadFullArchiveForForensicAsync" in (ROOT / "src/LubaLinkInspector/RobotWorkspaceControl.xaml.cs").read_text(encoding="utf-8"), \
+        "Full archive download-and-analyze is not connected to Forensic Lab"
     forensic = (ROOT / "src/LubaLinkInspector/Services/LocalForensicAnalyzer.cs").read_text(encoding="utf-8")
     forensic_ui = (ROOT / "src/LubaLinkInspector/NodesWindow.Forensic.cs").read_text(encoding="utf-8")
     assert 'x:Name="ForensicLabTab"' in nodes_xaml and 'x:Name="ForensicIncidentsGrid"' in nodes_xaml \
