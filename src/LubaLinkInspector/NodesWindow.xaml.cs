@@ -2826,6 +2826,10 @@ public partial class NodesWindow : Window
     private void ApplyFirmwareModuleSnapshot(RobotSnapshot snapshot)
     {
         if (snapshot.FirmwareModules is not { Count: > 0 } received) return;
+        // Setting DataGrid.ItemsSource forces expensive WPF materialization even
+        // while the separate NodesWindow is hidden. Wait until a visible
+        // electronics session; the next routine snapshot will fill the grid.
+        if (!IsVisible) return;
         var hm442 = _robotProfile.HardwareCode is "HM442" or "LB2PL" ||
                     Luba3FirmwareReferenceCatalog.HasLuba3FirmwareSignature(received.Select(x => x.Name));
         // A valid HM442 identity is decisive; the shared LB2PL prefix is NOT a LUBA 2 signal.
