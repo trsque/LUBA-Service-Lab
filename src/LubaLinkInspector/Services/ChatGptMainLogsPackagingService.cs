@@ -283,6 +283,15 @@ internal sealed class ChatGptMainLogsPackagingService
         }
     }
 
+    // Zero-byte files must still generate an empty ZIP entry when a large archive
+    // is split into parts. The old formula returned 0 and silently dropped them.
+    internal static int CountFileSegments(long fileBytes, long fragmentBytes)
+    {
+        if (fileBytes < 0 || fragmentBytes <= 0)
+            throw new ArgumentOutOfRangeException(nameof(fileBytes));
+        return checked((int)(fileBytes == 0 ? 1 : 1 + (fileBytes - 1) / fragmentBytes));
+    }
+
     private sealed record UploadSegment(
         FileInfo Source, string SourcePath, string EntryPath, long Offset, long Length, int Fragment, int Fragments);
 
@@ -308,7 +317,7 @@ internal sealed class ChatGptMainLogsPackagingService
         {
             var staged = NormalizeArchivePath(Path.GetRelativePath(extractedRoot, file.FullName));
             var relative = canonicalFiles[staged];
-            var n = checked((int)((file.Length + fragmentBytes - 1) / fragmentBytes));
+            var n = CountFileSegments(file.Length, fragmentBytes);
             if (n == 1)
             {
                 segments.Add(new UploadSegment(file, relative, relative, 0, file.Length, 1, 1));
