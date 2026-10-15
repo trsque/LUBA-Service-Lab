@@ -351,6 +351,9 @@
                                     Style="{StaticResource NavigationButtonStyle}" Click="WorkspaceNavigationButton_Click" />
                             <Button x:Name="NavErrorsButton" Tag="history" Content="⚠  Ошибки робота"
                                     Style="{StaticResource NavigationButtonStyle}" Click="WorkspaceNavigationButton_Click" />
+                            <Button x:Name="NavForensicButton" Tag="forensic" Content="⌕  Forensic Lab"
+                                    Style="{StaticResource NavigationButtonStyle}" Click="WorkspaceNavigationButton_Click"
+                                    ToolTip="Локальный разбор полного архива: инциденты, исходные строки и параметры" />
                             <Button x:Name="NavLogsButton" Tag="ai" Content="✦  ChatGPT логи"
                                     Style="{StaticResource NavigationButtonStyle}" Click="WorkspaceNavigationButton_Click" />
                         </StackPanel>
