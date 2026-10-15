@@ -2826,8 +2826,8 @@ public partial class NodesWindow : Window
     private void ApplyFirmwareModuleSnapshot(RobotSnapshot snapshot)
     {
         if (snapshot.FirmwareModules is not { Count: > 0 } received) return;
-        var hm442 = _robotProfile.HardwareCode.Equals("HM442", StringComparison.OrdinalIgnoreCase) ||
-                    Luba3FirmwareReferenceCatalog.HasHm442Identity(received.Select(x => x.Name));
+        var hm442 = _robotProfile.HardwareCode is "HM442" or "LB2PL" ||
+                    Luba3FirmwareReferenceCatalog.HasLuba3FirmwareSignature(received.Select(x => x.Name));
         // A valid HM442 identity is decisive; the shared LB2PL prefix is NOT a LUBA 2 signal.
         var fingerprint = (hm442 ? "HM442:" : "OTHER:") +
             string.Join("|", received.Select(x => x.Name + "=" + x.Version));
@@ -2836,7 +2836,7 @@ public partial class NodesWindow : Window
         var rows = Luba3FirmwareReferenceCatalog.DescribeReceivedModules(received, hm442);
         Luba3FirmwareModulesGrid.ItemsSource = rows;
         Luba3FirmwareInfoText.Text = hm442
-            ? $"LUBA 3 / HM442 · {rows.Count} реально заявленных модулей · сравнение с архивом VA 2.3.31.69"
+            ? $"LUBA 3 / HM442 / LB2PL · {rows.Count} реально заявленных модулей · сравнение с архивом VA 2.3.31.69"
             : $"{rows.Count} модулей от робота · профиль HM442 не подтверждён; сравнение с пакетом LUBA 3 отключено";
     }
 
