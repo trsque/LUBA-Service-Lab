@@ -116,10 +116,10 @@ namespace LubaMiniRegression
             var originalMini = mini.GetEntry("userdata/log/mini/unneeded.bin")
                 ?? mini.GetEntry("userdata/log/mini/more-unneeded.log")
                 ?? throw new InvalidDataException("MINI file missing in companion");
-            using (var input = originalMini.Open())
+            using (var miniStream = originalMini.Open())
             using (var outputBytes = new MemoryStream())
             {
-                await input.CopyToAsync(outputBytes);
+                await miniStream.CopyToAsync(outputBytes);
                 Assert(outputBytes.ToArray().SequenceEqual(MiniPayload),
                     "MINI contents differ from original source");
             }
