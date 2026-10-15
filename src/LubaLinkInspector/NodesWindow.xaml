@@ -2975,7 +2975,7 @@
                             <StackPanel>
                                 <TextBlock FontSize="23" FontWeight="Bold" Text="Архив для ChatGPT · Mammotion / LUBA"/>
                                 <TextBlock Margin="0,5,0,0" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
-                                           Text="Один клик: Service Lab сам выгружает полный архив из робота во временную папку, выделяет MINI в отдельный ZIP рядом с MAIN и сохраняет все исходные данные и ОБЯЗАТЕЛЬНО проверяет фактический размер. Готовый файл создаётся только если он меньше безопасного лимита 500 MB (&lt;512 MB). Никакой ChatGPT/файловый диалог автоматически не открывается."/>
+                                           Text="Один клик: Service Lab сам выгружает полный архив из робота во временную папку, сохраняет FULL и MINI в одном ZIP, исключая только *.raw внутри MINI/sensorpub из рабочей копии. Оригинальный архив не меняется. Итог обязательно проверяется: строго меньше 500 MB. Если лимит превышен, ZIP делится на части без дальнейшего удаления логов. Никакой ChatGPT/файловый диалог автоматически не открывается."/>
                             </StackPanel>
                             <StackPanel Grid.Column="1" Margin="18,0,0,0" VerticalAlignment="Center">
                                 <TextBlock x:Name="AiApiConfigurationText" HorizontalAlignment="Right" FontWeight="SemiBold"
@@ -2991,7 +2991,7 @@
                                 Background="#173E35" BorderBrush="{StaticResource AccentBrush}" BorderThickness="1"
                                 FontSize="17" FontWeight="Bold"
                                 Content="🗜  ПОДГОТОВИТЬ ZIP &lt;512 MB"
-                                ToolTip="Без диалогов: выгрузить архив из подключённого робота и подготовить рядом архивы MAIN и MINI без удаления данных."
+                                ToolTip="Подготовить один GPT ZIP со всеми логами FULL + MINI, кроме RAW в MINI/sensorpub; проверить лимит 500 MB, при необходимости разделить."
                                 Click="AnalyzeConnectedRobotWithAiButton_Click"/>
                         <Button x:Name="ExportRobotArchiveButton" MinHeight="86" Margin="4"
                                 Background="#18344A" BorderBrush="#4FA8D8" BorderThickness="1"
@@ -3037,7 +3037,7 @@
                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                                      FontFamily="Segoe UI" FontSize="14" Padding="12"
                                      Background="#0A1525" BorderBrush="#253C59"
-                                     Text="Здесь появится путь к готовому ZIP, исходный/итоговый размер и размер отдельного архива MINI. Файл автоматически не открывается — после подготовки просто загрузи полученный ZIP куда нужно."/>
+                                     Text="Здесь появится путь к готовому GPT ZIP, исходный/итоговый размер и точный объём исключённых MINI/sensorpub RAW. Файл автоматически не открывается — после подготовки просто загрузи полученный ZIP куда нужно."/>
                         </Grid>
                     </Border>
 
