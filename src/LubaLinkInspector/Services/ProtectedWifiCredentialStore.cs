@@ -25,6 +25,7 @@ internal sealed class ProtectedWifiCredentialStore
         }
         catch (JsonException) { return new(StringComparer.Ordinal); }
         catch (IOException) { return new(StringComparer.Ordinal); }
+        catch (UnauthorizedAccessException) { return new(StringComparer.Ordinal); }
     }
 
     public bool TryGet(string ssid, out string password)
