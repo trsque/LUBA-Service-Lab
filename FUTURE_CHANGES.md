@@ -22,33 +22,26 @@
 7. Record a dedicated timeline in the test result: requested parking, command TX, acknowledgement, motion start, dock detected, charge detected.
 8. Validate on a real robot from a clean session/reconnect, because the bug is specific to the first cycle.
 
-## GPT log export · FULL + MINI as separate companion archives (approved 2026-10-15)
+## GPT log export · one combined archive; exclude ONLY MINI/sensorpub RAW (supersedes earlier MAIN + MINI plan, 2026-10-15)
 
-### User requirement / supersedes old 500 MB MINI policy
-- The **GPT analysis export** must **never delete, discard, or silently exclude MINI data** from the diagnostic export, regardless of the compressed size of the original robot archive.
-- Instead, **separate MINI content** (normally `userdata/log/mini/**`, including case-insensitive path/name variants) from the primary log package and **package it separately**.
-- Every export with MINI present must produce **two clearly identified companion archive sets in the same user-selected output folder**:
-  1. `LUBA_LOGS_<robot>_<timestamp>_MAIN.zip` — all original non-MINI diagnostic files plus GPT starter / analysis summary / manifest where applicable.
-  2. `LUBA_LOGS_<robot>_<timestamp>_MINI.zip` — complete original MINI contents, with original relative paths intact and its own manifest.
-- Both sets share the same robot identifier and timestamp, are listed together in the UI as a single completed export and can be sent together to GPT. The main archive must not contain duplicated MINI payloads.
-- **Replace** the current `ChatGptMainLogsPackagingService.ShouldRemoveMini(source.Length)` / `NO_MINI` versus `WITH_MINI` behavior. The original archive's 500 MB size must **not** decide whether MINI is kept or removed; MINI always becomes its own companion archive when present.
-- If a source contains no MINI, export MAIN only and explicitly display `MINI: not found in source`. Do not invent or create an empty MINI diagnostic archive.
+### Final user-approved behavior
+- Export one consolidated GPT diagnostic ZIP containing original FULL logs plus all MINI diagnostic data EXCEPT files with extension .raw located inside a sensorpub directory under MINI.
+- Workflow: download or select original archive -> extract all to temporary staging -> identify MINI/.../sensorpub/**/*.raw (case-insensitive, including mini(4) folder variants) -> delete only matching files from staging -> pack remaining data in ONE ZIP -> verify inventory and measured ZIP size.
+- The original service archive is never modified or deleted by the GPT packager. Separate full original export is unchanged.
+- Retain all MINI BlackBox .record, GNSS/RTK, INS, VIO, IMU, odometry and any other diagnostic files; retain .raw OUTSIDE matching MINI/sensorpub paths, including FULL.
+- No separate MINI companion ZIP in normal successful output. The previously accepted MAIN + MINI rule and compressed-source 500 MB threshold rule are superseded.
+- The produced ZIP must be strictly below 500,000,000 bytes. If still over limit, split losslessly into numbered PART ZIP files, each strictly below 500,000,000 bytes; no additional diagnostic data removed. UI instructs uploading every part.
+- Manifest and UI report file names, counts and original byte sizes of excluded MINI/sensorpub .raw. Display actual resulting ZIP byte size.
+- Detect nested archives hiding matching RAW; fail explicitly when separation is impossible rather than falsely claim a clean export.
+- This filter is deliberately lossy only for encoded image RAW in the GPT COPY: camera/VIO investigations may still need these images, recoverable from the preserved original source archive.
 
-### Size limits and preservation
-- Each resulting ZIP must be **strictly under 500,000,000 bytes** for GPT upload. If either MAIN or MINI would exceed the limit, automatically divide that archive set into numbered pieces (e.g. `..._MAIN_part01.zip`, `..._MINI_part01.zip`). Pieces remain together in the same folder and must preserve a reconstructable file manifest; split large individual files losslessly instead of dropping/truncating them.
-- Preserve byte-identical original file content. Make a manifest listing source-relative paths, lengths, SHA-256 hashes and any split-file reconstruction order. Verify that all source files are represented exactly once across MAIN and MINI and all packaged parts pass integrity checks.
-- Detect MINI entries even in nested ZIP/TAR/TAR.ZST where supported. If they cannot be safely separated, clearly fail with a descriptive error rather than falsely reporting a complete GPT package.
-- Never mutate the original downloaded robot archive or full-source export. Delete only temporary staging **after** both companion sets have been fully written and verified; on partial failure report it and do not present incomplete output as successful.
-- Keep local folder-selection support and display file names, sizes, MAIN/MINI counts, and a single `Open folder` action after completion. Exclude sensitive credentials/tokens from generated manifests and GPT helper text, as with existing archive-handling protections.
-
-### Acceptance tests / next implementation
-1. Small source (<500 MB) containing MINI produces distinct MAIN and MINI archives (new rule overrides prior retention of MINI inside main).
-2. Large source (>=500 MB) containing MINI produces distinct MAIN and MINI; no MINI data removed.
-3. Very large MINI and/or MAIN is split into multiple <500 MB uploadable parts without data loss; exact reconstruction and manifests verified.
-4. Mixed-case MINI paths, nested archive variants, and no-MINI source are handled as specified.
-5. Any ZIP failure/cancel leaves source intact and never reports a successful two-archive export unless both outputs validate.
-6. Leave existing direct full original archive export unchanged. Only GPT-focused preparation/export follows these rules.
-7. Do **not** compile, run release CI, or publish an EXE until the user explicitly asks for a build.
+### Acceptance tests
+1. ZIP and TAR.ZST yield one combined FULL + MINI ZIP without matching MINI/sensorpub RAW.
+2. Byte-identical non-image BlackBox and other RAW telemetry preserved.
+3. Uppercase paths and mini(4) accepted; avoid false positives on miniature, other_sensorpub and non-.raw.
+4. No-MINI input, zero excluded images, archive-size overflow and segmented output covered.
+5. Original robot source never changed, including on error.
+6. Windows CI build and archive regression must pass before shipping EXE.
 
 ## Motor Health Quick Check · short physical motor pulse test (confirmed user requirement 2026-10-15)
 
