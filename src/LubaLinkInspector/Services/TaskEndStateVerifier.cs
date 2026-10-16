@@ -1,0 +1,38 @@
+namespace LubaLinkInspector.Services;
+
+/// <summary>
+/// Evidence-only work-state classifier based on the observed DeviceWorkState
+/// generations. OEM task-end ACK is not a terminal-state confirmation.
+/// </summary>
+public static class TaskEndStateVerifier
+{
+    public static bool IsActiveJob(int? state) => state is
+        13 or 14 or 19 or 20 or 39 or 45 or 46 or 47;
+
+    public static bool IsAutoMapping(int? state) => state is 45 or 46 or 47;
+
+    public static bool IsVerifiedReady(int? state) => state == 11;
+}
+
+/// <summary>
+/// Requires two distinct, fresh, post-command READY status messages.
+/// No state can be inferred from a cached status or a missing packet.
+/// The READY state is task-lifecycle evidence, NOT a physical motor STOP.
+/// </summary>
+public sealed class TaskEndStateEvidence(DateTimeOffset commandTime)
+{
+    private DateTimeOffset _lastReceivedAt = commandTime;
+    public int LatestState { get; private set; } = -1;
+    public int ConsecutiveReadyReports { get; private set; }
+    public bool ConfirmedEnded => ConsecutiveReadyReports >= 2;
+
+    public void Observe(DateTimeOffset receivedAt, int? systemStatus)
+    {
+        if (receivedAt <= _lastReceivedAt || systemStatus is null) return;
+        _lastReceivedAt = receivedAt;
+        LatestState = systemStatus.Value;
+        ConsecutiveReadyReports = TaskEndStateVerifier.IsVerifiedReady(systemStatus)
+            ? ConsecutiveReadyReports + 1
+            : 0;
+    }
+}
