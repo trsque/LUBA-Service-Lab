@@ -49,6 +49,9 @@ jobs:
       - name: Verify MamoSuite 2.10 service integration
         run: python tools/verify_mamosuite_210.py
 
+      - name: Regression test — RTK FIX stability and stale telemetry
+        run: dotnet run --project tools/RtkStabilityRegression/RtkStabilityRegression.csproj --configuration Release
+
       - name: Regression test — TAR.ZST userdata/log/mini removal and preserved FULL
         run: dotnet run --project tools/MiniArchiveRegression/MiniArchiveRegression.csproj --configuration Release
 
