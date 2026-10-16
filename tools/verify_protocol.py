@@ -767,6 +767,18 @@ def check_project() -> None:
         and 'incident.Original' not in forensic_window \
         and 'item.Original' not in forensic_window, \
         "Forensic UI must show chronological session diagnostics with per-unit faults, safe dialogs and no raw excerpts"
+    positioning = (ROOT / "src/LubaLinkInspector/Services/PositioningConnectChecking.cs").read_text(encoding="utf-8")
+    positioning_ui = (ROOT / "src/LubaLinkInspector/NodesWindow.PositioningConnect.cs").read_text(encoding="utf-8")
+    assert 'Header="CONNECT CHECKING · RTK / GNSS / VISION"' in nodes_xaml_source \
+        and all(f'x:Name="{field}"' in nodes_xaml_source for field in (
+            "RtkCcFusionText", "RtkCcRtkText", "RtkCcSatellitesText",
+            "RtkCcQualityText", "RtkCcModeText", "RtkCcReferenceText",
+            "RtkCcLoraText", "RtkCcVisionText", "RtkCcBrightnessText")) \
+        and "UpdatePositioningConnectChecking(snapshot, now)" in nodes_code \
+        and "PositioningConnectChecking.Evaluate" in positioning_ui \
+        and "Weak/Good" in positioning \
+        and "Wi-Fi" not in positioning and "Bluetooth" not in positioning, \
+        "Positioning-only RTK Connect Checking controls, live model wiring or verified RAW safeguards are missing"
     forensic = (ROOT / "src/LubaLinkInspector/Services/LocalForensicAnalyzer.cs").read_text(encoding="utf-8")
     forensic_ui = (ROOT / "src/LubaLinkInspector/NodesWindow.Forensic.cs").read_text(encoding="utf-8")
     assert 'x:Name="ForensicLabTab"' in nodes_xaml and 'x:Name="ForensicIncidentsGrid"' in nodes_xaml \
