@@ -673,8 +673,13 @@ def check_project() -> None:
         and '14 => "ВОЗВРАЩАЕТСЯ"' in workspace_source \
         and '19 => "ПАУЗА"' in workspace_source, \
         "Confirmed Mammotion DeviceWorkState mappings missing"
-    assert 'snapshot.SystemStatus is 13 or 14 or 19 or 20 or 39 or 45 or 46 or 47' in workspace_source, \
-        "Read-only field mode must track the actual Mammotion working state IDs"
+    # Both the read-only latch and END TASK use the same verified classifier.
+    # Partial packets must not clear the latch merely because they omit sysStatus.
+    task_states = (ROOT / "src/LubaLinkInspector/Services/TaskEndStateVerifier.cs").read_text(encoding="utf-8")
+    assert 'snapshot.SystemStatus is { } actualStatus' in workspace_source \
+        and 'TaskEndStateVerifier.IsActiveJob(actualStatus)' in workspace_source \
+        and '13 or 14 or 19 or 20 or 39 or 45 or 46 or 47' in task_states, \
+        "Read-only field mode must track actual Mammotion working state IDs from fresh state RX"
     assert 'HM441[0-9]*$' in profile_source and 'return "LUBA 2";' in profile_source, \
         "HM44102 must display as LUBA 2 family, not raw factory ID"
     assert 'PublishUiPerformanceStatsIfDue' in workspace_source \

@@ -923,18 +923,20 @@ public partial class NodesWindow : Window
             return;
         }
         var answer = MessageBox.Show(WpfApplication.Current.MainWindow ?? this,
-            "Отправить END TASK выбранному подключённому роботу?\n\n" +
-            "Это реальная команда завершения текущего задания (NavTaskCtrl action=4), " +
-            "которая может сбросить оставшуюся работу.\n" +
-            "STOP и PARK — другие команды. Продолжить?",
+            "Отменить текущее задание выбранного подключённого робота?\n\n" +
+            "Это может безвозвратно сбросить прогресс текущей работы. " +
+            "Для обычного задания отправляется штатный END TASK; " +
+            "для подтверждённой ПАУЗЫ автокартирования используется MamoSuite Auto Map Run → Reset.\n" +
+            "Приложение проверит новый статус после команды. " +
+            "STOP и PARK — другие действия. Продолжить?",
             "END TASK · подтверждение оператора",
             MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
         if (answer != MessageBoxResult.Yes) return;
 
         ElectronicsEndTaskButton.IsEnabled = false;
-        ElectronicsEndTaskStatusText.Text = "Отправляю END TASK… ожидаю ACK и актуальное состояние робота.";
+        ElectronicsEndTaskStatusText.Text = "Проверяю свежий статус → отправляю команду → подтверждаю завершение по двум новым RX…";
         ElectronicsEndTaskStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(25));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(50));
         try
         {
             var text = await ElectronicsEndTaskRequested(timeout.Token);
@@ -7007,6 +7009,7 @@ public partial class NodesWindow : Window
 
         if (!string.Equals(_robotIdentity.StableKey, identity.StableKey, StringComparison.OrdinalIgnoreCase))
         {
+            ResetRtkStability();
             _liveChargingSamples.Clear();
             _chargingHasStarted = false;
             _chargingWasActive = false;
@@ -7085,6 +7088,7 @@ public partial class NodesWindow : Window
     /// </summary>
     public void ResetLiveTelemetry()
     {
+        ResetRtkStability();
         _lastFirmwareModuleFingerprint = null;
         Luba3FirmwareModulesGrid.ItemsSource = null;
         Luba3FirmwareInfoText.Text = "NO DATA · ожидается отчёт firmware робота";
@@ -9748,6 +9752,7 @@ public partial class NodesWindow : Window
         // invalidating more than 30 WPF elements each time. Once cleared, no work.
         if (_lastPositioningUpdatedAt == DateTimeOffset.MinValue &&
             _lastPositioningSnapshot is null) return;
+        MarkRtkStabilityStale(DateTimeOffset.Now);
         _lastPositioningSnapshot = null;
         _lastPositioningUpdatedAt = DateTimeOffset.MinValue;
         ResetLiveRtkSignalReadouts();
@@ -9820,6 +9825,13 @@ public partial class NodesWindow : Window
 
     private RobotSnapshot MergePositioningSnapshot(RobotSnapshot current, DateTimeOffset now)
     {
+        // Count only protocol reports which actually contain RTK solution status.
+        // The merged display snapshot may inherit an older RTK state from VIO/INS updates.
+        if (current.RtkStatus is { } freshRtk && now > _lastRtkStabilitySample)
+        {
+            _rtkStability.Observe(now, freshRtk);
+            _lastRtkStabilitySample = now;
+        }
         var hasFreshPositioning = current.RtkStatus is not null || current.PositionLevel is not null ||
             current.VslamStatus is not null || current.VioStatus is not null || current.InsStatus is not null ||
             current.GpsStars is not null || current.L2Stars is not null || current.GnssR is not null ||

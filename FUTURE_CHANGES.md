@@ -19,6 +19,17 @@
 
 ## Complex Test · Parking & charging start
 
+### Proposed first-cycle fix · 2026-10-16 (PR, hardware validation outstanding)
+- Replaced legacy `SystemStatus=6` (incorrect charging) and `8` (incorrect returning) with verified DeviceWorkState `15=CHARGING` and `14=RETURNING`. A fully charged robot can report zero current while still in charging state; zero BMS current alone cannot prove it is undocked.
+- Preflight actively requests fresh system status, accepts independent fresh BMS charging indicators, and reports **INCONCLUSIVE** rather than a hardware docking FAIL if telemetry is absent. No undock command is sent without positive dock evidence.
+- Undock completion requires a post-command non-charging system status, or fresh stopped-charge BMS plus newly observed wheel motion. Expired packets alone cannot satisfy the step.
+- A single short-lived, one-shot **RETURN_TO_DOCK (NavTaskCtrl type=1/action=5)** is allowed only following the same BLE session's successful OEM one-touch leave-dock command, even when its autonomous motion transiently activates the service READ ONLY latch; no general unlock of motor or task controls.
+- A fresh `RETURNING=14` or later confirmed dock is required after PARK TX; RX action=5 ACK is captured as supporting evidence, not treated as success by itself. No blind automatic PARK resend.
+- Standard clean-up does not inject direct wheelSet/knifeSet STOP into autonomous navigation. On uncertain motion, technician observation and the robot's own independent emergency STOP remain essential.
+- State freshness from partial snapshots is guarded; LoRa/RTK/BMS-only frames cannot manufacture a status update or clear READ ONLY.
+- Windows CI and unit tests prove classifier behavior; **hardware acceptance is still required** from a clean BLE connect with a genuine docked LUBA, first undock, first PARK, contact, steady state, then later cycles. No EXE requested or released.
+
+
 ### Confirmed field issue
 - On the **first cycle**, the complex test does not successfully send/execute the command that should make the robot start parking / return to the charging station.
 - The technician has to initiate the **first parking manually**.
@@ -93,6 +104,36 @@
 3. Prove that active cutter mode remains unavailable until blade guarding, independent stop and watchdog have been verified on physical hardware. Do not substitute an arbitrary short software timeout.
 4. Preserve existing read-only Motor Health Quick Check as a safe fallback.
 5. Add mock/regression tests for workflow/state/timeout/UI and document real-hardware measurements separately. **Do not compile or ship a build until the user explicitly requests one.**
+
+## END TASK / MamoSuite Reset · implementation checkpoint (2026-10-16)
+
+> **Proposed PR, hardware verification pending; NOT a released fix.**
+> The service Reset in Auto Map Run uses `PdtTestReq(action=0)` and is NOT equivalent
+> to the generic `NavTaskCtrl(type=1, action=4)` job-cancellation command.
+>
+> The Electronics button now attempts the OEM PDT Reset **only for explicitly
+> confirmed PAUSED AUTO MAPPING (DeviceWorkState 46)**, subject to independent
+> motor-test interlocks and no indicated movement. Other active states
+> (13/14/19/20/39/45/47) keep the existing documented NavTaskCtrl END TASK.
+> Never issue the Auto Map PDT Reset to a normal mowing task as an undocumented
+> fallback, and never switch into PDT while active mapping is moving.
+>
+> Before sending, request a **new status-bearing system report**: cached RX,
+> old status, missing fields or unrelated LoRa/BMS/VIO packets cannot authorize
+> cancellation. After TX, require **two distinct post-command READY (11) reports**;
+> do not infer completion from TX, ACK or absence of error alone. Navigation
+> ACK raw result is diagnostic evidence, and missing ACK is inconclusive.
+> OEM PDT Reset has no generic NavTaskCtrl ACK and is assessed from fresh status.
+> Loss of BLE, unchanging state or missing RX remain explicitly unresolved.
+> READY does not independently certify wheel/cutter stopping; no emergency STOP
+> or unattended retry is introduced.
+>
+> Confirm on hardware with per-generation captures: user starts real mowing,
+> pauses mowing, starts Auto Map, pauses Auto Map, presses Electronics END TASK;
+> verify actual TX receiver, action and task lifecycle outcome against MamoSuite.
+> If Active Auto Map still needs PDT Reset instead of NavTaskCtrl, first verify
+> the relevant firmware/hardware safety contract and live behavior. Do not claim
+> full MamoSuite parity until these tests pass. No EXE is issued from this change.
 
 ## Electronics · END TASK button does not actually end the task (reported 2026-10-15)
 

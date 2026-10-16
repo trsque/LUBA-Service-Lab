@@ -8,6 +8,46 @@ namespace LubaLinkInspector;
 
 public partial class NodesWindow
 {
+    private readonly PositioningStabilityHistory _rtkStability = new();
+    private DateTimeOffset _lastRtkStabilitySample = DateTimeOffset.MinValue;
+
+    private void ResetRtkStability()
+    {
+        _rtkStability.Reset();
+        _lastRtkStabilitySample = DateTimeOffset.MinValue;
+        RenderRtkStability();
+    }
+
+    private void MarkRtkStabilityStale(DateTimeOffset now)
+    {
+        _rtkStability.MarkTelemetryStale(now);
+        RenderRtkStability();
+    }
+
+    private void RenderRtkStability()
+    {
+        static string Status(ObservedRtkState state) => state switch
+        {
+            ObservedRtkState.Fix => "FIX",
+            ObservedRtkState.Float => "FLOAT",
+            ObservedRtkState.None => "NONE",
+            _ => "НЕТ ДАННЫХ"
+        };
+        var ratio = _rtkStability.FixRatio is { } value ? $"{value:P1}" : "недостаточно данных";
+        var first = _rtkStability.TimeToFirstFix is { } delay
+            ? $"{delay.TotalSeconds:0.0} с от первого достоверного RTK-статуса" : "не наблюдался";
+        RtkCcStabilitySummaryText.Text =
+            $"Текущий RTK: {Status(_rtkStability.Current)} · FIX: {ratio}\n" +
+            $"Первый FIX: {first}\n" +
+            $"Подтверждённые потери FIX: {_rtkStability.LossCount} · " +
+            $"макс. наблюдённая длительность: {_rtkStability.LongestConfirmedLoss.TotalSeconds:0.0} с";
+        var recent = _rtkStability.Events.Reverse().Take(8)
+            .Select(e => $"{e.Time.ToLocalTime():HH:mm:ss}  {Status(e.Previous)} → {Status(e.Current)}");
+        RtkCcTransitionsText.Text = _rtkStability.Events.Count == 0
+            ? "Пока нет зарегистрированных переходов"
+            : string.Join("\n", recent);
+    }
+
     private void UpdatePositioningConnectChecking(RobotSnapshot snapshot, DateTimeOffset now)
     {
         var freshRegular = _lastPositioningUpdatedAt != DateTimeOffset.MinValue &&
@@ -15,6 +55,12 @@ public partial class NodesWindow
             now - _lastPositioningUpdatedAt <= TimeSpan.FromSeconds(3);
         var freshPdt = _lastPdt7At is { } at && now >= at &&
             now - at <= TimeSpan.FromSeconds(130);
+        // An INS/VIO-only update must not keep the last RTK FIX alive.
+        var freshRtk = _lastRtkStabilitySample != DateTimeOffset.MinValue &&
+            now >= _lastRtkStabilitySample &&
+            now - _lastRtkStabilitySample <= TimeSpan.FromSeconds(3);
+        if (!freshRtk) _rtkStability.MarkTelemetryStale(now);
+        RenderRtkStability();
 
         int? PdtInt(string key, int maximum)
         {
@@ -35,7 +81,7 @@ public partial class NodesWindow
         var input = new PositioningConnectSample
         {
             IsFresh = freshRegular || freshPdt,
-            RtkStatus = freshRegular ? snapshot.RtkStatus : null,
+            RtkStatus = freshRegular && freshRtk ? snapshot.RtkStatus : null,
             InsStatus = freshRegular ? snapshot.InsStatus : null,
             VioQuality = freshRegular ? snapshot.VioQualityStatus : null,
             BrightnessRaw = freshRegular ? snapshot.VioBrightness : null,
