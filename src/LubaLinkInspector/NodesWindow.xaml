@@ -806,6 +806,23 @@
                                     <TextBlock Grid.Row="8" Grid.Column="1" x:Name="RtkCcBrightnessText" Text="НЕТ ДАННЫХ" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" HorizontalAlignment="Right" TextAlignment="Right" VerticalAlignment="Center" Margin="6,7,0,7" Foreground="{StaticResource MutedBrush}"/>
                                     </Grid>
                                 </Border>
+                                <Border Margin="0,10,0,0" Background="#102338" BorderBrush="#29445B"
+                                        BorderThickness="1" CornerRadius="8" Padding="12">
+                                    <StackPanel>
+                                        <TextBlock Text="ИСТОРИЯ СТАБИЛЬНОСТИ RTK · LIVE"
+                                                   FontSize="14" FontWeight="SemiBold" Margin="0,0,0,7" />
+                                        <TextBlock x:Name="RtkCcStabilitySummaryText" FontSize="12" TextWrapping="Wrap"
+                                                   Text="Ожидание подтверждённых RTK-состояний" />
+                                        <TextBlock Text="Последние переходы состояния" FontSize="12"
+                                                   FontWeight="SemiBold" Margin="0,10,0,5" />
+                                        <TextBlock x:Name="RtkCcTransitionsText" FontSize="12"
+                                                   Text="Пока нет зарегистрированных переходов"
+                                                   Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" />
+                                        <TextBlock Margin="0,8,0,0" FontSize="11" TextWrapping="Wrap"
+                                                   Foreground="{StaticResource MutedBrush}"
+                                                   Text="FIX % учитывает только наблюдаемые интервалы между свежими RTK-отчётами (не более 3 с). НЕТ ДАННЫХ не считается потерей FIX. Это история с момента начала подключения/сессии, а не автоматическое определение выезда со станции." />
+                                    </StackPanel>
+                                </Border>
                                 <TextBlock Margin="0,10,0,0" FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"
                                            Text="Статус Fusion оценивается по доступной телеметрии робота. R/B Signal quality, RTK Mode, LoRa и Brightness показываются как RAW, пока коды прошивки не подтверждены. Нет данных означает отсутствие достоверного текущего значения."/>
                             </StackPanel>

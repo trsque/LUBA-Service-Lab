@@ -7007,6 +7007,7 @@ public partial class NodesWindow : Window
 
         if (!string.Equals(_robotIdentity.StableKey, identity.StableKey, StringComparison.OrdinalIgnoreCase))
         {
+            ResetRtkStability();
             _liveChargingSamples.Clear();
             _chargingHasStarted = false;
             _chargingWasActive = false;
@@ -7085,6 +7086,7 @@ public partial class NodesWindow : Window
     /// </summary>
     public void ResetLiveTelemetry()
     {
+        ResetRtkStability();
         _lastFirmwareModuleFingerprint = null;
         Luba3FirmwareModulesGrid.ItemsSource = null;
         Luba3FirmwareInfoText.Text = "NO DATA · ожидается отчёт firmware робота";
@@ -9748,6 +9750,7 @@ public partial class NodesWindow : Window
         // invalidating more than 30 WPF elements each time. Once cleared, no work.
         if (_lastPositioningUpdatedAt == DateTimeOffset.MinValue &&
             _lastPositioningSnapshot is null) return;
+        MarkRtkStabilityStale(DateTimeOffset.Now);
         _lastPositioningSnapshot = null;
         _lastPositioningUpdatedAt = DateTimeOffset.MinValue;
         ResetLiveRtkSignalReadouts();
@@ -9820,6 +9823,13 @@ public partial class NodesWindow : Window
 
     private RobotSnapshot MergePositioningSnapshot(RobotSnapshot current, DateTimeOffset now)
     {
+        // Count only protocol reports which actually contain RTK solution status.
+        // The merged display snapshot may inherit an older RTK state from VIO/INS updates.
+        if (current.RtkStatus is { } freshRtk && now > _lastRtkStabilitySample)
+        {
+            _rtkStability.Observe(now, freshRtk);
+            _lastRtkStabilitySample = now;
+        }
         var hasFreshPositioning = current.RtkStatus is not null || current.PositionLevel is not null ||
             current.VslamStatus is not null || current.VioStatus is not null || current.InsStatus is not null ||
             current.GpsStars is not null || current.L2Stars is not null || current.GnssR is not null ||
