@@ -86,7 +86,7 @@ public partial class NodesWindow
         void Set(TextBlock text, PositioningCheckResult value)
         {
             text.Text = value.Value;
-            text.Foreground = (Brush)FindResource(value.Brush);
+            text.Foreground = (System.Windows.Media.Brush)FindResource(value.Brush);
             text.ToolTip = string.IsNullOrWhiteSpace(value.Detail) ? null : value.Detail;
         }
 
