@@ -774,6 +774,42 @@
                                            Text="Самостоятельный тест позиционирования: RTK FIX/FLOAT/NONE, спутники, VIO, Fusion/VSLAM и LiDAR записываются на общей временной шкале. Итог включает время первого FIX, долю FIX, потери решения и расхождения подсистем." />
                             </StackPanel>
                         </Border>
+                        <GroupBox Header="CONNECT CHECKING · RTK / GNSS / VISION" Margin="0,0,0,10">
+                            <StackPanel Margin="14,10,14,12">
+                                <TextBlock Text="POSITIONING STATUS" FontSize="17" FontWeight="Bold" Margin="0,0,0,7"/>
+                                <TextBlock x:Name="RtkCcScopeText" Text="Ожидание актуальных данных позиционирования" FontSize="12" TextWrapping="Wrap"
+                                           Foreground="{StaticResource MutedBrush}" Margin="0,0,0,9"/>
+                                <Border Background="#102338" BorderBrush="#29445B" BorderThickness="1" CornerRadius="8" Padding="12">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="2*"/>
+                                            <ColumnDefinition Width="3*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Fusion Positioning Status" FontSize="13" VerticalAlignment="Center" Margin="0,7,12,7" Foreground="{StaticResource TextBrush}"/>
+                                    <TextBlock Grid.Row="0" Grid.Column="1" x:Name="RtkCcFusionText" Text="НЕТ ДАННЫХ" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" HorizontalAlignment="Right" TextAlignment="Right" VerticalAlignment="Center" Margin="6,7,0,7" Foreground="{StaticResource MutedBrush}"/>
+                                    <TextBlock Grid.Row="1" Grid.Column="0" Text="RTK Status" FontSize="13" VerticalAlignment="Center" Margin="0,7,12,7" Foreground="{StaticResource TextBrush}"/>
+                                    <TextBlock Grid.Row="1" Grid.Column="1" x:Name="RtkCcRtkText" Text="НЕТ ДАННЫХ" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" HorizontalAlignment="Right" TextAlignment="Right" VerticalAlignment="Center" Margin="6,7,0,7" Foreground="{StaticResource MutedBrush}"/>
+                                    <TextBlock Grid.Row="2" Grid.Column="0" Text="Satellites · R/BL1/BL2/CL1/CL2" FontSize="13" VerticalAlignment="Center" Margin="0,7,12,7" Foreground="{StaticResource TextBrush}"/>
+                                    <TextBlock Grid.Row="2" Grid.Column="1" x:Name="RtkCcSatellitesText" Text="НЕТ ДАННЫХ" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" HorizontalAlignment="Right" TextAlignment="Right" VerticalAlignment="Center" Margin="6,7,0,7" Foreground="{StaticResource MutedBrush}"/>
+                                    <TextBlock Grid.Row="3" Grid.Column="0" Text="Signal quality · R/B" FontSize="13" VerticalAlignment="Center" Margin="0,7,12,7" Foreground="{StaticResource TextBrush}"/>
+                                    <TextBlock Grid.Row="3" Grid.Column="1" x:Name="RtkCcQualityText" Text="НЕТ ДАННЫХ" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" HorizontalAlignment="Right" TextAlignment="Right" VerticalAlignment="Center" Margin="6,7,0,7" Foreground="{StaticResource MutedBrush}"/>
+                                    <TextBlock Grid.Row="4" Grid.Column="0" Text="RTK Mode" FontSize="13" VerticalAlignment="Center" Margin="0,7,12,7" Foreground="{StaticResource TextBrush}"/>
+                                    <TextBlock Grid.Row="4" Grid.Column="1" x:Name="RtkCcModeText" Text="НЕТ ДАННЫХ" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" HorizontalAlignment="Right" TextAlignment="Right" VerticalAlignment="Center" Margin="6,7,0,7" Foreground="{StaticResource MutedBrush}"/>
+                                    <TextBlock Grid.Row="5" Grid.Column="0" Text="Connection to RTK Ref. Station" FontSize="13" VerticalAlignment="Center" Margin="0,7,12,7" Foreground="{StaticResource TextBrush}"/>
+                                    <TextBlock Grid.Row="5" Grid.Column="1" x:Name="RtkCcReferenceText" Text="НЕТ ДАННЫХ" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" HorizontalAlignment="Right" TextAlignment="Right" VerticalAlignment="Center" Margin="6,7,0,7" Foreground="{StaticResource MutedBrush}"/>
+                                    <TextBlock Grid.Row="6" Grid.Column="0" Text="LoRa number / status" FontSize="13" VerticalAlignment="Center" Margin="0,7,12,7" Foreground="{StaticResource TextBrush}"/>
+                                    <TextBlock Grid.Row="6" Grid.Column="1" x:Name="RtkCcLoraText" Text="НЕТ ДАННЫХ" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" HorizontalAlignment="Right" TextAlignment="Right" VerticalAlignment="Center" Margin="6,7,0,7" Foreground="{StaticResource MutedBrush}"/>
+                                    <TextBlock Grid.Row="7" Grid.Column="0" Text="Vision positioning status" FontSize="13" VerticalAlignment="Center" Margin="0,7,12,7" Foreground="{StaticResource TextBrush}"/>
+                                    <TextBlock Grid.Row="7" Grid.Column="1" x:Name="RtkCcVisionText" Text="НЕТ ДАННЫХ" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" HorizontalAlignment="Right" TextAlignment="Right" VerticalAlignment="Center" Margin="6,7,0,7" Foreground="{StaticResource MutedBrush}"/>
+                                    <TextBlock Grid.Row="8" Grid.Column="0" Text="Brightness" FontSize="13" VerticalAlignment="Center" Margin="0,7,12,7" Foreground="{StaticResource TextBrush}"/>
+                                    <TextBlock Grid.Row="8" Grid.Column="1" x:Name="RtkCcBrightnessText" Text="НЕТ ДАННЫХ" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" HorizontalAlignment="Right" TextAlignment="Right" VerticalAlignment="Center" Margin="6,7,0,7" Foreground="{StaticResource MutedBrush}"/>
+                                    </Grid>
+                                </Border>
+                                <TextBlock Margin="0,10,0,0" FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"
+                                           Text="Статус Fusion оценивается по доступной телеметрии робота. R/B Signal quality, RTK Mode, LoRa и Brightness показываются как RAW, пока коды прошивки не подтверждены. Нет данных означает отсутствие достоверного текущего значения."/>
+                            </StackPanel>
+                        </GroupBox>
                         <GroupBox Header="Firmware PDT · RTK/GNSS · H723 / LUBA" Margin="0" Visibility="Collapsed" Height="0">
                             <StackPanel Margin="10,8">
                                 <WrapPanel Margin="0,0,0,8">
