@@ -8,6 +8,46 @@ namespace LubaLinkInspector;
 
 public partial class NodesWindow
 {
+    private readonly PositioningStabilityHistory _rtkStability = new();
+    private DateTimeOffset _lastRtkStabilitySample = DateTimeOffset.MinValue;
+
+    private void ResetRtkStability()
+    {
+        _rtkStability.Reset();
+        _lastRtkStabilitySample = DateTimeOffset.MinValue;
+        RenderRtkStability();
+    }
+
+    private void MarkRtkStabilityStale(DateTimeOffset now)
+    {
+        _rtkStability.MarkTelemetryStale(now);
+        RenderRtkStability();
+    }
+
+    private void RenderRtkStability()
+    {
+        static string Status(ObservedRtkState state) => state switch
+        {
+            ObservedRtkState.Fix => "FIX",
+            ObservedRtkState.Float => "FLOAT",
+            ObservedRtkState.None => "NONE",
+            _ => "НЕТ ДАННЫХ"
+        };
+        var ratio = _rtkStability.FixRatio is { } value ? $"{value:P1}" : "недостаточно данных";
+        var first = _rtkStability.TimeToFirstFix is { } delay
+            ? $"{delay.TotalSeconds:0.0} с от первого достоверного RTK-статуса" : "не наблюдался";
+        RtkCcStabilitySummaryText.Text =
+            $"Текущий RTK: {Status(_rtkStability.Current)} · FIX: {ratio}\n" +
+            $"Первый FIX: {first}\n" +
+            $"Подтверждённые потери FIX: {_rtkStability.LossCount} · " +
+            $"макс. наблюдённая длительность: {_rtkStability.LongestConfirmedLoss.TotalSeconds:0.0} с";
+        var recent = _rtkStability.Events.Reverse().Take(8)
+            .Select(e => $"{e.Time.ToLocalTime():HH:mm:ss}  {Status(e.Previous)} → {Status(e.Current)}");
+        RtkCcTransitionsText.Text = _rtkStability.Events.Count == 0
+            ? "Пока нет зарегистрированных переходов"
+            : string.Join("\n", recent);
+    }
+
     private void UpdatePositioningConnectChecking(RobotSnapshot snapshot, DateTimeOffset now)
     {
         var freshRegular = _lastPositioningUpdatedAt != DateTimeOffset.MinValue &&
@@ -80,6 +120,15 @@ public partial class NodesWindow
                 RoverQualityRaw = input.RoverQualityRaw,
                 BaseQualityRaw = input.BaseQualityRaw
             };
+        }
+
+        // Record only a new timestamped regular positioning sample, not each
+        // GUI refresh or a standalone PDT-7 response.
+        if (freshRegular && _lastPositioningUpdatedAt > _lastRtkStabilitySample)
+        {
+            _rtkStability.Observe(_lastPositioningUpdatedAt, snapshot.RtkStatus);
+            _lastRtkStabilitySample = _lastPositioningUpdatedAt;
+            RenderRtkStability();
         }
 
         var assessment = PositioningConnectChecking.Evaluate(input);
