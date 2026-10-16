@@ -214,7 +214,11 @@ require(main_cs, r"RunWheelComplexScenarioAsync", "automatic wheel scenario miss
 require(main_cs, r"RunLiftCycleComplexScenarioAsync", "cyclic lift complex scenario missing")
 require(main_cs, r"WaitForLiftTargetAsync", "closed-loop lift target confirmation missing")
 require(main_cs, r"SafeStopComplexActuatorsAsync", "complex scenario safe stop missing")
-require(main_cs, r"_robot\.ReturnToDockAsync", "parking scenario does not send return command automatically")
+require(main_cs, r"_robot\\.ReturnToDockAfterServiceUndockAsync",
+        "parking must send one-shot OEM RETURN after its own undock, even when service READ ONLY is latched")
+require(ble, r"_serviceUndockCommandAt", "parking return must be restricted to the same recent BLE undock")
+require(main_cs, r"ParkingDockEvidence\\.ObservedOffDockAfter", "first-cycle undock must be confirmed by fresh RX")
+require(main_cs, r"ParkingDockEvidence\\.ObservedReturningAfter", "PARK return must use verified fresh status 14")
 require(main_cs, r"AttemptAutomaticReconnectAsync", "automatic BLE reconnect missing")
 require(main_cs, r"Нет входящих пакетов", "official-app silent BLE takeover watchdog missing")
 require(main_cs, r"item\.Kind\.StartsWith\(\"RX\"", "connection freshness still counts outgoing packets")
