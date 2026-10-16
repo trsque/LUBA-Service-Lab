@@ -145,7 +145,7 @@ public static class PositioningConnectChecking
             SignalQuality = quality, RtkMode = mode,
             ReferenceStation = refLink, LoRa = lora,
             Vision = vision, Brightness = bright,
-            ScopeNote = "RTK / GNSS / LoRa / Vision · только позиционирование · live данные, без Wi-Fi и Bluetooth"
+            ScopeNote = "RTK / GNSS / LoRa / Vision · только позиционирование · актуальная телеметрия"
         };
     }
 }
