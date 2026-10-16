@@ -7007,6 +7007,7 @@ public partial class NodesWindow : Window
 
         if (!string.Equals(_robotIdentity.StableKey, identity.StableKey, StringComparison.OrdinalIgnoreCase))
         {
+            ResetRtkStability();
             _liveChargingSamples.Clear();
             _chargingHasStarted = false;
             _chargingWasActive = false;
@@ -7085,6 +7086,7 @@ public partial class NodesWindow : Window
     /// </summary>
     public void ResetLiveTelemetry()
     {
+        ResetRtkStability();
         _lastFirmwareModuleFingerprint = null;
         Luba3FirmwareModulesGrid.ItemsSource = null;
         Luba3FirmwareInfoText.Text = "NO DATA · ожидается отчёт firmware робота";
@@ -9748,6 +9750,7 @@ public partial class NodesWindow : Window
         // invalidating more than 30 WPF elements each time. Once cleared, no work.
         if (_lastPositioningUpdatedAt == DateTimeOffset.MinValue &&
             _lastPositioningSnapshot is null) return;
+        MarkRtkStabilityStale(DateTimeOffset.Now);
         _lastPositioningSnapshot = null;
         _lastPositioningUpdatedAt = DateTimeOffset.MinValue;
         ResetLiveRtkSignalReadouts();
