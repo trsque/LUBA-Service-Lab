@@ -1555,7 +1555,7 @@
                                 <TextBlock FontSize="17" FontWeight="Bold" Text="END TASK · сервисная проверка"/>
                                 <TextBlock Margin="0,5,0,10" Foreground="{StaticResource MutedBrush}"
                                            TextWrapping="Wrap"
-                                           Text="Команда MamoSuite NavTaskCtrl action=4 завершает текущую задачу. Это не кнопка аварийного STOP и не PARK. При тестировании возможна потеря прогресса задания."/>
+                                           Text="Завершить текущее задание: штатный NavTaskCtrl END TASK; для подтверждённой паузы Auto Map — MamoSuite Reset (PDT action=0). После отправки проверяются новые статусы робота. Это не аварийный STOP; прогресс задания может быть потерян."/>
                                 <Button x:Name="ElectronicsEndTaskButton" Content="■  ЗАВЕРШИТЬ ЗАДАНИЕ · END TASK"
                                         Width="305" HorizontalAlignment="Left" Background="#8D3F32"
                                         Click="ElectronicsEndTaskButton_Click" Padding="14,9"/>

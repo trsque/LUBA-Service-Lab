@@ -923,18 +923,20 @@ public partial class NodesWindow : Window
             return;
         }
         var answer = MessageBox.Show(WpfApplication.Current.MainWindow ?? this,
-            "Отправить END TASK выбранному подключённому роботу?\n\n" +
-            "Это реальная команда завершения текущего задания (NavTaskCtrl action=4), " +
-            "которая может сбросить оставшуюся работу.\n" +
-            "STOP и PARK — другие команды. Продолжить?",
+            "Отменить текущее задание выбранного подключённого робота?\n\n" +
+            "Это может безвозвратно сбросить прогресс текущей работы. " +
+            "Для обычного задания отправляется штатный END TASK; " +
+            "для подтверждённой ПАУЗЫ автокартирования используется MamoSuite Auto Map Run → Reset.\n" +
+            "Приложение проверит новый статус после команды. " +
+            "STOP и PARK — другие действия. Продолжить?",
             "END TASK · подтверждение оператора",
             MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
         if (answer != MessageBoxResult.Yes) return;
 
         ElectronicsEndTaskButton.IsEnabled = false;
-        ElectronicsEndTaskStatusText.Text = "Отправляю END TASK… ожидаю ACK и актуальное состояние робота.";
+        ElectronicsEndTaskStatusText.Text = "Проверяю свежий статус → отправляю команду → подтверждаю завершение по двум новым RX…";
         ElectronicsEndTaskStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(25));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(50));
         try
         {
             var text = await ElectronicsEndTaskRequested(timeout.Token);

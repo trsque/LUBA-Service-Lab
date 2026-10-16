@@ -52,6 +52,9 @@ jobs:
       - name: Regression test — RTK FIX stability and stale telemetry
         run: dotnet run --project tools/RtkStabilityRegression/RtkStabilityRegression.csproj --configuration Release
 
+      - name: Regression test — END TASK state evidence and MamoSuite Reset routing
+        run: dotnet run --project tools/TaskEndRegression/TaskEndRegression.csproj --configuration Release
+
       - name: Regression test — TAR.ZST userdata/log/mini removal and preserved FULL
         run: dotnet run --project tools/MiniArchiveRegression/MiniArchiveRegression.csproj --configuration Release
 
