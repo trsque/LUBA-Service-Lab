@@ -97,13 +97,13 @@ public sealed class PositioningStabilityHistory
         var previous = _state;
         if (next == previous) return;
         if (previous == ObservedRtkState.Fix &&
-            next is ObservedRtkState.Float or ObservedRtkState.None)
+            (next is ObservedRtkState.Float or ObservedRtkState.None))
         {
             _lossCount++;
             _lossActive = true;
             _currentLossDuration = TimeSpan.Zero;
         }
-        if (_lossActive && next is ObservedRtkState.Fix or ObservedRtkState.NoData)
+        if (_lossActive && (next is ObservedRtkState.Fix or ObservedRtkState.NoData))
         {
             if (_currentLossDuration > _longestConfirmedLoss)
                 _longestConfirmedLoss = _currentLossDuration;
