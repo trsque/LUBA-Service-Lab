@@ -12,6 +12,7 @@
     <Compile Include="../../src/LubaLinkInspector/Services/ChargeForensicAnalyzer.cs" Link="ChargeForensicAnalyzer.cs" />
     <Compile Include="../../src/LubaLinkInspector/Services/LocalForensicAnalyzer.cs" Link="LocalForensicAnalyzer.cs" />
     <Compile Include="../../src/LubaLinkInspector/Services/ForensicSessionRecorder.cs" Link="ForensicSessionRecorder.cs" />
+    <Compile Include="../../src/LubaLinkInspector/Services/PositioningConnectChecking.cs" Link="PositioningConnectChecking.cs" />
     <Compile Include="../../src/LubaLinkInspector/Models/ErrorCatalog.cs" Link="ErrorCatalog.cs" />
     <EmbeddedResource Include="../../src/LubaLinkInspector/Assets/ErrorCatalog.en.jsonl">
       <LogicalName>LubaLinkInspector.Assets.ErrorCatalog.en.jsonl</LogicalName>
