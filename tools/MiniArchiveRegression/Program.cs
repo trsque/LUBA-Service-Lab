@@ -66,6 +66,7 @@ namespace LubaMiniRegression
             Directory.CreateDirectory(root);
             try
             {
+                VerifyPositioningConnectCheck();
                 Assert(ChatGptMainLogsPackagingService.CountFileSegments(0, 160_000_000L) == 1,
                     "Multipart GPT ZIP must retain zero-length MINI files");
                 Assert(ChatGptMainLogsPackagingService.CountFileSegments(160_000_001L, 160_000_000L) == 2,
@@ -475,6 +476,69 @@ namespace LubaMiniRegression
             Assert(unchanged.Length > 0 && report.Sessions.Sum(s => s.ErrorRecords) == report.Occurrences,
                 "Session error counts must reconcile with global occurrences");
             Console.WriteLine("PASS: 3 chronological sessions, 1 short-empty, 1 recharge, 105min mowing, LF/RF/RTK per-session errors");
+        }
+
+        private static void VerifyPositioningConnectCheck()
+        {
+            var valid = PositioningConnectChecking.Evaluate(new PositioningConnectSample
+            {
+                IsFresh = true, RtkStatus = 4, InsStatus = 2, VioQuality = 2,
+                R = 24, Bl1 = 33, Bl2 = 24, Cl1 = 16, Cl2 = 16,
+                CorrectionAge = 3, RSignalRaw = 1, BSignalRaw = 2,
+                RtkModeRaw = 1, LoRaNumber = "868.0.1.5481",
+                LoRaLinkRaw = "2", BrightnessRaw = 20
+            });
+            Assert(valid.Fusion.Value.Contains("RTK FIX + VIO + INS") &&
+                   valid.Fusion.Brush == "AccentBrush",
+                "Confirmed GNSS + VIO + INS should show stable positioning");
+            Assert(valid.Satellites.Value.Contains("R:24") &&
+                   valid.Satellites.Value.Contains("BL1:33") &&
+                   valid.Satellites.Value.Contains("CL2:16"),
+                "Connect Checking must show all five real GNSS counts");
+            Assert(valid.ReferenceStation.Value.Contains("ПОПРАВКИ ПОСТУПАЮТ"),
+                "Recent correction age plus FIX must confirm RTK correction stream");
+            Assert(valid.SignalQuality.Value.Contains("RAW") &&
+                   !valid.SignalQuality.Value.Contains("Good", StringComparison.OrdinalIgnoreCase) &&
+                   !valid.SignalQuality.Value.Contains("Weak", StringComparison.OrdinalIgnoreCase) &&
+                   valid.SignalQuality.Brush == "MutedBrush",
+                "Undocumented R/B status bytes must not be misrepresented as Good/Weak");
+            Assert(valid.RtkMode.Value.Contains("RAW") &&
+                   !valid.RtkMode.Value.Contains("Antenna", StringComparison.OrdinalIgnoreCase),
+                "Do not invent Antenna Over Datalink from unknown RTK mode byte");
+            Assert(valid.LoRa.Brush == "MutedBrush" &&
+                   valid.LoRa.Value.Contains("868.0.1.5481") &&
+                   valid.Vision.Value == "GOOD" && valid.Brightness.Value.StartsWith("RAW"),
+                "LoRa ID is not proof of connection, VIO status and brightness raw kept distinct");
+
+            var partial = PositioningConnectChecking.Evaluate(new PositioningConnectSample
+            {
+                IsFresh = true, RtkStatus = 5, VioQuality = 3,
+                CorrectionAge = 18, R = 8
+            });
+            Assert(partial.Rtk.Value == "FLOAT" && partial.Fusion.Brush == "WarnBrush" &&
+                   partial.ReferenceStation.Brush == "WarnBrush",
+                "FLOAT, poor VIO and stale corrections must not show full Good");
+
+            var pdtOnly = PositioningConnectChecking.Evaluate(new PositioningConnectSample
+            {
+                IsFresh = true, R = 24, Bl1 = 33, Bl2 = 24, Cl1 = 16, Cl2 = 16,
+                RoverQualityRaw = "1", BaseQualityRaw = "2"
+            });
+            Assert(pdtOnly.Rtk.Value == "НЕТ ДАННЫХ" &&
+                   pdtOnly.Satellites.Value.Contains("BL2:24") &&
+                   pdtOnly.SignalQuality.Value.Contains("RAW"),
+                "PDT satellite counts do not prove RTK FIX or manufacturer signal classes");
+
+            var stale = PositioningConnectChecking.Evaluate(new PositioningConnectSample
+            {
+                IsFresh = false, RtkStatus = 4, VioQuality = 2,
+                CorrectionAge = 1, LoRaNumber = "868.0.1.5481"
+            });
+            Assert(stale.Rtk.Value == "НЕТ ДАННЫХ" &&
+                   stale.ReferenceStation.Value == "НЕТ ДАННЫХ" &&
+                   stale.LoRa.Value == "НЕТ ДАННЫХ",
+                "Stale snapshots must NEVER retain green position/LoRa statuses");
+            Console.WriteLine("PASS: positioning-only Connect Checking · valid FIX, real satellites, RTK corrections, VIO, RAW-quality safety and stale reset");
         }
 
         private static void WriteFile(TarWriter writer, string path, byte[] content)
