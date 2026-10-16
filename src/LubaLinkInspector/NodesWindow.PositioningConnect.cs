@@ -55,6 +55,12 @@ public partial class NodesWindow
             now - _lastPositioningUpdatedAt <= TimeSpan.FromSeconds(3);
         var freshPdt = _lastPdt7At is { } at && now >= at &&
             now - at <= TimeSpan.FromSeconds(130);
+        // An INS/VIO-only update must not keep the last RTK FIX alive.
+        var freshRtk = _lastRtkStabilitySample != DateTimeOffset.MinValue &&
+            now >= _lastRtkStabilitySample &&
+            now - _lastRtkStabilitySample <= TimeSpan.FromSeconds(3);
+        if (!freshRtk) _rtkStability.MarkTelemetryStale(now);
+        RenderRtkStability();
 
         int? PdtInt(string key, int maximum)
         {
@@ -75,7 +81,7 @@ public partial class NodesWindow
         var input = new PositioningConnectSample
         {
             IsFresh = freshRegular || freshPdt,
-            RtkStatus = freshRegular ? snapshot.RtkStatus : null,
+            RtkStatus = freshRegular && freshRtk ? snapshot.RtkStatus : null,
             InsStatus = freshRegular ? snapshot.InsStatus : null,
             VioQuality = freshRegular ? snapshot.VioQualityStatus : null,
             BrightnessRaw = freshRegular ? snapshot.VioBrightness : null,
@@ -120,15 +126,6 @@ public partial class NodesWindow
                 RoverQualityRaw = input.RoverQualityRaw,
                 BaseQualityRaw = input.BaseQualityRaw
             };
-        }
-
-        // Record only a new timestamped regular positioning sample, not each
-        // GUI refresh or a standalone PDT-7 response.
-        if (freshRegular && _lastPositioningUpdatedAt > _lastRtkStabilitySample)
-        {
-            _rtkStability.Observe(_lastPositioningUpdatedAt, snapshot.RtkStatus);
-            _lastRtkStabilitySample = _lastPositioningUpdatedAt;
-            RenderRtkStability();
         }
 
         var assessment = PositioningConnectChecking.Evaluate(input);
