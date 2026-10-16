@@ -413,7 +413,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         // manual control use verified NavTaskCtrl(type=1/action=4), NEVER a
         // guessed generic PDT Reset opcode. Active moving Auto Map continues
         // through ordinary END TASK, not a PDT mode switch during movement.
-        var pausedAutoMap = before == 46;
+        var pausedAutoMap = TaskEndStateVerifier.UseAutoMapReset(before);
         var commandAt = DateTimeOffset.Now;
         var route = pausedAutoMap ? "MamoSuite Auto Map Run Reset · PDT action=0"
                                   : "MamoSuite NavTaskCtrl · type=1/action=4";
@@ -4445,16 +4445,25 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         FirmwareHeaderText.Text = snapshot.Firmware ?? "—";
         if (snapshot.BatteryPercent is { } snapshotSoc) UpdateHeaderBattery(snapshotSoc, null, null);
         _nodesWindow.ApplySnapshot(snapshot);
-        var activeWork = snapshot.SystemStatus is 13 or 14 or 19 or 20 or 39 or 45 or 46 or 47 ||
-                         _lastWheelSpeedAbs is > 0.02 || _lastCutterRpm is > 100;
-        // v0.41.3: always clear a stale inferred read-only latch once live telemetry proves
-        // the robot is stationary. Previously IsPdtModeActive could keep the false latch forever.
-        if (!activeWork && _robot.ReadOnlyFieldMode)
+        var movingNow = _lastWheelSpeedAbs is > 0.02 || _lastCutterRpm is > 100;
+        // A partial packet without DeviceWorkState must not clear the work lock.
+        // Relax READ ONLY only after an explicit non-working system-status RX,
+        // never merely because a LoRa / BMS / VIO report omitted the status.
+        if (snapshot.SystemStatus is { } actualStatus)
         {
-            _robot.SetReadOnlyFieldMode(false);
-            ServiceModeHeaderText.Text = "LIVE ON";
+            var activeWork = TaskEndStateVerifier.IsActiveJob(actualStatus) || movingNow;
+            if (!activeWork && _robot.ReadOnlyFieldMode)
+            {
+                _robot.SetReadOnlyFieldMode(false);
+                ServiceModeHeaderText.Text = "LIVE ON";
+            }
+            else if (activeWork && !_robot.ReadOnlyFieldMode && !_robot.IsPdtModeActive)
+            {
+                _robot.SetReadOnlyFieldMode(true);
+                ServiceModeHeaderText.Text = "READ ONLY · LIVE ON";
+            }
         }
-        else if (activeWork && !_robot.ReadOnlyFieldMode && !_robot.IsPdtModeActive)
+        else if (movingNow && !_robot.ReadOnlyFieldMode && !_robot.IsPdtModeActive)
         {
             _robot.SetReadOnlyFieldMode(true);
             ServiceModeHeaderText.Text = "READ ONLY · LIVE ON";
