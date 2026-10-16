@@ -111,6 +111,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     }
 
     private readonly BleRobotClient _robot = new();
+    private int _parkingReturnPending;
     private readonly CaptureStore _capture = new();
 
     private void CaptureUiMarker(string summary, string? details = null) =>
@@ -280,6 +281,19 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             _ = Dispatcher.BeginInvoke(new Action(() => _nodesWindow.ObserveFactoryKeyResponse(raw)));
         _robot.ActiveErrorsChanged += RobotOnActiveErrorsChanged;
         _robot.RobotNotificationReceived += RobotOnRobotNotificationReceived;
+        // ACK for action=5 is supporting RX evidence only: the actual return
+        // is confirmed by a fresh DeviceWorkState 14 or fresh dock state.
+        _robot.NavigationReturnAckReceived += ack =>
+        {
+            if (Volatile.Read(ref _parkingReturnPending) != 1) return;
+            _ = Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (Volatile.Read(ref _parkingReturnPending) != 1) return;
+                var message = $"PARK ACK · type={ack.Type}, action={ack.Action}, result RAW={ack.ResultCode}, navState={ack.NavState}";
+                CaptureUiMarker("PARK · NAV ACK CANDIDATE", message);
+                _nodesWindow.AddComplexScenarioEvent(message);
+            }));
+        };
         _robot.ProfileChanged += RobotOnProfileChanged;
         _robot.ConnectionChanged += RobotOnConnectionChanged;
         _logReceiver.ProgressChanged += LogReceiverOnProgressChanged;
@@ -2448,16 +2462,65 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             SafeStopComplexActuatorsAsync);
     }
 
+    private async Task ConfirmInitialParkingDockAsync(int index, int count, int cycle,
+        CancellationToken token)
+    {
+        var started = DateTimeOffset.Now;
+        var deadline = started.AddSeconds(35);
+        var nextProbe = started;
+        var details = $"Цикл {cycle}: проверка исходного дока/зарядки (DeviceWorkState 15 / BMS)";
+        _nodesWindow.UpdateComplexScenarioStep(index, "ВЫПОЛНЯЕТСЯ", details, index * 100d / count);
+        CaptureUiMarker("PARK · DOCK PRECHECK", $"cycle={cycle}; status={_lastRobotSystemStatus}; " +
+            $"stateRx={_lastSystemStatusAt:O}; bmsRx={_lastBmsSampleAt:O}");
+        while (DateTimeOffset.Now < deadline)
+        {
+            token.ThrowIfCancellationRequested();
+            if (!_robot.IsConnected)
+                throw new ParkingPreflightException("BLE отключён перед началом парковочного теста.");
+            var source = FreshDockEvidenceSource();
+            if (source is not null)
+            {
+                var message = $"Цикл {cycle}: док подтверждён по {source}";
+                _nodesWindow.UpdateComplexScenarioStep(index, "PASS", message, (index + 1d) * 100d / count);
+                CaptureUiMarker("PARK · DOCK CONFIRMED", message);
+                _nodesWindow.AddComplexScenarioEvent(message);
+                return;
+            }
+            if (DateTimeOffset.Now >= nextProbe)
+            {
+                nextProbe = DateTimeOffset.Now.AddSeconds(10);
+                try
+                {
+                    await _robot.RequestSystemSnapshotAsync();
+                    CaptureUiMarker("PARK · STATE POLL TX", $"cycle={cycle}");
+                }
+                catch (Exception error) when (error is not OperationCanceledException)
+                {
+                    CaptureUiMarker("PARK · STATE POLL ERROR", error.Message);
+                }
+            }
+            await Task.Delay(350, token);
+        }
+        var evidence = $"status={_lastRobotSystemStatus?.ToString() ?? "NO DATA"};" +
+            $" statusRx={_lastSystemStatusAt:O}; chargeState={_lastBmsChargeState};" +
+            $" BMS_current={_lastBmsCurrent}; bmsRx={_lastBmsSampleAt:O}";
+        _nodesWindow.UpdateComplexScenarioStep(index, "INCONCLUSIVE",
+            $"Не хватает подтверждения дока; {evidence}", index * 100d / count);
+        throw new ParkingPreflightException(
+            $"нет свежего признака дока или зарядки за 35 с ({evidence}). " +
+            "Нулевой ток при полном заряде не считается отсутствием дока. " +
+            "Проверьте физические контакты, отчет SystemStatus/BMS и журнал RX.");
+    }
+
     private async Task RunParkingComplexScenarioAsync(ComplexScenarioRequest request, int count, CancellationToken token)
     {
         var index = 0;
         for (var cycle = 1; cycle <= request.ParkingCycles; cycle++)
         {
             token.ThrowIfCancellationRequested();
-            // The operator places the robot into the dock BEFORE pressing START once.
-            await WaitForComplexConditionAsync(index++, count,
-                $"Цикл {cycle}: проверяю исходное состояние станции. Поставьте робот в док ДО START.",
-                HasFreshDockEvidence, TimeSpan.FromSeconds(20), token);
+            // Do not fail an actually docked/full battery on an obsolete state ID.
+            // A missing response stays INCONCLUSIVE; never undock without evidence.
+            await ConfirmInitialParkingDockAsync(index++, count, cycle, token);
 
             if (!_robot.IsConnected)
                 throw new InvalidOperationException("Нет BLE-связи перед выездом со станции.");
