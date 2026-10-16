@@ -11,6 +11,10 @@ public static class TaskEndStateVerifier
 
     public static bool IsAutoMapping(int? state) => state is 45 or 46 or 47;
 
+    // PDT Reset is allowed only for a confirmed paused mapping lifecycle.
+    // Never switch a robot into service mode while actively auto-mapping.
+    public static bool UseAutoMapReset(int? state) => state == 46;
+
     public static bool IsVerifiedReady(int? state) => state == 11;
 }
 
