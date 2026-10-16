@@ -662,6 +662,16 @@ public sealed class BleRobotClient : IAsyncDisposable
         finally { _operationGate.Release(); }
     }
 
+    /// <summary>Pure read-only state poll, without auxiliary LoRa requests.</summary>
+    public Task RequestTaskStateOnlyAsync(CancellationToken cancellationToken = default) =>
+        RunSerializedAsync(async () =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!IsConnected) throw new InvalidOperationException("BLE потеряно.");
+            await SendPayloadAsync(LubaProtocol.CreateSystemSnapshotRequest(NextSequence()),
+                "END TASK · read-only проверка DeviceWorkState");
+        });
+
     public Task RequestSystemSnapshotAsync() => RunSerializedAsync(async () =>
     {
         await SendPayloadAsync(LubaProtocol.CreateSystemSnapshotRequest(NextSequence()), "Запрос общего состояния");
@@ -944,6 +954,9 @@ public sealed class BleRobotClient : IAsyncDisposable
         try
         {
             if (!IsConnected) throw new InvalidOperationException("Робот не подключён.");
+            if (_wheelTestActive || _cuttingTestActive || _autoMapRunActive)
+                throw new InvalidOperationException(
+                    "MamoSuite Reset заблокирован, пока активны сервисные моторные/Auto Map тесты.");
             await EnsurePdtModeCoreAsync(cancellationToken, allowFieldObservation: true, forceVerify: true);
             await SendPayloadAsync(LubaProtocol.CreateAutoMapRunRequest(variant, false,
                     NextSequence(), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()),
