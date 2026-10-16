@@ -2897,6 +2897,7 @@ public partial class NodesWindow : Window
         SetSatelliteIndicator(MonitorGnssCl1Dot, MonitorGnssCl1Text, snapshot.GnssCl1);
         SetSatelliteIndicator(MonitorGnssCl2Dot, MonitorGnssCl2Text, snapshot.GnssCl2);
         var linkState = RtkLinkState(snapshot);
+        UpdatePositioningConnectChecking(snapshot, now);
         RobotGnssSignalText.Text = $"GNSS РОБОТА · {snapshot.RtkText}\nBL1 {snapshot.GnssBl1?.ToString(CultureInfo.InvariantCulture) ?? "—"} · BL2 {snapshot.GnssBl2?.ToString(CultureInfo.InvariantCulture) ?? "—"}";
         BaseGnssSignalText.Text = $"GNSS RTK · НЕТ ДАННЫХ\nCL1 {snapshot.GnssCl1?.ToString(CultureInfo.InvariantCulture) ?? "—"} · CL2 {snapshot.GnssCl2?.ToString(CultureInfo.InvariantCulture) ?? "—"}";
         RtkLinkSignalText.Text = $"РОБОТ ↔ RTK · {linkState.Label}\ncorrection age {snapshot.RtkAge?.ToString(CultureInfo.InvariantCulture) ?? "—"}";
@@ -3553,6 +3554,7 @@ public partial class NodesWindow : Window
                 SetCount("rtk_station_l2_stars", PositioningGnssBl2Dot, PositioningGnssBl2Text);
                 SetCount("rtk_co_l1_stars", PositioningGnssCl1Dot, PositioningGnssCl1Text);
                 SetCount("rtk_co_l2_stars", PositioningGnssCl2Dot, PositioningGnssCl2Text);
+                UpdatePositioningConnectChecking(_lastPositioningSnapshot ?? new RobotSnapshot(), time);
                 break;
             case 60:
                 _lastPdt60At = time;
@@ -9799,6 +9801,16 @@ public partial class NodesWindow : Window
 
     private void ResetLiveRtkSignalReadouts()
     {
+        foreach (var item in new[] {
+            RtkCcFusionText, RtkCcRtkText, RtkCcSatellitesText,
+            RtkCcQualityText, RtkCcModeText, RtkCcReferenceText,
+            RtkCcLoraText, RtkCcVisionText, RtkCcBrightnessText })
+        {
+            item.Text = "НЕТ ДАННЫХ";
+            item.Foreground = (MediaBrush)FindResource("MutedBrush");
+            item.ToolTip = null;
+        }
+        RtkCcScopeText.Text = "Ожидание свежих RTK/GNSS/VIO данных";
         RobotGnssSignalText.Text = "GNSS РОБОТА · НЕТ ДАННЫХ\nBL1 — · BL2 —";
         BaseGnssSignalText.Text = "GNSS RTK · НЕТ ДАННЫХ\nCL1 — · CL2 —";
         RtkLinkSignalText.Text = "РОБОТ ↔ RTK · НЕТ ДАННЫХ\ncorrection age —";
