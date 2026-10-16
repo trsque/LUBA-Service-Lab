@@ -94,6 +94,36 @@
 4. Preserve existing read-only Motor Health Quick Check as a safe fallback.
 5. Add mock/regression tests for workflow/state/timeout/UI and document real-hardware measurements separately. **Do not compile or ship a build until the user explicitly requests one.**
 
+## END TASK / MamoSuite Reset · implementation checkpoint (2026-10-16)
+
+> **Proposed PR, hardware verification pending; NOT a released fix.**
+> The service Reset in Auto Map Run uses `PdtTestReq(action=0)` and is NOT equivalent
+> to the generic `NavTaskCtrl(type=1, action=4)` job-cancellation command.
+>
+> The Electronics button now attempts the OEM PDT Reset **only for explicitly
+> confirmed PAUSED AUTO MAPPING (DeviceWorkState 46)**, subject to independent
+> motor-test interlocks and no indicated movement. Other active states
+> (13/14/19/20/39/45/47) keep the existing documented NavTaskCtrl END TASK.
+> Never issue the Auto Map PDT Reset to a normal mowing task as an undocumented
+> fallback, and never switch into PDT while active mapping is moving.
+>
+> Before sending, request a **new status-bearing system report**: cached RX,
+> old status, missing fields or unrelated LoRa/BMS/VIO packets cannot authorize
+> cancellation. After TX, require **two distinct post-command READY (11) reports**;
+> do not infer completion from TX, ACK or absence of error alone. Navigation
+> ACK raw result is diagnostic evidence, and missing ACK is inconclusive.
+> OEM PDT Reset has no generic NavTaskCtrl ACK and is assessed from fresh status.
+> Loss of BLE, unchanging state or missing RX remain explicitly unresolved.
+> READY does not independently certify wheel/cutter stopping; no emergency STOP
+> or unattended retry is introduced.
+>
+> Confirm on hardware with per-generation captures: user starts real mowing,
+> pauses mowing, starts Auto Map, pauses Auto Map, presses Electronics END TASK;
+> verify actual TX receiver, action and task lifecycle outcome against MamoSuite.
+> If Active Auto Map still needs PDT Reset instead of NavTaskCtrl, first verify
+> the relevant firmware/hardware safety contract and live behavior. Do not claim
+> full MamoSuite parity until these tests pass. No EXE is issued from this change.
+
 ## Electronics · END TASK button does not actually end the task (reported 2026-10-15)
 
 ### Field symptom / user requirement
