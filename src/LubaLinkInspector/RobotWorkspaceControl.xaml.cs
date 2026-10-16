@@ -2208,15 +2208,28 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             verdict = "ОТМЕНЁН";
             conclusion = "Сценарий остановлен оператором. Все запущенные исполнительные механизмы получили команду безопасной остановки.";
         }
+        catch (ParkingPreflightException error)
+        {
+            verdict = "INCONCLUSIVE";
+            conclusion = $"Парковка не запущена: {error.Message}";
+            _nodesWindow.AddComplexScenarioEvent(conclusion);
+            CaptureUiMarker("PARK · INCONCLUSIVE PRECHECK", error.Message);
+        }
         catch (Exception error)
         {
             verdict = "FAIL";
             conclusion = $"Сценарий прерван на активном этапе: {error.Message}";
             _nodesWindow.AddComplexScenarioEvent(conclusion);
+            CaptureUiMarker("PARK / COMPLEX · FAILURE", error.Message);
         }
         finally
         {
-            await SafeStopComplexActuatorsAsync();
+            // Parking uses OEM autonomous navigation, not direct wheelSet/knifeSet.
+            // Sending motor STOP to a docking robot at the end of each attempt can
+            // itself interrupt the first docking cycle. Leave OEM navigation intact.
+            if (request.Kind != ComplexScenarioKind.ParkingCharge ||
+                _wheelsStartedByApp || _cuttersStartedByApp)
+                await SafeStopComplexActuatorsAsync();
             if (request.Kind == ComplexScenarioKind.PositionRecovery) _positioningTestSamples = null;
             _complexScenarioCancellation.Dispose();
             _complexScenarioCancellation = null;
@@ -2558,17 +2571,14 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private DateTimeOffset? _lastSystemStatusAt;
 
-    private bool HasFreshDockEvidence()
-    {
-        if (!_robot.IsConnected) return false;
-        var now = DateTimeOffset.Now;
-        return (_lastRobotSystemStatus == 6 && _lastSystemStatusAt is { } stateTime &&
-                    now - stateTime < TimeSpan.FromSeconds(12)) ||
-               (_lastBmsSampleAt is { } bmsTime && now - bmsTime < TimeSpan.FromSeconds(12) &&
-                    (_lastBmsChargeState is > 0 || _lastBmsCurrent is > 0.10));
-    }
+    private string? FreshDockEvidenceSource() =>
+        !_robot.IsConnected ? null : ParkingDockEvidence.ConfirmedSource(
+            DateTimeOffset.Now, _lastRobotSystemStatus, _lastSystemStatusAt,
+            _lastBmsChargeState, _lastBmsCurrent, _lastBmsSampleAt);
 
-    private bool IsChargingConfirmed() => _lastRobotSystemStatus == 6 ||
+    private bool HasFreshDockEvidence() => FreshDockEvidenceSource() is not null;
+
+    private bool IsChargingConfirmed() => _lastRobotSystemStatus == 15 ||
                                            _lastBmsChargeState is > 0 ||
                                            _lastBmsCurrent is > 0.10;
 
