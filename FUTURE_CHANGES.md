@@ -19,6 +19,17 @@
 
 ## Complex Test · Parking & charging start
 
+### Proposed first-cycle fix · 2026-10-16 (PR, hardware validation outstanding)
+- Replaced legacy `SystemStatus=6` (incorrect charging) and `8` (incorrect returning) with verified DeviceWorkState `15=CHARGING` and `14=RETURNING`. A fully charged robot can report zero current while still in charging state; zero BMS current alone cannot prove it is undocked.
+- Preflight actively requests fresh system status, accepts independent fresh BMS charging indicators, and reports **INCONCLUSIVE** rather than a hardware docking FAIL if telemetry is absent. No undock command is sent without positive dock evidence.
+- Undock completion requires a post-command non-charging system status, or fresh stopped-charge BMS plus newly observed wheel motion. Expired packets alone cannot satisfy the step.
+- A single short-lived, one-shot **RETURN_TO_DOCK (NavTaskCtrl type=1/action=5)** is allowed only following the same BLE session's successful OEM one-touch leave-dock command, even when its autonomous motion transiently activates the service READ ONLY latch; no general unlock of motor or task controls.
+- A fresh `RETURNING=14` or later confirmed dock is required after PARK TX; RX action=5 ACK is captured as supporting evidence, not treated as success by itself. No blind automatic PARK resend.
+- Standard clean-up does not inject direct wheelSet/knifeSet STOP into autonomous navigation. On uncertain motion, technician observation and the robot's own independent emergency STOP remain essential.
+- State freshness from partial snapshots is guarded; LoRa/RTK/BMS-only frames cannot manufacture a status update or clear READ ONLY.
+- Windows CI and unit tests prove classifier behavior; **hardware acceptance is still required** from a clean BLE connect with a genuine docked LUBA, first undock, first PARK, contact, steady state, then later cycles. No EXE requested or released.
+
+
 ### Confirmed field issue
 - On the **first cycle**, the complex test does not successfully send/execute the command that should make the robot start parking / return to the charging station.
 - The technician has to initiate the **first parking manually**.
