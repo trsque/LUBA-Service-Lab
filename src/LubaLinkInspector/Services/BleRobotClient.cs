@@ -62,6 +62,7 @@ public sealed class BleRobotClient : IAsyncDisposable
     private bool _wheelTestActive;
     private bool _autoMapRunActive;
     private AutoMapRunVariant? _autoMapRunVariant;
+    private DateTimeOffset _serviceUndockCommandAt = DateTimeOffset.MinValue;
     private double _lastLeftCuttingRpm;
     private double _lastRightCuttingRpm;
     private double _lastLeftCuttingCurrent;
@@ -129,6 +130,7 @@ public sealed class BleRobotClient : IAsyncDisposable
     public event Action<RobotProfile>? ProfileChanged;
     public event Action<bool, string>? ConnectionChanged;
     public event Action<RobotNotification>? RobotNotificationReceived;
+    public event Action<RobotTaskControlAck>? NavigationReturnAckReceived;
     public event Action<BlePerformanceSnapshot>? PerformanceStatsChanged;
 
     public void SetReadOnlyFieldMode(bool enabled)
@@ -200,6 +202,7 @@ public sealed class BleRobotClient : IAsyncDisposable
                 _wheelTestActive = false;
                 _autoMapRunActive = false;
                 _autoMapRunVariant = null;
+                _serviceUndockCommandAt = DateTimeOffset.MinValue;
                 _detailedBmsTransportUnavailable = false;
                 Interlocked.Exchange(ref _detailedBmsWaiter, null)?.TrySetCanceled();
                 StateChanged?.Invoke($"Подключено: {_device.Name} · FF02 активен");
@@ -534,6 +537,9 @@ public sealed class BleRobotClient : IAsyncDisposable
         await SendPayloadAsync(
             LubaProtocol.CreateOneTouchLeaveDockRequest(NextSequence(), _profile.IsLuba3),
             "MctlNav one-touch leave dock · OEM field 26 / 1");
+        // A short-lived, one-shot permit for RETURN TO DOCK *only*. Never unlock
+        // field motor tests or other actuator commands when READ ONLY is set.
+        _serviceUndockCommandAt = DateTimeOffset.UtcNow;
     });
 
     public Task ReturnToDockAsync() => RunSerializedAsync(async () =>
@@ -545,6 +551,30 @@ public sealed class BleRobotClient : IAsyncDisposable
         await SendPayloadAsync(
             LubaProtocol.CreateReturnToDockRequest(NextSequence(), _profile.IsLuba3),
             "Автоматическая команда возврата на зарядную станцию");
+    });
+
+    /// <summary>
+    /// For the supervised multi-cycle dock test only, after this BLE session
+    /// itself sent an OEM one-touch undock. A READ ONLY latch may be triggered
+    /// transiently by autonomous undock motion; do not globally clear it.
+    /// This exception sends only the existing NavTaskCtrl RETURN action=5.
+    /// </summary>
+    public Task ReturnToDockAfterServiceUndockAsync() => RunSerializedAsync(async () =>
+    {
+        if (!IsConnected) throw new InvalidOperationException("Робот не подключён.");
+        if (_wheelTestActive || _cuttingTestActive || _autoMapRunActive)
+            throw new InvalidOperationException("PARK запрещён при активных сервисных испытаниях.");
+        var now = DateTimeOffset.UtcNow;
+        if (_serviceUndockCommandAt == DateTimeOffset.MinValue ||
+            now < _serviceUndockCommandAt ||
+            now - _serviceUndockCommandAt > TimeSpan.FromSeconds(70))
+            throw new InvalidOperationException(
+                "Нет подтверждённого недавнего сервисного выезда в этой BLE-сессии. PARK не отправлен.");
+        // Consume before TX: a missing reply must not cause automatic duplicate
+        // navigation commands; the technician must inspect the robot first.
+        _serviceUndockCommandAt = DateTimeOffset.MinValue;
+        await SendPayloadAsync(LubaProtocol.CreateReturnToDockRequest(NextSequence(), _profile.IsLuba3),
+            "Комплексная парковка · one-shot NavTaskCtrl type=1/action=5 после OEM undock");
     });
 
     public async Task<RobotWifiNetworkInfo?> GetRobotNetworkInfoAsync(CancellationToken cancellationToken = default)
@@ -2517,6 +2547,8 @@ public sealed class BleRobotClient : IAsyncDisposable
             var waiter = Volatile.Read(ref _endTaskWaiter);
             if (waiter is not null) waiter.TrySetResult(taskAck);
         }
+        if (decoded.TaskControlAck is { Type: 1, Action: 5 } returnAck)
+            NavigationReturnAckReceived?.Invoke(returnAck);
         if (decoded.Notifications is { Count: > 0 })
             foreach (var notification in decoded.Notifications)
                 RobotNotificationReceived?.Invoke(notification);

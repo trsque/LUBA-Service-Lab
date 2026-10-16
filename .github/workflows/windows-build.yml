@@ -55,6 +55,9 @@ jobs:
       - name: Regression test — END TASK state evidence and MamoSuite Reset routing
         run: dotnet run --project tools/TaskEndRegression/TaskEndRegression.csproj --configuration Release
 
+      - name: Regression test — first-cycle parking dock and return states
+        run: dotnet run --project tools/ParkingStateRegression/ParkingStateRegression.csproj --configuration Release
+
       - name: Regression test — TAR.ZST userdata/log/mini removal and preserved FULL
         run: dotnet run --project tools/MiniArchiveRegression/MiniArchiveRegression.csproj --configuration Release
 
