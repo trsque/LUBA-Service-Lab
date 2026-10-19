@@ -73,6 +73,13 @@ jobs:
           if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") {
             throw "Git tag $env:GITHUB_REF_NAME does not match csproj version v$version"
           }
+          # Prevent an older hard-coded assembly/file version from leaking into a new release.
+          foreach ($property in @('AssemblyVersion', 'FileVersion')) {
+            $pin = [string]$project.Project.PropertyGroup.$property
+            if ($pin -and $pin -ne "$version.0") {
+              throw "$property=$pin does not match release Version=$version. Remove the override or update it."
+            }
+          }
           "version=$version" >> $env:GITHUB_OUTPUT
           "artifact_name=LUBA-Service-Lab-v$version-win-x64" >> $env:GITHUB_OUTPUT
 
@@ -102,6 +109,20 @@ jobs:
             throw "EXE too small for a self-contained .NET 8 build: $($exe.Length) bytes"
           }
           Write-Host "Ready: $($exe.FullName) ($([math]::Round($exe.Length / 1MB, 1)) MiB)"
+          # Validate the compiled managed assembly that supplies the version shown in WPF.
+          $managed = Get-ChildItem 'src/LubaLinkInspector/bin/Release' -Filter 'LubaLinkInspector.dll' -File -Recurse |
+            Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
+          if ($null -eq $managed) { throw 'Cannot find managed LubaLinkInspector.dll to verify UI assembly version' }
+          $expected = [version]('${{ steps.version.outputs.version }}' + '.0')
+          $assemblyVersion = [System.Reflection.AssemblyName]::GetAssemblyName($managed.FullName).Version
+          $fileVersion = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($managed.FullName).FileVersion
+          if ($assemblyVersion -ne $expected) {
+            throw "Compiled AssemblyVersion=$assemblyVersion, expected $expected (displayed in WPF header)"
+          }
+          if ([version]$fileVersion -ne $expected) {
+            throw "Compiled FileVersion=$fileVersion, expected $expected"
+          }
+          Write-Host "Verified displayed assembly version and file version: $expected"
           Get-ChildItem 'artifacts/win-x64' | Select-Object Name, Length
 
       # No Actions artifact: prior 75 MiB ZIP uploads exhausted the repository's
