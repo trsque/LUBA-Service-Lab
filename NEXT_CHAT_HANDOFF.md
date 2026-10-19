@@ -1,4 +1,4 @@
-# NEXT CHAT HANDOFF — LUBA Service Lab · 2026-10-16
+# NEXT CHAT HANDOFF — LUBA Service Lab · 2026-10-19
 
 ## Что сказать ассистенту в следующем чате
 
@@ -6,7 +6,7 @@
 
 ## Контекст продукта
 - Приватный Windows desktop .NET 8/WPF сервисный инструмент для роботов Mammotion LUBA (сессии сервиса, BLE/PDT, диагностика, лог-архивы).
-- Актуальная интегрированная версия исходников: **v0.61.0** (RTK History + END TASK + Parking, объединение от 2026-10-16; статус CI и Releases проверять отдельно). Предыдущая выпущенная версия **v0.60.2-test**, проект src/LubaLinkInspector/LubaLinkInspector.csproj. Версия может измениться: всегда перечитать main и последний GitHub Release.
+- Актуальная версия исходников в **main — v0.61.1** (исправлено отображение версии приложения в шапке). Ветка v0.61.0 объединяла RTK History + END TASK + Parking. **Критический дефект v0.61.0-test:** XML Version был 0.61.0, но AssemblyVersion и FileVersion оставались 0.60.2.0; UI действительно показывал v0.60.2. Исправление через PR #48: убраны закреплённые версии, CI сверяет метаданные сборки и single-file EXE. См. новый раздел «Версия приложения, EXE и релизы» в FUTURE_CHANGES.md. Проверять фактический Release и номер в шапке на ПК перед утверждением готовности.
 - Отдельные вкладки роботов: их live RTK данные/состояния и статистика не должны смешиваться.
 - Приоритет: **RTK Connect Checking / positioning в существующем RTK-разделе**, не Bluetooth/Wi-Fi/4G. Затем live validation Forensic Lab по реальному архиву VSB82NWQ.
 - Источник визуального требования: скриншот MamoSuite Connect Checking от пользователя от 2026-10-16. Пример показывает Fusion Good, RTK Good, спутники R:24, BL1:33, BL2:24, CL1:16, CL2:16, R Weak/B Good, Antenna Over Datalink, RTK-base Good, LoRa Connected и Vision/Brightness Good. **Скриншот — UI-эталон, НЕ доказательство декодировки BLE-полей.**
@@ -18,6 +18,14 @@
 4. Read-only Motor Health Quick Check существует. **ACTIVE PHYSICAL motor pulse** НЕ разрешать без безопасного hardware STOP/watchdog и real validation.
 5. **v0.61.0 END TASK**: fresh pre-state, отдельный MamoSuite PDT Reset только при PAUSED Auto Map 46, NavTaskCtrl action=4 для других рабочих состояний, 2 свежих READY 11 для подтверждения. Изменения интегрированы в код; реальная отмена заданий на железе **ещё не подтверждена**.
 6. **v0.61.0 ParkingCharge**: исправлены исходная проверка дока (Charging 15), возврат (Returning 14), partial/stale RX, однократный OEM PARK после undock, журнал ACK/TX/RX. Код и CI объединены; первый цикл после холодного BLE подключения на реальном роботе **ещё не подтверждён**.
+
+## Версионирование · дефект UI 0.60.2 в релизе 0.61.0 (2026-10-19)
+
+- **Диагноз подтверждён:** `RobotWorkspaceControl` отображал runtime `Assembly.GetName().Version`, а в `LubaLinkInspector.csproj` ошибочно был зафиксирован `<AssemblyVersion>0.60.2.0</AssemblyVersion>` при `<Version>0.61.0</Version>`. Аналогично `FileVersion=0.60.2.0`.
+- **Исправлено в main (PR #48, версия 0.61.1):** AssemblyVersion и FileVersion теперь генерируются из Version; CI проверяет согласованность XML, generated AssemblyInfo и версии опубликованного single-file EXE. Не путать ошибку отображения с доказательством того, что приложение было старой сборкой.
+- **Оставшаяся фактическая проверка:** пользователь должен запустить вновь скачанный `v0.61.1-test` и подтвердить **v0.61.1 в шапке** и **0.61.1.0 в свойствах EXE**. Сборка на CI сама по себе не подтверждает, какой EXE открыт на его компьютере.
+- **В следующих обновлениях:** поднимать `Version` при выпуске; не добавлять независимые устаревшие AssemblyVersion/FileVersion; блокировать CI/релиз при несовпадении. Полные критерии — `FUTURE_CHANGES.md`.
+- Эта работа не заменяет живую проверку RTK History, END TASK и первого цикла PARK на настоящем роботе.
 
 ## Конкретная следующая задача: RTK, ONLY POSITIONING
 - Проверить текущую реализацию против списка полей MamoSuite: Fusion Positioning Status; RTK Status; Satellites R/BL1/BL2/CL1/CL2; Signal quality rover R и base B отдельно; RTK Mode; Connection to RTK Ref. Station; LoRa number + реальное соединение; Vision positioning status; Brightness.
@@ -43,4 +51,4 @@
 3. Для новой работы оформлять feature-ветку и PR, автоматические тесты Windows CI; не сливать непроверенный код и не обещать EXE до фактической публикации в Releases.
 4. Читая логи, приводить всё к timestamp + source + session + evidence; не выдавать совпадение ошибок по времени за доказанную аппаратную первопричину.
 5. Не выполнять моторные действия, STOP-bypass, скрытые factory command или навигационное управление без точных проверенных контрактов и независимой безопасной остановки.
-6. **Текущий запрос пользователя:** внедрить все три изменения (RTK-история, END TASK, первый цикл парковки) в единую v0.61.0. Код объединён и должен проходить общую Windows CI. Реальная проверка робот/маршрут/состояние остаётся отдельным этапом.
+6. **Последний запрос пользователя:** добавить в единое ТЗ дефект неправильной версии в интерфейсе 0.61.0-test → 0.60.2, доказанную причину и исправление 0.61.1; добавлено в FUTURE_CHANGES.md. Версия проекта, AssemblyVersion, FileVersion, реальный EXE и GitHub Release должны совпадать, аппаратная проверка остаётся открытой.
