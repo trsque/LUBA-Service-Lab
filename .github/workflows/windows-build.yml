@@ -73,6 +73,13 @@ jobs:
           if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") {
             throw "Git tag $env:GITHUB_REF_NAME does not match csproj version v$version"
           }
+          # Prevent an older hard-coded assembly/file version from leaking into a new release.
+          foreach ($property in @('AssemblyVersion', 'FileVersion')) {
+            $pin = [string]$project.Project.PropertyGroup.$property
+            if ($pin -and $pin -ne "$version.0") {
+              throw "$property=$pin does not match release Version=$version. Remove the override or update it."
+            }
+          }
           "version=$version" >> $env:GITHUB_OUTPUT
           "artifact_name=LUBA-Service-Lab-v$version-win-x64" >> $env:GITHUB_OUTPUT
 
@@ -102,6 +109,30 @@ jobs:
             throw "EXE too small for a self-contained .NET 8 build: $($exe.Length) bytes"
           }
           Write-Host "Ready: $($exe.FullName) ($([math]::Round($exe.Length / 1MB, 1)) MiB)"
+          # Single-file publishing bundles the managed DLL; inspect the generated
+          # assembly attributes (compiled into it) AND the published apphost EXE.
+          $info = Get-ChildItem 'src/LubaLinkInspector/obj' -Filter 'LubaLinkInspector.AssemblyInfo.cs' -File -Recurse |
+            Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
+          if ($null -eq $info) { throw 'Generated assembly version attributes are missing' }
+          $attributes = Get-Content $info.FullName -Raw
+          $assemblyMatch = [regex]::Match($attributes, 'AssemblyVersionAttribute\("([^"]+)"\)')
+          $fileMatch = [regex]::Match($attributes, 'AssemblyFileVersionAttribute\("([^"]+)"\)')
+          if (!$assemblyMatch.Success -or !$fileMatch.Success) {
+            throw 'Generated assembly/file version attributes are incomplete'
+          }
+          $expected = [version]('${{ steps.version.outputs.version }}' + '.0')
+          $assemblyVersion = [version]$assemblyMatch.Groups[1].Value
+          $managedFileVersion = [version]$fileMatch.Groups[1].Value
+          if ($assemblyVersion -ne $expected -or $managedFileVersion -ne $expected) {
+            throw "Generated AssemblyVersion=$assemblyVersion / FileVersion=$managedFileVersion; expected $expected"
+          }
+          $exeVersionText = $exe.VersionInfo.FileVersion
+          if ([string]::IsNullOrWhiteSpace($exeVersionText)) { throw 'Published EXE has no FileVersion metadata' }
+          $exeFileVersion = [version]$exeVersionText
+          if ($exeFileVersion -ne $expected) {
+            throw "Published EXE FileVersion=$exeFileVersion; expected $expected"
+          }
+          Write-Host "Verified WPF assembly version and EXE file version: $expected"
           Get-ChildItem 'artifacts/win-x64' | Select-Object Name, Length
 
       # No Actions artifact: prior 75 MiB ZIP uploads exhausted the repository's
