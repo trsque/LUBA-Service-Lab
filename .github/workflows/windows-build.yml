@@ -106,7 +106,7 @@ jobs:
       - name: Brand Windows executable
         shell: pwsh
         run: |
-          Rename-Item -LiteralPath 'artifacts/win-x64/LUBA Service Lab.exe' -NewName 'LUBA Service Lab.exe'
+          Rename-Item -LiteralPath 'artifacts/win-x64/LubaLinkInspector.exe' -NewName 'LUBA Service Lab.exe'
 
       - name: Check publish output
         shell: pwsh
