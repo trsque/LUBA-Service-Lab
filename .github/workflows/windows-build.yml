@@ -101,10 +101,17 @@ jobs:
           -p:ContinuousIntegrationBuild=true
           --output artifacts/win-x64
 
+      # The managed assembly stays LubaLinkInspector for compatibility; the
+      # user-facing single-file executable is branded consistently.
+      - name: Brand Windows executable
+        shell: pwsh
+        run: |
+          Rename-Item -LiteralPath 'artifacts/win-x64/LUBA Service Lab.exe' -NewName 'LUBA Service Lab.exe'
+
       - name: Check publish output
         shell: pwsh
         run: |
-          $exe = Get-Item 'artifacts/win-x64/LubaLinkInspector.exe' -ErrorAction Stop
+          $exe = Get-Item 'artifacts/win-x64/LUBA Service Lab.exe' -ErrorAction Stop
           if ($exe.Length -lt 10MB) {
             throw "EXE too small for a self-contained .NET 8 build: $($exe.Length) bytes"
           }
@@ -145,7 +152,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $exe = 'artifacts/win-x64/LubaLinkInspector.exe'
+          $exe = 'artifacts/win-x64/LUBA Service Lab.exe'
           if (!(Test-Path $exe)) { throw "Verified EXE is missing." }
           $version = '${{ steps.version.outputs.version }}'
           $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { "v$version-test" }
@@ -165,4 +172,4 @@ jobs:
           }
           & gh release upload $tag $exe --clobber --repo $env:GITHUB_REPOSITORY
           if ($LASTEXITCODE -ne 0) { throw "Direct EXE upload failed." }
-          Write-Host "Direct EXE: https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag/LubaLinkInspector.exe"
+          Write-Host "Direct EXE: https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag/LUBA%20Service%20Lab.exe"
