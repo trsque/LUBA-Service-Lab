@@ -5,6 +5,32 @@
 > Начать в новом чате с **NEXT_CHAT_HANDOFF.md**, затем использовать этот файл как основной backlog.
 > **Обновление 2026-10-20 — только ТЗ и handoff.** Код робототехнических команд этим изменением не затрагивается.
 
+## Реализация первого безопасного пакета ТЗ · 2026-10-20 (PR #56)
+
+**Код в feature PR, Windows x64 CI успешно прошёл.** Это checkpoint реальной реализации, не маркировать всё исходное ТЗ выполненным.
+
+**Выполнено в коде:**
+1. `Services/AppPaths.cs`: централизован `%LOCALAPPDATA%\LUBA Service Lab`. До инициализации окон запускается однонаправленная недеструктивная копия legacy `Local\LUBA Link Inspector`, `Local\LUBA Diagnostic Lab\TestSessions`, `Roaming\LUBA Link Inspector\positioning-test-settings.json` и старых Documents Diagnostics. Новый путь применяется к Captures, ChargingSessions, TestSessions, Secrets, сервисным credentials, ErrorHistory, Notifications, cache, warranty, positioning settings, diagnostics, GPT staging. Старые данные не удаляются и существующие файлы цели не перезаписываются. Копируемые файлы проверяются SHA256.
+2. Визуальная общая таблица MamoSuite Connect Checking теперь без RAW/Live столбцов: №, Узел, Категория, Статус, Детали. Детали многострочные без ellipsis, row min height. RAW и live доступны в модели и составляют читаемую строку деталей; PASS не выводится лишь из пассивной телеметрии.
+3. `PDT_CUTTER_MOTOR` показывает реальную read-only `knifeShow` L/R скорость и фазовый ток, различает passive RX и hardware PDT54, помечает stale по истечении интервала. `PDT_LIFT_MOTOR` получает `height` как POSITION RX (не MOTOR PASS). Для известного профиля серым маркируется подтверждённое отсутствие LiDAR, Wheel/Cutter/Lift из capability-флагов.
+4. `ArchiveExtractionService` читает безопасные **внутренние** TAR symbolic/hard links без создания Windows symlink, проверяет имя, каноническую внутреннюю цель, циклы и dangling; `ChatGptMainLogsPackagingService` сохраняет такие links в `PACKAGE_MANIFEST.json` GPT ZIP. Добавлен regression TAR.ZST с `userdata/log/full/current` на каталог FULL с отложенными в потоке файлами. Оригинальный TAR.ZST не изменяется, политика исключения `MINI/sensorpub/*.raw` сохраняется.
+5. `DownloadLogsAsync` сохраняет путь полученного не-пустого архива при поздней ошибке переименования/UI и не выдаёт ложное «робот не загрузил логи»; не добавляет второй upload.
+6. EXE Windows publish получает user-facing имя `LUBA Service Lab.exe` при сохранённом внутреннем AssemblyName `LubaLinkInspector`; Product/Title/Description настроены на единый бренд, workflow проверяет FileVersion после renaming.
+
+**Не считать выполненными / аппаратно подтверждёнными:**
+- **P0 END TASK:** пользовательский робот VSGAUVB9 ранее показал NO ACK/18×PAUSED=19. OEM MamoSuite routing/ACK всё ещё не установлен; нынешний END TASK алгоритм аппаратно не починен.
+- **ACTIVE MOTOR PULSE / ON CHARGING DOCK:** автоматические импульсы и обход READ ONLY не включены, отдельная адресация колёс/дисков и независимый аппаратный safe STOP не верифицированы.
+- **Migration/branding P1:** нет полного migration dry-run UI/journal/conflict wizard, подтверждённого удаления старых копий и отдельной проверки на реальных установках; копирование сейчас conservative best-effort и может занимать время на больших legacy capture. Old data остаются сохранены.
+- **Archive P0:** реальные байты VSQSQ58W TAR.ZST и `TarEntry.LinkName` ещё не проверены; тест использует синтетический внутренний link. Дополнительные unsafe alias cases/TAR.GZ/large corpus tests и строгая проверка целостности каждого переданного архива остаются.
+- **FULL archive false-error:** поздние файловые/UI ошибки отделены; нет полной HTTP phase/event timeline и формальной проверки содержимого TAR.ZST/ZIP после POST, что требуется по ТЗ.
+- **Connect Checking:** детальная firmware capability matrix, доказательная семантика отдельного Encoder/AS5600 vs Lift и тесты на разных поколениях ещё открыты.
+- **RTK/Forensic/first PARK cycle:** аппаратные и архивные проверки, обозначенные в иных разделах, не заменены этим пакетом.
+- **Выдача EXE:** PR CI компилирует проверочный EXE, но без отдельной просьбы пользователя не публиковать новый релиз и не объявлять, что установленная версия на ПК обновлена.
+
+**Гейт:** перед сообщением «готово» убедиться, что PR слит, Windows CI на точном коммите зелёный и дальнейшие аппаратные критерии выполнены отдельно.
+
+---
+
 ## P1 · Единое имя приложения и единое хранилище LUBA Service Lab (требование 2026-10-20)
 
 **Запрос пользователя:** «Пересмотри, куда сохраняются дополнительные папки нашего приложения. В Local я вижу две разные папки LUBA Link Inspector и LUBA Service Lab. Хочу, чтобы приложение называлось LUBA Service Lab. Проверь, почему папка также создаётся в My Documents».
