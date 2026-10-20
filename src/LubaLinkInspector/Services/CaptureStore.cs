@@ -20,8 +20,7 @@ public sealed class CaptureStore : IAsyncDisposable
             var safeName = string.Concat(deviceName.Select(ch =>
                 Path.GetInvalidFileNameChars().Contains(ch) ? '_' : ch));
             var directory = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "LUBA Link Inspector", "Captures");
+                AppPaths.Root, "Captures");
             Directory.CreateDirectory(directory);
             CurrentPath = Path.Combine(directory, $"{safeName}_{DateTime.Now:yyyyMMdd_HHmmss}.jsonl");
             _session = await CaptureSession.CreateAsync(CurrentPath, deviceName);
