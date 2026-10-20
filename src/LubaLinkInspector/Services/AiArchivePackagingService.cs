@@ -69,9 +69,7 @@ internal sealed class AiArchivePackagingService
         if (!source.Exists || source.Length <= 0)
             throw new InvalidOperationException("Сервисный архив отсутствует или пуст.");
 
-        var stagingRoot = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "LUBA Service Lab", "AI", "staging",
+        var stagingRoot = AppPaths.InLocal("AI", "staging",
             $"{DateTime.Now:yyyyMMdd_HHmmss}_{Guid.NewGuid():N}");
         var extractedRoot = Path.Combine(stagingRoot, "extracted");
         var splitRoot = Path.Combine(stagingRoot, "split");
