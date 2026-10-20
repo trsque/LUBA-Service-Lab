@@ -52,6 +52,7 @@ public sealed class MamoSuiteConnectivityRow : INotifyPropertyChanged
             OnPropertyChanged(nameof(DisplayHardwareStatus));
             OnPropertyChanged(nameof(HardwareTooltip));
             OnPropertyChanged(nameof(IsFailure));
+            RefreshDisplay();
         }
     }
     public bool IsHardwareEnabled => !UnsupportedByModel;
@@ -63,6 +64,32 @@ public sealed class MamoSuiteConnectivityRow : INotifyPropertyChanged
          LiveStatus.Contains("ERROR", StringComparison.OrdinalIgnoreCase));
     public double RowOpacity => UnsupportedByModel ? 0.40 : 1;
     public string DisplayHardwareStatus => UnsupportedByModel ? "NOT SUPPORTED" : HardwareStatus;
+    // Combine proven hardware results and passive live evidence without treating RX as PASS.
+    public string DisplayStatus => UnsupportedByModel ? "NOT SUPPORTED" :
+        HardwareStatus is "PASS" or "FAIL" or "NONE" ? HardwareStatus :
+        LiveStatus is "RX" or "POSITION RX" or "TELEMETRY RX" ? LiveStatus :
+        LiveStatus == "STALE" ? "STALE" : HardwareStatus;
+    public string DisplayDetails
+    {
+        get
+        {
+            if (UnsupportedByModel) return "Не предусмотрено проверенным профилем робота.";
+            var details = new List<string>();
+            if (HardwareUpdatedAt is not null)
+                details.Add($"PDT54: {HardwareStatus} ({HardwareRaw}) · {HardwareTimeText}");
+            if (!string.IsNullOrWhiteSpace(LiveDetails) && LiveDetails != "—")
+                details.Add($"{LiveStatus}: {LiveDetails}" +
+                    (LiveUpdatedAt is null ? "" : $" · {LiveTimeText}"));
+            if (!string.IsNullOrWhiteSpace(ExtraDiagnostics)) details.Add(ExtraDiagnostics);
+            return details.Count == 0 ? "Нет подтверждённых измерений" : string.Join("\n", details);
+        }
+    }
+    private void RefreshDisplay()
+    {
+        OnPropertyChanged(nameof(DisplayStatus));
+        OnPropertyChanged(nameof(DisplayDetails));
+        OnPropertyChanged(nameof(HardwareBrush));
+    }
     public int SortPriority => UnsupportedByModel ? 9 : HardwareStatus.ToUpperInvariant() switch
     {
         "PASS" => 0, "FAIL" => 1, "NONE" => 2, "NO DATA" => 3, _ => 4
@@ -70,7 +97,7 @@ public sealed class MamoSuiteConnectivityRow : INotifyPropertyChanged
     public string ExtraDiagnostics
     {
         get => _extraDiagnostics;
-        set { if (_extraDiagnostics == value) return; _extraDiagnostics = value; OnPropertyChanged(); }
+        set { if (_extraDiagnostics == value) return; _extraDiagnostics = value; OnPropertyChanged(); RefreshDisplay(); }
     }
 
 
@@ -87,25 +114,26 @@ public sealed class MamoSuiteConnectivityRow : INotifyPropertyChanged
             OnPropertyChanged(nameof(DisplayHardwareStatus));
             OnPropertyChanged(nameof(SortPriority));
             OnPropertyChanged(nameof(IsFailure));
+            RefreshDisplay();
         }
     }
 
     public string HardwareRaw
     {
         get => _hardwareRaw;
-        set { if (_hardwareRaw == value) return; _hardwareRaw = value; OnPropertyChanged(); }
+        set { if (_hardwareRaw == value) return; _hardwareRaw = value; OnPropertyChanged(); RefreshDisplay(); }
     }
 
     public string LiveStatus
     {
         get => _liveStatus;
-        set { if (_liveStatus == value) return; _liveStatus = value; OnPropertyChanged(); OnPropertyChanged(nameof(LiveBrush)); OnPropertyChanged(nameof(IsFailure)); }
+        set { if (_liveStatus == value) return; _liveStatus = value; OnPropertyChanged(); OnPropertyChanged(nameof(LiveBrush)); OnPropertyChanged(nameof(IsFailure)); RefreshDisplay(); }
     }
 
     public string LiveDetails
     {
         get => _liveDetails;
-        set { if (_liveDetails == value) return; _liveDetails = value; OnPropertyChanged(); }
+        set { if (_liveDetails == value) return; _liveDetails = value; OnPropertyChanged(); RefreshDisplay(); }
     }
 
     public string Source
@@ -117,13 +145,13 @@ public sealed class MamoSuiteConnectivityRow : INotifyPropertyChanged
     public DateTimeOffset? HardwareUpdatedAt
     {
         get => _hardwareUpdatedAt;
-        set { if (_hardwareUpdatedAt == value) return; _hardwareUpdatedAt = value; OnPropertyChanged(); OnPropertyChanged(nameof(HardwareTimeText)); }
+        set { if (_hardwareUpdatedAt == value) return; _hardwareUpdatedAt = value; OnPropertyChanged(); OnPropertyChanged(nameof(HardwareTimeText)); RefreshDisplay(); }
     }
 
     public DateTimeOffset? LiveUpdatedAt
     {
         get => _liveUpdatedAt;
-        set { if (_liveUpdatedAt == value) return; _liveUpdatedAt = value; OnPropertyChanged(); OnPropertyChanged(nameof(LiveTimeText)); }
+        set { if (_liveUpdatedAt == value) return; _liveUpdatedAt = value; OnPropertyChanged(); OnPropertyChanged(nameof(LiveTimeText)); RefreshDisplay(); }
     }
 
     public string HardwareTimeText => HardwareUpdatedAt?.ToLocalTime().ToString("HH:mm:ss") ?? "—";

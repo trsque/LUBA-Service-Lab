@@ -1512,6 +1512,50 @@ public partial class NodesWindow : Window
         }
     }
 
+    // MamoSuite PDT54 identifies factory checks; knifeShow/liftMotorShow are independent
+    // passive live evidence, NOT confirmation of a healthy powered motor.
+    private void UpdateCutterConnectivity(IReadOnlyDictionary<string, double> values, DateTimeOffset time)
+    {
+        if (!_mamoSuiteConnectivityByKey.TryGetValue("PDT_CUTTER_MOTOR", out var row)) return;
+        var readable = new List<string>();
+        foreach (var (prefix, name) in new[] { ("l", "LEFT"), ("r", "RIGHT") })
+        {
+            var parts = new List<string>();
+            if (values.TryGetValue(prefix + "KMSpe", out var rpm) && double.IsFinite(rpm))
+                parts.Add($"speed={rpm:0.0} RPM (device raw/normalized per generation)");
+            if (values.TryGetValue(prefix + "KMCur", out var current) && double.IsFinite(current))
+                parts.Add($"phase-current={current:0.000} RAW");
+            if (values.TryGetValue(prefix + "KMTemp", out var temp) && double.IsFinite(temp))
+                parts.Add($"temperature={temp:0.0} RAW");
+            if (parts.Count > 0) readable.Add(name + ": " + string.Join(" · ", parts));
+        }
+        if (readable.Count == 0) return;
+        row.LiveStatus = "TELEMETRY RX";
+        row.LiveDetails = string.Join("\n", readable) + "\nПолучен knifeShow; это не подтверждает исправность моторов под нагрузкой.";
+        row.LiveUpdatedAt = time;
+    }
+
+    private void UpdateLiftConnectivity(NodeTelemetrySnapshot snapshot, DateTimeOffset time)
+    {
+        var height = snapshot.Value("height");
+        if (height is null || !double.IsFinite(height.Value)) return;
+        if (_mamoSuiteConnectivityByKey.TryGetValue("PDT_ENCODER", out var encoder))
+        {
+            encoder.LiveStatus = "POSITION RX";
+            encoder.LiveDetails = $"liftMotorShow 130/43: height={height:0.0} mm. " +
+                                  "Наличие высоты не доказывает отдельный AS5600 либо исправность мотора.";
+            encoder.LiveUpdatedAt = time;
+        }
+        if (_mamoSuiteConnectivityByKey.TryGetValue("PDT_LIFT_MOTOR", out var lift))
+        {
+            lift.LiveStatus = "POSITION RX";
+            lift.LiveDetails = $"Положение подъёма {height:0.0} mm; " +
+                               "для MOTOR PASS нужны моторный тест, цель/факт и подтверждённое движение; " +
+                               "фактический ток 130/43 не валидирован.";
+            lift.LiveUpdatedAt = time;
+        }
+    }
+
     private static string MamoSuiteHardwareStatus(string raw, bool measurementOnly)
     {
         if (measurementOnly) return "VALUE";
@@ -1665,7 +1709,7 @@ public partial class NodesWindow : Window
         var none = _mamoSuiteConnectivityRows.Count(item => item.HardwareStatus == "NONE");
         var notApplicable = _mamoSuiteConnectivityRows.Count(item => item.HardwareStatus == "N/A");
         var noData = _mamoSuiteConnectivityRows.Count(item => item.HardwareStatus == "NO DATA");
-        var live = _mamoSuiteConnectivityRows.Count(item => item.LiveStatus != "NO DATA");
+        var live = _mamoSuiteConnectivityRows.Count(item => item.LiveStatus is "RX" or "POSITION RX" or "TELEMETRY RX");
         ConnectionChecksSummaryText.Text =
             $"MAMOSUITE 54 · PASS {pass} · FAIL {fail} · NONE {none} · RAW {raw} · N/A {notApplicable} · " +
             $"NO DATA {noData} · LIVE {live}/{_mamoSuiteConnectivityRows.Count}";
@@ -3950,6 +3994,7 @@ public partial class NodesWindow : Window
                 PulseFreshness(MonitorSchemeLeftBladeText, "cutting-left-fresh", time);
                 PulseFreshness(MonitorSchemeRightBladeText, "cutting-right-fresh", time);
                 ApplyCuttingTelemetry(snapshot, time);
+                UpdateCutterConnectivity(snapshot.Values, time);
                 foreach (var prefix in new[] { "l", "r" })
                     if (snapshot.Values.Any(item =>
                             double.IsFinite(item.Value) && (item.Key.Equals(prefix + "KMSpe", StringComparison.OrdinalIgnoreCase) ||
@@ -4019,6 +4064,7 @@ public partial class NodesWindow : Window
                         "KMSpe", "KMCur", "__NoFallbackCurrent", 600);
                     ObserveStressMotorTemperatures("CUTTING", extendedCuttingValues, time, "KMTemp");
                 }
+                UpdateCutterConnectivity(normalizedCuttingValues, time);
                 RefreshCutterCurrentCards();
                 RefreshFirmwareCuttingDetails();
                 RefreshMotorSelfChecks(time);
@@ -4055,6 +4101,7 @@ public partial class NodesWindow : Window
                     snapshot.Value("height") is null ? null : true,
                     "LIVE 130/43: датчик положения передаёт высоту. Это не подтверждает исправность подъёмного мотора под нагрузкой.");
                 ApplyLiftTelemetry(snapshot, time);
+                UpdateLiftConnectivity(snapshot, time);
                 foreach (var item in snapshot.Values) _latestLiftValues[item.Key] = item.Value;
                 RefreshFirmwareLiftDetails();
                 if (_stressRecording)
