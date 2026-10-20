@@ -4,6 +4,9 @@ using ZstdSharp;
 
 namespace LubaLinkInspector.Services;
 
+// TAR links are metadata; never create OS links during extraction.
+public sealed record TarArchiveLink(string Path, string LinkName, bool HardLink);
+
 public sealed class ArchiveExtractionService
 {
     private static readonly byte[] ZstdMagic = [0x28, 0xB5, 0x2F, 0xFD];
@@ -11,7 +14,8 @@ public sealed class ArchiveExtractionService
     public async Task ExtractTarOrZstdAsync(string sourcePath, string destination,
         IProgress<AnalysisProgress>? progress, CancellationToken cancellationToken,
         Func<string, bool>? excludeEntry = null, Action<string, long>? onExcluded = null,
-        Action<string, long, bool>? onIncluded = null)
+        Action<string, long, bool>? onIncluded = null,
+        Action<TarArchiveLink>? onLink = null)
     {
         Directory.CreateDirectory(destination);
         if (HasSignature(sourcePath, ZstdMagic))
@@ -29,7 +33,7 @@ public sealed class ArchiveExtractionService
             if (LooksLikeTar(decodedPath))
             {
                 await ExtractTarSafelyAsync(decodedPath, destination, progress, cancellationToken,
-                    excludeEntry, onExcluded, onIncluded);
+                    excludeEntry, onExcluded, onIncluded, onLink);
                 File.Delete(decodedPath);
             }
             else
@@ -48,7 +52,7 @@ public sealed class ArchiveExtractionService
     private static async Task ExtractTarSafelyAsync(string sourcePath, string destination,
         IProgress<AnalysisProgress>? progress, CancellationToken cancellationToken,
         Func<string, bool>? excludeEntry, Action<string, long>? onExcluded,
-        Action<string, long, bool>? onIncluded)
+        Action<string, long, bool>? onIncluded, Action<TarArchiveLink>? onLink)
     {
         var root = Path.GetFullPath(destination) + Path.DirectorySeparatorChar;
         await using var input = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read,
@@ -58,10 +62,15 @@ public sealed class ArchiveExtractionService
         while (await reader.GetNextEntryAsync(copyData: false, cancellationToken: cancellationToken) is { } entry)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var relative = string.Join(Path.DirectorySeparatorChar,
-                entry.Name.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries)
-                    .Where(segment => segment is not "." and not "..")
-                    .Select(SafeSegment));
+            var tarPath = entry.Name.Replace('\\', '/');
+            if (tarPath.StartsWith('/') || tarPath.Contains(':') || tarPath.Contains('\0') ||
+                tarPath.Split('/', StringSplitOptions.RemoveEmptyEntries).Any(p => p == ".."))
+                throw new InvalidDataException($"Unsafe TAR entry path: {entry.Name}");
+            var members = tarPath.Split('/', StringSplitOptions.RemoveEmptyEntries)
+                .Where(segment => segment != ".").ToArray();
+            if (members.Any(segment => SafeSegment(segment) != segment))
+                throw new InvalidDataException($"Unsupported TAR filename: {entry.Name}");
+            var relative = string.Join(Path.DirectorySeparatorChar, members);
             if (string.IsNullOrWhiteSpace(relative)) continue;
             // Filter source TAR members BEFORE their bytes reach disk. It catches
             // userdata/log/mini even if the file system extraction step changes paths.
@@ -81,11 +90,18 @@ public sealed class ArchiveExtractionService
                 onIncluded?.Invoke(relative.Replace(Path.DirectorySeparatorChar, '/'), 0, true);
                 continue;
             }
-            if (entry.EntryType is TarEntryType.SymbolicLink or TarEntryType.HardLink or
-                TarEntryType.BlockDevice or TarEntryType.CharacterDevice or TarEntryType.Fifo)
-                throw new InvalidDataException(
-                    $"Неподдерживаемый элемент TAR ({entry.EntryType}): {entry.Name}. " +
-                    "Архив нельзя считать полным, поэтому перепаковка остановлена.");
+            if (entry.EntryType is TarEntryType.SymbolicLink or TarEntryType.HardLink)
+            {
+                // Deferred resolution against archive member inventory, never host filesystem.
+                if (string.IsNullOrWhiteSpace(entry.LinkName))
+                    throw new InvalidDataException($"TAR link missing target: {entry.Name}");
+                onLink?.Invoke(new TarArchiveLink(
+                    relative.Replace(Path.DirectorySeparatorChar, '/'),
+                    entry.LinkName, entry.EntryType == TarEntryType.HardLink));
+                continue;
+            }
+            if (entry.EntryType is TarEntryType.BlockDevice or TarEntryType.CharacterDevice or TarEntryType.Fifo)
+                throw new InvalidDataException($"Unsafe TAR device member: {entry.Name} ({entry.EntryType})");
             // A valid zero-byte file may have no TAR data stream.
             // Preserve it exactly; it is not a sensorpub RAW deletion.
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
