@@ -1,6 +1,7 @@
 using System.Text;
 using System.Windows;
 using System.Windows.Threading;
+using LubaLinkInspector.Services;
 
 namespace LubaLinkInspector;
 
@@ -18,6 +19,15 @@ public partial class App : System.Windows.Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        try
+        {
+            AppPaths.EnsureMigrated();
+        }
+        catch (Exception error)
+        {
+            // Migration is copy-only: a later launch can safely retry.
+            System.Diagnostics.Debug.WriteLine("Legacy migration: " + error.GetType().Name);
+        }
         try
         {
             var window = new MainWindow();
@@ -62,9 +72,7 @@ public partial class App : System.Windows.Application
     {
         try
         {
-            var directory = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "LUBA Service Lab", "CrashLogs");
+            var directory = AppPaths.InLocal("CrashLogs");
             Directory.CreateDirectory(directory);
             var path = Path.Combine(directory, $"crash_{DateTime.Now:yyyyMMdd_HHmmss_fff}.log");
             var report = new StringBuilder()

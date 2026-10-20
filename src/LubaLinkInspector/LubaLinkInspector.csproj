@@ -14,7 +14,10 @@
     <RootNamespace>LubaLinkInspector</RootNamespace>
     <!-- Single source of truth: the .NET SDK derives AssemblyVersion and FileVersion
          from Version so the WPF header, EXE metadata and GitHub release agree. -->
-    <Version>0.61.1</Version>
+    <Version>0.62.0</Version>
+    <Product>LUBA Service Lab</Product>
+    <AssemblyTitle>LUBA Service Lab</AssemblyTitle>
+    <Description>LUBA Service Lab — robotic mower service diagnostics</Description>
   </PropertyGroup>
   <ItemGroup>
     <!-- `.en.` must not be interpreted as a satellite-culture suffix. -->
