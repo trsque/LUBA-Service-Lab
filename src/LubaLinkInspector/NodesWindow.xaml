@@ -1303,7 +1303,7 @@
                                           CanUserAddRows="False" CanUserDeleteRows="False"
                                           CanUserReorderColumns="False" CanUserResizeRows="False"
                                           CanUserSortColumns="False" SelectionMode="Single"
-                                          RowHeight="Auto" MinRowHeight="32" ColumnHeaderHeight="34" MaxHeight="620"
+                                          MinRowHeight="32" ColumnHeaderHeight="34" MaxHeight="620"
                                           ScrollViewer.VerticalScrollBarVisibility="Auto"
                                           Background="#0E1D30" RowBackground="#0E1D30" AlternatingRowBackground="#142438"
                                           BorderBrush="#2A4261" HorizontalGridLinesBrush="#2A4261"
