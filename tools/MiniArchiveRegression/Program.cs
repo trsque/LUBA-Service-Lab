@@ -123,6 +123,7 @@ namespace LubaMiniRegression
                 using (var compressor = new CompressionStream(compressed, 3))
                     await source.CopyToAsync(compressor);
                 await VerifyPackageAsync(zst, Path.Combine(root, "zst-export"), files, MiniDirectories);
+                await VerifyTarLinksAsync(root);
 
                 var zipPath = Path.Combine(root, "input.zip");
                 using (var zip = ZipFile.Open(zipPath, ZipArchiveMode.Create))
@@ -154,6 +155,69 @@ namespace LubaMiniRegression
             {
                 try { Directory.Delete(root, true); } catch { }
             }
+        }
+
+        private static async Task VerifyTarLinksAsync(string root)
+        {
+            var fullFile = "userdata/log/full/active-20261020/mcu_proxy/system.log";
+            var linkPath = "userdata/log/full/current";
+            var tar = Path.Combine(root, "links.tar");
+            await using (var output = File.Create(tar))
+            using (var writer = new TarWriter(output, leaveOpen: true))
+            {
+                // Forward reference: the alias appears before the destination in TAR.
+                writer.WriteEntry(new PaxTarEntry(TarEntryType.SymbolicLink, linkPath)
+                {
+                    LinkName = "active-20261020"
+                });
+                writer.WriteEntry(new PaxTarEntry(TarEntryType.Directory,
+                    "userdata/log/full/active-20261020/"));
+                WriteFile(writer, fullFile, Encoding.UTF8.GetBytes("real full log"));
+                WriteFile(writer, MiniBlackBox, RecordPayload);
+                WriteFile(writer, MiniRawImage, ImagePayload);
+            }
+            var sourceHash = System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(tar));
+            var result = await new ChatGptMainLogsPackagingService().BuildAsync(
+                tar, "SYMLINK TEST", "LUBA 2", Path.Combine(root, "link-export"),
+                null, CancellationToken.None);
+            using (var archive = ZipFile.OpenRead(result.OutputPath))
+            {
+                Assert(archive.GetEntry(fullFile) is not null, "full/current symlink lost actual FULL");
+                Assert(archive.GetEntry(MiniBlackBox) is not null, "symlink export lost MINI BlackBox");
+                Assert(archive.GetEntry(MiniRawImage) is null, "symlink export leaked sensorpub RAW");
+                var entry = archive.GetEntry("PACKAGE_MANIFEST.json")
+                    ?? throw new Exception("Missing symlink manifest");
+                using var stream = entry.Open();
+                using var doc = await JsonDocument.ParseAsync(stream);
+                var links = doc.RootElement.GetProperty("links");
+                Assert(links.GetArrayLength() == 1 &&
+                    links[0].GetProperty("path").GetString() == linkPath &&
+                    links[0].GetProperty("resolved_target").GetString() ==
+                        "userdata/log/full/active-20261020",
+                    "Directory symlink alias was not preserved in manifest");
+            }
+            Assert(sourceHash.SequenceEqual(System.Security.Cryptography.SHA256.HashData(
+                File.ReadAllBytes(tar))), "Symlink source TAR was modified");
+
+            var malicious = Path.Combine(root, "unsafe-link.tar");
+            await using (var output = File.Create(malicious))
+            using (var writer = new TarWriter(output, leaveOpen: true))
+            {
+                writer.WriteEntry(new PaxTarEntry(TarEntryType.SymbolicLink, linkPath)
+                {
+                    LinkName = "../../../../../../Windows/System32"
+                });
+                WriteFile(writer, fullFile, Encoding.UTF8.GetBytes("safe real log"));
+            }
+            var rejected = false;
+            try
+            {
+                await new ChatGptMainLogsPackagingService().BuildAsync(
+                    malicious, "UNSAFE TEST", "LUBA", Path.Combine(root, "unsafe-link-export"),
+                    null, CancellationToken.None);
+            }
+            catch (InvalidDataException) { rejected = true; }
+            Assert(rejected, "Escaping TAR symlinks MUST be rejected");
         }
 
         private static async Task VerifyPackageAsync(string input, string output,
