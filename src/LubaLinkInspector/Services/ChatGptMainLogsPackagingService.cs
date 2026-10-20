@@ -70,8 +70,7 @@ internal sealed class ChatGptMainLogsPackagingService
             $"LUBA_LOGS_{safeRobot}_{stamp}_GPT.zip"));
         var completedOutputs = new List<string>();
         var workRoot = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "LUBA Service Lab", "Upload Archive", $"{stamp}_{Guid.NewGuid():N}");
+            AppPaths.Root, "Upload Archive", $"{stamp}_{Guid.NewGuid():N}");
         var extractedRoot = Path.Combine(workRoot, "source");
         Directory.CreateDirectory(extractedRoot);
 
