@@ -806,9 +806,7 @@ public partial class NodesWindow : Window
     {
         try
         {
-            var appRoot = Path.GetFullPath(Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "LUBA Service Lab", "Upload Archive", "incoming")) + Path.DirectorySeparatorChar;
+            var appRoot = Path.GetFullPath(AppPaths.InLocal("Upload Archive", "incoming")) + Path.DirectorySeparatorChar;
             var full = Path.GetFullPath(path);
             // Never delete desktop exports, user-selected files or other data.
             if (!full.StartsWith(appRoot, StringComparison.OrdinalIgnoreCase) ||
@@ -8506,8 +8504,7 @@ public partial class NodesWindow : Window
     {
         try
         {
-            var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
-                "LUBA Link Inspector", "Diagnostics");
+            var folder = AppPaths.InLocal("Diagnostics");
             Directory.CreateDirectory(folder);
             var path = Path.Combine(folder, "complex-test-errors.log");
             File.AppendAllText(path,
