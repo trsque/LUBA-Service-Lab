@@ -46,7 +46,7 @@ public sealed class ArchiveExtractionService
         }
 
         await ExtractTarSafelyAsync(sourcePath, destination, progress, cancellationToken,
-            excludeEntry, onExcluded, onIncluded);
+            excludeEntry, onExcluded, onIncluded, onLink);
     }
 
     private static async Task ExtractTarSafelyAsync(string sourcePath, string destination,
