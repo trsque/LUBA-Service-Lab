@@ -22,7 +22,9 @@ internal sealed record ChatGptLogPackageResult(
     IReadOnlyList<string>? PartPaths = null,
     string? ChargingForensicVerdict = null,
     IReadOnlyList<string>? ChargingOriginalLines = null,
-    IReadOnlyList<string>? MiniPartPaths = null);
+    IReadOnlyList<string>? MiniPartPaths = null,
+    int UnresolvedTarLinks = 0,
+    int TarLinksTotal = 0);
 
 internal sealed class ChatGptMainLogsPackagingService
 {
@@ -102,6 +104,11 @@ internal sealed class ChatGptMainLogsPackagingService
             await ExtractSourceAsync(source.FullName, extractedRoot, cancellationToken, TrackSourceEntry,
                 link => sourceLinks.Add(link));
 
+            var unresolvedTarLinks = sourceLinks.Count(link => link.Resolution != "RESOLVED");
+            if (unresolvedTarLinks > 0)
+                progress?.Report(new AiWorkflowProgress(34, "TAR: ССЫЛКИ СОХРАНЕНЫ КАК МЕТАДАННЫЕ",
+                    $"Не удалось разрешить {unresolvedTarLinks} из {sourceLinks.Count} ссылок; " +
+                    "они НЕ открывались на диске, содержимое обычных файлов сохраняется."));
             var before = Directory.EnumerateFiles(extractedRoot, "*", SearchOption.AllDirectories)
                 .Select(path => new FileInfo(path))
                 .ToArray();
@@ -198,11 +205,19 @@ internal sealed class ChatGptMainLogsPackagingService
                 included_directories = directories.Length,
                 included_empty_files = remaining.Count(file => file.Length == 0),
                 source_links_total = sourceLinks.Count,
-                link_strategy = "PRESERVED_IN_MANIFEST_ONLY",
+                source_links_resolved = sourceLinks.Count(link => link.Resolution == "RESOLVED"),
+                source_links_unresolved = unresolvedTarLinks,
+                source_member_content_verified = true,
+                link_strategy = "PRESERVED_IN_MANIFEST_ONLY_NO_FILESYSTEM_FOLLOW",
+                source_archive_note = unresolvedTarLinks == 0
+                    ? "All TAR link references resolved within source member inventory."
+                    : "All physical regular files preserved; some TAR link references are unresolved " +
+                      "and have NOT been followed. Do not treat those aliases as recovered content.",
                 preserved_internal_links = sourceLinks.Select(link => new
                 {
                     path = link.Path, link_target = link.LinkName,
-                    resolved_target = link.ResolvedTarget, kind = link.Kind
+                    resolved_target = link.ResolvedTarget, kind = link.Kind,
+                    resolution = link.Resolution, reason = link.Reason
                 }).ToArray(),
                 mini_policy = "KEEP_ALL_EXCEPT_MINI_SENSORPUB_RAW",
                 mini_files_removed = excluded.Length,
@@ -265,8 +280,10 @@ internal sealed class ChatGptMainLogsPackagingService
             if (produced.Any(p => new FileInfo(p).Length >= MaximumUploadBytes))
                 throw new InvalidDataException("Одна из ZIP-частей достигла или превысила лимит 500 MB.");
 
-            progress?.Report(new AiWorkflowProgress(100, "GPT АРХИВ ГОТОВ",
-                $"{produced.Count} ZIP · {FormatBytes(packageBytes)} · RAW sensorpub исключено {FormatBytes(excludedBytes)}"));
+            progress?.Report(new AiWorkflowProgress(100,
+                unresolvedTarLinks > 0 ? "GPT ZIP ГОТОВ · TAR LINK WARNING" : "GPT АРХИВ ГОТОВ",
+                $"{produced.Count} ZIP · {FormatBytes(packageBytes)} · RAW исключено {FormatBytes(excludedBytes)}" +
+                (unresolvedTarLinks > 0 ? $" · {unresolvedTarLinks} ссылок без подтверждённой цели" : "")));
             return new ChatGptLogPackageResult(
                 produced[0], safeRobot, productName, suggestedTitle, starterPrompt,
                 source.Length, packageBytes, before.Length, remaining.Length,
@@ -276,7 +293,7 @@ internal sealed class ChatGptMainLogsPackagingService
                         "CHARGE_ENTRY" or "CHARGE_STATE_ON" or "CHARGE_STATE_OFF")
                     .TakeLast(10)
                     .Select(e => $"{e.LocalRobotTime:yyyy-MM-dd HH:mm:ss.fff} · {e.File}:{e.Line} · {e.OriginalLine}")
-                    .ToArray());
+                    .ToArray(), null, unresolvedTarLinks, sourceLinks.Count);
         }
         catch
         {
