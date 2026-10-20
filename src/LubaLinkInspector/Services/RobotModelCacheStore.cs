@@ -4,9 +4,7 @@ namespace LubaLinkInspector.Services;
 
 public sealed class RobotModelCacheStore
 {
-    private readonly string _path = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "LUBA Link Inspector", "robot-model-cache.json");
+    private readonly string _path = AppPaths.InLocal("robot-model-cache.json");
     private readonly object _sync = new();
     private Dictionary<string, CacheEntry>? _entries;
 
