@@ -3067,6 +3067,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         aiProgress?.Report(new AiWorkflowProgress(4, "ВЫГРУЗКА АРХИВА",
             "Запускаю локальный приёмник и подготавливаю URL для робота", true));
 
+        string? receivedArchivePath = null;
         try
         {
             var ticket = _logReceiver.Start(bindIp, logFolder, _logCancellation.Token);
@@ -3075,15 +3076,40 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             aiProgress?.Report(new AiWorkflowProgress(6, "ВЫГРУЗКА АРХИВА",
                 "Робот формирует и отправляет сервисный архив…", true));
             await _robot.RequestLogDownloadAsync(ticket.Url);
-            var savedPath = RenameLogArchive(await ticket.Completion);
+            receivedArchivePath = await ticket.Completion;
+            if (!File.Exists(receivedArchivePath) || new FileInfo(receivedArchivePath).Length == 0)
+                throw new InvalidDataException("HTTP передача закончилась, но итоговый файл пуст или отсутствует.");
+            // A successful HTTP reception is independent of optional renaming and UI steps.
+            // Never claim the robot failed to upload because a subsequent local step threw.
+            var savedPath = receivedArchivePath;
+            string? postProcessWarning = null;
+            try
+            {
+                savedPath = RenameLogArchive(receivedArchivePath);
+                receivedArchivePath = savedPath;
+            }
+            catch (Exception renameError) when (renameError is IOException or UnauthorizedAccessException)
+            {
+                postProcessWarning = "Файл сохранён, но не удалось переименовать: " + renameError.Message;
+            }
             LogProgress.IsIndeterminate = false;
             LogProgress.Value = 100;
             LogProgressText.Text = $"Архив получен: {Path.GetFileName(savedPath)}";
-            _nodesWindow.SetAnalysisSource(savedPath);
-            _nodesWindow.SetLogDownloadState(false,
-                $"Архив получен: {Path.GetFileName(savedPath)}", 100);
-            aiProgress?.Report(new AiWorkflowProgress(22, "АРХИВ ПОЛУЧЕН",
-                $"{Path.GetFileName(savedPath)} · {FormatBytes(new FileInfo(savedPath).Length)}"));
+            try
+            {
+                _nodesWindow.SetAnalysisSource(savedPath);
+                _nodesWindow.SetLogDownloadState(false,
+                    postProcessWarning ?? $"Архив получен: {Path.GetFileName(savedPath)}", 100);
+                aiProgress?.Report(new AiWorkflowProgress(22, "АРХИВ ПОЛУЧЕН",
+                    $"{Path.GetFileName(savedPath)} · {FormatBytes(new FileInfo(savedPath).Length)}"));
+            }
+            catch (Exception localError)
+            {
+                postProcessWarning = "Файл получен и сохранён, но интерфейс не обновился: " + localError.Message;
+                LogProgressText.Text = postProcessWarning;
+            }
+            if (postProcessWarning is not null)
+                LogProgressText.Text = postProcessWarning;
             if (showCompletion)
                 MessageBox.Show(OwnerWindow, $"Логи сохранены:\n{savedPath}", "Готово", MessageBoxButton.OK,
                     MessageBoxImage.Information);
@@ -3097,6 +3123,16 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         }
         catch (Exception exception)
         {
+            if (receivedArchivePath is { } path && File.Exists(path) &&
+                new FileInfo(path).Length > 0)
+            {
+                var status = $"Файл сохранён: {path}. Ошибка последующей обработки: {exception.Message}";
+                LogProgressText.Text = status;
+                _nodesWindow.SetLogDownloadState(false, status, 100);
+                MessageBox.Show(OwnerWindow, status, "Архив сохранён · ошибка обработки",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return path;
+            }
             LogProgressText.Text = "Ошибка получения архива.";
             _nodesWindow.SetLogDownloadState(false, $"Ошибка: {exception.Message}", 0);
             MessageBox.Show(OwnerWindow, exception.Message, "Не удалось получить логи", MessageBoxButton.OK,
