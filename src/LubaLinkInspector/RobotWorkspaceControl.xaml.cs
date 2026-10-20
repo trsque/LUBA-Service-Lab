@@ -260,8 +260,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         // keep every robot event/occurrence, not only the currently-active set.
         ActiveErrorsList.ItemsSource = _robotNotifications;
         BindIpBox.Text = DetectLocalIpv4() ?? "192.168.1.10";
-        LogFolderBox.Text = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
-            "LUBA Link Inspector", "Logs");
+        LogFolderBox.Text = Path.Combine(AppPaths.Root, "Logs");
         _nodesWindow.ConfigureWorkspace(BindIpBox.Text, LogFolderBox.Text, _packets);
         _nodesWindow.SetChargingSessions([]);
 
@@ -915,7 +914,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         }
         if (DeviceList.SelectedItem is not BleDeviceItem device)
         {
-            MessageBox.Show(OwnerWindow, "Выберите робота в списке.", "LUBA Link Inspector");
+            MessageBox.Show(OwnerWindow, "Выберите робота в списке.", "LUBA Service Lab");
             return;
         }
 
@@ -1595,7 +1594,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         if (!_robot.IsConnected)
         {
             CaptureUiMarker("ACTUATOR BLOCKED · CUTTING", "BLE disconnected");
-            MessageBox.Show(OwnerWindow, "Сначала подключитесь к роботу.", "LUBA Link Inspector");
+            MessageBox.Show(OwnerWindow, "Сначала подключитесь к роботу.", "LUBA Service Lab");
             return;
         }
         if (_wheelsStartedByApp)
@@ -1704,7 +1703,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         if (!_robot.IsConnected)
         {
             CaptureUiMarker("ACTUATOR BLOCKED · WHEELS", "BLE disconnected");
-            MessageBox.Show(OwnerWindow, "Сначала подключитесь к роботу.", "LUBA Link Inspector");
+            MessageBox.Show(OwnerWindow, "Сначала подключитесь к роботу.", "LUBA Service Lab");
             return;
         }
         if (_cuttersStartedByApp)
@@ -2991,8 +2990,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         // Download the large source archive into app-local staging; only the verified
         // <512 MB repacked result is written to the user's configured Logs folder.
         var incoming = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "LUBA Service Lab", "Upload Archive", "incoming");
+            AppPaths.Root, "Upload Archive", "incoming");
         // The receiver creates staging only after Wi-Fi preflight was approved.
         return DownloadLogsAsync(_nodesWindow.BindIp, incoming, false, progress);
     }
@@ -3022,7 +3020,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     {
         if (!_robot.IsConnected)
         {
-            MessageBox.Show(OwnerWindow, "Сначала подключитесь к роботу.", "LUBA Link Inspector");
+            MessageBox.Show(OwnerWindow, "Сначала подключитесь к роботу.", "LUBA Service Lab");
             return null;
         }
 
@@ -3150,8 +3148,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private void OpenCaptureFolder()
     {
         var directory = Path.GetDirectoryName(_capture.CurrentPath) ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "LUBA Link Inspector", "Captures");
+            AppPaths.Root, "Captures");
         Directory.CreateDirectory(directory);
         Process.Start(new ProcessStartInfo("explorer.exe", directory) { UseShellExecute = true });
     }
@@ -5113,7 +5110,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         try { await action(); }
         catch (Exception exception)
         {
-            MessageBox.Show(OwnerWindow, exception.Message, "LUBA Link Inspector", MessageBoxButton.OK,
+            MessageBox.Show(OwnerWindow, exception.Message, "LUBA Service Lab", MessageBoxButton.OK,
                 MessageBoxImage.Error);
         }
     }
