@@ -1140,8 +1140,11 @@ public partial class NodesWindow : Window
         {
             // Only deterministic hardware family capability mapping. Missing PDT_INFO
             // lines NEVER mean that a component is unsupported.
-            row.UnsupportedByModel = knownFamily && !_robotProfile.Capabilities.Lidar &&
-                                     row.Key is "PDT_LIDAR" or "PDT_LIDAR_FUNC";
+            row.UnsupportedByModel = knownFamily && (
+                (!_robotProfile.Capabilities.Lidar && row.Key is "PDT_LIDAR" or "PDT_LIDAR_FUNC") ||
+                (!_robotProfile.Capabilities.WheelMotors && row.Key is "PDT_LEFT_MOTOR" or "PDT_RIGHT_MOTOR") ||
+                (!_robotProfile.Capabilities.CuttingMotors && row.Key == "PDT_CUTTER_MOTOR") ||
+                (!_robotProfile.Capabilities.LiftMechanism && row.Key == "PDT_LIFT_MOTOR"));
         }
         RefreshAvailableConnectivityRows();
     }
@@ -1697,6 +1700,13 @@ public partial class NodesWindow : Window
 
         var wheelFresh = Fresh(_lastWheelTelemetryAt, now);
         var cuttingFresh = Fresh(_lastCutterSampleAt, now);
+        if (!cuttingFresh &&
+            _mamoSuiteConnectivityByKey.TryGetValue("PDT_CUTTER_MOTOR", out var cutterStatusRow) &&
+            cutterStatusRow.LiveStatus == "TELEMETRY RX")
+        {
+            cutterStatusRow.LiveStatus = "STALE";
+            cutterStatusRow.LiveDetails = "knifeShow telemetry >8 s old · request fresh read-only data";
+        }
         var extendedWheelFresh = Fresh(_lastWheelExtendedTelemetryAt, now);
         var extendedCutterFresh = Fresh(_lastCutterExtendedTelemetryAt, now);
         var activeWheelValidation = _lastWheelActiveValidation is { } validation &&
@@ -4054,6 +4064,14 @@ public partial class NodesWindow : Window
                     snapshot.Value("height") is null ? null : true,
                     "LIVE 130/43: датчик положения передаёт высоту. Это не подтверждает исправность подъёмного мотора под нагрузкой.");
                 ApplyLiftTelemetry(snapshot, time);
+                if (_mamoSuiteConnectivityByKey.TryGetValue("PDT_LIFT_MOTOR", out var liftRow) &&
+                    snapshot.Value("height") is { } observedHeight)
+                {
+                    liftRow.LiveStatus = "POSITION RX";
+                    liftRow.LiveDetails = $"liftMotorShow 130/43 · height {observedHeight:0.0} mm" +
+                        " · motor under load NOT VERIFIED";
+                    liftRow.LiveUpdatedAt = time;
+                }
                 foreach (var item in snapshot.Values) _latestLiftValues[item.Key] = item.Value;
                 RefreshFirmwareLiftDetails();
                 if (_stressRecording)
