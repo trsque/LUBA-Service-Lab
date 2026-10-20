@@ -6,7 +6,7 @@
 
 ## Контекст продукта
 - Приватный Windows desktop .NET 8/WPF сервисный инструмент для роботов Mammotion LUBA (сессии сервиса, BLE/PDT, диагностика, лог-архивы).
-- Актуальная версия исходников в **main — v0.61.1** (исправлено отображение версии приложения в шапке). Ветка v0.61.0 объединяла RTK History + END TASK + Parking. **Критический дефект v0.61.0-test:** XML Version был 0.61.0, но AssemblyVersion и FileVersion оставались 0.60.2.0; UI действительно показывал v0.60.2. Исправление через PR #48: убраны закреплённые версии, CI сверяет метаданные сборки и single-file EXE. См. новый раздел «Версия приложения, EXE и релизы» в FUTURE_CHANGES.md. Проверять фактический Release и номер в шапке на ПК перед утверждением готовности.
+- Актуальная версия исходников в **main — v0.61.2** (исправлено отображение версии приложения в шапке). Ветка v0.61.0 объединяла RTK History + END TASK + Parking. **Критический дефект v0.61.0-test:** XML Version был 0.61.0, но AssemblyVersion и FileVersion оставались 0.60.2.0; UI действительно показывал v0.60.2. Исправление через PR #48: убраны закреплённые версии, CI сверяет метаданные сборки и single-file EXE. См. новый раздел «Версия приложения, EXE и релизы» в FUTURE_CHANGES.md. Проверять фактический Release и номер в шапке на ПК перед утверждением готовности.
 - Отдельные вкладки роботов: их live RTK данные/состояния и статистика не должны смешиваться.
 - Приоритет: **RTK Connect Checking / positioning в существующем RTK-разделе**, не Bluetooth/Wi-Fi/4G. Затем live validation Forensic Lab по реальному архиву VSB82NWQ.
 - Источник визуального требования: скриншот MamoSuite Connect Checking от пользователя от 2026-10-16. Пример показывает Fusion Good, RTK Good, спутники R:24, BL1:33, BL2:24, CL1:16, CL2:16, R Weak/B Good, Antenna Over Datalink, RTK-base Good, LoRa Connected и Vision/Brightness Good. **Скриншот — UI-эталон, НЕ доказательство декодировки BLE-полей.**
@@ -21,7 +21,7 @@
 
 ## КОДОВЫЙ CHECKPOINT · PR #56 / 2026-10-20
 
-**Пользователь: «ВНОСИ ВСЕ ТЗ».** Начато внедрение безопасного подмножества требований в ветке `feat/implement-safe-spec-batch-20261020`, PR #56. Не выдавать весь backlog за выполненный. Детали — новый верхний `FUTURE_CHANGES.md` «Реализация первого безопасного пакета ТЗ».
+**Пользователь: «ВНОСИ ВСЕ ТЗ».** Безопасное подмножество требований интегрировано через PR #56; версия сборки для нового EXE v0.61.2-test. Не выдавать весь backlog за выполненный. Детали — новый верхний `FUTURE_CHANGES.md` «Реализация первого безопасного пакета ТЗ».
 
 - Реализован `Services/AppPaths.cs`: один `%LOCALAPPDATA%\LUBA Service Lab` для persistent internal data, import-legacy перед MainWindow из старого Local / LUBA Diagnostic Lab / Roaming / Documents Diagnostics; checksum, source не удаляется, destination не перезаписывается. UI-миграции/journal пока нет, копирование best-effort.
 - Connect Checking: 5 колонок, убраны отдельные видимые RAW/Live, полные multiline детали; отдельный объединённый status без ложного PASS; `Cutter Motor` реально читает пассивный `knifeShow` L/R, `Lift Motor` показывает `POSITION RX`, capability gray подтверждённых элементов.

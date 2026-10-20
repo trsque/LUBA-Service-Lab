@@ -1,13 +1,13 @@
 # LUBA Service Lab — Future Changes
 
 > **Актуализировано 2026-10-20. Единое ТЗ и точка входа для следующего чата.**
-> Текущая версия исходников в main: **v0.61.1** (после исправления версии сборки; актуальный статус релиза всегда сверять в GitHub Releases).
+> Текущая версия исходников в main: **v0.61.2** (после исправления версии сборки; актуальный статус релиза всегда сверять в GitHub Releases).
 > Начать в новом чате с **NEXT_CHAT_HANDOFF.md**, затем использовать этот файл как основной backlog.
 > **Обновление 2026-10-20 — только ТЗ и handoff.** Код робототехнических команд этим изменением не затрагивается.
 
-## Реализация первого безопасного пакета ТЗ · 2026-10-20 (PR #56)
+## Реализация первого безопасного пакета ТЗ · 2026-10-20 (PR #56, preview EXE v0.61.2-test)
 
-**Код в feature PR, Windows x64 CI успешно прошёл.** Это checkpoint реальной реализации, не маркировать всё исходное ТЗ выполненным.
+**Код объединён с main через PR #56, Windows x64 CI успешно прошёл.** Это checkpoint реальной реализации, не маркировать всё исходное ТЗ выполненным.
 
 **Выполнено в коде:**
 1. `Services/AppPaths.cs`: централизован `%LOCALAPPDATA%\LUBA Service Lab`. До инициализации окон запускается однонаправленная недеструктивная копия legacy `Local\LUBA Link Inspector`, `Local\LUBA Diagnostic Lab\TestSessions`, `Roaming\LUBA Link Inspector\positioning-test-settings.json` и старых Documents Diagnostics. Новый путь применяется к Captures, ChargingSessions, TestSessions, Secrets, сервисным credentials, ErrorHistory, Notifications, cache, warranty, positioning settings, diagnostics, GPT staging. Старые данные не удаляются и существующие файлы цели не перезаписываются. Копируемые файлы проверяются SHA256.
