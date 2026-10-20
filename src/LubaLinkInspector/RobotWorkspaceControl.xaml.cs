@@ -3074,15 +3074,42 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             aiProgress?.Report(new AiWorkflowProgress(6, "ВЫГРУЗКА АРХИВА",
                 "Робот формирует и отправляет сервисный архив…", true));
             await _robot.RequestLogDownloadAsync(ticket.Url);
-            var savedPath = RenameLogArchive(await ticket.Completion);
+            // A successful HTTP receiver result is durable even if renaming or
+            // registering the file in the UI fails later.
+            var receivedPath = await ticket.Completion;
+            if (!File.Exists(receivedPath) || new FileInfo(receivedPath).Length <= 0)
+                throw new InvalidDataException("HTTP завершён, но полученный архив отсутствует или пуст.");
+            string savedPath;
+            string? postProcessWarning = null;
+            try { savedPath = RenameLogArchive(receivedPath); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                savedPath = receivedPath;
+                postProcessWarning = "Переименование: " + error.Message;
+            }
             LogProgress.IsIndeterminate = false;
             LogProgress.Value = 100;
-            LogProgressText.Text = $"Архив получен: {Path.GetFileName(savedPath)}";
-            _nodesWindow.SetAnalysisSource(savedPath);
-            _nodesWindow.SetLogDownloadState(false,
-                $"Архив получен: {Path.GetFileName(savedPath)}", 100);
-            aiProgress?.Report(new AiWorkflowProgress(22, "АРХИВ ПОЛУЧЕН",
-                $"{Path.GetFileName(savedPath)} · {FormatBytes(new FileInfo(savedPath).Length)}"));
+            LogProgressText.Text = $"Файл архива сохранён: {Path.GetFileName(savedPath)}";
+            try
+            {
+                _nodesWindow.SetAnalysisSource(savedPath);
+                _nodesWindow.SetLogDownloadState(false,
+                    $"Файл архива сохранён: {Path.GetFileName(savedPath)}", 100);
+                aiProgress?.Report(new AiWorkflowProgress(22, "ФАЙЛ АРХИВА СОХРАНЁН",
+                    $"{Path.GetFileName(savedPath)} · {FormatBytes(new FileInfo(savedPath).Length)}"));
+            }
+            catch (Exception error)
+            {
+                postProcessWarning = "Регистрация/интерфейс: " + error.Message;
+            }
+            if (postProcessWarning is not null)
+            {
+                LogProgressText.Text = "Архив сохранён; ошибка последующей обработки.";
+                MessageBox.Show(OwnerWindow, $"Исходный архив сохранён:\n{savedPath}\n\n" +
+                    $"Дополнительный этап не выполнен: {postProcessWarning}",
+                    "LUBA Service Lab · архив сохранён", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return savedPath; // never re-request a valid saved HTTP body due to a UI error
+            }
             if (showCompletion)
                 MessageBox.Show(OwnerWindow, $"Логи сохранены:\n{savedPath}", "Готово", MessageBoxButton.OK,
                     MessageBoxImage.Information);
