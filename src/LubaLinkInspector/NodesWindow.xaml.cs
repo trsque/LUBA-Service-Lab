@@ -4500,6 +4500,23 @@ public partial class NodesWindow : Window
             _cutterRunSeconds += Math.Clamp((time - _lastCutterSampleAt.Value).TotalSeconds, 0, 5);
         _lastCutterSampleAt = time;
 
+        // Read-only knifeShow telemetry is a valid LIVE response even when PDT54
+        // does not publish a PDT_CUTTER_MOTOR node. Never infer motor PASS from RX.
+        if (_mamoSuiteConnectivityByKey.TryGetValue("PDT_CUTTER_MOTOR", out var cutterRow))
+        {
+            var hasLeft = snapshot.Values.ContainsKey("lKMSpe") || snapshot.Values.ContainsKey("lKMCur");
+            var hasRight = snapshot.Values.ContainsKey("rKMSpe") || snapshot.Values.ContainsKey("rKMCur");
+            if (hasLeft || hasRight)
+            {
+                cutterRow.LiveStatus = "TELEMETRY RX";
+                cutterRow.LiveDetails = $"knifeShow 130/25 · L {(hasLeft ? leftRpm.ToString("0") + " rpm" : "NO DATA")} / " +
+                                        $"R {(hasRight ? rightRpm.ToString("0") + " rpm" : "NO DATA")} · " +
+                                        $"phase current L {(hasLeftControllerCurrent ? measuredLeftCurrent.ToString("0.000") : "N/A")} / " +
+                                        $"R {(hasRightControllerCurrent ? measuredRightCurrent.ToString("0.000") : "N/A")} RAW";
+                cutterRow.LiveUpdatedAt = time;
+            }
+        }
+
         if (running && !_cuttersRunning)
         {
             _cutterStarts++;
