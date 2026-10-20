@@ -19,6 +19,24 @@
 5. **v0.61.0 END TASK**: fresh pre-state, отдельный MamoSuite PDT Reset только при PAUSED Auto Map 46, NavTaskCtrl action=4 для других рабочих состояний, 2 свежих READY 11 для подтверждения. Изменения интегрированы в код; реальная отмена заданий на железе **ещё не подтверждена**.
 6. **v0.61.0 ParkingCharge**: исправлены исходная проверка дока (Charging 15), возврат (Returning 14), partial/stale RX, однократный OEM PARK после undock, журнал ACK/TX/RX. Код и CI объединены; первый цикл после холодного BLE подключения на реальном роботе **ещё не подтверждён**.
 
+## НОВОЕ ТЗ · LUBA Service Lab — единое имя и единый каталог данных (2026-10-20)
+
+**Пользователь видит две папки в Local** и лишнюю в My Documents. Прочитать новый **верхний раздел FUTURE_CHANGES.md «P1 · Единое имя приложения и единое хранилище LUBA Service Lab»** перед любыми правками путей/переименованием EXE.
+
+**Подтверждённый кодовый аудит:**
+- `%LOCALAPPDATA%\LUBA Link Inspector`: Captures (CaptureStore), ChargingSessions (ChargingSessionStore, создаётся конструктором), Secrets Wi-Fi DPAPI, Mammotion credentials DPAPI, ErrorHistory, Notifications, robot-model-cache.json, warranty.json.
+- `%LOCALAPPDATA%\LUBA Service Lab`: Upload Archive/incoming/TAR.ZST+GPT staging, AI/staging, CrashLogs, Forensic Errors.
+- **Третий** `%LOCALAPPDATA%\LUBA Diagnostic Lab\TestSessions`: DiagnosticRunStore (создаётся конструктором NodesWindow).
+- `%APPDATA%\LUBA Link Inspector\positioning-test-settings.json`: LoRa/RTK roaming settings.
+- `Documents\LUBA Link Inspector\Logs` задан как default в RobotWorkspaceControl, `NodesWindow` реально создаёт его при операциях с GPT архивами. **Простое задание default не создаёт папку.** `Documents\LUBA Link Inspector\Diagnostics` создают обработчики ошибок `SaveComplexTestError` и `MammotionServiceClient.WriteSafeDiagnosticAsync`; не обязательно при каждом старте. Windows Documents может быть перенаправлен в OneDrive.
+- Текущее user-facing окно уже `LUBA Service Lab`, но `AssemblyName=LubaLinkInspector` и релизный файл `LubaLinkInspector.exe`, несколько MessageBox всё ещё используют `LUBA Link Inspector`.
+
+**Цель реализации:** одно официальное имя **LUBA Service Lab**; единая `AppPaths` → `%LOCALAPPDATA%\LUBA Service Lab` для всех новых внутренних файлов (captures, sessions, secrets, logs, settings, AI staging, forensic). В **Documents не создавать никаких папок автоматически** — для FULL/GPT пользователь выбирает папку экспорта и приложение помнит выбор. Официальный EXE/file description/ярлыки/GUI/CI/release должны отображать единый бренд; не ломать внутренние ресурсы .NET при переименовании.
+
+**Критическое требование:** безопасная **недеструктивная миграция** из всех старых Local/Roaming/Documents locations, source inventory/copy/checksum, обработка конфликтов и идемпотентное продолжение при сбоях; credentials DPAPI только для того же Windows пользователя, никаких утечек; старые папки удалять лишь после отдельного подтверждения пользователя. Сохранять JSONL, тестовые и зарядные сессии, настройки, FULL TAR.ZST при ошибке symlink. После миграции новые записи только в одну базу. Не считать завершённым ребрендинг без проверки данных/CI/EXE.
+
+**Статус:** это **ТОЛЬКО ТЗ**, код/папки/EXE в текущем релизе не менялись, никакого автоудаления. Приоритет миграции P0 для выпуска ребрендинга.
+
 ## P0 · TAR.ZST SymbolicLink full/current прерывает GPT-перепаковку (2026-10-20)
 
 - **Новая реальная ошибка пользователя, робот VSQSQ58W:** в workflow `FULL + MINI вместе; исключаю только *.raw внутри MINI/sensorpub` выведено `Неподдерживаемый элемент TAR (SymbolicLink): userdata/log/full/current. Архив нельзя считать полным, поэтому перепаковка остановлена.`
@@ -89,4 +107,4 @@
 3. Для новой работы оформлять feature-ветку и PR, автоматические тесты Windows CI; не сливать непроверенный код и не обещать EXE до фактической публикации в Releases.
 4. Читая логи, приводить всё к timestamp + source + session + evidence; не выдавать совпадение ошибок по времени за доказанную аппаратную первопричину.
 5. Не выполнять моторные действия, STOP-bypass, скрытые factory command или навигационное управление без точных проверенных контрактов и независимой безопасной остановки.
-6. **Последний запрос пользователя (2026-10-20):** добавить в ТЗ ошибку `SymbolicLink userdata/log/full/current` при GPT FULL+MINI TAR.ZST экспорте VSQSQ58W. Подтверждено unconditional throw в ArchiveExtractionService и отсутствие ссылочной модели; решение P0 — безопасные internal TAR symlink/hardlink, manifest aliases, проверка полноты и фильтрация только MINI/sensorpub RAW. Реальный LinkName неизвестен. Это ТОЛЬКО ТЗ, без исправленного кода и нового EXE.
+6. **Последний запрос пользователя (2026-10-20):** расследовать два корня Local (LUBA Link Inspector и LUBA Service Lab) и My Documents, переименовать публичное приложение в LUBA Service Lab, всё добавить в ТЗ. Найден ещё третий корень Local LUBA Diagnostic Lab/TestSessions и Roaming legacy. В FUTURE_CHANGES.md добавлены фактические места в коде, централизованный AppPaths, запрет автоматического Documents, безопасная недеструктивная миграция всех JSONL/sessions/settings/secrets, обновление EXE/CI/docs и тесты. Только документация; текущие файлы не удалять.
