@@ -11,6 +11,9 @@
     <PlatformTarget>x64</PlatformTarget>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AssemblyName>LubaLinkInspector</AssemblyName>
+    <Product>LUBA Service Lab</Product>
+    <Title>LUBA Service Lab</Title>
+    <Description>LUBA Service Lab - service diagnostics</Description>
     <RootNamespace>LubaLinkInspector</RootNamespace>
     <!-- Single source of truth: the .NET SDK derives AssemblyVersion and FileVersion
          from Version so the WPF header, EXE metadata and GitHub release agree. -->
