@@ -19,6 +19,18 @@
 5. **v0.61.0 END TASK**: fresh pre-state, отдельный MamoSuite PDT Reset только при PAUSED Auto Map 46, NavTaskCtrl action=4 для других рабочих состояний, 2 свежих READY 11 для подтверждения. Изменения интегрированы в код; реальная отмена заданий на железе **ещё не подтверждена**.
 6. **v0.61.0 ParkingCharge**: исправлены исходная проверка дока (Charging 15), возврат (Returning 14), partial/stale RX, однократный OEM PARK после undock, журнал ACK/TX/RX. Код и CI объединены; первый цикл после холодного BLE подключения на реальном роботе **ещё не подтверждён**.
 
+## КОДОВЫЙ CHECKPOINT · PR #56 / 2026-10-20
+
+**Пользователь: «ВНОСИ ВСЕ ТЗ».** Начато внедрение безопасного подмножества требований в ветке `feat/implement-safe-spec-batch-20261020`, PR #56. Не выдавать весь backlog за выполненный. Детали — новый верхний `FUTURE_CHANGES.md` «Реализация первого безопасного пакета ТЗ».
+
+- Реализован `Services/AppPaths.cs`: один `%LOCALAPPDATA%\LUBA Service Lab` для persistent internal data, import-legacy перед MainWindow из старого Local / LUBA Diagnostic Lab / Roaming / Documents Diagnostics; checksum, source не удаляется, destination не перезаписывается. UI-миграции/journal пока нет, копирование best-effort.
+- Connect Checking: 5 колонок, убраны отдельные видимые RAW/Live, полные multiline детали; отдельный объединённый status без ложного PASS; `Cutter Motor` реально читает пассивный `knifeShow` L/R, `Lift Motor` показывает `POSITION RX`, capability gray подтверждённых элементов.
+- GPT TAR: поддержка безопасных внутренних symlink/hardlink как метаданных ZIP manifest, `full/current` test fixture; не создавать Windows link. **Не было реального `LinkName` из VSQSQ58W**; аппаратная/архивная приемка всё ещё открыта.
+- Скачивание: после приёма ненулевого файла local rename/UI failure не считается download failure; архив остаётся доступным.
+- User-facing EXE name в workflow `LUBA Service Lab.exe` (внутренний AssemblyName по совместимости прежний), Product/Title metadata также LUBA Service Lab.
+- **Остаётся без аппаратной валидации и включения:** VSGAUVB9 END TASK, DOCKED MOTOR PULSE/ножи, per-motor OEM адресация, независимый STOP. Также полная миграция с конфликтами, full HTTP trace и реальный VSQSQ58W TAR.
+- До финального шага проверять Windows CI на актуальном head PR #56. **Не делать release/EXE без отдельной просьбы**, при merge docs/safe change можно пропустить повторную публикацию версии 0.61.1.
+
 ## НОВОЕ ТЗ · LUBA Service Lab — единое имя и единый каталог данных (2026-10-20)
 
 **Пользователь видит две папки в Local** и лишнюю в My Documents. Прочитать новый **верхний раздел FUTURE_CHANGES.md «P1 · Единое имя приложения и единое хранилище LUBA Service Lab»** перед любыми правками путей/переименованием EXE.
