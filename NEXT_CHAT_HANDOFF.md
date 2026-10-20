@@ -19,6 +19,13 @@
 5. **v0.61.0 END TASK**: fresh pre-state, отдельный MamoSuite PDT Reset только при PAUSED Auto Map 46, NavTaskCtrl action=4 для других рабочих состояний, 2 свежих READY 11 для подтверждения. Изменения интегрированы в код; реальная отмена заданий на железе **ещё не подтверждена**.
 6. **v0.61.0 ParkingCharge**: исправлены исходная проверка дока (Charging 15), возврат (Returning 14), partial/stale RX, однократный OEM PARK после undock, журнал ACK/TX/RX. Код и CI объединены; первый цикл после холодного BLE подключения на реальном роботе **ещё не подтверждён**.
 
+## VSQSQ58W TAR symlink regression · v0.61.3 candidate, 2026-10-20
+
+- После v0.61.2 пользователь снова получил GPT export error: `Небезопасная цель TAR-ссылки: userdata/log/full/current`, скачанный оригинал `Luba-VSQSQ58W_20261020_152417.tar.zst` сохранился локально. Это не доказательство повреждения физического FULL/MINI. Реальный `LinkName` неизвестен (архив на Windows ПК пользователя, не в репозитории).
+- `ArchiveExtractionService`: `ResolveTarLink` отклонял absolute/empty/NUL/colon targets через InvalidDataException и ронял весь GPT ZIP. Кандидат v0.61.3 сохраняет небезопасные или dangling/cyclic ссылки как инертные TAR metadata (без реального разыменования), физические файлы продолжает распаковывать с inventory.
+- `ChatGptMainLogsPackagingService`: `PACKAGE_MANIFEST.json` содержит count links resolved/unresolved, ссылочный статус и reason; проверка реальных FULL/MINI файлов остаётся. При неизвестных ссылках UI честно предупреждает, что восстановлены физические файлы, а alias content не доказан. Исключаются только MINI/sensorpub/*.raw.
+- `MiniArchiveRegression`: синтетические internal/absolute/dangling/cyclic TAR ссылки. `Version=0.61.3`, целевой EXE `LUBA Service Lab.exe`. Не считать код принятой работающей сборкой, пока не прошли PR CI и main Release; не объявлять выполнение END TASK или активных моторных импульсов.
+
 ## КОДОВЫЙ CHECKPOINT · PR #56 / 2026-10-20
 
 **Пользователь: «ВНОСИ ВСЕ ТЗ».** Безопасное подмножество требований интегрировано через PR #56; версия сборки для нового EXE v0.61.2-test. Не выдавать весь backlog за выполненный. Детали — новый верхний `FUTURE_CHANGES.md` «Реализация первого безопасного пакета ТЗ».

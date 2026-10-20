@@ -118,6 +118,19 @@ namespace LubaMiniRegression
                     // directory represented by regular TAR files further in stream.
                     writer.WriteEntry(new PaxTarEntry(TarEntryType.SymbolicLink,
                         "userdata/log/full/current") { LinkName = "76_20261001_152308" });
+                    // Regression for VSQSQ58W: a genuine OEM link target can be
+                    // absolute or otherwise impossible to resolve from TAR alone.
+                    // Such aliases must not abort packaging of physical FULL/MINI.
+                    writer.WriteEntry(new PaxTarEntry(TarEntryType.SymbolicLink,
+                        "userdata/log/full/absolute-current")
+                    { LinkName = "/data/userdata/log/full/76_20261001_152308" });
+                    writer.WriteEntry(new PaxTarEntry(TarEntryType.SymbolicLink,
+                        "userdata/log/full/missing-current")
+                    { LinkName = "session_not_in_tar" });
+                    writer.WriteEntry(new PaxTarEntry(TarEntryType.SymbolicLink,
+                        "userdata/log/full/loop-a") { LinkName = "loop-b" });
+                    writer.WriteEntry(new PaxTarEntry(TarEntryType.SymbolicLink,
+                        "userdata/log/full/loop-b") { LinkName = "loop-a" });
                     foreach (var file in files)
                         WriteFile(writer, file.Key, file.Value);
                 }
@@ -222,14 +235,28 @@ namespace LubaMiniRegression
                 "Manifest did not preserve all MINI directories");
             if (input.EndsWith(".tar.zst", StringComparison.OrdinalIgnoreCase))
             {
-                Assert(json.GetProperty("source_links_total").GetInt32() == 1,
-                    "FULL current TAR symlink must be retained as metadata");
+                Assert(json.GetProperty("source_links_total").GetInt32() == 5,
+                    "Expected all five TAR links in source inventory");
+                Assert(json.GetProperty("source_links_resolved").GetInt32() == 1 &&
+                    json.GetProperty("source_links_unresolved").GetInt32() == 4,
+                    "Safe internal target must resolve; external/dangling/cyclic aliases cannot");
                 var links = json.GetProperty("preserved_internal_links");
-                Assert(links.GetArrayLength() == 1 &&
+                Assert(links.GetArrayLength() == 5 &&
                     links[0].GetProperty("path").GetString() == "userdata/log/full/current" &&
                     links[0].GetProperty("resolved_target").GetString() ==
-                        "userdata/log/full/76_20261001_152308",
+                        "userdata/log/full/76_20261001_152308" &&
+                    links[0].GetProperty("resolution").GetString() == "RESOLVED",
                     "current symlink target mapping lost during repacking");
+                Assert(links[1].GetProperty("resolution").GetString() == "UNSAFE_NOT_FOLLOWED" &&
+                    links[1].GetProperty("link_target").GetString()!.StartsWith("/data/"),
+                    "Absolute external TAR link must be inert and preserved in manifest");
+                Assert(links[2].GetProperty("resolution").GetString() == "UNRESOLVED" &&
+                    links[3].GetProperty("resolution").GetString() == "UNRESOLVED" &&
+                    links[4].GetProperty("resolution").GetString() == "UNRESOLVED",
+                    "Dangling and cyclic link references must not silently become PASS");
+                Assert(zip.GetEntry("userdata/log/full/absolute-current") is null &&
+                    zip.GetEntry("userdata/log/full/missing-current") is null,
+                    "Never materialize a symbolic link as a physical ZIP file");
             }
         }
 

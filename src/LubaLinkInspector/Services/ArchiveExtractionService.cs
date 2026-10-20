@@ -4,7 +4,10 @@ using ZstdSharp;
 
 namespace LubaLinkInspector.Services;
 
-public sealed record SafeTarLink(string Path, string LinkName, string ResolvedTarget, string Kind);
+// Link references are preserved only as data; never follow them on the host filesystem.
+public sealed record SafeTarLink(
+    string Path, string LinkName, string ResolvedTarget, string Kind,
+    string Resolution = "RESOLVED", string? Reason = null);
 
 public sealed class ArchiveExtractionService
 {
@@ -94,10 +97,20 @@ public sealed class ArchiveExtractionService
                 // On Windows, preserve safe internal links as explicit metadata rather
                 // than materializing a filesystem reparse point.
                 var name = relative.Replace(Path.DirectorySeparatorChar, '/');
-                var resolved = ResolveTarLink(name, entry.LinkName ?? string.Empty,
-                    entry.EntryType is TarEntryType.SymbolicLink);
-                links.Add(new SafeTarLink(name, entry.LinkName ?? string.Empty, resolved,
-                    entry.EntryType.ToString()));
+                var linkName = entry.LinkName ?? string.Empty;
+                // Factory robots can include absolute or inaccessible link targets.
+                // Preserve the reference without dereferencing it on Windows.
+                try
+                {
+                    var resolved = ResolveTarLink(name, linkName,
+                        entry.EntryType is TarEntryType.SymbolicLink);
+                    links.Add(new SafeTarLink(name, linkName, resolved, entry.EntryType.ToString()));
+                }
+                catch (InvalidDataException)
+                {
+                    links.Add(new SafeTarLink(name, linkName, "", entry.EntryType.ToString(),
+                        "UNSAFE_NOT_FOLLOWED", "Link target cannot be resolved safely inside TAR"));
+                }
                 continue;
             }
             if (entry.EntryType is TarEntryType.BlockDevice or TarEntryType.CharacterDevice or TarEntryType.Fifo)
@@ -122,26 +135,57 @@ public sealed class ArchiveExtractionService
                 progress?.Report(new AnalysisProgress(14, "Извлекаю безопасные записи TAR…", null,
                     $"Файлов: {count}", true));
         }
-        // A directory may be implicit in TAR. For the link target, accept a
-        // directory only when present in TAR members (including descendants).
-        var byName = links.ToDictionary(l => l.Path, StringComparer.Ordinal);
+        // Resolve only against the TAR inventory, never the Windows filesystem.
+        var byName = new Dictionary<string, SafeTarLink>(StringComparer.Ordinal);
         foreach (var link in links)
         {
+            if (!byName.TryAdd(link.Path, link))
+                throw new InvalidDataException($"Повторяющаяся ссылка TAR: {link.Path}");
+            if (regular.Contains(link.Path) || directories.Contains(link.Path) ||
+                regular.Any(p => p.StartsWith(link.Path + "/", StringComparison.Ordinal)) ||
+                directories.Any(p => p.StartsWith(link.Path + "/", StringComparison.Ordinal)))
+                throw new InvalidDataException($"Конфликт файлового имени и TAR-ссылки: {link.Path}");
+        }
+        foreach (var link in links)
+        {
+            if (link.Resolution != "RESOLVED")
+            {
+                onLink?.Invoke(link);
+                continue;
+            }
             var visited = new HashSet<string>(StringComparer.Ordinal) { link.Path };
             var destinationName = link.ResolvedTarget;
-            for (var depth = 0; depth < 16 && byName.TryGetValue(destinationName, out var chained); depth++)
+            var status = "RESOLVED";
+            string? reason = null;
+            for (var depth = 0; byName.TryGetValue(destinationName, out var chained); depth++)
             {
-                if (!visited.Add(destinationName))
-                    throw new InvalidDataException($"Циклическая ссылка TAR: {link.Path}");
+                if (depth >= 16 || !visited.Add(destinationName))
+                {
+                    status = "UNRESOLVED";
+                    reason = "Link cycle or excessive chain length";
+                    break;
+                }
+                if (chained.Resolution != "RESOLVED")
+                {
+                    status = "UNRESOLVED";
+                    reason = "Link chain contains an unsafe target";
+                    break;
+                }
                 destinationName = chained.ResolvedTarget;
             }
-            if (byName.ContainsKey(destinationName))
-                throw new InvalidDataException($"Слишком длинная цепочка ссылок TAR: {link.Path}");
-            if (!regular.Contains(destinationName) && !directories.Contains(destinationName) &&
+            if (status == "RESOLVED" &&
+                !regular.Contains(destinationName) && !directories.Contains(destinationName) &&
                 !regular.Any(p => p.StartsWith(destinationName + "/", StringComparison.Ordinal)) &&
                 !directories.Any(p => p.StartsWith(destinationName + "/", StringComparison.Ordinal)))
-                throw new InvalidDataException($"Неразрешённая ссылка TAR: {link.Path} -> {link.LinkName}");
-            onLink?.Invoke(link);
+            {
+                status = "UNRESOLVED";
+                reason = "Link target absent from TAR inventory";
+            }
+            onLink?.Invoke(link with {
+                Resolution = status,
+                ResolvedTarget = status == "RESOLVED" ? destinationName : "",
+                Reason = reason
+            });
         }
     }
 

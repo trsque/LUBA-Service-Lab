@@ -786,6 +786,10 @@ public partial class NodesWindow : Window
             $"Файлов исходника: {result.ExtractedFiles:N0}\n" +
             $"Файлов FULL + MINI сохранено: {result.IncludedFiles:N0}\n" +
             $"Из GPT-копии исключены MINI/sensorpub/*.raw: {result.MiniEntriesRemoved:N0} файлов / {FormatAiBytes(result.MiniBytesRemoved)}\n" +
+            $"Ссылок TAR: {result.TarLinksTotal:N0} · без подтверждённой внутренней цели: {result.UnresolvedTarLinks:N0}\n" +
+            (result.UnresolvedTarLinks > 0
+                ? "ВНИМАНИЕ: неразрешённые ссылки сохранены ТОЛЬКО в PACKAGE_MANIFEST.json. Их цели не открывались; исходный TAR.ZST сохранён.\n"
+                : "") +
             $"CHARGING_FORENSIC.json: {result.ChargingForensicVerdict ?? "NO DATA"}\n\n" +
             "Каждый ZIP проверен после закрытия: строго <500 MB. Полный оригинал не изменён.\n" +
             (split ? "Итоговый объём превысил лимит: загрузи ВСЕ ZIP-части в один чат. Сегменты описаны в PACKAGE_MANIFEST.json.\n" : "") +
@@ -798,8 +802,11 @@ public partial class NodesWindow : Window
 
         ApplyAiWorkflowProgress(new AiWorkflowProgress(100, "GPT ZIP ГОТОВ",
             $"{parts.Count} ZIP · каждый <500 MB · {FormatAiBytes(result.PackageBytes)}"));
-        AiStatusText.Text = split ? $"Подготовлено {parts.Count} частей для загрузки." : "Архив подготовлен и проверен по размеру.";
-        AiStatusText.Foreground = (MediaBrush)FindResource("AccentBrush");
+        AiStatusText.Text = result.UnresolvedTarLinks > 0
+            ? $"GPT ZIP готов · {result.UnresolvedTarLinks} TAR-ссылок без безопасной цели (метаданные сохранены)."
+            : split ? $"Подготовлено {parts.Count} частей для загрузки." : "Архив подготовлен и проверен по размеру.";
+        AiStatusText.Foreground = (MediaBrush)FindResource(
+            result.UnresolvedTarLinks > 0 ? "WarnBrush" : "AccentBrush");
     }
 
     private static bool TryDeleteVerifiedStagingArchive(string path)
