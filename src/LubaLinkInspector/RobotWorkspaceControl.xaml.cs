@@ -1621,7 +1621,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 "Недостаточный заряд", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
-        if (_lastWheelSpeedAbs is > 0.05 || _lastRobotSystemStatus is 3 or 4 or 5 or 7 or 8)
+        if (_lastWheelSpeedAbs is > 0.05 || _lastRobotSystemStatus != 11)
         {
             CaptureUiMarker("ACTUATOR BLOCKED · CUTTING",
                 $"movement/work state · status={_lastRobotSystemStatus}; wheelSpeed={_lastWheelSpeedAbs:0.000}");
@@ -1631,10 +1631,11 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         }
         if (_robot.ReadOnlyFieldMode)
         {
-            CaptureUiMarker("ACTUATOR MODE RELEASE · CUTTING",
-                "read-only was inferred but live safety checks show stationary service conditions");
-            _robot.SetReadOnlyFieldMode(false);
-            ServiceModeHeaderText.Text = "SERVICE · ACTUATOR";
+            CaptureUiMarker("ACTUATOR BLOCKED · CUTTING", "READ ONLY interlock is active");
+            MessageBox.Show(OwnerWindow,
+                "READ ONLY активен. Не отключаю защиту автоматически ради теста ножей.",
+                "Запуск заблокирован", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
         }
         CutterTestStatusText.Text = "Команда запуска принята UI · отправляю knifeSet…";
         _nodesWindow.SetCuttingRunState(false, "Команда запуска принята UI · отправляю knifeSet…");
@@ -1729,7 +1730,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
-        if (_lastRobotSystemStatus is 3 or 4 or 5 or 7 or 8)
+        if (_lastRobotSystemStatus != 11)
         {
             CaptureUiMarker("ACTUATOR BLOCKED · WHEELS",
                 $"work/return state · status={_lastRobotSystemStatus}");
@@ -1746,10 +1747,11 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         }
         if (_robot.ReadOnlyFieldMode)
         {
-            CaptureUiMarker("ACTUATOR MODE RELEASE · WHEELS",
-                "read-only was inferred but live safety checks show stationary service conditions");
-            _robot.SetReadOnlyFieldMode(false);
-            ServiceModeHeaderText.Text = "SERVICE · ACTUATOR";
+            CaptureUiMarker("ACTUATOR BLOCKED · WHEELS", "READ ONLY interlock is active");
+            MessageBox.Show(OwnerWindow,
+                "READ ONLY активен. Не отключаю защиту автоматически ради теста колёс.",
+                "Запуск заблокирован", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
         }
 
         var direction = signedSpeed > 0 ? "вперёд" : "назад";
