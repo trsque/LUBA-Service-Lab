@@ -171,6 +171,23 @@
 
 ## Motor Health Quick Check · short physical motor pulse test (confirmed user requirement 2026-10-15)
 
+### Новое требование пользователя — все моторы при зарядке (2026-10-20)
+
+**Дословная постановка:** «Разрешать запуск всех моторов даже если робот на зарядке».
+
+**Требуемая функциональность и границы безопасной реализации:**
+1. В сервисном разделе предусмотреть возможность диагностики **всех четырёх колёсных приводов и обоих режущих моторов**, в том числе для робота, у которого статус `DeviceWorkState=15 CHARGING`, BMS сообщает зарядку или он физически находится на док-станции. **Не считать программный признак CHARGING достаточным для вывода, что диагностика невозможна**; показывать причины ограничения и доступные варианты проверки.
+2. Разделять `CHARGING_STATE_REPORTED`, `CHARGER_ELECTRICALLY_CONNECTED`, `PHYSICALLY_DOCKED` и `ROBOT_SUPPORTED_ON_GUARDED_SERVICE_FIXTURE`. Эти признаки независимы: после снятия робота с дока старый CHARGING может оставаться в кэше. Требовать свежие фактические данные; устаревший BMS/DeviceWorkState не должен бесконечно блокировать *безопасную* диагностику на сервисном стенде.
+3. При **подтверждённой физической зарядке и нахождении на станции** разработать отдельный `DOCKED SERVICE TEST` как **запрошенную функцию, требующую валидации**, а не безусловный обход зарядной блокировки. До выпуска физических команд нужен подтверждённый производителем/реальным оборудованием безопасный режим: исключено движение робота относительно дока, колёса механически разгружены и надёжно ограничены, режущая система физически защищена, зарядные контакты и БП выдерживают режим, предусмотрены независимый аппаратный аварийный STOP/отключение и firmware watchdog. Одна галочка и обычный BLE `wheelSet 0 0`/`knifeSet 0` такой режим не доказывают.
+4. **Вращение режущих дисков на обычной зарядной станции без сертифицированного ограждения/стенда и независимой остановки не разрешать.** Если безопасный docked режим не подтверждён, вместо запуска показать `DOCKED MOTOR TEST NOT YET VALIDATED` и разрешить read-only диагностику; полноценные физические тесты выполнять только после перевода в реально безопасную, подтверждённую сервисную конфигурацию. Не отключать штатные OEM safety interlocks для получения доступа.
+5. Под «все моторы» понимать **полный охват проверки**, не одновременный запуск колёс и дисков. Испытывать последовательно, одну управляемую группу/мотор за раз; индивидуальное управление — только при доказанном OEM endpoint. Для `wheelSet`/`knifeSet`, которые сейчас управляют группами, честно показывать `GROUP TEST` с раздельными показаниями LF/RF/LB/RB и левого/правого диска.
+6. Для соответствующих моделей показать ясные статусы: `CHARGING DETECTED`, `STALE CHARGING STATE`, `DOCKED SERVICE NOT VALIDATED`, `SAFE FIXTURE VERIFIED`, `TEST ARMED`, `START VERIFIED`, `STOP VERIFIED`, `UNSAFE/INCONCLUSIVE`. Записывать в сервисный протокол модель/FW, состояние зарядки, физическую конфигурацию, RX/TX, реальную скорость и независимое подтверждение остановки.
+7. **Приёмка и release gate:** стендовый тест с роботом, действительно стоящим на зарядке; проверка электрических нагрузок/контактов и защиты от движения; реальные раздельные start/stop measurements; намеренный разрыв BLE; зависание телеметрии; ошибки firmware; одновременное нажатие кнопок; выключение зарядки; реакция независимой E-STOP. Без подтверждения всех критических условий эта функция остаётся в ТЗ как **FEATURE REQUEST / BLOCKED FOR SAFETY**, автоматические импульсы на физическом доке не включаются в production.
+
+**Статус:** требование пользователя записано; допустимость физических тестов на подключённой станции **не доказана**. В рамках этого изменения менять **только ТЗ**, не снимать блокировку CHARGING/READ ONLY в рабочем приложении и не публиковать EXE.
+
+
+
 ### Goal
 - The existing read-only MOTOR HEALTH QUICK CHECK is **not sufficient** as the requested end state.
 - Implement a separate, explicitly started **ACTIVE QUICK MOTOR PULSE** mode: a **brief, controlled physical command** to each installed motor, with immediate live telemetry verification and reliable, verified stop. The test must actually attempt to turn motors, not merely request or display their status.
@@ -185,7 +202,7 @@
 
 ### Mandatory hardware and software safeguards
 - **Do not enable active pulses by default**. Implement and validate safe, fail-closed stopping before exposing test controls.
-- Require explicit technician arming and confirmation of a physically controlled service setup: nobody nearby, wheels supported/restrained appropriately, cutting assemblies guarded/clear, emergency-stop access, mower stationary and not mowing/docking/charging/moving. Do not treat a checkbox as sufficient protection against physical hazards.
+- Require explicit technician arming and confirmation of a physically controlled service setup: nobody nearby, wheels supported/restrained appropriately, cutting assemblies guarded/clear, emergency-stop access, mower stationary and not mowing/docking/moving. **A reported CHARGING status alone must be evaluated separately from actual electrical dock connection and guarded-fixture safety.** Physical actuation while really docked/charging stays blocked until the new DOCKED SERVICE TEST hardware release gate above passes. Do not treat a checkbox as sufficient protection against physical hazards.
 - For cutters, require a separately validated hardware/firmware-side watchdog or equivalent independent stop path, supported guarding and trustworthy measured stop; BLE STOP alone is not a sufficient safety guarantee. If these requirements cannot be demonstrated, keep cutter pulses **disabled** with a clear explanation while preserving the read-only cutter tests. Apply the same stop assurance principle to drive motor movement.
 - Reject active tests on BLE disconnect, abnormal robot state, unrecognized firmware/profile, read-only field mode, active task, unsafe sensor state, missed timeout or unverified post-stop state. Abort remaining pulses; invoke supported emergency/stop behavior and indicate clearly that physical motion may remain until confirmed stopped.
 - No guessed factory commands or unsupported firmware operations. Reuse only hardware-proven motor actuation and independent stop mechanisms; do not bypass robot safety systems.
