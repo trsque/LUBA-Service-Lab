@@ -85,6 +85,7 @@ internal sealed class ChatGptMainLogsPackagingService
             // Archive path spelling is case-sensitive even though Windows staging
             // is not. Keep BOTH "mini" and "MINI" when source entries use both.
             var sourceDirs = new HashSet<string>(StringComparer.Ordinal);
+            var sourceLinks = new List<TarArchiveLink>();
             void TrackSourceEntry(string path, long size, bool directory)
             {
                 var relative = NormalizeArchivePath(path).TrimEnd('/');
@@ -97,7 +98,11 @@ internal sealed class ChatGptMainLogsPackagingService
                 if (!sourceFiles.TryAdd(relative, size))
                     throw new InvalidDataException($"В исходном архиве повторяется путь: {relative}");
             }
-            await ExtractSourceAsync(source.FullName, extractedRoot, cancellationToken, TrackSourceEntry);
+            await ExtractSourceAsync(source.FullName, extractedRoot, cancellationToken, TrackSourceEntry,
+                sourceLinks.Add);
+            // Resolve links only against archived entries. NEVER create Windows links or access
+            // a host path through a TAR alias. Forward references are handled here.
+            var resolvedLinks = ResolveArchiveLinks(sourceLinks, sourceFiles.Keys, sourceDirs);
 
             var before = Directory.EnumerateFiles(extractedRoot, "*", SearchOption.AllDirectories)
                 .Select(path => new FileInfo(path))
@@ -183,7 +188,7 @@ internal sealed class ChatGptMainLogsPackagingService
             var starterPrompt = BuildStarterPrompt(safeRobot, productName, suggestedTitle);
             var manifest = new
             {
-                format = "LUBA Service Lab GPT compact archive v4",
+                format = "LUBA Service Lab GPT compact archive v5",
                 created_at = DateTimeOffset.Now,
                 robot = safeRobot,
                 product = productName,
@@ -194,6 +199,14 @@ internal sealed class ChatGptMainLogsPackagingService
                 included_files = remaining.Length,
                 included_directories = directories.Length,
                 included_empty_files = remaining.Count(file => file.Length == 0),
+                source_links_total = sourceLinks.Count,
+                resolved_links = resolvedLinks.Count,
+                link_strategy = "SAFE_INTERNAL_TARGETS_IN_PACKAGE_MANIFEST_ONLY_NO_OS_LINKS",
+                links = resolvedLinks.Select(link => new
+                {
+                    path = link.Path, link_name = link.LinkName,
+                    resolved_target = link.ResolvedTarget, kind = link.Kind
+                }).ToArray(),
                 mini_policy = "KEEP_ALL_EXCEPT_MINI_SENSORPUB_RAW",
                 mini_files_removed = excluded.Length,
                 mini_bytes_removed = excludedBytes,
@@ -541,8 +554,71 @@ internal sealed class ChatGptMainLogsPackagingService
 
     // The extractor is deliberately lossless. Filtering occurs once, only
     // after the complete MINI + FULL source inventory has been validated.
+    private sealed record ResolvedTarLink(string Path, string LinkName,
+        string ResolvedTarget, string Kind);
+
+    private static IReadOnlyList<ResolvedTarLink> ResolveArchiveLinks(
+        IReadOnlyList<TarArchiveLink> links, IEnumerable<string> regularFiles,
+        IEnumerable<string> directoryEntries)
+    {
+        var files = new HashSet<string>(regularFiles, StringComparer.Ordinal);
+        var directories = new HashSet<string>(directoryEntries, StringComparer.Ordinal);
+        foreach (var path in files)
+        {
+            var parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            for (var i = 1; i < parts.Length; i++)
+                directories.Add(string.Join("/", parts.Take(i)));
+        }
+        var lookup = new Dictionary<string, TarArchiveLink>(StringComparer.Ordinal);
+        foreach (var link in links)
+        {
+            if (files.Contains(link.Path) || directories.Contains(link.Path) ||
+                !lookup.TryAdd(link.Path, link))
+                throw new InvalidDataException("TAR link path collides with an archive member: " + link.Path);
+        }
+
+        string Resolve(TarArchiveLink link, HashSet<string> visited)
+        {
+            if (!visited.Add(link.Path) || visited.Count > 32)
+                throw new InvalidDataException("TAR link cycle/depth exceeded: " + link.Path);
+            var raw = link.LinkName.Replace('\\', '/');
+            if (string.IsNullOrWhiteSpace(raw) || raw.StartsWith('/') ||
+                raw.Contains(':') || raw.Contains('\0'))
+                throw new InvalidDataException("Unsafe TAR link target: " + link.Path);
+            // POSIX symlink names resolve relative to link parent, TAR hardlinks from TAR root.
+            var segments = link.HardLink
+                ? new List<string>()
+                : link.Path.Split('/').SkipLast(1).ToList();
+            foreach (var segment in raw.Split('/', StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (segment == ".") continue;
+                if (segment == "..")
+                {
+                    if (segments.Count == 0)
+                        throw new InvalidDataException("TAR link escapes archive root: " + link.Path);
+                    segments.RemoveAt(segments.Count - 1);
+                }
+                else segments.Add(segment);
+            }
+            var target = string.Join("/", segments);
+            if (lookup.TryGetValue(target, out var next))
+                return Resolve(next, visited);
+            if (!files.Contains(target) && !directories.Contains(target))
+                throw new InvalidDataException(
+                    $"Unresolved TAR link (original preserved): {link.Path} -> {link.LinkName}");
+            if (link.HardLink && !files.Contains(target))
+                throw new InvalidDataException("TAR hardlink target is not a file: " + link.Path);
+            return target;
+        }
+
+        return links.Select(link => new ResolvedTarLink(link.Path, link.LinkName,
+            Resolve(link, new HashSet<string>(StringComparer.Ordinal)),
+            link.HardLink ? "HardLink" : "SymbolicLink")).ToArray();
+    }
+
     private async Task ExtractSourceAsync(string sourcePath, string destination,
-        CancellationToken cancellationToken, Action<string, long, bool> onIncluded)
+        CancellationToken cancellationToken, Action<string, long, bool> onIncluded,
+        Action<TarArchiveLink>? onLink = null)
     {
         Directory.CreateDirectory(destination);
         var extension = Path.GetExtension(sourcePath);
@@ -557,7 +633,7 @@ internal sealed class ChatGptMainLogsPackagingService
             sourcePath.EndsWith(".tar.zst", StringComparison.OrdinalIgnoreCase))
         {
             await _archiveExtraction.ExtractTarOrZstdAsync(sourcePath, destination, null,
-                cancellationToken, onIncluded: onIncluded);
+                cancellationToken, onIncluded: onIncluded, onLink: onLink);
             return;
         }
 
@@ -574,7 +650,7 @@ internal sealed class ChatGptMainLogsPackagingService
                                  1024 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan))
                     await gzip.CopyToAsync(output, 1024 * 1024, cancellationToken);
                 await _archiveExtraction.ExtractTarOrZstdAsync(tarPath, destination, null,
-                    cancellationToken, onIncluded: onIncluded);
+                    cancellationToken, onIncluded: onIncluded, onLink: onLink);
             }
             finally { try { File.Delete(tarPath); } catch { } }
             return;
@@ -598,6 +674,10 @@ internal sealed class ChatGptMainLogsPackagingService
             cancellationToken.ThrowIfCancellationRequested();
             var path = entry.FullName.Replace('\\', '/').TrimEnd('/');
             if (string.IsNullOrWhiteSpace(path)) continue;
+            // ZIP Unix symlink metadata must never be dereferenced as a normal file.
+            var unixFileType = (entry.ExternalAttributes >> 16) & 0xF000;
+            if (unixFileType == 0xA000)
+                throw new InvalidDataException("Unsupported external ZIP symbolic link: " + entry.FullName);
             var isDirectory = string.IsNullOrEmpty(entry.Name) ||
                               entry.FullName.EndsWith("/", StringComparison.Ordinal);
             var target = Path.GetFullPath(Path.Combine(destination,
