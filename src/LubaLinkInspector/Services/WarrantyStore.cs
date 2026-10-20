@@ -6,8 +6,7 @@ namespace LubaLinkInspector.Services;
 public sealed class WarrantyStore
 {
     private readonly string _path = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "LUBA Link Inspector", "warranty.json");
+        AppPaths.Root, "warranty.json");
     private readonly JsonSerializerOptions _options = new() { WriteIndented = true };
 
     public WarrantyRecord? Load(string robotName) => LoadAll()
