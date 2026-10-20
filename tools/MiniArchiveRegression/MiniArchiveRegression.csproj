@@ -7,6 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="ZstdSharp.Port" Version="0.8.8" />
+    <Compile Include="../../src/LubaLinkInspector/Services/AppPaths.cs" Link="AppPaths.cs" />
     <Compile Include="../../src/LubaLinkInspector/Services/ArchiveExtractionService.cs" Link="ArchiveExtractionService.cs" />
     <Compile Include="../../src/LubaLinkInspector/Services/ChatGptMainLogsPackagingService.cs" Link="ChatGptMainLogsPackagingService.cs" />
     <Compile Include="../../src/LubaLinkInspector/Services/ChargeForensicAnalyzer.cs" Link="ChargeForensicAnalyzer.cs" />

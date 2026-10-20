@@ -75,5 +75,5 @@ for row in connect_rows:
     assert f'"{key}"' in window or key in reader, f"FAIL: Connect Checking row {key} is not represented"
 
 assert "actions/upload-artifact" not in build, "FAIL: exhausted Actions artifacts quota path was restored"
-assert "LubaLinkInspector.exe" in build, "FAIL: no direct EXE release upload"
+assert "LUBA Service Lab.exe" in build and "LubaLinkInspector.exe" in build, "FAIL: branded Windows release EXE or apphost missing"
 print("PASS: v0.45 lossless PDT INFO, RTK/AGC, BMS and direct EXE guardrails")

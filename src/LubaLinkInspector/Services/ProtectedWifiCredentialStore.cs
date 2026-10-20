@@ -11,8 +11,7 @@ namespace LubaLinkInspector.Services;
 internal sealed class ProtectedWifiCredentialStore
 {
     private readonly string _filePath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "LUBA Link Inspector", "Secrets", "wifi-credentials.dpapi.json");
+        AppPaths.Root, "Secrets", "wifi-credentials.dpapi.json");
 
     private Dictionary<string, string> Read()
     {

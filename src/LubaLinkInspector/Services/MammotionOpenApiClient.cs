@@ -108,8 +108,7 @@ public sealed class MammotionServiceClient : IDisposable
     }
 
     public string DiagnosticLogPath { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
-        "LUBA Link Inspector", "Diagnostics", "mammotion-service-errors.log");
+        AppPaths.Root, "Diagnostics", "mammotion-service-errors.log");
 
     public async Task AuthenticateAsync(string username, string password, CancellationToken token = default)
     {

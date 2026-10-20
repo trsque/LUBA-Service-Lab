@@ -29,8 +29,7 @@ public sealed class RobotErrorHistoryStore
     {
         try
         {
-            var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "LUBA Link Inspector", "ErrorHistory", stableKey + ".json");
+            var path = Path.Combine(AppPaths.Root, "ErrorHistory", stableKey + ".json");
             if (!File.Exists(path)) return new RobotErrorHistorySnapshot([], null, null, []);
             var record = JsonSerializer.Deserialize<StoredHistory>(File.ReadAllText(path), _options);
             return record is null
@@ -69,8 +68,7 @@ public sealed class RobotErrorHistoryStore
     }
 
     private string CurrentPath() => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "LUBA Link Inspector", "ErrorHistory", _stableKey + ".json");
+        AppPaths.Root, "ErrorHistory", _stableKey + ".json");
 
     private static string Key(RobotErrorOccurrence entry) =>
         $"{entry.Code}|{entry.Time?.ToUniversalTime():O}|{entry.RawTimestamp}|{entry.Source}";

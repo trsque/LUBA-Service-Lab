@@ -25,8 +25,7 @@ public sealed class ChargingSessionStore : IAsyncDisposable
     private int _chargingCandidateSamples;
 
     public string DirectoryPath { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "LUBA Link Inspector", "ChargingSessions");
+        AppPaths.Root, "ChargingSessions");
 
     public event Action<ChargingSessionRecord>? SessionChanged;
     public bool HasActiveSession => _active is not null;

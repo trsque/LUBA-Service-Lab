@@ -807,8 +807,7 @@ public partial class NodesWindow : Window
         try
         {
             var appRoot = Path.GetFullPath(Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "LUBA Service Lab", "Upload Archive", "incoming")) + Path.DirectorySeparatorChar;
+                AppPaths.Root, "Upload Archive", "incoming")) + Path.DirectorySeparatorChar;
             var full = Path.GetFullPath(path);
             // Never delete desktop exports, user-selected files or other data.
             if (!full.StartsWith(appRoot, StringComparison.OrdinalIgnoreCase) ||
@@ -1141,8 +1140,11 @@ public partial class NodesWindow : Window
         {
             // Only deterministic hardware family capability mapping. Missing PDT_INFO
             // lines NEVER mean that a component is unsupported.
-            row.UnsupportedByModel = knownFamily && !_robotProfile.Capabilities.Lidar &&
-                                     row.Key is "PDT_LIDAR" or "PDT_LIDAR_FUNC";
+            row.UnsupportedByModel = knownFamily && (
+                (!_robotProfile.Capabilities.Lidar && row.Key is "PDT_LIDAR" or "PDT_LIDAR_FUNC") ||
+                (!_robotProfile.Capabilities.WheelMotors && row.Key is "PDT_LEFT_MOTOR" or "PDT_RIGHT_MOTOR") ||
+                (!_robotProfile.Capabilities.CuttingMotors && row.Key == "PDT_CUTTER_MOTOR") ||
+                (!_robotProfile.Capabilities.LiftMechanism && row.Key == "PDT_LIFT_MOTOR"));
         }
         RefreshAvailableConnectivityRows();
     }
@@ -1698,6 +1700,13 @@ public partial class NodesWindow : Window
 
         var wheelFresh = Fresh(_lastWheelTelemetryAt, now);
         var cuttingFresh = Fresh(_lastCutterSampleAt, now);
+        if (!cuttingFresh &&
+            _mamoSuiteConnectivityByKey.TryGetValue("PDT_CUTTER_MOTOR", out var cutterStatusRow) &&
+            cutterStatusRow.LiveStatus == "TELEMETRY RX")
+        {
+            cutterStatusRow.LiveStatus = "STALE";
+            cutterStatusRow.LiveDetails = "knifeShow telemetry >8 s old · request fresh read-only data";
+        }
         var extendedWheelFresh = Fresh(_lastWheelExtendedTelemetryAt, now);
         var extendedCutterFresh = Fresh(_lastCutterExtendedTelemetryAt, now);
         var activeWheelValidation = _lastWheelActiveValidation is { } validation &&
@@ -4055,6 +4064,14 @@ public partial class NodesWindow : Window
                     snapshot.Value("height") is null ? null : true,
                     "LIVE 130/43: датчик положения передаёт высоту. Это не подтверждает исправность подъёмного мотора под нагрузкой.");
                 ApplyLiftTelemetry(snapshot, time);
+                if (_mamoSuiteConnectivityByKey.TryGetValue("PDT_LIFT_MOTOR", out var liftRow) &&
+                    snapshot.Value("height") is { } observedHeight)
+                {
+                    liftRow.LiveStatus = "POSITION RX";
+                    liftRow.LiveDetails = $"liftMotorShow 130/43 · height {observedHeight:0.0} mm" +
+                        " · motor under load NOT VERIFIED";
+                    liftRow.LiveUpdatedAt = time;
+                }
                 foreach (var item in snapshot.Values) _latestLiftValues[item.Key] = item.Value;
                 RefreshFirmwareLiftDetails();
                 if (_stressRecording)
@@ -4500,6 +4517,23 @@ public partial class NodesWindow : Window
         if (_lastCutterSampleAt is not null && _cuttersRunning)
             _cutterRunSeconds += Math.Clamp((time - _lastCutterSampleAt.Value).TotalSeconds, 0, 5);
         _lastCutterSampleAt = time;
+
+        // Read-only knifeShow telemetry is a valid LIVE response even when PDT54
+        // does not publish a PDT_CUTTER_MOTOR node. Never infer motor PASS from RX.
+        if (_mamoSuiteConnectivityByKey.TryGetValue("PDT_CUTTER_MOTOR", out var cutterRow))
+        {
+            var hasLeft = snapshot.Values.ContainsKey("lKMSpe") || snapshot.Values.ContainsKey("lKMCur");
+            var hasRight = snapshot.Values.ContainsKey("rKMSpe") || snapshot.Values.ContainsKey("rKMCur");
+            if (hasLeft || hasRight)
+            {
+                cutterRow.LiveStatus = "TELEMETRY RX";
+                cutterRow.LiveDetails = $"knifeShow 130/25 · L {(hasLeft ? leftRpm.ToString("0") + " rpm" : "NO DATA")} / " +
+                                        $"R {(hasRight ? rightRpm.ToString("0") + " rpm" : "NO DATA")} · " +
+                                        $"phase current L {(hasLeftControllerCurrent ? measuredLeftCurrent.ToString("0.000") : "N/A")} / " +
+                                        $"R {(hasRightControllerCurrent ? measuredRightCurrent.ToString("0.000") : "N/A")} RAW";
+                cutterRow.LiveUpdatedAt = time;
+            }
+        }
 
         if (running && !_cuttersRunning)
         {
@@ -8459,8 +8493,7 @@ public partial class NodesWindow : Window
     {
         try
         {
-            var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
-                "LUBA Link Inspector", "Diagnostics");
+            var folder = Path.Combine(AppPaths.Root, "Diagnostics");
             Directory.CreateDirectory(folder);
             var path = Path.Combine(folder, "complex-test-errors.log");
             File.AppendAllText(path,

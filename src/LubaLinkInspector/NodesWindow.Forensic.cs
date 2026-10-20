@@ -173,8 +173,7 @@ public partial class NodesWindow
         string? diagnosticPath = null;
         try
         {
-            var folder = Path.Combine(Environment.GetFolderPath(
-                Environment.SpecialFolder.LocalApplicationData), "LUBA Service Lab", "Forensic Errors");
+            var folder = Path.Combine(AppPaths.Root, "Forensic Errors");
             Directory.CreateDirectory(folder);
             diagnosticPath = Path.Combine(folder, $"ForensicError_{DateTime.Now:yyyyMMdd_HHmmss}.txt");
             File.WriteAllText(diagnosticPath, details, Encoding.UTF8);

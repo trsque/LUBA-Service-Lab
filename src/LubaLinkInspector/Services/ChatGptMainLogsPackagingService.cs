@@ -70,8 +70,7 @@ internal sealed class ChatGptMainLogsPackagingService
             $"LUBA_LOGS_{safeRobot}_{stamp}_GPT.zip"));
         var completedOutputs = new List<string>();
         var workRoot = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "LUBA Service Lab", "Upload Archive", $"{stamp}_{Guid.NewGuid():N}");
+            AppPaths.Root, "Upload Archive", $"{stamp}_{Guid.NewGuid():N}");
         var extractedRoot = Path.Combine(workRoot, "source");
         Directory.CreateDirectory(extractedRoot);
 
@@ -87,6 +86,7 @@ internal sealed class ChatGptMainLogsPackagingService
             // Archive path spelling is case-sensitive even though Windows staging
             // is not. Keep BOTH "mini" and "MINI" when source entries use both.
             var sourceDirs = new HashSet<string>(StringComparer.Ordinal);
+            var sourceLinks = new List<SafeTarLink>();
             void TrackSourceEntry(string path, long size, bool directory)
             {
                 var relative = NormalizeArchivePath(path).TrimEnd('/');
@@ -99,7 +99,8 @@ internal sealed class ChatGptMainLogsPackagingService
                 if (!sourceFiles.TryAdd(relative, size))
                     throw new InvalidDataException($"В исходном архиве повторяется путь: {relative}");
             }
-            await ExtractSourceAsync(source.FullName, extractedRoot, cancellationToken, TrackSourceEntry);
+            await ExtractSourceAsync(source.FullName, extractedRoot, cancellationToken, TrackSourceEntry,
+                link => sourceLinks.Add(link));
 
             var before = Directory.EnumerateFiles(extractedRoot, "*", SearchOption.AllDirectories)
                 .Select(path => new FileInfo(path))
@@ -196,6 +197,13 @@ internal sealed class ChatGptMainLogsPackagingService
                 included_files = remaining.Length,
                 included_directories = directories.Length,
                 included_empty_files = remaining.Count(file => file.Length == 0),
+                source_links_total = sourceLinks.Count,
+                link_strategy = "PRESERVED_IN_MANIFEST_ONLY",
+                preserved_internal_links = sourceLinks.Select(link => new
+                {
+                    path = link.Path, link_target = link.LinkName,
+                    resolved_target = link.ResolvedTarget, kind = link.Kind
+                }).ToArray(),
                 mini_policy = "KEEP_ALL_EXCEPT_MINI_SENSORPUB_RAW",
                 mini_files_removed = excluded.Length,
                 mini_bytes_removed = excludedBytes,
@@ -544,7 +552,8 @@ internal sealed class ChatGptMainLogsPackagingService
     // The extractor is deliberately lossless. Filtering occurs once, only
     // after the complete MINI + FULL source inventory has been validated.
     private async Task ExtractSourceAsync(string sourcePath, string destination,
-        CancellationToken cancellationToken, Action<string, long, bool> onIncluded)
+        CancellationToken cancellationToken, Action<string, long, bool> onIncluded,
+        Action<SafeTarLink>? onLink = null)
     {
         Directory.CreateDirectory(destination);
         var extension = Path.GetExtension(sourcePath);
@@ -559,7 +568,7 @@ internal sealed class ChatGptMainLogsPackagingService
             sourcePath.EndsWith(".tar.zst", StringComparison.OrdinalIgnoreCase))
         {
             await _archiveExtraction.ExtractTarOrZstdAsync(sourcePath, destination, null,
-                cancellationToken, onIncluded: onIncluded);
+                cancellationToken, onIncluded: onIncluded, onLink: onLink);
             return;
         }
 

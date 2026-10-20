@@ -8,8 +8,7 @@ public sealed class DiagnosticRunStore
     private readonly JsonSerializerOptions _options = new() { WriteIndented = true };
 
     public string DirectoryPath { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "LUBA Diagnostic Lab", "TestSessions");
+        AppPaths.Root, "TestSessions");
 
     public DiagnosticRunStore() => Directory.CreateDirectory(DirectoryPath);
 

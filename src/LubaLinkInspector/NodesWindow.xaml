@@ -1303,7 +1303,7 @@
                                           CanUserAddRows="False" CanUserDeleteRows="False"
                                           CanUserReorderColumns="False" CanUserResizeRows="False"
                                           CanUserSortColumns="False" SelectionMode="Single"
-                                          RowHeight="26" ColumnHeaderHeight="30" MaxHeight="620"
+                                          MinRowHeight="30" ColumnHeaderHeight="30" MaxHeight="620"
                                           ScrollViewer.VerticalScrollBarVisibility="Auto"
                                           Background="#0E1D30" RowBackground="#0E1D30" AlternatingRowBackground="#142438"
                                           BorderBrush="#2A4261" HorizontalGridLinesBrush="#2A4261"
@@ -1332,27 +1332,26 @@
                                         </Style>
                                     </DataGrid.RowStyle>
                                     <DataGrid.Columns>
-                                        <DataGridTextColumn Header="#" Binding="{Binding NodeNumber}" Width="32"/>
-                                        <DataGridTextColumn Header="Узел" Binding="{Binding Name}" Width="1.4*"/>
-                                        <DataGridTextColumn Header="Категория" Binding="{Binding Group}" Width="1*"/>
-                                        <DataGridTemplateColumn Header="Аппаратный статус" Width="1.1*">
+                                        <DataGridTextColumn Header="#" Binding="{Binding NodeNumber}" Width="36"/>
+                                        <DataGridTextColumn Header="Узел" Binding="{Binding Name}" Width="1.1*" MinWidth="116"/>
+                                        <DataGridTextColumn Header="Категория" Binding="{Binding Group}" Width="0.85*" MinWidth="100"/>
+                                        <DataGridTemplateColumn Header="Статус" Width="1.0*" MinWidth="115">
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate>
-                                                    <TextBlock Text="{Binding DisplayHardwareStatus}" Foreground="{Binding HardwareBrush}"
-                                                               FontWeight="Bold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Text="{Binding DisplayCombinedStatus}" Foreground="{Binding CombinedBrush}"
+                                                               FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
                                                 </DataTemplate>
                                             </DataGridTemplateColumn.CellTemplate>
                                         </DataGridTemplateColumn>
-                                        <DataGridTextColumn Header="RAW" Binding="{Binding HardwareRaw}" Width="1.1*"/>
-                                        <DataGridTemplateColumn Header="Live" Width="0.9*">
+                                        <DataGridTemplateColumn Header="Значение / детали" Width="3.6*" MinWidth="360">
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate>
-                                                    <TextBlock Text="{Binding LiveStatus}" Foreground="{Binding LiveBrush}"
-                                                               FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Text="{Binding DisplayCombinedDetails}" TextWrapping="Wrap"
+                                                               VerticalAlignment="Center" Padding="4,3"
+                                                               ToolTip="{Binding DisplayCombinedDetails}"/>
                                                 </DataTemplate>
                                             </DataGridTemplateColumn.CellTemplate>
                                         </DataGridTemplateColumn>
-                                        <DataGridTextColumn Header="Значение / детали" Binding="{Binding LiveDetails}" Width="1.6*"/>
                                     </DataGrid.Columns>
                                 </DataGrid>
                             </StackPanel>

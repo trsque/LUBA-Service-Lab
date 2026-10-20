@@ -114,6 +114,10 @@ namespace LubaMiniRegression
                 {
                     foreach (var folder in MiniDirectories)
                         writer.WriteEntry(new PaxTarEntry(TarEntryType.Directory, folder + "/"));
+                    // Genuine OEM-style 'current' symlink; target is a FULL session
+                    // directory represented by regular TAR files further in stream.
+                    writer.WriteEntry(new PaxTarEntry(TarEntryType.SymbolicLink,
+                        "userdata/log/full/current") { LinkName = "76_20261001_152308" });
                     foreach (var file in files)
                         WriteFile(writer, file.Key, file.Value);
                 }
@@ -216,6 +220,17 @@ namespace LubaMiniRegression
                 "Zero-length MINI diagnostic files must not disappear");
             Assert(json.GetProperty("included_directories").GetInt32() >= sourceDirectories.Count,
                 "Manifest did not preserve all MINI directories");
+            if (input.EndsWith(".tar.zst", StringComparison.OrdinalIgnoreCase))
+            {
+                Assert(json.GetProperty("source_links_total").GetInt32() == 1,
+                    "FULL current TAR symlink must be retained as metadata");
+                var links = json.GetProperty("preserved_internal_links");
+                Assert(links.GetArrayLength() == 1 &&
+                    links[0].GetProperty("path").GetString() == "userdata/log/full/current" &&
+                    links[0].GetProperty("resolved_target").GetString() ==
+                        "userdata/log/full/76_20261001_152308",
+                    "current symlink target mapping lost during repacking");
+            }
         }
 
         private static async Task VerifyForensicEngineAsync(string root)
