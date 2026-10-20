@@ -1476,7 +1476,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             CaptureUiMarker("ACTUATOR BLOCKED · LIFT", "charging confirmed");
             throw new InvalidOperationException("Робот сейчас заряжается. Снимите его со станции перед тестом подъёма.");
         }
-        if (_lastRobotSystemStatus is 3 or 4 or 5 or 7 or 8 || _lastWheelSpeedAbs is > 0.05 || _lastCutterRpm is > 100)
+        if (_lastRobotSystemStatus != 11 || _lastWheelSpeedAbs is > 0.05 || _lastCutterRpm is > 100)
         {
             CaptureUiMarker("ACTUATOR BLOCKED · LIFT",
                 $"work/motion state · status={_lastRobotSystemStatus}; wheel={_lastWheelSpeedAbs:0.000}; cutter={_lastCutterRpm:0}");
@@ -1484,10 +1484,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         }
         if (_robot.ReadOnlyFieldMode)
         {
-            CaptureUiMarker("ACTUATOR MODE RELEASE · LIFT",
-                "read-only was inferred but live safety checks show stationary service conditions");
-            _robot.SetReadOnlyFieldMode(false);
-            ServiceModeHeaderText.Text = "SERVICE · ACTUATOR";
+            CaptureUiMarker("ACTUATOR BLOCKED · LIFT", "READ ONLY interlock active");
+            throw new InvalidOperationException("READ ONLY активен: нельзя отключать защиту ради теста подъёма.");
         }
         CaptureUiMarker("ACTUATOR DISPATCH · LIFT", $"calling SetLiftHeightAsync / liftMotorSet {height}");
         await _robot.SetLiftHeightAsync(height);
@@ -1506,7 +1504,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
-        if (IsChargingConfirmed() || _lastRobotSystemStatus is 3 or 4 or 5 or 7 or 8 ||
+        if (IsChargingConfirmed() || _lastRobotSystemStatus != 11 ||
             _lastWheelSpeedAbs is > 0.05 || _lastCutterRpm is > 100)
         {
             CaptureUiMarker("ACTUATOR BLOCKED · LIFT CYCLE",
@@ -1517,10 +1515,10 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         }
         if (_robot.ReadOnlyFieldMode)
         {
-            CaptureUiMarker("ACTUATOR MODE RELEASE · LIFT CYCLE",
-                "read-only was inferred but live safety checks show stationary service conditions");
-            _robot.SetReadOnlyFieldMode(false);
-            ServiceModeHeaderText.Text = "SERVICE · ACTUATOR";
+            CaptureUiMarker("ACTUATOR BLOCKED · LIFT CYCLE", "READ ONLY interlock active");
+            MessageBox.Show(OwnerWindow, "READ ONLY активен. Тест подъёма заблокирован.",
+                "Тест подъёма", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
         }
 
         await StopLiftCycleAsync();
