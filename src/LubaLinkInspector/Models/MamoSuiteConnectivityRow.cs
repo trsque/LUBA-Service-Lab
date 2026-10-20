@@ -52,6 +52,7 @@ public sealed class MamoSuiteConnectivityRow : INotifyPropertyChanged
             OnPropertyChanged(nameof(DisplayHardwareStatus));
             OnPropertyChanged(nameof(HardwareTooltip));
             OnPropertyChanged(nameof(IsFailure));
+            NotifyCombined();
         }
     }
     public bool IsHardwareEnabled => !UnsupportedByModel;
@@ -87,25 +88,26 @@ public sealed class MamoSuiteConnectivityRow : INotifyPropertyChanged
             OnPropertyChanged(nameof(DisplayHardwareStatus));
             OnPropertyChanged(nameof(SortPriority));
             OnPropertyChanged(nameof(IsFailure));
+            NotifyCombined();
         }
     }
 
     public string HardwareRaw
     {
         get => _hardwareRaw;
-        set { if (_hardwareRaw == value) return; _hardwareRaw = value; OnPropertyChanged(); }
+        set { if (_hardwareRaw == value) return; _hardwareRaw = value; OnPropertyChanged(); NotifyCombined(); }
     }
 
     public string LiveStatus
     {
         get => _liveStatus;
-        set { if (_liveStatus == value) return; _liveStatus = value; OnPropertyChanged(); OnPropertyChanged(nameof(LiveBrush)); OnPropertyChanged(nameof(IsFailure)); }
+        set { if (_liveStatus == value) return; _liveStatus = value; OnPropertyChanged(); OnPropertyChanged(nameof(LiveBrush)); OnPropertyChanged(nameof(IsFailure)); NotifyCombined(); }
     }
 
     public string LiveDetails
     {
         get => _liveDetails;
-        set { if (_liveDetails == value) return; _liveDetails = value; OnPropertyChanged(); }
+        set { if (_liveDetails == value) return; _liveDetails = value; OnPropertyChanged(); NotifyCombined(); }
     }
 
     public string Source
@@ -117,13 +119,13 @@ public sealed class MamoSuiteConnectivityRow : INotifyPropertyChanged
     public DateTimeOffset? HardwareUpdatedAt
     {
         get => _hardwareUpdatedAt;
-        set { if (_hardwareUpdatedAt == value) return; _hardwareUpdatedAt = value; OnPropertyChanged(); OnPropertyChanged(nameof(HardwareTimeText)); }
+        set { if (_hardwareUpdatedAt == value) return; _hardwareUpdatedAt = value; OnPropertyChanged(); OnPropertyChanged(nameof(HardwareTimeText)); NotifyCombined(); }
     }
 
     public DateTimeOffset? LiveUpdatedAt
     {
         get => _liveUpdatedAt;
-        set { if (_liveUpdatedAt == value) return; _liveUpdatedAt = value; OnPropertyChanged(); OnPropertyChanged(nameof(LiveTimeText)); }
+        set { if (_liveUpdatedAt == value) return; _liveUpdatedAt = value; OnPropertyChanged(); OnPropertyChanged(nameof(LiveTimeText)); NotifyCombined(); }
     }
 
     public string HardwareTimeText => HardwareUpdatedAt?.ToLocalTime().ToString("HH:mm:ss") ?? "—";
@@ -158,6 +160,27 @@ public sealed class MamoSuiteConnectivityRow : INotifyPropertyChanged
         "NO DATA" => "NO DATA · Connect Checking ещё не дал результата.",
         _ => $"{HardwareStatus} · исходное значение сохранено в диагностическом логе."
     };
+
+    // Summary intentionally preserves distinction between native hardware check and passive telemetry.
+    public string DisplayCombinedStatus => UnsupportedByModel ? "NOT SUPPORTED" :
+        HardwareStatus is "FAIL" or "PASS" ? HardwareStatus :
+        LiveStatus is not "NO DATA" and not "STALE" and not "N/A"
+            ? "TELEMETRY RX" : HardwareStatus;
+    public string DisplayCombinedDetails => UnsupportedByModel
+        ? "Отсутствует в подтверждённом профиле модели"
+        : $"PDT54: {HardwareStatus} · {HardwareRaw} · LIVE: {LiveStatus} · {LiveDetails}" +
+          (LiveUpdatedAt is { } at ? $" · RX {at:HH:mm:ss}" : "");
+    public MediaBrush CombinedBrush => UnsupportedByModel
+        ? new MediaSolidColorBrush(MediaColor.FromRgb(119, 133, 151))
+        : HardwareStatus is "FAIL" or "PASS" ? HardwareBrush
+        : LiveStatus is not "NO DATA" and not "STALE" and not "N/A" ? LiveBrush
+        : HardwareBrush;
+    private void NotifyCombined()
+    {
+        OnPropertyChanged(nameof(DisplayCombinedStatus));
+        OnPropertyChanged(nameof(DisplayCombinedDetails));
+        OnPropertyChanged(nameof(CombinedBrush));
+    }
 
     public MediaBrush HardwareBrush => UnsupportedByModel
         ? new MediaSolidColorBrush(MediaColor.FromRgb(119, 133, 151))
