@@ -344,13 +344,36 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _nodesWindow.MamoSuiteTestRequested += (key, token) =>
             _robot.RunMamoSuiteServiceTestAsync(key, token);
         _nodesWindow.MamoSuiteEndpointProbeRequested += ProbeMamoSuiteEndpointAsync;
-        // Keep Connect Checking exception propagation intact so the button can show the
-        // real MamoSuite/PDT failure instead of a generic swallowed UI error.
-        _nodesWindow.ConnectCheckingRequested += () => _robot.RequestConnectivityCheckAsync();
+        // The VA32XZEJ / LUBA 3 firmware 2.3.31.69 did not reply to PDT_INFO
+        // type 54 in two live captures even while 130/24,25,43,46 kept answering.
+        // Never equate missing OEM connectivity report to dead motors.
+        _nodesWindow.ConnectCheckingRequested += async () =>
+        {
+            try
+            {
+                await _robot.RequestConnectivityCheckAsync();
+            }
+            catch (TimeoutException)
+            {
+                if (!_robot.IsConnected) throw;
+                // Read-only, evidence-only fallback. No wheelSet/knifeSet/liftSet.
+                // Preserve the true PDT54 timeout for the UI and service report.
+                await _robot.RequestDiagnosticAsync(SafeDiagnosticCommand.WheelMotors);
+                await _robot.RequestDiagnosticAsync(SafeDiagnosticCommand.CuttingMotors);
+                await _robot.RequestDiagnosticAsync(SafeDiagnosticCommand.LiftMechanism);
+                await Task.Delay(350);
+                throw new TimeoutException("PDT_INFO 54 NO RESPONSE · обновлена пассивная телеметрия колёс, ножей и подъёма.");
+            }
+        };
         _nodesWindow.QuickMotorLinksRequested += async () =>
         {
             if (!_robot.IsConnected) throw new InvalidOperationException("Робот не подключён по BLE.");
-            await _robot.RequestConnectivityCheckAsync();
+            try { await _robot.RequestConnectivityCheckAsync(); }
+            catch (TimeoutException)
+            {
+                // Missing PDT54 must not suppress the independent read-only
+                // wheelShow/knifeShow checks on VA/LUBA3 firmware.
+            }
             await _robot.RequestDiagnosticAsync(SafeDiagnosticCommand.WheelMotors);
             await _robot.RequestDiagnosticAsync(SafeDiagnosticCommand.CuttingMotors);
             // Short receive window, no motor movement command.
