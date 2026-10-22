@@ -16,6 +16,18 @@ public static class TaskEndStateVerifier
     public static bool UseAutoMapReset(int? state) => state == 46;
 
     public static bool IsVerifiedReady(int? state) => state == 11;
+    
+    /// <summary>
+    /// The final lifecycle state is independent from an optional OEM task-control
+    /// ACK. No ACK must be reported, but must not overwrite two fresh READY reports.
+    /// </summary>
+    public static string VerifiedOutcome(bool confirmedEnded, bool ackReceived, bool pausedAutoMap)
+    {
+        if (!confirmedEnded) return "INCONCLUSIVE";
+        return ackReceived || pausedAutoMap
+            ? "TASK ENDED · STATE VERIFIED"
+            : "TASK ENDED · STATE VERIFIED (NO ACK)";
+    }
 }
 
 /// <summary>
