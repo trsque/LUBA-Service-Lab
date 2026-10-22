@@ -486,8 +486,11 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                     var ackInfo = pausedAutoMap ? "PDT Reset (отдельный ACK не подтверждён)" :
                                   ack is null ? "NO ACK" :
                                   $"ACK result RAW={ack.ResultCode}, nav={ack.NavState?.ToString() ?? "?"}";
-                    var confirmed = pausedAutoMap || ack is not null;
-                    var outcome = confirmed ? "TASK ENDED" : "INCONCLUSIVE · READY подтверждён, NO ACK";
+                    // VA32XZEJ / LUBA 3: NavTaskCtrl sometimes sends no ACK even
+                    // though two fresh post-command DeviceWorkState reports prove READY.
+                    // Distinguish verified lifecycle state from an unobserved command ACK.
+                    var outcome = "TASK ENDED · STATE VERIFIED" +
+                                  (ack is null && !pausedAutoMap ? " (NO ACK)" : "");
                     CaptureUiMarker("END TASK · TERMINAL STATE", $"pre={before}; post=11; {ackInfo}; result={outcome}");
                     // Physical STOP is a separate safety action. READY is lifecycle
                     // evidence only; do not silently disable global READ ONLY here.
