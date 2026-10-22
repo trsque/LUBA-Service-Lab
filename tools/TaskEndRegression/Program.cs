@@ -42,4 +42,15 @@ Check(evidence.ConfirmedEnded && evidence.LatestState == 11,
 
 var other = new TaskEndStateEvidence(now);
 Check(!other.ConfirmedEnded && other.LatestState == -1, "per robot/request isolation");
+Check(TaskEndStateVerifier.VerifiedOutcome(true, false, false) ==
+    "TASK ENDED · STATE VERIFIED (NO ACK)",
+    "VA32XZEJ two READY reports must confirm lifecycle despite missing ACK");
+Check(TaskEndStateVerifier.VerifiedOutcome(true, true, false).StartsWith("TASK ENDED"),
+    "ACK and fresh READY confirm termination");
+Check(TaskEndStateVerifier.VerifiedOutcome(true, false, true).StartsWith("TASK ENDED"),
+    "Auto Map PDT reset with READY confirms lifecycle");
+Check(TaskEndStateVerifier.VerifiedOutcome(false, true, false) == "INCONCLUSIVE",
+    "ACK alone without fresh state cannot confirm termination");
+Check(TaskEndStateVerifier.VerifiedOutcome(false, false, false) == "INCONCLUSIVE",
+    "no ACK and no state is not success");
 Console.WriteLine("Task end regression passed.");
