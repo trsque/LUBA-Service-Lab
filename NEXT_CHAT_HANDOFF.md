@@ -19,6 +19,17 @@
 5. **v0.61.0 END TASK**: fresh pre-state, отдельный MamoSuite PDT Reset только при PAUSED Auto Map 46, NavTaskCtrl action=4 для других рабочих состояний, 2 свежих READY 11 для подтверждения. Изменения интегрированы в код; реальная отмена заданий на железе **ещё не подтверждена**.
 6. **v0.61.0 ParkingCharge**: исправлены исходная проверка дока (Charging 15), возврат (Returning 14), partial/stale RX, однократный OEM PARK после undock, журнал ACK/TX/RX. Код и CI объединены; первый цикл после холодного BLE подключения на реальном роботе **ещё не подтверждён**.
 
+## LUBA 3 VA32XZEJ real-world validation 2026-10-22 — END TASK YES, Connect Checking PDT54 NO RX
+
+Пользователь загрузил приватный `Luba-VA32XZEJ_20261022_145006.jsonl` (8 857 строк, app 0.61.3; 14:50:06–15:09:55, firmware 2.3.31.69; не коммитить приватный capture). Подробнейшее ТЗ/проверки — новый верхний раздел FUTURE_CHANGES.md «НОВЫЙ ЖИВОЙ КЕЙС · LUBA 3 VA32XZEJ».
+
+- **END TASK реально сработал на LUBA 3** по наблюдению пользователя: `14:51:09.667 NavTaskCtrl type=1/action=4`, pre `PAUSED 19`, **нет ACK** через 9с, но `14:51:18.855` и `14:51:19.458` два разных новых `READY 11`. Старый UI неправильно заключил `INCONCLUSIVE`. Изменено в новой PR-ветке: `TASK ENDED · STATE VERIFIED (NO ACK)` с отдельным незакрытым ACK; без новых команд, false PASS и motor STOP.
+- **Не путать `robotGeneration=1`**: это `_connectedRobotGeneration` — счётчик BLE-сессии, а не LUBA model generation. `firmware=UNKNOWN` в TX UI — `_robot.Profile.HardwareCode`, тогда как настоящий RX FW **2.3.31.69**.
+- **Connect Checking почти не работает из-за отсутствия ответа на OEM PDT54:** реальные TX в 14:50:31.267 и 14:51:37.265, **0 PDT_INFO54 replies**; type 4 и type 60 probes тоже без подтверждённых ответов. Но standalone `PDT_INFO 7` получен 14:53:53.159. В то же время сотни read-only `wheelShow 130/24`, `knifeShow 130/25`, `liftMotorShow 130/43`, `BMS 130/46`, IMU 128/4, LiDAR 130/110 отвечают: 54 timeout нельзя выдавать за поломку модулей или за подтверждённое NOT SUPPORTED.
+- **Исправление в PR:** при 8s timeout PDT54 Connect Checking делает read-only fallback wheel/cutting/lift и говорит `PDT54 NO RESPONSE + LIVE RX N`, Quick Motor Links больше не останавливается на 54 timeout. Не запускает моторы/ножи. OEM type54 другой generation-specific transport/rights ещё **не раскрыт** — нужна эталонная OEM MamoSuite TX/RX проверка.
+- **Отдельный случай:** после `14:54:39.234` в захвате больше вообще нет RX/RX-RAW, хотя TX продолжаются до 15:09:55. Причина BLE RX SILENT не доказана. Задача — stale по TTL, явный reconnect, capture TX/RX watchdog без выдуманной причины.
+- Для LUBA3 profile.UNKNOWN и сравнительного LUBA2 нужны аппаратные validation + CI прежде, чем утверждать, что OEM Connect Checking починен. Текущий кандидат исправляет статус и fallback, **не** сам протокол PDT_INFO54.
+
 ## VSQSQ58W TAR symlink regression · v0.61.3 candidate, 2026-10-20
 
 - После v0.61.2 пользователь снова получил GPT export error: `Небезопасная цель TAR-ссылки: userdata/log/full/current`, скачанный оригинал `Luba-VSQSQ58W_20261020_152417.tar.zst` сохранился локально. Это не доказательство повреждения физического FULL/MINI. Реальный `LinkName` неизвестен (архив на Windows ПК пользователя, не в репозитории).

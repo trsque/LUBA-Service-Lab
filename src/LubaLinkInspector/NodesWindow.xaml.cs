@@ -977,6 +977,20 @@ public partial class NodesWindow : Window
                 MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
             }
         }
+        catch (TimeoutException error)
+        {
+            // A missing PDT_INFO 54 is not a failure of each physical component.
+            // On LUBA 3, read-only wheelShow/knifeShow/liftMotorShow still work.
+            var freshLimit = DateTimeOffset.Now.AddSeconds(-8);
+            var liveRows = _mamoSuiteConnectivityRows.Count(row =>
+                !row.UnsupportedByModel && row.LiveUpdatedAt is { } seen && seen >= freshLimit);
+            MamoSuiteConnectivityStatusText.Text =
+                $"PDT_INFO 54 NO RESPONSE · LIVE RX {liveRows} узлов за 8 с. " +
+                "Аппаратный результат MamoSuite НЕ ПОДТВЕРЖДЁН, но пассивные измерения отображаются ниже. " +
+                error.Message;
+            MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
+            UpdateConnectionChecksSummary();
+        }
         catch (Exception error)
         {
             MamoSuiteConnectivityStatusText.Text = $"Connect Checking не завершён: {error.Message}";
