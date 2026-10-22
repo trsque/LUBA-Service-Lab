@@ -512,8 +512,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                     // VA32XZEJ / LUBA 3: NavTaskCtrl sometimes sends no ACK even
                     // though two fresh post-command DeviceWorkState reports prove READY.
                     // Distinguish verified lifecycle state from an unobserved command ACK.
-                    var outcome = "TASK ENDED · STATE VERIFIED" +
-                                  (ack is null && !pausedAutoMap ? " (NO ACK)" : "");
+                    var outcome = TaskEndStateVerifier.VerifiedOutcome(
+                        evidence.ConfirmedEnded, ack is not null, pausedAutoMap);
                     CaptureUiMarker("END TASK · TERMINAL STATE", $"pre={before}; post=11; {ackInfo}; result={outcome}");
                     // Physical STOP is a separate safety action. READY is lifecycle
                     // evidence only; do not silently disable global READ ONLY here.
