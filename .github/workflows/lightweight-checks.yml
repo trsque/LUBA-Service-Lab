@@ -1,0 +1,46 @@
+name: LUBA Service Lab — Lightweight checks
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'tools/**'
+      - '*.sln'
+      - '.github/workflows/**'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'tools/**'
+      - '*.sln'
+      - '.github/workflows/**'
+  workflow_dispatch:
+
+# Documentation-only pushes/PRs deliberately do not start this workflow.
+# No Windows runner, .NET publish, EXE upload, or GitHub Release here.
+permissions:
+  contents: read
+
+concurrency:
+  group: light-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static-guardrails:
+    name: Fast protocol, UI, and safety checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Verify protocol and command safety
+        run: python3 tools/verify_protocol.py
+      - name: Verify UI architecture
+        run: python3 tools/verify_ui_architecture.py
+      - name: Verify capture, RTK, BMS, and EXE guardrails
+        run: python3 tools/verify_live_capture.py
+      - name: Verify motor safety guardrails
+        run: python3 tools/verify_motor_presence.py
+      - name: Verify MamoSuite integration
+        run: python3 tools/verify_mamosuite_210.py
