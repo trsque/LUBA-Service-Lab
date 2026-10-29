@@ -51,7 +51,9 @@ require(nodes_cs, 'Kit4126ReadOnlyButton_Click', "Kit 4.12 manual OEM diagnostic
 require(nodes_cs, 'test.Set is null && test.Done is null', "OEM manual read must exclude mutating stages")
 require(nodes_cs, 'test.Risk == MamoSuiteTestRisk.ReadOnly', "OEM manual read risk gate missing")
 require(nodes_cs, '"lidar442_gap" or "lidar442_pps"', "confirmed read-only LiDAR checks not accessible")
-assert 'kit4126_imu_status' not in nodes_cs, "UI must route by OEM catalog instead of duplicating commands"
+# The Electronics fallback may reference the symbolic catalog key but must never
+# duplicate the protocol packet bytes or invent receiver/subcommand parameters.
+require(nodes_cs, 'MamoSuiteTestRequested.Invoke(test.Key', "OEM UI must use catalog-executor routing")
 
 # LUBA 3 2026-10-29: missing PDT_INFO54 must not block independent OEM
 # MessageBus read-only GETs. Verify that the actual route and evidence rules
