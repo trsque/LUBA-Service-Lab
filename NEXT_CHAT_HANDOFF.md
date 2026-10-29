@@ -6,6 +6,9 @@
 
 ## LUBA 3 · v0.61.6 screenshot — устаревшая LiDAR телеметрия и дублирование PPS (2026-10-29)
 
+**Выпущен тестовый EXE v0.61.7-test:** [GitHub Release](https://github.com/trsque/LUBA-Service-Lab/releases/tag/v0.61.7-test) / [скачать EXE](https://github.com/trsque/LUBA-Service-Lab/releases/download/v0.61.7-test/LUBA.Service.Lab.exe) / [Windows CI SUCCESS](https://github.com/trsque/LUBA-Service-Lab/actions/runs/40911588176). Исправления раздельных LiDAR/PPS строк и 30-секундного TTL вошли в проверенный Windows build; реальный hardware RX ещё не проверен. Windows CI снова manual-only.
+
+
 **Реальный результат от пользователя:** в v0.61.6-test на снимке панели MamoSuite Connect Checking оба ряда **LiDAR** и **LiDAR Function** одновременно показывали `UNVERIFIED RX · OEM lidar442_pps · RAW 0 · RX 16:21:02`; в то же время другие строки, включая моторы и BMS, обновились к `16:22:28`. Данные LiDAR были старше других на ~86 секунд. `PDT54: NO DATA` означает отсутствие полученных/распознанных аппаратных строк `PDT_INFO54`, а **не** 21 неисправный модуль. `IR`, `Front Bumper`, `Protect Key`, `Charge IC` в этом снимке — NO DATA; IMU 128/4/4G/BMS/колёсные и ножевые моторы имели отдельный LIVE RX, не полноценную factory hardware validation.
 
 **Подтверждённые ошибки именно интерфейса:** `ApplyOemReadOnlyEvidence` раньше при любом `lidar*` в одном проходе записывал `PDT_LIDAR` и `PDT_LIDAR_FUNC`, поэтому последняя попытка PPS переписывала оба результата. Свойство `LiveStatus=UNVERIFIED RX` не имело срока жизни и оставалось визуально текущим без регулярного обновления.
@@ -18,7 +21,7 @@
 
 **Следующая проверка на роботе:** повторить два разных OEM запроса HM442 (`gap_angle: %d` и `sync_status: %d`), проверить, что строки имеют разные ключи и свежие временные метки; без повторного опроса через 30–35 с оба должны смениться на `STALE RX`. Настоящий MamoSuite Connect Checking следует запускать отдельно и смотреть итоговый статус (`NO RESPONSE` или реальные PDT_INFO54 строки). Логи BLE TX/RX c точными sender/receiver нужны для определения значения `0`. Физическая неисправность LiDAR не доказана.
 
-**Статус:** исправления внесены в исходники, не выдавать за включённые в v0.61.6-test. Версию следующего релиза определять после тестов Windows/WPF.
+**Статус:** исправления в v0.61.7-test, Windows tests SUCCESS, аппаратные RX/TTL проверки на LUBA 3 ожидаются.
 
 ---
 
