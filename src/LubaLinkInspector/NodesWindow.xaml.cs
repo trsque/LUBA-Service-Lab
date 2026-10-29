@@ -458,7 +458,8 @@ public partial class NodesWindow : Window
     }
 
     // Mammotion Kit 4.12.6.0 embedded model self_check: explicitly initiated
-    // observation only. Never include sleep/wake, IMU stall/start, PPS SET,
+    // observation only. Includes verified LiDAR read-only entries from the older catalog.
+    // Never include sleep/wake, IMU stall/start, PPS SET,
     // wheel/cutter drive, lift, or battery heating in this action.
     private async void Kit4126ReadOnlyButton_Click(object sender, RoutedEventArgs e)
     {
@@ -470,7 +471,11 @@ public partial class NodesWindow : Window
         }
 
         var tests = MamoSuite210Catalog.Tests
-            .Where(test => test.Key.StartsWith("kit4126_", StringComparison.Ordinal) &&
+            .Where(test => (test.Key.StartsWith("kit4126_", StringComparison.Ordinal) ||
+                            test.Key is "lidar232_temp" or "lidar232_eeprom" or
+                                "lidar432_temp" or "lidar432_pps" or "lidar432_gap" or
+                                "lidar432_uart1" or "lidar432_uart7" or "lidar432_uart4" or
+                                "lidar442_gap" or "lidar442_pps") &&
                            test.Risk == MamoSuiteTestRisk.ReadOnly &&
                            test.Set is null && test.Done is null &&
                            test.AppliesTo(_robotProfile))
@@ -478,7 +483,7 @@ public partial class NodesWindow : Window
         if (tests.Length == 0)
         {
             Kit4126ReadOnlyStatusText.Text =
-                $"UNSUPPORTED / UNKNOWN · нет подтверждённого Kit 4.12 read-only профиля для {_robotProfile.DisplayName}.";
+                $"UNSUPPORTED / UNKNOWN · нет подтверждённого OEM read-only профиля для {_robotProfile.DisplayName}.";
             return;
         }
 
