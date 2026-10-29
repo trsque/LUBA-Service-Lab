@@ -53,6 +53,22 @@ require(nodes_cs, 'test.Risk == MamoSuiteTestRisk.ReadOnly', "OEM manual read ri
 require(nodes_cs, '"lidar442_gap" or "lidar442_pps"', "confirmed read-only LiDAR checks not accessible")
 assert 'kit4126_imu_status' not in nodes_cs, "UI must route by OEM catalog instead of duplicating commands"
 
+# LUBA 3 2026-10-29: missing PDT_INFO54 must not block independent OEM
+# MessageBus read-only GETs. Verify that the actual route and evidence rules
+# cannot regress to a mandatory legacy PDT handshake or ACK-only false RX.
+require(ble, 'var directReadOnly = _profile.IsLuba3 &&', "LUBA3 direct OEM read-only route missing")
+require(ble, 'if (!directReadOnly)', "LUBA3 read-only must not require PDT 83 status/enable")
+require(ble, 'test.Set is null && test.Done is null', "direct OEM route must exclude state changes")
+require(ble, 'IsMamoSuiteBareAck', "OEM ACK-only responses can still report sensor data")
+require(ble, 'test.Rules.Count > 0 &&', "empty-rule OEM checks still finish on initial ACK")
+require(ble, 'OEM RX ROUTE MISMATCH', "target/receiver mismatch is silently discarded")
+require(workspace_cs, 'ShowLuba3OemConnectivityFallback', "no LUBA3 Electronics fallback when PDT_INFO54 times out")
+require(workspace_cs, '"kit4126_imu_status"', "IMU 128/4 OEM fallback missing")
+require(workspace_cs, '"lidar442_gap"', "LiDAR target 13 OEM fallback missing")
+require(nodes_cs, 'public void ShowLuba3OemConnectivityFallback(', "LUBA3 OEM RX evidence is not shown in Electronics")
+require(catalog, 'HM442|LB2PL|LUBA 2|LUBA 3', "LUBA3 firmware/product profile cannot use OEM IMU test")
+assert 'PDT_INFO 54 NO RESPONSE' in workspace_cs, "PDT54 absence is not reported distinctly"
+
 # Dedicated UI / navigation.
 for token in (
     'x:Name="MamoSuiteLabTab"',
