@@ -897,8 +897,9 @@ public static class ProtocolDecoder
             68 or 69 => "Температура зарядной станции",
             92 => "Chassis Angle PDT",
             4 when type == 128 => "IMU telemetry PDT",
-            109 => "UART-тест LiDAR",
-            110 => "Состояние LiDAR",
+            109 when sender == 13 => "UART-тест LiDAR · target 13",
+            110 when sender == 13 => "Данные LiDAR · target 13",
+            109 or 110 => $"OEM 130/{sub} · sender {sender} (назначение по контексту)",
             27 when type == 38 => "LoRa register (Mammotion Kit)",
             4 when type == 134 => "Расширенный отчёт мотора",
             _ => $"cmd {type}/{sub}"
@@ -946,7 +947,14 @@ public static class ProtocolDecoder
             68 or 69 => "station_temperature",
             92 => "chassis_angle",
             4 when type == 128 => "imu",
-            109 or 110 => "lidar",
+            // 130/110 is ALSO the HM432 sub-cutter command when sender=1.
+            // Assign LiDAR only to its documented service-module sender=13,
+            // or to an explicit LiDAR-named response from the legacy MCU path.
+            109 or 110 when sender == 13 ||
+                (sender == 1 && decoded is not null &&
+                 Regex.IsMatch(decoded,
+                     @"\b(lidar|sync_status|gap_angle|ttyS[0-9])\b",
+                     RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)) => "lidar",
             _ => null
         };
         // Some LUBA 3 / HM442 LiDAR firmware revisions acknowledge the command but
@@ -962,14 +970,19 @@ public static class ProtocolDecoder
                 109 => "lidar_uart_reply",
                 _ => "lidar_health_reply"
             }] = 1;
-            if (sub == 109 && !values.Keys.Any(key =>
+            // An unqualified "ok"/"0" is an ACK or route status, not proof that
+            // a UART health check passed. Only named UART diagnostic data counts.
+            if (sub == 109 && decoded is not null &&
+                Regex.IsMatch(decoded,
+                    @"\b(uart|ttyS[0-9])\b.*\b(ok|fail|error)\b",
+                    RegexOptions.IgnoreCase | RegexOptions.CultureInvariant) &&
+                !values.Keys.Any(key =>
                     key.Contains("uart", StringComparison.OrdinalIgnoreCase) &&
                     !key.Contains("reply", StringComparison.OrdinalIgnoreCase)))
             {
-                values["lidar_uart"] = decoded?.Contains("fail", StringComparison.OrdinalIgnoreCase) == true ||
-                                       decoded?.Contains("error", StringComparison.OrdinalIgnoreCase) == true
-                    ? 1
-                    : 0;
+                values["lidar_uart"] =
+                    decoded.Contains("fail", StringComparison.OrdinalIgnoreCase) ||
+                    decoded.Contains("error", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
             }
         }
         // reply_received is useful for one-shot firmware probes that may legitimately answer
