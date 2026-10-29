@@ -18,6 +18,41 @@ def require(content: str, token: str, message: str) -> None:
     if token not in content:
         raise SystemExit(f"FAIL: {message}: missing {token}")
 
+# Mammotion Kit 4.12.6.0 from the user-supplied Inno Setup installer:
+# verify that newly recovered OEM checks are read-only and visible from the
+# Electronics tab, while state-changing LiDAR tests are excluded from batches.
+for key, cmd in (
+    ("kit4126_imu_status", "new(128, 4, 13, null, 4)"),
+    ("kit4126_432_wheel_motor_temp", "new(130, 114, 1, null, 5)"),
+    ("kit4126_432_wheel_mos_temp", "new(130, 93, 1, null, 5)"),
+    ("kit4126_432_cutter_motor_temp", "new(130, 115, 1, null, 5)"),
+    ("kit4126_432_cutter_mos_temp", "new(130, 112, 1, null, 5)"),
+    ("kit4126_432_subcutter_motor_temp", "new(130, 116, 1, null, 5)"),
+    ("kit4126_432_subcutter_mos_temp", "new(130, 95, 1, null, 5)"),
+    ("kit4126_432_charge_station_temp", 'new(130, 69, 1, "getChargeStationTempture ", 5)'),
+):
+    start = catalog.find('new("' + key + '"')
+    assert start >= 0, f"FAIL: Kit 4.12 test missing: {key}"
+    end = catalog.find('new("', start + 5)
+    case = catalog[start:end if end > start else None]
+    assert "MamoSuiteTestRisk.ReadOnly" in case, f"FAIL: {key} is not read-only"
+    assert cmd in case, f"FAIL: {key} command or receiver drifted"
+    assert "Set:" not in case and "Done:" not in case, f"FAIL: {key} contains mutation command"
+for key in ("lidar431_sleep", "lidar442_sleep", "lidar232_pps"):
+    start = catalog.find('new("' + key + '"')
+    assert start >= 0
+    end = catalog.find('new("', start + 5)
+    case = catalog[start:end if end > start else None]
+    assert "MamoSuiteTestRisk.ManualInteraction" in case, (
+        f"FAIL: state-changing LiDAR/PPS {key} was included in READ-ONLY batch"
+    )
+require(nodes_xaml, 'x:Name="Kit4126ReadOnlyButton"', "Kit 4.12 manual OEM diagnostic UI missing")
+require(nodes_cs, 'Kit4126ReadOnlyButton_Click', "Kit 4.12 manual OEM diagnostics handler missing")
+require(nodes_cs, 'test.Set is null && test.Done is null', "OEM manual read must exclude mutating stages")
+require(nodes_cs, 'test.Risk == MamoSuiteTestRisk.ReadOnly', "OEM manual read risk gate missing")
+require(nodes_cs, '"lidar442_gap" or "lidar442_pps"', "confirmed read-only LiDAR checks not accessible")
+assert 'kit4126_imu_status' not in nodes_cs, "UI must route by OEM catalog instead of duplicating commands"
+
 # Dedicated UI / navigation.
 for token in (
     'x:Name="MamoSuiteLabTab"',
