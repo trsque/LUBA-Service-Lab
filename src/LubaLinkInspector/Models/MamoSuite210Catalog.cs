@@ -486,7 +486,7 @@ public static class MamoSuite210Catalog
         // Target/receiver is part of each command identity; never globalize 130/x.
         new("kit4126_imu_status", "IMU", "IMU · статус (Kit 4.12)",
             "OEM IMU status: response may contain status:OK. Await real RX on model/FW before declaring PASS.",
-            "HM432|HM441|HM442|LUBA 2", MamoSuiteTestRisk.ReadOnly,
+            "HM432|HM441|HM442|LB2PL|LUBA 2|LUBA 3", MamoSuiteTestRisk.ReadOnly,
             new(128, 4, 13, null, 4),
             []),
         new("kit4126_432_wheel_motor_temp", "Колёса", "HM432 · температуры колёсных моторов",
