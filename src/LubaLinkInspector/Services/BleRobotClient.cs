@@ -1460,7 +1460,20 @@ public sealed class BleRobotClient : IAsyncDisposable
         await _operationGate.WaitAsync(cancellationToken);
         try
         {
-            await EnsurePdtModeCoreAsync(cancellationToken, allowFieldObservation: true);
+            // The service-app factory GET route (e.g. IMU 128/4 -> target 13)
+            // is a direct, read-only MessageBus request. LUBA 3 VA firmware may
+            // not acknowledge legacy PDT mode 83/1-2 even while returning live
+            // 130/24-25-43 telemetry. Requiring PDT here previously prevented
+            // these OEM probes from even being sent.
+            var directReadOnly = _profile.IsLuba3 &&
+                                 test.Risk == MamoSuiteTestRisk.ReadOnly &&
+                                 test.Set is null && test.Done is null;
+            if (!directReadOnly)
+                await EnsurePdtModeCoreAsync(cancellationToken, allowFieldObservation: true);
+            else
+                StateChanged?.Invoke($"OEM DIRECT READ ONLY · bypass legacy PDT handshake · " +
+                    $"GET {test.Get.Command}/{test.Get.SubCommand} target={test.Get.Receiver} · " +
+                    $"profile={_profile.HardwareCode}");
             var raw = new List<string>();
             var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
@@ -1536,7 +1549,11 @@ public sealed class BleRobotClient : IAsyncDisposable
             var joined = string.Join(Environment.NewLine, raw);
             var passed = test.Rules.Count == 0 ? (bool?)null :
                 MamoSuiteRulesVerdict(test.Rules, raw, values);
-            var hasGetEvidence = MamoSuiteEvidenceParts(raw).Any();
+            // An isolated generic "ok" is an ACK, not an IMU/LiDAR measurement.
+            // Preserve "ok" as meaningful only for older OEM tests whose factory
+            // rule explicitly expects it (UART etc.).
+            var hasGetEvidence = MamoSuiteEvidenceParts(raw).Any(part =>
+                test.Rules.Count > 0 || !IsMamoSuiteBareAck(part));
             var summary = passed switch
             {
                 true => $"PASS · {test.ExpectedText}",
@@ -1595,16 +1612,22 @@ public sealed class BleRobotClient : IAsyncDisposable
                     lastUsefulDataAt = DateTimeOffset.UtcNow;
                     var snapshot = queue.ToArray();
                     var scratchValues = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                    if (MamoSuiteRulesSatisfied(test.Rules, snapshot, scratchValues))
+                    // Rules.Count == 0 for new Kit 4.12 observation probes.
+                    // "No rule" must NOT mean "first ACK completes measurement".
+                    if (test.Rules.Count > 0 &&
+                        MamoSuiteRulesSatisfied(test.Rules, snapshot, scratchValues))
                         break;
                 }
 
                 // Manual switch/bumper/rain/angle tests need the whole interaction window.
                 // Read-only and motion telemetry can finish after the multipart response
                 // has been quiet long enough to consider it complete.
+                var onlyGenericAck = test.Rules.Count == 0 &&
+                    !queue.Any(part => !IsMamoSuiteBareAck(part));
                 if (test.Risk != MamoSuiteTestRisk.ManualInteraction &&
-                    lastUsefulDataAt is { } last &&
-                    DateTimeOffset.UtcNow - last >= TimeSpan.FromMilliseconds(280))
+                    !onlyGenericAck && lastUsefulDataAt is { } last &&
+                    DateTimeOffset.UtcNow - last >= TimeSpan.FromMilliseconds(
+                        test.Rules.Count == 0 ? 700 : 280))
                     break;
 
                 await Task.Delay(50, cancellationToken);
@@ -1616,6 +1639,16 @@ public sealed class BleRobotClient : IAsyncDisposable
         {
             _mamoSuiteResponseCollectors.TryRemove(key, out _);
         }
+    }
+
+    // Empty and transport-only acknowledgements are not diagnostic values.
+    private static bool IsMamoSuiteBareAck(string? response)
+    {
+        var text = CleanResponse(response);
+        return text.Length == 0 ||
+               text.Equals("ok", StringComparison.OrdinalIgnoreCase) ||
+               text.Equals("ack", StringComparison.OrdinalIgnoreCase) ||
+               text.Equals("success", StringComparison.OrdinalIgnoreCase);
     }
 
     private static IEnumerable<string> MamoSuiteEvidenceParts(IReadOnlyList<string> rawParts) =>
@@ -2627,6 +2660,17 @@ public sealed class BleRobotClient : IAsyncDisposable
                     if (type == 130 && subCommand == 80)
                         FactoryKeysLiveReceived?.Invoke(part);
                 }
+            }
+            else if (_mamoSuiteResponseCollectors.Keys.Any(active =>
+                         active.Type == type && active.SubCommand == subCommand))
+            {
+                // Do not silently lose an answer arriving from an unexpected gateway
+                // or receiver route; do not blindly accept it for the wrong hardware.
+                // Route metadata is safe to capture, without client secrets/payload.
+                StateChanged?.Invoke(
+                    $"OEM RX ROUTE MISMATCH · cmd={type}/{subCommand} · " +
+                    $"sender={messageBus.Sender?.ToString() ?? "?"} · " +
+                    $"receiver={messageBus.Receiver?.ToString() ?? "?"} · expected service target differs");
             }
 
             if (_messageBusWaiters.TryRemove((type, subCommand), out var waiter))
