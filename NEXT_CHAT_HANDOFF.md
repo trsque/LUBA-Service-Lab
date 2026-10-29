@@ -6,6 +6,10 @@
 
 ## СРОЧНЫЙ РЕЗУЛЬТАТ · LUBA 3 Electronics direct OEM and requested EXE (2026-10-29)
 
+**Тестовый EXE УЖЕ ВЫПУЩЕН** 2026-10-29: **v0.61.5-test** · [Release](https://github.com/trsque/LUBA-Service-Lab/releases/tag/v0.61.5-test) · [EXE](https://github.com/trsque/LUBA-Service-Lab/releases/download/v0.61.5-test/LUBA.Service.Lab.exe) · [Windows CI SUCCESS](https://github.com/trsque/LUBA-Service-Lab/actions/runs/40907619130). Полный WPF compile, 4 .NET regression groups, защита протокола и FileVersion 0.61.5.0 пройдены. Реальных LUBA 3 IMU/LiDAR RX при этой сборке ещё нет. **Windows workflow возвращён на ручной запуск, последующие EXE только по новому прямому запросу**. При диагностике запросить у мастера новые capture TX/RX и firmware; отсутствие PDT_INFO54 не считать отказом модулей.
+
+
+
 Пользователь обнаружил полностью пустую «Электронику» на LUBA 3. Доказательства в старом захвате VA32XZEJ / firmware 2.3.31.69: `PDT_INFO 54` не ответил, но 130/24/25/43/46 моторная телеметрия отвечала. Проведён аудит `BleRobotClient`, `NodesWindow`, `RobotWorkspaceControl`, протокола OEM.
 
 **Исправления исходников:** `RunMamoSuiteServiceTestAsync` на LUBA 3 отправляет прямые read-only OEM GET без обязательного PDT 83 handshake (только risk ReadOnly и без Set/Done). IMU scope покрывает HM442, LB2PL, LUBA 3. Для новых заводских GET `Rules=[]` первый `ok` не считается измерением: ожидание настоящего RX, при одном ACK → NO DATA. Неожиданный sender фиксируется без подмены целевого приёмника. При PDT_INFO54 timeout идёт независимый IMU 128/4→13 и LiDAR read-only GET 130/110→13, затем ранее существовавшие моторные read-only запросы; в «Электронике» выводится раздельный результат, не фиктивный PASS. Для подробностей: `FUTURE_CHANGES.md` раздел «LUBA 3 · Электроника NO DATA» и `docs/MammotionKit_4.12.6.0_analysis.md`.
