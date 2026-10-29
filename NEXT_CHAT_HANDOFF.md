@@ -6,11 +6,15 @@
 
 ## НОВЫЙ РЕАЛЬНЫЙ ТЕСТ · IMU живой, LiDAR bare 0 без именованных полей (2026-10-29)
 
+**Новый EXE УЖЕ ДОСТУПЕН:** [v0.61.6-test](https://github.com/trsque/LUBA-Service-Lab/releases/tag/v0.61.6-test) / [прямой EXE](https://github.com/trsque/LUBA-Service-Lab/releases/download/v0.61.6-test/LUBA.Service.Lab.exe) / [Windows CI SUCCESS](https://github.com/trsque/LUBA-Service-Lab/actions/runs/40909928442). Исправления LiDAR/IMU по скриншотам вошли в этот EXE; Windows workflow возвращён на ручную сборку. Не объявлять LiDAR аппаратно исправным, пока нет реальных именованных полей.
+
+
+
 Скриншоты пользователя из v0.61.5-test: `PDT_INFO54` на снимке **ещё не запускался** (21 NO DATA native, 10/21 отдельных LIVE RX), IMU 128/4 дал `status:OK`, ax/ay/az/gx/gy/gz,temp около 30°C, что подтверждает sensor data. Два HM442 LiDAR 130/110 target13 теста (PPS и zero angle) вернули только `0`, на старом GUI ошибочно отмечены FAIL. MCU/SoC legacy 130/5 за 3 s не ответил — это лишь timeout конкретного пути. LiDAR и LiDAR Function в аппаратной таблице остались NO DATA.
 
 **В main исправлено после v0.61.5-test:** LiDAR заводские PASS/FAIL только по именованным `gap_angle`/`sync_status`, bare 0 → `UNVERIFIED RX`; статус нового OEM IMU с данными → `RX`, не `INCONCLUSIVE`; decoder 130/110 теперь sender-sensitive (13 LiDAR, 1 может быть subcutter), синтетический UART OK/положительное состояние LiDAR по bare ACK запрещены; OEM RX выводятся отдельно в `PDT_LIDAR`, `PDT_LIDAR_FUNC` и `PDT_IMU`, а `PDT_INFO54` не подменяется; счётчик `OEM UNVERIFIED`. Добавлены regression guards. Детали — верхний раздел `FUTURE_CHANGES.md` «LIVE FEEDBACK · LUBA 3 v0.61.5-test».
 
-**Не делать вывод, что LiDAR аппаратно сломан.** На следующем тесте обязательно нажать Connect Checking, собрать timestamped TX/RX LiDAR с receiver/sender. Новая EXE с данными изменениями ещё не подтверждена (последний опубликованный v0.61.5-test).
+**Не делать вывод, что LiDAR аппаратно сломан.** На следующем тесте обязательно нажать Connect Checking, собрать timestamped TX/RX LiDAR с receiver/sender. Новая EXE v0.61.6-test выпущена и проверена Windows CI, аппаратный RX LiDAR не подтверждён.
 
 ---
 
