@@ -404,7 +404,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 await Task.Delay(350);
                 _nodesWindow.ShowLuba3OemConnectivityFallback(oemReadings, oemErrors);
                 throw new TimeoutException(
-                    $"PDT_INFO 54 NO RESPONSE · OEM GET {oemReadings.Count} ответов, " +
+                    $"PDT_INFO 54 NO RESPONSE · OEM GET {oemReadings.Count} завершённых запросов (RX отдельно), " +
                     $"ошибок/неподдержанных путей {oemErrors.Count}; " +
                     "пассивная телеметрия проверена отдельно, аппаратный Connect Checking НЕ подтверждён.");
             }
