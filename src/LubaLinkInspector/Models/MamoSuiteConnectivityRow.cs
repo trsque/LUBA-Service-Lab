@@ -164,7 +164,7 @@ public sealed class MamoSuiteConnectivityRow : INotifyPropertyChanged
     // Summary intentionally preserves distinction between native hardware check and passive telemetry.
     public string DisplayCombinedStatus => UnsupportedByModel ? "NOT SUPPORTED" :
         HardwareStatus is "FAIL" or "PASS" ? HardwareStatus :
-        LiveStatus is "UNVERIFIED RX" or "OEM RAW RX" ? LiveStatus :
+        LiveStatus is "UNVERIFIED RX" or "OEM RAW RX" or "STALE RX" ? LiveStatus :
         LiveStatus is not "NO DATA" and not "STALE" and not "N/A"
             ? "TELEMETRY RX" : HardwareStatus;
     public string DisplayCombinedDetails => UnsupportedByModel
