@@ -4387,13 +4387,16 @@ public partial class NodesWindow : Window
         var newTemperature = Pick("temp");
         if (newTemperature is >= -40 and <= 150) _lastLidarTemperature = newTemperature;
         var temperature = newTemperature ?? _lastLidarTemperature;
-        var pps = Pick("pps");
+        var pps = Pick("pps", "sync_status");
         var uart = Pick("uart");
-        var blind = Pick("blind", "zone");
+        var blind = Pick("blind", "zone", "gap_angle");
         var sleep = Pick("sleep");
         var restart = Pick("restart", "reboot");
         var error = Pick("error", "fault");
         var replyReceived = Pick("reply_received") is > 0;
+        // A transport ACK (including scalar "0") must not mark the LiDAR as
+        // operational. Even a temperature is only evidence of communication.
+        var lidarOperationalEvidence = pps is > 0;
         var health = new Dictionary<string, double>();
         if (newTemperature is not null) health["lidar_temperature"] = newTemperature.Value;
         if (pps is not null) health["lidar_pps"] = pps.Value;
@@ -4408,7 +4411,7 @@ public partial class NodesWindow : Window
         var positioningLidar = new Dictionary<string, double>
         {
             ["lidar_state"] = error is > 0 || uart is > 0 ? 0 :
-                replyReceived || health.Count > 0 || states.Count > 0 ? 1 : -1
+                lidarOperationalEvidence ? 1 : -1
         };
         if (pps is not null) positioningLidar["lidar_pps"] = pps.Value;
         if (newTemperature is not null) positioningLidar["lidar_temperature"] = newTemperature.Value;
@@ -4418,7 +4421,7 @@ public partial class NodesWindow : Window
         {
             var positioning = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase)
             {
-                ["lidar_state"] = error is > 0 || uart is > 0 ? 0 : replyReceived || health.Count > 0 || states.Count > 0 ? 1 : -1
+                ["lidar_state"] = error is > 0 || uart is > 0 ? 0 : lidarOperationalEvidence ? 1 : -1
             };
             if (pps is not null) positioning["lidar_pps"] = pps.Value;
             if (blind is not null) positioning["lidar_blind"] = blind.Value;
@@ -4434,14 +4437,15 @@ public partial class NodesWindow : Window
         LidarRawText.Text = string.Join(" · ", snapshot.Values.Select(item => $"{item.Key}={item.Value:0.0}"));
         PositioningLidarText.Text = error is > 0 || uart is > 0
             ? $"ОШИБКА · UART {uart:0} · fault {error:0}"
-            : replyReceived || health.Count > 0 || states.Count > 0
-                ? $"Работает · PPS {(pps is null ? "—" : $"{pps:0.0}")}\nтемп. {(temperature is null ? "—" : $"{temperature:0.0} °C")}" 
-                : "Ответ без числовых параметров";
+            : health.Count > 0 || states.Count > 0
+                ? $"OEM RX · синхр. {(pps is null ? "—" : $"{pps:0.0}")}\nтемп. {(temperature is null ? "—" : $"{temperature:0.0} °C")} · полный PASS не определён"
+                : replyReceived ? "OEM ACK RX · измерения LiDAR не подтверждены"
+                : "NO DATA · измерения LiDAR отсутствуют";
         MonitorSchemeLidarText.Text = "LiDAR: " + PositioningLidarText.Text.Replace('\n', ' ');
         MonitorSchemeLidarBorder.Visibility = _robotProfile.Capabilities.Lidar
             ? Visibility.Visible : Visibility.Collapsed;
         var lidarFault = error is > 0 || uart is > 0;
-        var lidarActive = !lidarFault && (replyReceived || pps is > 0);
+        var lidarActive = !lidarFault && lidarOperationalEvidence;
         MonitorSchemeLidarBorder.BorderBrush = (MediaBrush)FindResource(lidarFault ? "ErrorBrush" : lidarActive ? "AccentBrush" : "MutedBrush");
         MonitorSchemeLidarText.Foreground = (MediaBrush)FindResource(lidarFault ? "ErrorBrush" : lidarActive ? "AccentBrush" : "MutedBrush");
         SetPulsing(MonitorSchemeLidarBorder, lidarActive, 0.85);
@@ -4460,7 +4464,7 @@ public partial class NodesWindow : Window
         }
         else if (health.Count > 0 || states.Count > 0)
         {
-            LidarStatusText.Text = "LiDAR отвечает; критических флагов в текущем отчёте нет";
+            LidarStatusText.Text = "LiDAR OEM RX · есть именованные показатели, полный аппаратный PASS не подтверждён";
             LidarHealthBorder.BorderBrush = (MediaBrush)FindResource("AccentBrush");
         }
         else if (replyReceived)
