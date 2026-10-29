@@ -464,6 +464,55 @@ public partial class NodesWindow : Window
     // The PDT_INFO 54 Connect Checking transport may remain silent on LUBA 3
     // even if independent OEM GETs respond. This is evidence-only fallback,
     // NOT a replacement for hardware connectivity self-check.
+    // Factory test RX and native PDT_INFO54 hardware connectivity are separate.
+    // A bare "0" is a real transport reply but NOT proof of LiDAR status.
+    private void ApplyOemReadOnlyEvidence(MamoSuiteServiceTestResult result)
+    {
+        var lidar = result.Key.StartsWith("lidar", StringComparison.OrdinalIgnoreCase);
+        var imu = result.Key == "kit4126_imu_status";
+        if (!lidar && !imu) return;
+
+        var payload = result.Raw.Trim();
+        var namedLidarField = lidar &&
+            (payload.Contains("gap_angle:", StringComparison.OrdinalIgnoreCase) ||
+             payload.Contains("sync_status:", StringComparison.OrdinalIgnoreCase) ||
+             payload.Contains("temp:", StringComparison.OrdinalIgnoreCase) ||
+             payload.Contains("ttyS", StringComparison.OrdinalIgnoreCase));
+        var meaningfulImu = imu && payload.Contains("status:OK", StringComparison.OrdinalIgnoreCase);
+        var keys = lidar ? new[] { "PDT_LIDAR", "PDT_LIDAR_FUNC" } : new[] { "PDT_IMU" };
+
+        foreach (var key in keys)
+        {
+            if (!_mamoSuiteConnectivityByKey.TryGetValue(key, out var row) ||
+                row.UnsupportedByModel) continue;
+            // Do not erase an existing valid IMU live-stream because an OEM
+            // re-probe was inconclusive. PDT54 remains untouched.
+            if (imu && !meaningfulImu && row.LiveStatus == "TELEMETRY RX") continue;
+            row.LiveStatus = lidar
+                ? namedLidarField ? "OEM RAW RX" :
+                    payload.Length > 0 ? "UNVERIFIED RX" : "NO DATA"
+                : meaningfulImu ? "TELEMETRY RX" : "NO DATA";
+            row.LiveDetails = $"OEM {result.Key} · {result.Summary}" +
+                (payload.Length == 0 ? "" : $" · RAW {payload}");
+            row.LiveUpdatedAt = payload.Length > 0 ? result.Time : null;
+        }
+
+        if (lidar)
+        {
+            LidarStatusText.Text = namedLidarField
+                ? "OEM LiDAR: именованные данные RX · заводской критерий и реальная работа проверяются отдельно"
+                : payload.Length > 0
+                    ? "OEM LiDAR: ответ получен, но значение/маршрут НЕ ПОДТВЕРЖДЕНЫ"
+                    : "OEM LiDAR: NO DATA · датчик не подтверждён";
+        }
+        if (imu && meaningfulImu)
+        {
+            ImuDiagnosticStatusText.Text = "LIVE · IMU status:OK · измерения получены";
+            ImuDiagnosticText.Text = payload;
+        }
+        UpdateConnectionChecksSummary();
+    }
+
     public void ShowLuba3OemConnectivityFallback(
         IReadOnlyList<MamoSuiteServiceTestResult> results, IReadOnlyList<string> errors)
     {
@@ -480,6 +529,7 @@ public partial class NodesWindow : Window
         };
         foreach (var result in results)
         {
+            ApplyOemReadOnlyEvidence(result);
             var hasPayload = result.Raw.Split(new[] { '\r', '\n' },
                     StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Any(part => part.Length > 0 &&
@@ -489,19 +539,7 @@ public partial class NodesWindow : Window
             var state = hasPayload ? "RX · RAW / CHECK" : "NO DATA";
             report.Add($"{state} · {result.Label} · {result.Time:HH:mm:ss} · " +
                        $"{(hasPayload ? result.Raw : "Нет подтверждённых диагностических значений")}");
-            if (result.Key.StartsWith("lidar", StringComparison.OrdinalIgnoreCase))
-            {
-                LidarStatusText.Text = hasPayload
-                    ? "OEM LiDAR RX · ответ получен, аппаратный PASS не подтверждён"
-                    : "OEM LiDAR NO DATA · модуль не подтверждён";
-            }
-            if (result.Key == "kit4126_imu_status")
-            {
-                ImuDiagnosticStatusText.Text = hasPayload
-                    ? "OEM IMU RX · аппаратный PASS не подтверждён"
-                    : "OEM IMU NO DATA · статус не определён";
-                ImuDiagnosticText.Text = hasPayload ? result.Raw : "128/4 target 13: ответ с данными не получен";
-            }
+
         }
         foreach (var error in errors) report.Add("NO DATA · " + error);
         if (results.Count == 0 && errors.Count == 0)
@@ -552,6 +590,7 @@ public partial class NodesWindow : Window
                 try
                 {
                     var result = await MamoSuiteTestRequested.Invoke(test.Key, token);
+                    ApplyOemReadOnlyEvidence(result);
                     // Factory JSON lists expected ranges, but a value outside its
                     // production test conditions is not proof of a failed motor.
                     // This first implementation shows RX / NO DATA, not PASS.
@@ -1812,10 +1851,12 @@ public partial class NodesWindow : Window
         var none = _mamoSuiteConnectivityRows.Count(item => item.HardwareStatus == "NONE");
         var notApplicable = _mamoSuiteConnectivityRows.Count(item => item.HardwareStatus == "N/A");
         var noData = _mamoSuiteConnectivityRows.Count(item => item.HardwareStatus == "NO DATA");
-        var live = _mamoSuiteConnectivityRows.Count(item => item.LiveStatus != "NO DATA");
+        var live = _mamoSuiteConnectivityRows.Count(item =>
+            item.LiveStatus is not "NO DATA" and not "STALE" and not "N/A" and not "UNVERIFIED RX");
+        var unverified = _mamoSuiteConnectivityRows.Count(item => item.LiveStatus == "UNVERIFIED RX");
         ConnectionChecksSummaryText.Text =
             $"MAMOSUITE 54 · PASS {pass} · FAIL {fail} · NONE {none} · RAW {raw} · N/A {notApplicable} · " +
-            $"NO DATA {noData} · LIVE {live}/{_mamoSuiteConnectivityRows.Count}";
+            $"NO DATA {noData} · LIVE {live}/{_mamoSuiteConnectivityRows.Count} · OEM UNVERIFIED {unverified}";
     }
 
     /// <summary>
