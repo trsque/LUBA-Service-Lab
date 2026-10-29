@@ -1,12 +1,7 @@
 name: LUBA Service Lab — Windows x64 (manual)
 
 on:
-  # One-time build authorized by the user on 2026-10-29 for v0.61.5-test.
-  # Triggered only by this workflow file; revert to manual-only after release.
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/windows-build.yml'
+  # Expensive Windows build only when explicitly started in Actions.
   workflow_dispatch:
     inputs:
       publish_release:
@@ -150,10 +145,10 @@ jobs:
           Get-ChildItem 'artifacts/win-x64' | Select-Object Name, Length
 
       # No Actions artifact: prior ZIP uploads exhausted artifact storage.
-      # This user-authorized v0.61.5-test one-shot is published on the workflow-file push.
-      # Restore manual-only triggering and explicit publish checkbox immediately after validation.
+      # Publishing requires the separate explicit workflow_dispatch checkbox;
+      # no automatic EXE upload on push, pull requests, or version tags.
       - name: Publish direct Windows EXE to GitHub Releases
-        if: inputs.publish_release == true || github.event_name == 'push'
+        if: inputs.publish_release == true
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
