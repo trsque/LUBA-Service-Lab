@@ -1,7 +1,7 @@
 # LUBA Service Lab — Future Changes
 
 > **Актуализировано 2026-10-29. Единое ТЗ и точка входа для следующего чата.**
-> Последний подтверждённый опубликованный тестовый Release: **v0.61.4-test** от 2026-10-22. Перед сборкой всегда сверять текущее состояние main/GitHub Releases; этот документ не означает, что EXE с новыми требованиями готов.
+> Последний подтверждённый опубликованный тестовый Release: **v0.61.5-test** от 2026-10-29 — [GitHub Release](https://github.com/trsque/LUBA-Service-Lab/releases/tag/v0.61.5-test), EXE [LUBA.Service.Lab.exe](https://github.com/trsque/LUBA-Service-Lab/releases/download/v0.61.5-test/LUBA.Service.Lab.exe) (190262831 bytes). Windows x64 build + .NET regression CI прошли; реальная LUBA 3 IMU/LiDAR в новой сборке пока не проверена. Перед следующей сборкой сверять актуальный main/Releases.
 > Начать в новом чате с **NEXT_CHAT_HANDOFF.md**, затем использовать этот файл как основной backlog.
 > **Обновление 2026-10-29 — автоматическое Wi-Fi подключение в мастерской: уточнение ТЗ, без изменений кода/EXE.** Предыдущее ТЗ Remote Cloud Diagnostics сохранено.
 
@@ -27,6 +27,8 @@
 - [ ] Сборка Windows x64 .NET8/WPF, статические проверки, интеграционные регрессии, проверка EXE версии; новый тестовый GitHub Release **по явному запросу пользователя 2026-10-29**, уже разрешён.
 
 **Статус:** реализовано в исходниках, безопасность маршрута проверена статически. Аппаратный RX на LUBA 3 пока не подтверждён; это не гарантированное исправление всех версий firmware.
+
+**Релиз подтверждён:** v0.61.5-test, [Windows Actions #269](https://github.com/trsque/LUBA-Service-Lab/actions/runs/40907619130) — SUCCESS (полный WPF publish, проверка FileVersion 0.61.5.0 и все регрессии); [скачать EXE](https://github.com/trsque/LUBA-Service-Lab/releases/download/v0.61.5-test/LUBA.Service.Lab.exe). После успешного выпуска Windows workflow возвращён в manual-only, автоматические сборки/публикация EXE на push отключены.
 
 ---
 
