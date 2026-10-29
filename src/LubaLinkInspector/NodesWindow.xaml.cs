@@ -457,6 +457,77 @@ public partial class NodesWindow : Window
         }
     }
 
+    // Mammotion Kit 4.12.6.0 embedded model self_check: explicitly initiated
+    // observation only. Never include sleep/wake, IMU stall/start, PPS SET,
+    // wheel/cutter drive, lift, or battery heating in this action.
+    private async void Kit4126ReadOnlyButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_mamoSuiteBusy) return;
+        if (MamoSuiteTestRequested is null)
+        {
+            Kit4126ReadOnlyStatusText.Text = "NO BLE · нет доступного сервиса OEM-запросов.";
+            return;
+        }
+
+        var tests = MamoSuite210Catalog.Tests
+            .Where(test => test.Key.StartsWith("kit4126_", StringComparison.Ordinal) &&
+                           test.Risk == MamoSuiteTestRisk.ReadOnly &&
+                           test.Set is null && test.Done is null &&
+                           test.AppliesTo(_robotProfile))
+            .ToArray();
+        if (tests.Length == 0)
+        {
+            Kit4126ReadOnlyStatusText.Text =
+                $"UNSUPPORTED / UNKNOWN · нет подтверждённого Kit 4.12 read-only профиля для {_robotProfile.DisplayName}.";
+            return;
+        }
+
+        _mamoSuiteCancellation?.Cancel();
+        _mamoSuiteCancellation?.Dispose();
+        _mamoSuiteCancellation = new CancellationTokenSource();
+        var token = _mamoSuiteCancellation.Token;
+        var lines = new List<string>();
+        SetMamoSuiteBusy(true, $"Kit 4.12 · ручной READ ONLY · {tests.Length}...");
+        Kit4126ReadOnlyButton.IsEnabled = false;
+        try
+        {
+            foreach (var test in tests)
+            {
+                token.ThrowIfCancellationRequested();
+                Kit4126ReadOnlyStatusText.Text =
+                    $"READ ONLY · {test.Label} ({lines.Count + 1}/{tests.Length})...";
+                try
+                {
+                    var result = await MamoSuiteTestRequested.Invoke(test.Key, token);
+                    // Factory JSON lists expected ranges, but a value outside its
+                    // production test conditions is not proof of a failed motor.
+                    // This first implementation shows RX / NO DATA, not PASS.
+                    var snippet = result.Raw.Length <= 280 ? result.Raw : result.Raw[..280] + "…";
+                    lines.Add($"{result.Label} · {result.Summary}" +
+                              (string.IsNullOrWhiteSpace(snippet) ? "" : $"\n{snippet}"));
+                }
+                catch (OperationCanceledException) when (token.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception error)
+                {
+                    lines.Add($"{test.Label} · NO DATA / ERROR: {error.GetType().Name}: {error.Message}");
+                }
+            }
+            Kit4126ReadOnlyStatusText.Text = string.Join("\n\n", lines);
+        }
+        catch (OperationCanceledException)
+        {
+            Kit4126ReadOnlyStatusText.Text = "CANCELLED · OEM-запросы остановлены.";
+        }
+        finally
+        {
+            Kit4126ReadOnlyButton.IsEnabled = true;
+            SetMamoSuiteBusy(false, "Kit 4.12 · ручной READ ONLY завершён");
+        }
+    }
+
     private async void MamoSuiteRunSelectedButton_Click(object sender, RoutedEventArgs e)
     {
         if (MamoSuiteTestsGrid.SelectedItem is MamoSuiteServiceTestDescriptor test)
