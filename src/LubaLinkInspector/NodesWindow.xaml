@@ -1301,10 +1301,10 @@
                                 <GroupBox Header="Mammotion Kit 4.12.6.0 · отдельные OEM-проверки (READ ONLY)"
                                           Margin="0,8,0,12">
                                     <StackPanel Margin="10">
-                                        <TextBlock Text="Ручной опрос IMU и модельных температур моторов/MOS, полученных из заводских JSON. Без движения, без теста ножей и без автоматического PASS. Нужны реальные ответы робота."
+                                        <TextBlock Text="Ручное чтение OEM IMU, LiDAR и модельных температур моторов/MOS. Без движения, изменения режима LiDAR и автоматического PASS. Нужны реальные ответы робота."
                                                    TextWrapping="Wrap" Margin="0,0,0,8"/>
                                         <Button x:Name="Kit4126ReadOnlyButton"
-                                                Content="Считать OEM IMU / температуры · Kit 4.12"
+                                                Content="Считать IMU / LiDAR / температуры · Kit 4.12"
                                                 HorizontalAlignment="Left" Padding="12,8"
                                                 Click="Kit4126ReadOnlyButton_Click" Margin="0,0,0,8"/>
                                         <TextBlock x:Name="Kit4126ReadOnlyStatusText"
