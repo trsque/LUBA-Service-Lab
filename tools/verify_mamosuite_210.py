@@ -71,6 +71,39 @@ require(nodes_cs, 'public void ShowLuba3OemConnectivityFallback(', "LUBA3 OEM RX
 require(catalog, 'HM442|LB2PL|LUBA 2|LUBA 3', "LUBA3 firmware/product profile cannot use OEM IMU test")
 assert 'PDT_INFO 54 NO RESPONSE' in workspace_cs, "PDT54 absence is not reported distinctly"
 
+# Actual LUBA 3 v0.61.5-test screenshot (2026-10-29): IMU status:OK
+# with ax/ay/az/gx/gy/gz/temp, while both HM442 LiDAR OEM GETs
+# returned the unlabelled scalar "0".  This must not be treated as a
+# failed factory field or as proof of a working LiDAR.
+for key, named in (("lidar442_gap", '[FieldEquals("gap_angle", "225")]'),
+                   ("lidar442_pps", '[FieldEquals("sync_status", "1")]'),
+                   ("lidar432_gap", '[FieldEquals("gap_angle", "225")]'),
+                   ("lidar432_pps", '[FieldEquals("sync_status", "1")]')):
+    begin = catalog.find('new("' + key + '"')
+    assert begin >= 0, f"missing LiDAR test {key}"
+    end = catalog.find('new("', begin + 5)
+    case = catalog[begin:end if end >= 0 else None]
+    assert named in case, f"FAIL: unlabelled scalar can still falsely FAIL {key}"
+
+require(ble, "missingNamedLidarField", "unverified LiDAR scalar must be explicit")
+require(ble, "RX · OEM телеметрия получена", "IMU status:OK still displayed as inconclusive")
+require(ble, "UNVERIFIED RX · ответ получен", "LiDAR unlabelled zero must be unverified")
+require(nodes_cs, "ApplyOemReadOnlyEvidence", "OEM results not reflected in Electronics")
+require(nodes_cs, 'row.LiveStatus = lidar', "LiDAR row never receives OEM evidence")
+require(nodes_cs, '"UNVERIFIED RX"', "LiDAR row lacks unverified RX state")
+require(nodes_cs, "OEM UNVERIFIED {unverified}", "Connect Checking summary conflates unverified and live")
+require(nodes_cs, "var lidarOperationalEvidence = pps is > 0", "ACK-only LiDAR falsely marked operational")
+require(nodes_cs, 'Pick("pps", "sync_status")', "OEM named LiDAR PPS not parsed")
+require(nodes_cs, 'Pick("blind", "zone", "gap_angle")', "OEM LiDAR zero angle not parsed")
+require(nodes_cs, 'lidarActive = !lidarFault && lidarOperationalEvidence', "LiDAR health lights still pulse on ACK")
+require(profile, "HM442", "LUBA3 profile missing")
+decoder = (SRC / "Protocol" / "ProtocolDecoder.cs").read_text(encoding="utf-8")
+require(decoder, '109 or 110 when sender == 13', "LiDAR routing not scoped to service target 13")
+require(decoder, 'sender == 1 && decoded is not null', "legacy MCU LiDAR text route not guarded")
+require(decoder, 'An unqualified "ok"/"0" is an ACK', "UART ok synthesized from bare ACK")
+rows = (SRC / "Models" / "MamoSuiteConnectivityRow.cs").read_text(encoding="utf-8")
+require(rows, '"UNVERIFIED RX" or "OEM RAW RX"', "unverified LiDAR rendered as generic telemetry PASS")
+
 # Dedicated UI / navigation.
 for token in (
     'x:Name="MamoSuiteLabTab"',
