@@ -4,6 +4,16 @@
 
 > Продолжаем работу над моим проектом LUBA Service Lab в GitHub: **trsque/LUBA-Service-Lab** (основная ветка **main**). Прочитай **FUTURE_CHANGES.md** целиком, особенно раздел **RTK / POSITIONING — Connect Checking по MamoSuite · утверждённое ТЗ (2026-10-16)**, и этот **NEXT_CHAT_HANDOFF.md**. Не начинай новую архитектуру и не повторяй уже реализованную функциональность. Сначала проверь актуальный код/версию, уточни, что осталось, затем выполняй задачи из ТЗ. Работаем на русском, с проверкой исходных логов/протоколов и реального робота. Не выпускай новый EXE без моего явного запроса.
 
+## НОВЫЙ РЕАЛЬНЫЙ ТЕСТ · IMU живой, LiDAR bare 0 без именованных полей (2026-10-29)
+
+Скриншоты пользователя из v0.61.5-test: `PDT_INFO54` на снимке **ещё не запускался** (21 NO DATA native, 10/21 отдельных LIVE RX), IMU 128/4 дал `status:OK`, ax/ay/az/gx/gy/gz,temp около 30°C, что подтверждает sensor data. Два HM442 LiDAR 130/110 target13 теста (PPS и zero angle) вернули только `0`, на старом GUI ошибочно отмечены FAIL. MCU/SoC legacy 130/5 за 3 s не ответил — это лишь timeout конкретного пути. LiDAR и LiDAR Function в аппаратной таблице остались NO DATA.
+
+**В main исправлено после v0.61.5-test:** LiDAR заводские PASS/FAIL только по именованным `gap_angle`/`sync_status`, bare 0 → `UNVERIFIED RX`; статус нового OEM IMU с данными → `RX`, не `INCONCLUSIVE`; decoder 130/110 теперь sender-sensitive (13 LiDAR, 1 может быть subcutter), синтетический UART OK/положительное состояние LiDAR по bare ACK запрещены; OEM RX выводятся отдельно в `PDT_LIDAR`, `PDT_LIDAR_FUNC` и `PDT_IMU`, а `PDT_INFO54` не подменяется; счётчик `OEM UNVERIFIED`. Добавлены regression guards. Детали — верхний раздел `FUTURE_CHANGES.md` «LIVE FEEDBACK · LUBA 3 v0.61.5-test».
+
+**Не делать вывод, что LiDAR аппаратно сломан.** На следующем тесте обязательно нажать Connect Checking, собрать timestamped TX/RX LiDAR с receiver/sender. Новая EXE с данными изменениями ещё не подтверждена (последний опубликованный v0.61.5-test).
+
+---
+
 ## СРОЧНЫЙ РЕЗУЛЬТАТ · LUBA 3 Electronics direct OEM and requested EXE (2026-10-29)
 
 **Тестовый EXE УЖЕ ВЫПУЩЕН** 2026-10-29: **v0.61.5-test** · [Release](https://github.com/trsque/LUBA-Service-Lab/releases/tag/v0.61.5-test) · [EXE](https://github.com/trsque/LUBA-Service-Lab/releases/download/v0.61.5-test/LUBA.Service.Lab.exe) · [Windows CI SUCCESS](https://github.com/trsque/LUBA-Service-Lab/actions/runs/40907619130). Полный WPF compile, 4 .NET regression groups, защита протокола и FileVersion 0.61.5.0 пройдены. Реальных LUBA 3 IMU/LiDAR RX при этой сборке ещё нет. **Windows workflow возвращён на ручной запуск, последующие EXE только по новому прямому запросу**. При диагностике запросить у мастера новые capture TX/RX и firmware; отсутствие PDT_INFO54 не считать отказом модулей.
