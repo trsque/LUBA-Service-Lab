@@ -1,7 +1,7 @@
 # LUBA Service Lab — Future Changes
 
 > **Актуализировано 2026-10-29. Единое ТЗ и точка входа для следующего чата.**
-> Последний подтверждённый опубликованный тестовый Release: **v0.61.5-test** от 2026-10-29 — [GitHub Release](https://github.com/trsque/LUBA-Service-Lab/releases/tag/v0.61.5-test), EXE [LUBA.Service.Lab.exe](https://github.com/trsque/LUBA-Service-Lab/releases/download/v0.61.5-test/LUBA.Service.Lab.exe) (190262831 bytes). Windows x64 build + .NET regression CI прошли; реальная LUBA 3 IMU/LiDAR в новой сборке пока не проверена. Перед следующей сборкой сверять актуальный main/Releases.
+> Последний подтверждённый опубликованный тестовый Release: **v0.61.6-test** от 2026-10-29 — [GitHub Release](https://github.com/trsque/LUBA-Service-Lab/releases/tag/v0.61.6-test), EXE [LUBA.Service.Lab.exe](https://github.com/trsque/LUBA-Service-Lab/releases/download/v0.61.6-test/LUBA.Service.Lab.exe) (190266927 bytes). Windows x64 WPF build + .NET regression CI SUCCESS; реальный повторный LUBA 3 LiDAR RX ещё предстоит проверить. Windows workflow возвращён в manual-only.
 > Начать в новом чате с **NEXT_CHAT_HANDOFF.md**, затем использовать этот файл как основной backlog.
 > **Обновление 2026-10-29 — автоматическое Wi-Fi подключение в мастерской: уточнение ТЗ, без изменений кода/EXE.** Предыдущее ТЗ Remote Cloud Diagnostics сохранено.
 
@@ -30,7 +30,7 @@
 - [ ] Сопоставить с полноценным заводским тестом на таком же hardware/firmware; проверять без активного движения или кошения.
 - [ ] Подтвердить компиляцию Windows/WPF, реальную UI-подсветку и что стабильный IMU RX не превращается в ложный FAIL.
 
-**Статус на 2026-10-29:** диагностический анализ и кодовые исправления внесены, реальные LiDAR измерения **ещё не подтверждены**. Изменения после v0.61.5-test ждут следующей проверки Windows EXE/релиза.
+**Статус на 2026-10-29:** диагностический анализ и кодовые исправления вошли в опубликованный **v0.61.6-test**, [Windows CI SUCCESS](https://github.com/trsque/LUBA-Service-Lab/actions/runs/40909928442). Реальные именованные LiDAR измерения **ещё не подтверждены**; мастер должен повторить тест на LUBA 3.
 
 ---
 
