@@ -461,6 +461,48 @@ public partial class NodesWindow : Window
     // observation only. Includes verified LiDAR read-only entries from the older catalog.
     // Never include sleep/wake, IMU stall/start, PPS SET,
     // wheel/cutter drive, lift, or battery heating in this action.
+    // The PDT_INFO 54 Connect Checking transport may remain silent on LUBA 3
+    // even if independent OEM GETs respond. This is evidence-only fallback,
+    // NOT a replacement for hardware connectivity self-check.
+    public void ShowLuba3OemConnectivityFallback(
+        IReadOnlyList<MamoSuiteServiceTestResult> results, IReadOnlyList<string> errors)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            _ = Dispatcher.BeginInvoke(new Action(() =>
+                ShowLuba3OemConnectivityFallback(results, errors)));
+            return;
+        }
+
+        var report = new List<string>
+        {
+            "PDT_INFO 54 NO RESPONSE · независимый OEM READ ONLY (НЕ Connect Checking PASS)"
+        };
+        foreach (var result in results)
+        {
+            var hasPayload = result.Raw.Split(['\r', '\n'],
+                    StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Any(part => part.Length > 0 &&
+                    !part.Equals("ok", StringComparison.OrdinalIgnoreCase) &&
+                    !part.Equals("ack", StringComparison.OrdinalIgnoreCase) &&
+                    !part.Equals("success", StringComparison.OrdinalIgnoreCase));
+            var state = hasPayload ? "RX · RAW / CHECK" : "NO DATA";
+            report.Add($"{state} · {result.Label} · {result.Time:HH:mm:ss} · " +
+                       $"{(hasPayload ? result.Raw : "Нет подтверждённых диагностических значений")}");
+            if (result.Key == "kit4126_imu_status")
+            {
+                ImuDiagnosticStatusText.Text = hasPayload
+                    ? "OEM IMU RX · аппаратный PASS не подтверждён"
+                    : "OEM IMU NO DATA · статус не определён";
+                ImuDiagnosticText.Text = hasPayload ? result.Raw : "128/4 target 13: ответ с данными не получен";
+            }
+        }
+        foreach (var error in errors) report.Add("NO DATA · " + error);
+        if (results.Count == 0 && errors.Count == 0)
+            report.Add("NO DATA · OEM-профиль для этой модели не определён; команды не отправлены");
+        Kit4126ReadOnlyStatusText.Text = string.Join("\n\n", report);
+    }
+
     private async void Kit4126ReadOnlyButton_Click(object sender, RoutedEventArgs e)
     {
         if (_mamoSuiteBusy) return;
