@@ -356,13 +356,57 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             catch (TimeoutException)
             {
                 if (!_robot.IsConnected) throw;
-                // Read-only, evidence-only fallback. No wheelSet/knifeSet/liftSet.
-                // Preserve the true PDT54 timeout for the UI and service report.
-                await _robot.RequestDiagnosticAsync(SafeDiagnosticCommand.WheelMotors);
-                await _robot.RequestDiagnosticAsync(SafeDiagnosticCommand.CuttingMotors);
-                await _robot.RequestDiagnosticAsync(SafeDiagnosticCommand.LiftMechanism);
+                // Preserve missing PDT54 as missing, NOT broken IMU/LiDAR hardware.
+                // LUBA 3 supports independent direct OEM MessageBus read-only GETs.
+                // Probe the factory-confirmed routes without legacy PDT enable.
+                var oemReadings = new List<MamoSuiteServiceTestResult>();
+                var oemErrors = new List<string>();
+                if (_robot.Profile.IsLuba3)
+                {
+                    var keys = new List<string> { "kit4126_imu_status" };
+                    var lidarKey = _robot.Profile.HardwareCode.Equals("HM432", StringComparison.OrdinalIgnoreCase)
+                        ? "lidar432_temp" : "lidar442_gap";
+                    keys.Add(lidarKey);
+                    foreach (var key in keys)
+                    {
+                        if (!_robot.IsConnected) break;
+                        var descriptor = MamoSuite210Catalog.Find(key);
+                        if (descriptor is null || !descriptor.AppliesTo(_robot.Profile) ||
+                            descriptor.Risk != MamoSuiteTestRisk.ReadOnly ||
+                            descriptor.Set is not null || descriptor.Done is not null)
+                            continue;
+                        try
+                        {
+                            oemReadings.Add(await _robot.RunMamoSuiteServiceTestAsync(key));
+                        }
+                        catch (Exception error)
+                        {
+                            oemErrors.Add($"{key} · {error.GetType().Name}: {error.Message}");
+                        }
+                    }
+                }
+                // Existing 130/24,25,43 read-only fallback is independent of
+                // PDT_INFO54 and must not abort the OEM fallback if a GET times out.
+                foreach (var command in new[]
+                         {
+                             SafeDiagnosticCommand.WheelMotors,
+                             SafeDiagnosticCommand.CuttingMotors,
+                             SafeDiagnosticCommand.LiftMechanism
+                         })
+                {
+                    if (!_robot.IsConnected) break;
+                    try { await _robot.RequestDiagnosticAsync(command); }
+                    catch (Exception error)
+                    {
+                        oemErrors.Add($"Passive {command} · {error.GetType().Name}");
+                    }
+                }
                 await Task.Delay(350);
-                throw new TimeoutException("PDT_INFO 54 NO RESPONSE · обновлена пассивная телеметрия колёс, ножей и подъёма.");
+                _nodesWindow.ShowLuba3OemConnectivityFallback(oemReadings, oemErrors);
+                throw new TimeoutException(
+                    $"PDT_INFO 54 NO RESPONSE · OEM GET {oemReadings.Count} ответов, " +
+                    $"ошибок/неподдержанных путей {oemErrors.Count}; " +
+                    "пассивная телеметрия проверена отдельно, аппаратный Connect Checking НЕ подтверждён.");
             }
         };
         _nodesWindow.QuickMotorLinksRequested += async () =>
