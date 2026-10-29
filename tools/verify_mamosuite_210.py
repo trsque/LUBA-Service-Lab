@@ -104,6 +104,18 @@ require(decoder, 'An unqualified "ok"/"0" is an ACK', "UART ok synthesized from 
 rows = (SRC / "Models" / "MamoSuiteConnectivityRow.cs").read_text(encoding="utf-8")
 require(rows, '"UNVERIFIED RX" or "OEM RAW RX"', "unverified LiDAR rendered as generic telemetry PASS")
 
+# LUBA3 v0.61.6 field screenshot: LiDAR gap and PPS were rendered
+# identically from the last test, and 16:21:02 single-shot RX stayed live even
+# when the other nodes were at 16:22:28. Keep OEM sensors independent and stale.
+require(nodes_cs, 'var lidarFunction = lidar &&', "LiDAR functional/sensor evidence split missing")
+require(nodes_cs, 'result.Key.Contains("pps", StringComparison.OrdinalIgnoreCase)', "PPS must map only to functional LiDAR")
+require(nodes_cs, 'new[] { "PDT_LIDAR_FUNC" } : new[] { "PDT_LIDAR" }', "LiDAR and LiDAR Function overwrite each other")
+require(nodes_cs, '_oemFreshnessTimer.Start();', "OEM freshness cannot expire without new live traffic")
+require(nodes_cs, 'TimeSpan.FromSeconds(30)', "OEM RX freshness timeout missing")
+require(nodes_cs, 'row.LiveStatus = "STALE RX";', "OEM LiDAR still appears as current after >30 s")
+require(nodes_cs, 'OEM STALE {staleOem}', "stale OEM RX missing from connectivity summary")
+require(rows, '"STALE RX" ? LiveStatus', "stale LiDAR RX state not exposed in connectivity table")
+
 # Dedicated UI / navigation.
 for token in (
     'x:Name="MamoSuiteLabTab"',
