@@ -480,7 +480,7 @@ public partial class NodesWindow : Window
         };
         foreach (var result in results)
         {
-            var hasPayload = result.Raw.Split(['\r', '\n'],
+            var hasPayload = result.Raw.Split(new[] { '\r', '\n' },
                     StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Any(part => part.Length > 0 &&
                     !part.Equals("ok", StringComparison.OrdinalIgnoreCase) &&
@@ -489,6 +489,12 @@ public partial class NodesWindow : Window
             var state = hasPayload ? "RX · RAW / CHECK" : "NO DATA";
             report.Add($"{state} · {result.Label} · {result.Time:HH:mm:ss} · " +
                        $"{(hasPayload ? result.Raw : "Нет подтверждённых диагностических значений")}");
+            if (result.Key.StartsWith("lidar", StringComparison.OrdinalIgnoreCase))
+            {
+                LidarStatusText.Text = hasPayload
+                    ? "OEM LiDAR RX · ответ получен, аппаратный PASS не подтверждён"
+                    : "OEM LiDAR NO DATA · модуль не подтверждён";
+            }
             if (result.Key == "kit4126_imu_status")
             {
                 ImuDiagnosticStatusText.Text = hasPayload
