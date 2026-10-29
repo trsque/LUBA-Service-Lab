@@ -30,6 +30,12 @@ public partial class NodesWindow : Window
     {
         Interval = TimeSpan.FromMilliseconds(450)
     };
+    // OEM readouts are single-shot, not a stream. Re-evaluate freshness even
+    // when no other telemetry packets arrive; 86s-old LiDAR RX must not be live.
+    private readonly System.Windows.Threading.DispatcherTimer _oemFreshnessTimer = new()
+    {
+        Interval = TimeSpan.FromSeconds(5)
+    };
     private bool _electronicsFastProbeBusy;
     private bool _electronicsFastProbeBumperTurn;
     private DateTimeOffset? _lastBumperProbeAt;
@@ -353,6 +359,9 @@ public partial class NodesWindow : Window
         UpdateConnectionChecksSummary();
         _autoMapTimer.Tick += (_, _) => UpdateAutoMapTimer();
         _electronicsFastProbeTimer.Tick += async (_, _) => await RunElectronicsFastProbeTickAsync();
+        _oemFreshnessTimer.Tick += (_, _) => UpdateConnectionChecksSummary();
+        _oemFreshnessTimer.Start();
+        Closed += (_, _) => _oemFreshnessTimer.Stop();
         BuildLiftRuler();
         UpdateLiftRulerVisual(LiftHeightSlider.Value, null);
         // The old overview remains only as a compatibility container for bound fields;
@@ -479,7 +488,16 @@ public partial class NodesWindow : Window
              payload.Contains("temp:", StringComparison.OrdinalIgnoreCase) ||
              payload.Contains("ttyS", StringComparison.OrdinalIgnoreCase));
         var meaningfulImu = imu && payload.Contains("status:OK", StringComparison.OrdinalIgnoreCase);
-        var keys = lidar ? new[] { "PDT_LIDAR", "PDT_LIDAR_FUNC" } : new[] { "PDT_IMU" };
+        // OEM gap/temperature describe the LiDAR sensor; PPS/UART/eeprom
+        // describe its functional path. Preserve independent RX and timestamps:
+        // do not overwrite the LiDAR gap-angle row with the subsequent PPS test.
+        var lidarFunction = lidar &&
+            (result.Key.Contains("pps", StringComparison.OrdinalIgnoreCase) ||
+             result.Key.Contains("uart", StringComparison.OrdinalIgnoreCase) ||
+             result.Key.Contains("eeprom", StringComparison.OrdinalIgnoreCase));
+        var keys = lidar
+            ? lidarFunction ? new[] { "PDT_LIDAR_FUNC" } : new[] { "PDT_LIDAR" }
+            : new[] { "PDT_IMU" };
 
         foreach (var key in keys)
         {
@@ -1843,6 +1861,18 @@ public partial class NodesWindow : Window
 
     private void UpdateConnectionChecksSummary()
     {
+        var now = DateTimeOffset.Now;
+        foreach (var row in _mamoSuiteConnectivityRows)
+        {
+            // Only OEM one-shot readouts: continuous LIVE streams have their
+            // own health/freshness policy. Keep the original timestamp and RAW,
+            // but visibly mark a 30s-old scalar 0 as stale rather than live RX.
+            if (row.LiveStatus is not ("UNVERIFIED RX" or "OEM RAW RX") ||
+                row.LiveUpdatedAt is not { } seen ||
+                now - seen < TimeSpan.FromSeconds(30)) continue;
+            row.LiveStatus = "STALE RX";
+            row.LiveDetails += " · STALE (>30 s since OEM RX; run test again)";
+        }
         var pass = _mamoSuiteConnectivityRows.Count(item => item.HardwareStatus == "PASS");
         var fail = _mamoSuiteConnectivityRows.Count(item => item.HardwareStatus == "FAIL");
         var value = _mamoSuiteConnectivityRows.Count(item => item.HardwareStatus == "VALUE");
@@ -1852,11 +1882,13 @@ public partial class NodesWindow : Window
         var notApplicable = _mamoSuiteConnectivityRows.Count(item => item.HardwareStatus == "N/A");
         var noData = _mamoSuiteConnectivityRows.Count(item => item.HardwareStatus == "NO DATA");
         var live = _mamoSuiteConnectivityRows.Count(item =>
-            item.LiveStatus is not "NO DATA" and not "STALE" and not "N/A" and not "UNVERIFIED RX");
+            item.LiveStatus is not "NO DATA" and not "STALE" and not "STALE RX" and not "N/A" and not "UNVERIFIED RX");
         var unverified = _mamoSuiteConnectivityRows.Count(item => item.LiveStatus == "UNVERIFIED RX");
+        var staleOem = _mamoSuiteConnectivityRows.Count(item => item.LiveStatus == "STALE RX");
         ConnectionChecksSummaryText.Text =
             $"MAMOSUITE 54 · PASS {pass} · FAIL {fail} · NONE {none} · RAW {raw} · N/A {notApplicable} · " +
-            $"NO DATA {noData} · LIVE {live}/{_mamoSuiteConnectivityRows.Count} · OEM UNVERIFIED {unverified}";
+            $"NO DATA {noData} · LIVE {live}/{_mamoSuiteConnectivityRows.Count} · " +
+            $"OEM UNVERIFIED {unverified} · OEM STALE {staleOem}";
     }
 
     /// <summary>
