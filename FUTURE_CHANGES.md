@@ -1,7 +1,7 @@
 # LUBA Service Lab — Future Changes
 
 > **Актуализировано 2026-10-29. Единое ТЗ и точка входа для следующего чата.**
-> Последний подтверждённый опубликованный тестовый Release: **v0.61.6-test** от 2026-10-29 — [GitHub Release](https://github.com/trsque/LUBA-Service-Lab/releases/tag/v0.61.6-test), EXE [LUBA.Service.Lab.exe](https://github.com/trsque/LUBA-Service-Lab/releases/download/v0.61.6-test/LUBA.Service.Lab.exe) (190266927 bytes). Windows x64 WPF build + .NET regression CI SUCCESS; реальный повторный LUBA 3 LiDAR RX ещё предстоит проверить. Windows workflow возвращён в manual-only.
+> Последний подтверждённый опубликованный тестовый Release: **v0.61.7-test** от 2026-10-29 — [GitHub Release](https://github.com/trsque/LUBA-Service-Lab/releases/tag/v0.61.7-test), EXE [LUBA.Service.Lab.exe](https://github.com/trsque/LUBA-Service-Lab/releases/download/v0.61.7-test/LUBA.Service.Lab.exe) (190266927 bytes). Windows x64 WPF сборка и .NET regression CI SUCCESS ([run 40911588176](https://github.com/trsque/LUBA-Service-Lab/actions/runs/40911588176)); разделение LiDAR/PPS и STALE RX каждые 5 сек вошли в EXE. Живую проверку новой версии на роботе ещё предстоит выполнить. Windows workflow восстановлен в manual-only.
 > Начать в новом чате с **NEXT_CHAT_HANDOFF.md**, затем использовать этот файл как основной backlog.
 > **Обновление 2026-10-29 — автоматическое Wi-Fi подключение в мастерской: уточнение ТЗ, без изменений кода/EXE.** Предыдущее ТЗ Remote Cloud Diagnostics сохранено.
 
@@ -19,7 +19,7 @@
 
 **Следующая проверка на роботе:** повторить два разных OEM запроса HM442 (`gap_angle: %d` и `sync_status: %d`), проверить, что строки имеют разные ключи и свежие временные метки; без повторного опроса через 30–35 с оба должны смениться на `STALE RX`. Настоящий MamoSuite Connect Checking следует запускать отдельно и смотреть итоговый статус (`NO RESPONSE` или реальные PDT_INFO54 строки). Логи BLE TX/RX c точными sender/receiver нужны для определения значения `0`. Физическая неисправность LiDAR не доказана.
 
-**Статус:** исправления внесены в исходники, не выдавать за включённые в v0.61.6-test. Версию следующего релиза определять после тестов Windows/WPF.
+**Статус:** исправления вошли в опубликованный **v0.61.7-test** после успешной Windows/WPF сборки; необходимо подтвердить работу отдельных строк LiDAR/PPS и TTL на живом LUBA 3. Доказательства значений сенсоров LiDAR всё ещё не получены.
 
 ---
 
