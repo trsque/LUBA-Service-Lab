@@ -1,7 +1,12 @@
 name: LUBA Service Lab — Windows x64 (manual)
 
 on:
-  # Expensive Windows build only when explicitly started in Actions.
+  # One-shot for requested LUBA3 LiDAR live diagnostics test EXE v0.61.7-test.
+  # Return to manual-only after verification.
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/windows-build.yml'
   workflow_dispatch:
     inputs:
       publish_release:
@@ -145,10 +150,9 @@ jobs:
           Get-ChildItem 'artifacts/win-x64' | Select-Object Name, Length
 
       # No Actions artifact: prior ZIP uploads exhausted artifact storage.
-      # Publishing requires the separate explicit workflow_dispatch checkbox;
-      # no automatic EXE upload on push, pull requests, or version tags.
+      # One-shot v0.61.7-test. Restore manual-only after verified prerelease.
       - name: Publish direct Windows EXE to GitHub Releases
-        if: inputs.publish_release == true
+        if: inputs.publish_release == true || github.event_name == 'push'
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
