@@ -1298,6 +1298,20 @@
                             <Border Style="{StaticResource MetricCard}" MinWidth="390" MaxWidth="760"><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="IMU"/><TextBlock x:Name="ImuDiagnosticStatusText" FontWeight="Bold" Text="Ожидание данных"/><TextBlock x:Name="ImuDiagnosticText" Margin="0,6,0,0" Foreground="{StaticResource MutedBrush}" Text="Ускорения —&#x0a;гироскоп —&#x0a;температура —" TextWrapping="Wrap"/></StackPanel></Border>
                         </WrapPanel>
                                 </Expander>
+                                <GroupBox Header="Mammotion Kit 4.12.6.0 · отдельные OEM-проверки (READ ONLY)"
+                                          Margin="0,8,0,12">
+                                    <StackPanel Margin="10">
+                                        <TextBlock Text="Ручной опрос IMU и модельных температур моторов/MOS, полученных из заводских JSON. Без движения, без теста ножей и без автоматического PASS. Нужны реальные ответы робота."
+                                                   TextWrapping="Wrap" Margin="0,0,0,8"/>
+                                        <Button x:Name="Kit4126ReadOnlyButton"
+                                                Content="Считать OEM IMU / температуры · Kit 4.12"
+                                                HorizontalAlignment="Left" Padding="12,8"
+                                                Click="Kit4126ReadOnlyButton_Click" Margin="0,0,0,8"/>
+                                        <TextBlock x:Name="Kit4126ReadOnlyStatusText"
+                                                   Text="Не запускалось · выберите робота и нажмите кнопку."
+                                                   TextWrapping="Wrap" FontFamily="Consolas"/>
+                                    </StackPanel>
+                                </GroupBox>
                                 <DataGrid x:Name="MamoSuiteConnectivityGrid" AutoGenerateColumns="False"
                                           IsReadOnly="True" HeadersVisibility="Column" GridLinesVisibility="Horizontal"
                                           CanUserAddRows="False" CanUserDeleteRows="False"
