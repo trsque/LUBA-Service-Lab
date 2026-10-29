@@ -1554,10 +1554,22 @@ public sealed class BleRobotClient : IAsyncDisposable
             // rule explicitly expects it (UART etc.).
             var hasGetEvidence = MamoSuiteEvidenceParts(raw).Any(part =>
                 test.Rules.Count > 0 || !IsMamoSuiteBareAck(part));
+            // The 4.12.6 IMU observation has no vendor PASS rule yet. An actual
+            // status:OK + accelerometer/gyro payload is RX, not INCONCLUSIVE.
+            // LiDAR scalar "0" without the expected named field is NOT evidence
+            // that a sensor measured zero or that the OEM criterion failed.
+            var missingNamedLidarField = test.Group.Equals("LiDAR", StringComparison.OrdinalIgnoreCase) &&
+                test.Rules.Any(rule => rule.Kind == MamoSuiteRuleKind.FieldEquals) &&
+                test.Rules.Where(rule => rule.Kind == MamoSuiteRuleKind.FieldEquals)
+                    .All(rule => MamoSuiteTextValue(joined, rule.Field) is null);
             var summary = passed switch
             {
                 true => $"PASS · {test.ExpectedText}",
-                false => $"FAIL · получен ответ вне заводского критерия: {test.ExpectedText}",
+                false => $"FAIL · именованное OEM-поле вне заводского критерия: {test.ExpectedText}",
+                null when hasGetEvidence && test.Rules.Count == 0 =>
+                    "RX · OEM телеметрия получена; аппаратный PASS/FAIL не определён",
+                null when hasGetEvidence && missingNamedLidarField =>
+                    "UNVERIFIED RX · ответ получен, но ожидаемого именованного поля LiDAR нет; ноль может быть статусом маршрута",
                 null when hasGetEvidence =>
                     $"INCONCLUSIVE · ответ получен, но полный критерий не подтверждён: {test.ExpectedText}",
                 null => $"NO DATA · полезный ответ не получен · ожидалось: {test.ExpectedText}"
