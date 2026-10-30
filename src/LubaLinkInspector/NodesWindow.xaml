@@ -109,6 +109,27 @@
                 </EventTrigger>
             </Style.Triggers>
         </Style>
+
+        <!-- Service Control Dashboard: presentation-only resources; live data comes from existing monitor controls. -->
+        <Style x:Key="ServiceDashboardCard" TargetType="Border">
+            <Setter Property="Background" Value="#0B1F32"/>
+            <Setter Property="BorderBrush" Value="#254962"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="11"/>
+            <Setter Property="Padding" Value="12"/>
+            <Setter Property="Margin" Value="4"/>
+        </Style>
+        <Style x:Key="ServiceDashboardLabel" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#AEC4DC"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <Style x:Key="ServiceDashboardReading" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#4DE0A9"/>
+            <Setter Property="FontSize" Value="18"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
     </Window.Resources>
 
     <Grid Margin="0">
@@ -424,6 +445,198 @@
                             </Border>
                         </Grid>
                         <Border x:Name="LidarHealthBorder" Visibility="Collapsed" Height="0"><TextBlock x:Name="LidarStatusText" Text="Ожидание данных"/></Border>
+
+                        <!-- Approved service dashboard concept. All values bind to existing live monitor data. -->
+                        <StackPanel Margin="0,0,0,8">
+                            <DockPanel Margin="4,0,4,8">
+                                <TextBlock Text="SERVICE CONTROL DASHBOARD" FontWeight="Bold" FontSize="16" Foreground="#BFD9ED"/>
+                                <TextBlock DockPanel.Dock="Right" Text="●  LIVE TELEMETRY · не является заводским PASS" FontSize="11" Foreground="#7797AD" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            
+<!-- Fast, source-bound status strip. No invented actuator PASS or sensor health. -->
+<UniformGrid Columns="6" Margin="0,0,0,7">
+<Border Style="{StaticResource ServiceDashboardCard}" MinHeight="113"><StackPanel>
+<TextBlock FontSize="13" FontWeight="Bold" Text="ϟ  ПИТАНИЕ"/>
+<TextBlock Style="{StaticResource ServiceDashboardReading}" Margin="0,8,0,0" Text="{Binding Text, ElementName=MonitorVoltageValueText}"/>
+<TextBlock Style="{StaticResource ServiceDashboardLabel}" Text="{Binding Text, ElementName=MonitorCurrentValueText}" TextWrapping="Wrap" Margin="0,4,0,0"/><TextBlock Style="{StaticResource ServiceDashboardLabel}" Text="{Binding Text, ElementName=MonitorPowerValueText}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+</StackPanel></Border>
+<Border Style="{StaticResource ServiceDashboardCard}" MinHeight="113"><StackPanel>
+<TextBlock FontSize="13" FontWeight="Bold" Text="▰  АККУМУЛЯТОР"/>
+<TextBlock Style="{StaticResource ServiceDashboardReading}" Margin="0,8,0,0" Text="{Binding Text, ElementName=MonitorSocValueText}"/>
+<TextBlock Style="{StaticResource ServiceDashboardLabel}" Text="{Binding Text, ElementName=MonitorSchemeBatteryTemperatureText}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+</StackPanel></Border>
+<Border Style="{StaticResource ServiceDashboardCard}" MinHeight="113"><StackPanel>
+<TextBlock FontSize="13" FontWeight="Bold" Text="⌖  ПОЗИЦИОНИРОВАНИЕ"/>
+<TextBlock Style="{StaticResource ServiceDashboardReading}" Margin="0,8,0,0" Text="{Binding Text, ElementName=MonitorPositionRtkText}"/>
+<TextBlock Style="{StaticResource ServiceDashboardLabel}" Text="{Binding Text, ElementName=MonitorPositionVioText}" TextWrapping="Wrap" Margin="0,4,0,0"/><TextBlock Style="{StaticResource ServiceDashboardLabel}" Text="{Binding Text, ElementName=MonitorSchemeRtkQualityText}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+</StackPanel></Border>
+<Border Style="{StaticResource ServiceDashboardCard}" MinHeight="113"><StackPanel>
+<TextBlock FontSize="13" FontWeight="Bold" Text="◉  ПРИВОДЫ"/>
+<TextBlock Style="{StaticResource ServiceDashboardReading}" Margin="0,8,0,0" Text="4 колеса · 2 ножа"/>
+<TextBlock Style="{StaticResource ServiceDashboardLabel}" Margin="0,4,0,0" Text="Показания в схеме ниже; наличие RX ≠ PASS"/>
+</StackPanel></Border>
+<Border Style="{StaticResource ServiceDashboardCard}" MinHeight="113"><StackPanel>
+<TextBlock FontSize="13" FontWeight="Bold" Text="♨  ТЕМПЕРАТУРЫ"/>
+<TextBlock Style="{StaticResource ServiceDashboardReading}" Margin="0,8,0,0" Text="{Binding Text, ElementName=MonitorSchemeBatteryTemperatureText}"/>
+<TextBlock Style="{StaticResource ServiceDashboardLabel}" Text="{Binding Text, ElementName=MonitorSchemeMosTemperatureText}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+</StackPanel></Border>
+<Border Style="{StaticResource ServiceDashboardCard}" MinHeight="113"><StackPanel>
+<TextBlock FontSize="13" FontWeight="Bold" Text="⚠  ДИАГНОСТИКА"/>
+<TextBlock Style="{StaticResource ServiceDashboardReading}" Margin="0,8,0,0" Text="Текущие события"/>
+<TextBlock Style="{StaticResource ServiceDashboardLabel}" Text="{Binding Text, ElementName=MonitorHealthText}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+</StackPanel></Border>
+</UniformGrid>
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="275"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Background="#091B2E" BorderBrush="#26516A" BorderThickness="1" CornerRadius="12" Padding="8" Margin="4">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="1*"/><ColumnDefinition Width="1.3*"/><ColumnDefinition Width="1*"/></Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                                        <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource ServiceDashboardCard}" BorderBrush="#28576B" MinHeight="195">
+<StackPanel>
+<StackPanel Orientation="Horizontal"><Ellipse Width="9" Height="9" Fill="#8294AA" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock FontWeight="Bold" FontSize="13" Text="Левое переднее колесо" TextWrapping="Wrap"/></StackPanel>
+<Grid Margin="0,10,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="100"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+<controls:TelemetryGauge Kind="Wheel" Width="94" Height="94" Minimum="0" Maximum="1.2" Value="{Binding Value, ElementName=MonitorSchemeWheelLfGauge}" SecondaryValue="{Binding SecondaryValue, ElementName=MonitorSchemeWheelLfGauge}" IsActive="{Binding IsActive, ElementName=MonitorSchemeWheelLfGauge}" Direction="{Binding Direction, ElementName=MonitorSchemeWheelLfGauge}"/>
+<TextBlock Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" Text="{Binding Text, ElementName=MonitorSchemeWheelLfText}" Foreground="{Binding Foreground, ElementName=MonitorSchemeWheelLfText}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"/>
+</Grid>
+<TextBlock Text="Скорость · ток · температура" Style="{StaticResource ServiceDashboardLabel}" Margin="0,5,0,0"/>
+</StackPanel></Border>
+                                        <Border Grid.Row="0" Grid.Column="2" Style="{StaticResource ServiceDashboardCard}" BorderBrush="#28576B" MinHeight="195">
+<StackPanel>
+<StackPanel Orientation="Horizontal"><Ellipse Width="9" Height="9" Fill="#8294AA" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock FontWeight="Bold" FontSize="13" Text="Правое переднее колесо" TextWrapping="Wrap"/></StackPanel>
+<Grid Margin="0,10,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="100"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+<controls:TelemetryGauge Kind="Wheel" Width="94" Height="94" Minimum="0" Maximum="1.2" Value="{Binding Value, ElementName=MonitorSchemeWheelRfGauge}" SecondaryValue="{Binding SecondaryValue, ElementName=MonitorSchemeWheelRfGauge}" IsActive="{Binding IsActive, ElementName=MonitorSchemeWheelRfGauge}" Direction="{Binding Direction, ElementName=MonitorSchemeWheelRfGauge}"/>
+<TextBlock Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" Text="{Binding Text, ElementName=MonitorSchemeWheelRfText}" Foreground="{Binding Foreground, ElementName=MonitorSchemeWheelRfText}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"/>
+</Grid>
+<TextBlock Text="Скорость · ток · температура" Style="{StaticResource ServiceDashboardLabel}" Margin="0,5,0,0"/>
+</StackPanel></Border>
+                                        <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource ServiceDashboardCard}" BorderBrush="#28576B" MinHeight="195">
+<StackPanel>
+<StackPanel Orientation="Horizontal"><Ellipse Width="9" Height="9" Fill="#8294AA" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock FontWeight="Bold" FontSize="13" Text="Левое заднее колесо" TextWrapping="Wrap"/></StackPanel>
+<Grid Margin="0,10,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="100"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+<controls:TelemetryGauge Kind="Wheel" Width="94" Height="94" Minimum="0" Maximum="1.2" Value="{Binding Value, ElementName=MonitorSchemeWheelLrGauge}" SecondaryValue="{Binding SecondaryValue, ElementName=MonitorSchemeWheelLrGauge}" IsActive="{Binding IsActive, ElementName=MonitorSchemeWheelLrGauge}" Direction="{Binding Direction, ElementName=MonitorSchemeWheelLrGauge}"/>
+<TextBlock Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" Text="{Binding Text, ElementName=MonitorSchemeWheelLrText}" Foreground="{Binding Foreground, ElementName=MonitorSchemeWheelLrText}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"/>
+</Grid>
+<TextBlock Text="Скорость · ток · температура" Style="{StaticResource ServiceDashboardLabel}" Margin="0,5,0,0"/>
+</StackPanel></Border>
+                                        <Border Grid.Row="1" Grid.Column="2" Style="{StaticResource ServiceDashboardCard}" BorderBrush="#28576B" MinHeight="195">
+<StackPanel>
+<StackPanel Orientation="Horizontal"><Ellipse Width="9" Height="9" Fill="#8294AA" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock FontWeight="Bold" FontSize="13" Text="Правое заднее колесо" TextWrapping="Wrap"/></StackPanel>
+<Grid Margin="0,10,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="100"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+<controls:TelemetryGauge Kind="Wheel" Width="94" Height="94" Minimum="0" Maximum="1.2" Value="{Binding Value, ElementName=MonitorSchemeWheelRrGauge}" SecondaryValue="{Binding SecondaryValue, ElementName=MonitorSchemeWheelRrGauge}" IsActive="{Binding IsActive, ElementName=MonitorSchemeWheelRrGauge}" Direction="{Binding Direction, ElementName=MonitorSchemeWheelRrGauge}"/>
+<TextBlock Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" Text="{Binding Text, ElementName=MonitorSchemeWheelRrText}" Foreground="{Binding Foreground, ElementName=MonitorSchemeWheelRrText}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"/>
+</Grid>
+<TextBlock Text="Скорость · ток · температура" Style="{StaticResource ServiceDashboardLabel}" Margin="0,5,0,0"/>
+</StackPanel></Border>
+                                        
+<Border Grid.Column="1" Grid.RowSpan="2" Style="{StaticResource ServiceDashboardCard}" Padding="9" Background="#0B2134" BorderBrush="#28576B">
+<Grid>
+<Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+<Viewbox Grid.Row="0" Stretch="Uniform" MaxHeight="305" Margin="8,0,8,2">
+<Canvas Width="310" Height="340">
+<!-- Vector chassis and wheels, not a photo; no robot-state claims or counterfeit status LEDs. -->
+<Rectangle Canvas.Left="19" Canvas.Top="68" Width="64" Height="104" RadiusX="21" RadiusY="21" Fill="#071320" Stroke="#345369" StrokeThickness="3" RenderTransformOrigin="0.5,0.5"/>
+<Rectangle Canvas.Left="226" Canvas.Top="68" Width="64" Height="104" RadiusX="21" RadiusY="21" Fill="#071320" Stroke="#345369" StrokeThickness="3"/>
+<Rectangle Canvas.Left="19" Canvas.Top="219" Width="64" Height="104" RadiusX="21" RadiusY="21" Fill="#071320" Stroke="#345369" StrokeThickness="3"/>
+<Rectangle Canvas.Left="226" Canvas.Top="219" Width="64" Height="104" RadiusX="21" RadiusY="21" Fill="#071320" Stroke="#345369" StrokeThickness="3"/>
+<Path Data="M 89,17 C 114,4 197,4 223,17 L 239,78 L 237,247 C 234,287 211,324 183,334 L 123,334 C 96,324 78,287 73,247 L 73,78 Z" Fill="#B8CDDA" Stroke="#718DA3" StrokeThickness="3"/>
+<Path Data="M 104,34 C 120,23 189,23 205,34 L 211,106 L 100,106 Z" Fill="#E7F0F5" Stroke="#F9FFFF" StrokeThickness="2"/>
+<Rectangle Canvas.Left="114" Canvas.Top="49" Width="82" Height="47" RadiusX="11" RadiusY="11" Fill="#152E3D" Stroke="#4E7188" StrokeThickness="2"/>
+<Rectangle Canvas.Left="133" Canvas.Top="58" Width="44" Height="27" RadiusX="6" RadiusY="6" Fill="#091724"/>
+<Path Data="M 88,115 L 221,115 L 221,239 Q 155,275 88,239 Z" Fill="#4C6C7B" Stroke="#97ACB9" StrokeThickness="2"/>
+<Ellipse Canvas.Left="103" Canvas.Top="147" Width="91" Height="91" Fill="#183146" Stroke="#7C9AAF" StrokeThickness="4"/>
+<Ellipse Canvas.Left="159" Canvas.Top="147" Width="91" Height="91" Fill="#183146" Stroke="#7C9AAF" StrokeThickness="4"/>
+<Ellipse Canvas.Left="128" Canvas.Top="173" Width="38" Height="38" Fill="#405C70" Stroke="#79A6BA"/>
+<Ellipse Canvas.Left="185" Canvas.Top="173" Width="38" Height="38" Fill="#405C70" Stroke="#79A6BA"/>
+<Path Data="M 105,253 L 209,253 L 195,308 L 115,308 Z" Fill="#8CA8B9" Stroke="#B8CFDB" StrokeThickness="2"/>
+<Line X1="155" Y1="115" X2="155" Y2="335" Stroke="#A9C1CA" StrokeThickness="1" Opacity="0.4"/>
+<Ellipse Canvas.Left="55" Canvas.Top="115" Width="13" Height="13" Fill="#4DE0A9"/>
+<Ellipse Canvas.Left="242" Canvas.Top="115" Width="13" Height="13" Fill="#4DE0A9"/>
+<Ellipse Canvas.Left="55" Canvas.Top="264" Width="13" Height="13" Fill="#4DE0A9"/>
+<Ellipse Canvas.Left="242" Canvas.Top="264" Width="13" Height="13" Fill="#4DE0A9"/>
+<TextBlock Canvas.Left="121" Canvas.Top="103" FontSize="11" FontWeight="Bold" Foreground="#EAF4FC" Text="LUBA"/>
+</Canvas>
+</Viewbox>
+<Border Grid.Row="1" Background="#102840" BorderBrush="#386887" BorderThickness="1" CornerRadius="9" Padding="8" Margin="2,3,2,4">
+<Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+<StackPanel Grid.Column="0" HorizontalAlignment="Center"><TextBlock Text="ЛЕВЫЙ НОЖ" FontWeight="Bold" FontSize="11" HorizontalAlignment="Center"/>
+<controls:TelemetryGauge Kind="Cutter" Width="78" Height="75" Minimum="0" Maximum="3000" Value="{Binding Value, ElementName=MonitorSchemeLeftBladeGauge}" SecondaryValue="{Binding SecondaryValue, ElementName=MonitorSchemeLeftBladeGauge}" IsActive="{Binding IsActive, ElementName=MonitorSchemeLeftBladeGauge}" Direction="{Binding Direction, ElementName=MonitorSchemeLeftBladeGauge}"/><TextBlock Text="{Binding Text, ElementName=MonitorSchemeLeftBladeText}" Foreground="{Binding Foreground, ElementName=MonitorSchemeLeftBladeText}" TextWrapping="Wrap" Margin="0,3,0,0" /><TextBlock Text="{Binding Text, ElementName=MonitorSchemeLeftBladeCurrentText}" Foreground="{Binding Foreground, ElementName=MonitorSchemeLeftBladeCurrentText}" TextWrapping="Wrap" Margin="0,3,0,0" /><TextBlock Text="{Binding Text, ElementName=MonitorSchemeLeftBladeTemperatureText}" Foreground="{Binding Foreground, ElementName=MonitorSchemeLeftBladeTemperatureText}" TextWrapping="Wrap" Margin="0,3,0,0" />
+</StackPanel>
+<StackPanel Grid.Column="1" HorizontalAlignment="Center"><TextBlock Text="ПРАВЫЙ НОЖ" FontWeight="Bold" FontSize="11" HorizontalAlignment="Center"/>
+<controls:TelemetryGauge Kind="Cutter" Width="78" Height="75" Minimum="0" Maximum="3000" Value="{Binding Value, ElementName=MonitorSchemeRightBladeGauge}" SecondaryValue="{Binding SecondaryValue, ElementName=MonitorSchemeRightBladeGauge}" IsActive="{Binding IsActive, ElementName=MonitorSchemeRightBladeGauge}" Direction="{Binding Direction, ElementName=MonitorSchemeRightBladeGauge}"/><TextBlock Text="{Binding Text, ElementName=MonitorSchemeRightBladeText}" Foreground="{Binding Foreground, ElementName=MonitorSchemeRightBladeText}" TextWrapping="Wrap" Margin="0,3,0,0" /><TextBlock Text="{Binding Text, ElementName=MonitorSchemeRightBladeCurrentText}" Foreground="{Binding Foreground, ElementName=MonitorSchemeRightBladeCurrentText}" TextWrapping="Wrap" Margin="0,3,0,0" /><TextBlock Text="{Binding Text, ElementName=MonitorSchemeRightBladeTemperatureText}" Foreground="{Binding Foreground, ElementName=MonitorSchemeRightBladeTemperatureText}" TextWrapping="Wrap" Margin="0,3,0,0" />
+</StackPanel></Grid></Border>
+<Border Grid.Row="2" Background="#102840" BorderBrush="#254962" BorderThickness="1" CornerRadius="8" Padding="8" Margin="2,0,2,2">
+<StackPanel Orientation="Horizontal" HorizontalAlignment="Center"><TextBlock Text="↕  ПОДЪЁМ ДЕКИ    " Style="{StaticResource ServiceDashboardLabel}" VerticalAlignment="Center"/><TextBlock Text="{Binding Text, ElementName=MonitorSchemeLiftText}" Foreground="{Binding Foreground, ElementName=MonitorSchemeLiftText}" FontSize="21" FontWeight="Bold" VerticalAlignment="Center"/></StackPanel>
+</Border>
+</Grid></Border>
+                                    </Grid>
+                                </Border>
+                                
+<StackPanel Grid.Column="1" Margin="6,0,0,0">
+<Border Style="{StaticResource ServiceDashboardCard}" Margin="0,4,0,8">
+<StackPanel>
+<TextBlock FontSize="15" FontWeight="Bold" Text="ϟ  ЭЛЕКТРОПИТАНИЕ"/>
+<TextBlock Text="{Binding Text, ElementName=MonitorVoltageValueText}" Foreground="{Binding Foreground, ElementName=MonitorVoltageValueText}" TextWrapping="Wrap" Margin="0,3,0,0" FontSize="19" FontWeight="Bold"/>
+<TextBlock Text="{Binding Text, ElementName=MonitorCurrentValueText}" Foreground="{Binding Foreground, ElementName=MonitorCurrentValueText}" TextWrapping="Wrap" Margin="0,3,0,0" FontSize="16"/>
+<TextBlock Text="{Binding Text, ElementName=MonitorPowerValueText}" Foreground="{Binding Foreground, ElementName=MonitorPowerValueText}" TextWrapping="Wrap" Margin="0,3,0,0" FontSize="16"/>
+<TextBlock Text="{Binding Text, ElementName=MonitorSocValueText}" Foreground="{Binding Foreground, ElementName=MonitorSocValueText}" TextWrapping="Wrap" Margin="0,3,0,0" FontSize="17"/>
+</StackPanel></Border>
+<Border Style="{StaticResource ServiceDashboardCard}" Margin="0,0,0,8">
+<StackPanel>
+<TextBlock FontSize="15" FontWeight="Bold" Text="♨  ТЕМПЕРАТУРЫ"/>
+<TextBlock Text="{Binding Text, ElementName=MonitorSchemeBatteryTemperatureText}" Foreground="{Binding Foreground, ElementName=MonitorSchemeBatteryTemperatureText}" TextWrapping="Wrap" Margin="0,3,0,0" />
+<TextBlock Text="{Binding Text, ElementName=MonitorSchemeBqTemperatureText}" Foreground="{Binding Foreground, ElementName=MonitorSchemeBqTemperatureText}" TextWrapping="Wrap" Margin="0,3,0,0" />
+<TextBlock Text="{Binding Text, ElementName=MonitorSchemeMosTemperatureText}" Foreground="{Binding Foreground, ElementName=MonitorSchemeMosTemperatureText}" TextWrapping="Wrap" Margin="0,3,0,0" />
+<TextBlock Text="{Binding Text, ElementName=MonitorSchemeStationTemperatureText}" Foreground="{Binding Foreground, ElementName=MonitorSchemeStationTemperatureText}" TextWrapping="Wrap" Margin="0,3,0,0" />
+</StackPanel></Border>
+<Border Style="{StaticResource ServiceDashboardCard}" Margin="0,0,0,8">
+<StackPanel>
+<TextBlock FontSize="15" FontWeight="Bold" Text="⌖  ПОЗИЦИОНИРОВАНИЕ"/>
+<TextBlock Text="{Binding Text, ElementName=MonitorPositionRtkText}" Foreground="{Binding Foreground, ElementName=MonitorPositionRtkText}" TextWrapping="Wrap" Margin="0,3,0,0" />
+<TextBlock Text="{Binding Text, ElementName=MonitorPositionVioText}" Foreground="{Binding Foreground, ElementName=MonitorPositionVioText}" TextWrapping="Wrap" Margin="0,3,0,0" />
+<TextBlock Text="{Binding Text, ElementName=PositioningInsText}" Foreground="{Binding Foreground, ElementName=PositioningInsText}" TextWrapping="Wrap" Margin="0,3,0,0" />
+<TextBlock Text="{Binding Text, ElementName=MonitorSchemeLidarText}" Foreground="{Binding Foreground, ElementName=MonitorSchemeLidarText}" TextWrapping="Wrap" Margin="0,3,0,0" />
+<Separator Margin="0,7,0,7" Background="#305471"/>
+<TextBlock Text="{Binding Text, ElementName=MonitorSchemeRtkQualityText}" Foreground="{Binding Foreground, ElementName=MonitorSchemeRtkQualityText}" TextWrapping="Wrap" Margin="0,3,0,0" />
+<TextBlock Text="{Binding Text, ElementName=MonitorSchemeNetworkText}" Foreground="{Binding Foreground, ElementName=MonitorSchemeNetworkText}" TextWrapping="Wrap" Margin="0,3,0,0" />
+</StackPanel></Border>
+</StackPanel>
+                            </Grid>
+                            <Grid Margin="0,0,0,3">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="1*"/><ColumnDefinition Width="1.2*"/><ColumnDefinition Width="1.1*"/></Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Style="{StaticResource ServiceDashboardCard}">
+                                    <StackPanel>
+                                        <TextBlock Text="⚙  СТАТУС И РЕЖИМ" FontSize="14" FontWeight="Bold"/>
+                                        <TextBlock Text="{Binding Text, ElementName=MonitorRobotStateText}" Foreground="{Binding Foreground, ElementName=MonitorRobotStateText}" TextWrapping="Wrap" Margin="0,3,0,0" FontSize="16" FontWeight="SemiBold"/>
+                                        <TextBlock Text="{Binding Text, ElementName=MonitorRecordingStatusText}" Foreground="{Binding Foreground, ElementName=MonitorRecordingStatusText}" TextWrapping="Wrap" Margin="0,3,0,0" FontSize="12"/>
+                                        <TextBlock Text="Связь с роботом — только подтверждённые данные" Style="{StaticResource ServiceDashboardLabel}" Margin="0,8,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Grid.Column="1" Style="{StaticResource ServiceDashboardCard}">
+                                    <StackPanel>
+                                        <TextBlock Text="◷  ПОСЛЕДНИЕ СОБЫТИЯ / ОТКЛОНЕНИЯ" FontSize="14" FontWeight="Bold"/>
+                                        <TextBlock Text="События записываются при запуске мониторинга" Style="{StaticResource ServiceDashboardLabel}" Margin="0,4,0,4"/>
+                                        <ListBox ItemsSource="{Binding Items, ElementName=MonitorAlertList}" BorderThickness="0" Background="Transparent" Foreground="#D5E4F1" MaxHeight="135" FontSize="12"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Grid.Column="2" Style="{StaticResource ServiceDashboardCard}">
+                                    <StackPanel>
+                                        <TextBlock Text="▦  БЫСТРЫЕ ДЕЙСТВИЯ" FontSize="14" FontWeight="Bold"/>
+                                        <UniformGrid Columns="2" Margin="0,9,0,0">
+                                            <Button Tag="positioning" Content="⌖  RTK / VIO" Margin="2" Padding="6,10" Click="NavigateModeButton_Click"/>
+                                            <Button Tag="battery" Content="▰  Батарея" Margin="2" Padding="6,10" Click="NavigateModeButton_Click"/>
+                                            <Button Tag="complex" Content="◆  Комплексный тест" Margin="2" Padding="6,10" Click="NavigateModeButton_Click"/>
+                                            <Button Tag="history" Content="⚠  История ошибок" Margin="2" Padding="6,10" Click="NavigateModeButton_Click"/>
+                                        </UniformGrid>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                        </StackPanel>
+                        <Expander Header="Подробная техническая схема · прежний диагностический вид" 
+                                  IsExpanded="False" Foreground="#AFC9E0" Margin="4,5,4,8">
                         <GroupBox Header="Схема робота · все текущие параметры" Margin="0">
                             <Grid Margin="10">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" MinWidth="235"/><ColumnDefinition Width="1.45*" MinWidth="360"/><ColumnDefinition Width="*" MinWidth="235"/></Grid.ColumnDefinitions>
@@ -553,6 +766,7 @@
                                 </Border>
                             </Grid>
                         </GroupBox>
+                        </Expander>
                         <GroupBox Visibility="Collapsed" Height="0" Header="Электропитание — напряжение, ток BMS, мощность и SOC">
                             <StackPanel>
                                 <WrapPanel Margin="0,0,0,8">
