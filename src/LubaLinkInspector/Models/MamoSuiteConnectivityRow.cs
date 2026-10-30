@@ -150,8 +150,8 @@ public sealed class MamoSuiteConnectivityRow : INotifyPropertyChanged
         ? "NOT SUPPORTED · подтверждено профилем модели. Не является неисправностью."
         : HardwareStatus.ToUpperInvariant() switch
     {
-        "PASS" => "PASS · MamoSuite PDT_INFO 54 подтвердил узел.",
-        "FAIL" => "FAIL · MamoSuite PDT_INFO 54 сообщил ошибку узла.",
+        "PASS" => $"PASS · подтверждено отдельным заводским опросом ({Source}). {HardwareRaw}",
+        "FAIL" => $"FAIL · заводской опрос вернул подтверждённый отрицательный результат ({Source}). {HardwareRaw}",
         "NONE" => "NONE · робот вернул NONE. Это не равно FAIL.",
         "N/A" => "N/A · этот узел не был представлен в ответе данной конфигурации.",
         "NO DATA" => "NO DATA · заводской или отдельный проверенный тест не дал результата.",
