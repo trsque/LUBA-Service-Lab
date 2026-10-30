@@ -483,7 +483,7 @@
 </StackPanel></Border>
 <Border Style="{StaticResource ServiceDashboardCard}" MinHeight="95"><StackPanel>
 <TextBlock FontSize="13" FontWeight="Bold" Text="▰  АККУМУЛЯТОР"/>
-<TextBlock Style="{StaticResource ServiceDashboardReading}" Margin="0,8,0,0" x:Name="DashboardMonitorSocValueText" Text="NO DATA"/>
+<TextBlock Style="{StaticResource ServiceDashboardReading}" Margin="0,8,0,0" x:Name="DashboardMonitorSocValueText" Text="NO DATA"/><controls:TelemetryProgressBar x:Name="DashboardBatteryBar" Height="9" Minimum="0" Maximum="100" Value="0" Fill="#45D49D" Margin="0,3,0,5"/>
 <TextBlock Style="{StaticResource ServiceDashboardLabel}" x:Name="DashboardMonitorSchemeBatteryTemperatureText" Text="NO DATA" TextWrapping="Wrap" Margin="0,4,0,0"/>
 </StackPanel></Border>
 <Border Style="{StaticResource ServiceDashboardCard}" MinHeight="95"><StackPanel>
@@ -608,16 +608,18 @@
                                     </Grid>
                                 </Border>
                                 
-<StackPanel Grid.Column="1" Margin="6,0,0,0">
-<Border Style="{StaticResource ServiceDashboardCard}" Margin="0,4,0,8">
-<StackPanel>
+<Grid Grid.Column="1" Margin="5,0,0,0"><Grid.RowDefinitions><RowDefinition Height="1.02*"/><RowDefinition Height="1.0*"/><RowDefinition Height="1.08*"/></Grid.RowDefinitions>
+<Border Grid.Row="0" Style="{StaticResource ServiceDashboardCard}" Margin="0,4,0,8">
+<Grid><Grid.ColumnDefinitions><ColumnDefinition Width="1.05*"/><ColumnDefinition Width="0.95*"/></Grid.ColumnDefinitions><StackPanel>
 <TextBlock FontSize="15" FontWeight="Bold" Text="ϟ  ЭЛЕКТРОПИТАНИЕ"/>
 <TextBlock x:Name="DashboardMonitorVoltageValueText2" Text="NO DATA" TextWrapping="Wrap" Margin="0,3,0,0" FontSize="19" FontWeight="Bold"/>
 <TextBlock x:Name="DashboardMonitorCurrentValueText2" Text="NO DATA" TextWrapping="Wrap" Margin="0,3,0,0" FontSize="16"/>
 <TextBlock x:Name="DashboardMonitorPowerValueText2" Text="NO DATA" TextWrapping="Wrap" Margin="0,3,0,0" FontSize="16"/>
 <TextBlock x:Name="DashboardMonitorSocValueText2" Text="NO DATA" TextWrapping="Wrap" Margin="0,3,0,0" FontSize="17"/>
-</StackPanel></Border>
-<Border Style="{StaticResource ServiceDashboardCard}" Margin="0,0,0,8">
+</StackPanel>
+<controls:RealtimeChart x:Name="DashboardPowerChart" Grid.Column="1" Height="105" Margin="6,0,0,0" VerticalAlignment="Center"/>
+</Grid></Border>
+<Border Grid.Row="1" Style="{StaticResource ServiceDashboardCard}" Margin="0,0,0,8">
 <StackPanel>
 <TextBlock FontSize="15" FontWeight="Bold" Text="♨  ТЕМПЕРАТУРЫ"/>
 <TextBlock x:Name="DashboardMonitorSchemeBatteryTemperatureText3" Text="NO DATA" TextWrapping="Wrap" Margin="0,3,0,0" />
@@ -625,7 +627,7 @@
 <TextBlock x:Name="DashboardMonitorSchemeMosTemperatureText2" Text="NO DATA" TextWrapping="Wrap" Margin="0,3,0,0" />
 <TextBlock x:Name="DashboardMonitorSchemeStationTemperatureText" Text="NO DATA" TextWrapping="Wrap" Margin="0,3,0,0" />
 </StackPanel></Border>
-<Border Style="{StaticResource ServiceDashboardCard}" Margin="0,0,0,8">
+<Border Grid.Row="2" Style="{StaticResource ServiceDashboardCard}" Margin="0,0,0,8">
 <StackPanel>
 <TextBlock FontSize="15" FontWeight="Bold" Text="⌖  ПОЗИЦИОНИРОВАНИЕ"/>
 <TextBlock x:Name="DashboardMonitorPositionRtkText2" Text="NO DATA" TextWrapping="Wrap" Margin="0,3,0,0" />
@@ -636,7 +638,7 @@
 <TextBlock x:Name="DashboardMonitorSchemeRtkQualityText2" Text="NO DATA" TextWrapping="Wrap" Margin="0,3,0,0" />
 <TextBlock x:Name="DashboardMonitorSchemeNetworkText" Text="NO DATA" TextWrapping="Wrap" Margin="0,3,0,0" />
 </StackPanel></Border>
-</StackPanel>
+</Grid>
                             </Grid>
                             <Grid Grid.Row="3" Margin="0,0,0,3">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="1*"/><ColumnDefinition Width="1.2*"/><ColumnDefinition Width="1.1*"/></Grid.ColumnDefinitions>
@@ -651,8 +653,8 @@
                                 <Border Grid.Column="1" Style="{StaticResource ServiceDashboardCard}">
                                     <StackPanel>
                                         <TextBlock Text="◷  ПОСЛЕДНИЕ СОБЫТИЯ / ОТКЛОНЕНИЯ" FontSize="14" FontWeight="Bold"/>
-                                        <TextBlock Text="События записываются при запуске мониторинга" Style="{StaticResource ServiceDashboardLabel}" Margin="0,4,0,4"/>
-                                        <ListBox ItemsSource="{Binding Items, ElementName=MonitorAlertList}" BorderThickness="0" Background="Transparent" Foreground="#D5E4F1" MaxHeight="78" FontSize="12"/>
+                                        <TextBlock Text="Из подтверждённых переходов состояния и уведомлений" Style="{StaticResource ServiceDashboardLabel}" Margin="0,4,0,4"/>
+                                        <ListBox x:Name="DashboardRecentEventsList" BorderThickness="0" Background="Transparent" Foreground="#D5E4F1" MaxHeight="78" FontSize="12" ScrollViewer.VerticalScrollBarVisibility="Auto"/>
                                     </StackPanel>
                                 </Border>
                                 <Border Grid.Column="2" Style="{StaticResource ServiceDashboardCard}">
