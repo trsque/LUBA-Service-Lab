@@ -798,6 +798,7 @@ def check_project() -> None:
         window_code = (ROOT / "src/LubaLinkInspector" / code_name).read_text(encoding="utf-8")
         if xaml_name == "NodesWindow.xaml":
             window_code += "\n" + (ROOT / "src/LubaLinkInspector/NodesWindow.Forensic.cs").read_text(encoding="utf-8")
+            window_code += "\n" + (ROOT / "src/LubaLinkInspector/NodesWindow.Visual3D.cs").read_text(encoding="utf-8")
         window_events = {
             element.attrib[event]
             for element in window.iter()
