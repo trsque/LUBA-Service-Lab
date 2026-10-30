@@ -110,6 +110,14 @@ require(nodes_cs, 'result.Passed is not null', "PASS/FAIL without explicit OEM v
 require(nodes_cs, 'var verdict = qualified', "raw OEM transport RX must not become PASS")
 require(nodes_cs, '"UNVERIFIED"', "unverified OEM data not distinguished from PASS")
 require(nodes_cs, 'await RunConnectCheckingFactoryChecksAsync();', "OEM check batch missing from manual button")
+# HM442 factory-profile route must skip the unrelated and repeatedly timed-out
+# PDT_INFO54 request and execute only individually scoped, read-only OEM GETs.
+require(nodes_cs, 'var directHm442Factory = _robotProfile.HardwareCode.Equals(', "HM442 factory route selection missing")
+require(nodes_cs, 'if (!directHm442Factory)', "HM442 still blocked behind PDT_INFO54")
+require(nodes_cs, '"HM442 · OEM заводские GET (без PDT 54)"', "HM442 status does not expose actual route")
+require(nodes_cs, 'test.Risk == MamoSuiteTestRisk.ReadOnly &&', "HM442 OEM factory batch may run mutating tests")
+require(nodes_cs, 'test.Set is null && test.Done is null', "HM442 OEM factory batch may run SET/DONE")
+
 require(nodes_cs, "var lidarOperationalEvidence = pps is > 0", "ACK-only LiDAR falsely marked operational")
 require(nodes_cs, 'Pick("pps", "sync_status")', "OEM named LiDAR PPS not parsed")
 require(nodes_cs, 'Pick("blind", "zone", "gap_angle")', "OEM LiDAR zero angle not parsed")
