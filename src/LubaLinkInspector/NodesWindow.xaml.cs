@@ -4105,6 +4105,8 @@ public partial class NodesWindow : Window
             return;
 
         RecordStressTelemetryFrame(time, snapshot.Node, snapshot.Values);
+        // A fresh RX revokes any stale tooltip attached to the readout, without
+        // recreating the values or their entire WPF container.
         switch (snapshot.Node)
         {
             case "wheel":
@@ -9820,6 +9822,13 @@ public partial class NodesWindow : Window
         MonitorCurrentValueText.Text = fresh && current is not null ? $"{current:+0.0;-0.0;0.0} A" : "— A";
         MonitorSocValueText.Text = fresh && soc is not null ? $"SOC {soc:0.0}%" : "SOC —";
         MonitorPowerValueText.Text = fresh && power is not null ? $"{power:+0.0;-0.0;0.0} W" : "— W";
+        if (fresh)
+        {
+            MonitorVoltageValueText.ToolTip = null;
+            MonitorCurrentValueText.ToolTip = null;
+            MonitorSocValueText.ToolTip = null;
+            MonitorPowerValueText.ToolTip = null;
+        }
         SetPulsing(MonitorVoltageIcon, fresh && voltage is not null, 0.9);
         SetPulsing(MonitorCurrentIcon, fresh && current is not null, 0.9);
     }
@@ -9834,7 +9843,20 @@ public partial class NodesWindow : Window
         // Without this guard the 1-Hz connection-health timer redundantly rewrites
         // every power indicator even after it has already shown NO DATA.
         if (_powerReadoutStaleApplied) return;
-        SetMonitorPowerReadout(null, null, null, false);
+        _powerReadoutStaleApplied = true;
+        // Preserve the last measured numbers; stale is not the same as never received.
+        var muted = (MediaBrush)FindResource("MutedBrush");
+        MonitorVoltageValueText.Foreground = muted;
+        MonitorCurrentValueText.Foreground = muted;
+        MonitorSocValueText.Foreground = muted;
+        MonitorPowerValueText.Foreground = muted;
+        var hint = $"STALE · последнее BMS RX {_lastBmsTelemetryAt:HH:mm:ss}";
+        MonitorVoltageValueText.ToolTip = hint;
+        MonitorCurrentValueText.ToolTip = hint;
+        MonitorSocValueText.ToolTip = hint;
+        MonitorPowerValueText.ToolTip = hint;
+        SetPulsing(MonitorVoltageIcon, false, 0.9);
+        SetPulsing(MonitorCurrentIcon, false, 0.9);
     }
 
     private void SetBatteryPowerReadout(System.Windows.Controls.TextBlock target, double? voltage,
@@ -9871,7 +9893,9 @@ public partial class NodesWindow : Window
             _ = Dispatcher.BeginInvoke(new Action(() => RefreshLiveTelemetryFreshness(now)));
             return;
         }
-        var staleAfter = TimeSpan.FromSeconds(3);
+        // The service capture shows a median motor poll interval around 3.3s and
+        // deliberate long diagnostics. A 3s timeout made cards blank between valid RX.
+        var staleAfter = TimeSpan.FromSeconds(12);
         if (_lastPdt7At is { } lastRtkInfo && (now - lastRtkInfo).TotalSeconds > 130 &&
             !MonitorPdt7StatusText.Text.StartsWith("STALE", StringComparison.Ordinal))
         {
@@ -9909,7 +9933,7 @@ public partial class NodesWindow : Window
         if (_lastPdt53ReceivedAt is { } bmsAt && (now - bmsAt).TotalSeconds > 12 &&
             FirmwareBmsSourceText.Text.StartsWith("PDT_INFO 53: LIVE", StringComparison.Ordinal))
             RefreshGroupedFirmwareBmsFields(_latestBmsRawValues);
-        if (_lastBmsTelemetryAt is null || now - _lastBmsTelemetryAt.Value > staleAfter)
+        if (_lastBmsTelemetryAt is null || now - _lastBmsTelemetryAt.Value > TimeSpan.FromSeconds(25))
             MarkLivePowerTelemetryStale();
 
         // The stale routine resets dozens of texts, signal dots and animations.
@@ -9937,7 +9961,7 @@ public partial class NodesWindow : Window
                 SetSignalDot(dot, "MutedBrush");
         }
 
-        if (_lastWheelTelemetryAt is null || now - _lastWheelTelemetryAt.Value > staleAfter)
+        if (_lastWheelTelemetryAt is null)
         {
             foreach (var gauge in new[] { MonitorSchemeWheelLfGauge, MonitorSchemeWheelRfGauge, MonitorSchemeWheelLrGauge, MonitorSchemeWheelRrGauge })
             {
@@ -9954,7 +9978,7 @@ public partial class NodesWindow : Window
             }
         }
 
-        if (_lastCutterSampleAt is null || now - _lastCutterSampleAt.Value > staleAfter)
+        if (_lastCutterSampleAt is null)
         {
             _leftCutterRpm = _rightCutterRpm = 0;
             _leftCutterSignedRpm = _rightCutterSignedRpm = 0;
@@ -9969,7 +9993,7 @@ public partial class NodesWindow : Window
             }
         }
 
-        if (_lastLiftAt is null || now - _lastLiftAt.Value > staleAfter)
+        if (_lastLiftAt is null)
         {
             LiftUpArrow.Visibility = Visibility.Collapsed;
             LiftDownArrow.Visibility = Visibility.Collapsed;
@@ -9979,14 +10003,46 @@ public partial class NodesWindow : Window
             MonitorLiftCardText.Foreground = (MediaBrush)FindResource("MutedBrush");
         }
 
-        if (_lastOrientationTelemetryAt is null || now - _lastOrientationTelemetryAt.Value > staleAfter)
+        if (_lastOrientationTelemetryAt is null)
         {
             MonitorOrientationText.Text = "roll — · pitch — · yaw —";
             MonitorOrientationText.Foreground = (MediaBrush)FindResource("MutedBrush");
             SetPulsing(MonitorOrientationText, false, 1);
         }
 
-        if (_robotProfile.Capabilities.Lidar && (_lastLidarTelemetryAt is null || now - _lastLidarTelemetryAt.Value > staleAfter))
+        if (_lastWheelTelemetryAt is { } wheelAt && now - wheelAt > staleAfter)
+        {
+            foreach (var target in new[] { MonitorSchemeWheelLfText, MonitorSchemeWheelRfText,
+                         MonitorSchemeWheelLrText, MonitorSchemeWheelRrText })
+            {
+                target.Foreground = (MediaBrush)FindResource("MutedBrush");
+                target.ToolTip = $"STALE · последнее Wheel RX {wheelAt:HH:mm:ss}";
+            }
+        }
+        if (_lastCutterSampleAt is { } cutterAt && now - cutterAt > staleAfter)
+        {
+            foreach (var target in new[] { MonitorSchemeLeftBladeText, MonitorSchemeRightBladeText })
+            {
+                target.Foreground = (MediaBrush)FindResource("MutedBrush");
+                target.ToolTip = $"STALE · последнее Cutter RX {cutterAt:HH:mm:ss}";
+            }
+        }
+        if (_lastLiftAt is { } liftAt && now - liftAt > staleAfter)
+        {
+            MonitorLiftCardText.Foreground = (MediaBrush)FindResource("MutedBrush");
+            MonitorLiftCardText.ToolTip = $"STALE · последнее Lift RX {liftAt:HH:mm:ss}";
+        }
+        if (_lastOrientationTelemetryAt is { } imuAt && now - imuAt > staleAfter)
+        {
+            MonitorOrientationText.Foreground = (MediaBrush)FindResource("MutedBrush");
+            MonitorOrientationText.ToolTip = $"STALE · последнее IMU RX {imuAt:HH:mm:ss}";
+        }
+        if (_lastLidarTelemetryAt is { } lidarAt && now - lidarAt > staleAfter)
+        {
+            MonitorSchemeLidarText.Foreground = (MediaBrush)FindResource("MutedBrush");
+            MonitorSchemeLidarText.ToolTip = $"STALE · последнее LiDAR RX {lidarAt:HH:mm:ss}";
+        }
+        if (_robotProfile.Capabilities.Lidar && _lastLidarTelemetryAt is null)
         {
             SetPulsing(MonitorSchemeLidarBorder, false, 0.85);
             MonitorSchemeLidarBorder.BorderBrush = (MediaBrush)FindResource("MutedBrush");
