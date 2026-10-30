@@ -101,6 +101,8 @@ public partial class NodesWindow : Window
     private readonly Dictionary<string, double> _latestCuttingValues = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, double> _latestLiftValues = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, double> _latestFirmwareChargerValues = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, double> _latestChargingInfoValues = new(StringComparer.OrdinalIgnoreCase);
+    private DateTimeOffset? _lastChargingInfoAt;
     private readonly Dictionary<string, double> _latestFirmwareStationValues = new(StringComparer.OrdinalIgnoreCase);
     private string _wheelCommandDirection = "Остановлены";
     private double _leftCutterRpm;
@@ -1160,102 +1162,148 @@ public partial class NodesWindow : Window
         }
     }
 
-    // The removed Kit 4.12 panel's READ-ONLY checks now live in Connect Checking.
-    // Only a fresh, explicit factory-test verdict backed by a catalog rule may
-    // affect a row. A generic ACK or unsolicited telemetry can NEVER become PASS.
-    private static string? ConnectCheckingFactoryRowKey(string testKey) => testKey switch
+    // Only explicitly polled, model-qualified OEM GET responses can change this snapshot.
+    // Transport RX never implies that a motor physically works.
+    private static IReadOnlyList<string> ConnectCheckingFactoryRowKeys(string testKey) => testKey switch
     {
-        "kit4126_imu_status" => "PDT_IMU",
-        "lidar232_temp" or "lidar432_temp" or "lidar432_gap" or "lidar442_gap" => "PDT_LIDAR",
+        "kit4126_hm442_mcu_log" or "kit4126_hm442_mcu_data" => ["PDT_MCU"],
+        "kit4126_hm442_gnss_link" => ["PDT_DEVICE_RTK"],
+        "kit4126_hm442_bms_link" => ["PDT_BMS"],
+        "kit4126_hm442_wheel_link" => ["PDT_LEFT_MOTOR", "PDT_RIGHT_MOTOR"],
+        "kit4126_hm442_cutter_link" => ["PDT_CUTTER_MOTOR"],
+        "kit4126_hm442_charge_link" => ["PDT_CHARGE_IC"],
+        "kit4126_hm442_station_ir_link" => ["PDT_IR"],
+        "kit4126_imu_status" => ["PDT_IMU"],
+        "lidar232_temp" or "lidar432_temp" or "lidar432_gap" or "lidar442_gap" => ["PDT_LIDAR"],
         "lidar232_eeprom" or "lidar432_pps" or "lidar442_pps" or
-            "lidar432_uart1" or "lidar432_uart7" or "lidar432_uart4" => "PDT_LIDAR_FUNC",
-        "kit4126_432_wheel_motor_temp" => "PDT_WHEEL_MOTOR_TEMP",
-        "kit4126_432_wheel_mos_temp" => "PDT_WHEEL_MOS_TEMP",
-        "kit4126_432_cutter_motor_temp" => "PDT_CUTTER_MOTOR_TEMP",
-        "kit4126_432_cutter_mos_temp" => "PDT_CUTTER_MOS_TEMP",
-        "kit4126_432_subcutter_motor_temp" => "PDT_SUBCUTTER_MOTOR_TEMP",
-        "kit4126_432_subcutter_mos_temp" => "PDT_SUBCUTTER_MOS_TEMP",
-        "kit4126_432_charge_station_temp" => "PDT_CHARGE_STATION_TEMP",
-        _ => null
+            "lidar432_uart1" or "lidar432_uart7" or "lidar432_uart4" => ["PDT_LIDAR_FUNC"],
+        "kit4126_432_wheel_motor_temp" => ["PDT_WHEEL_MOTOR_TEMP"],
+        "kit4126_432_wheel_mos_temp" => ["PDT_WHEEL_MOS_TEMP"],
+        "kit4126_432_cutter_motor_temp" => ["PDT_CUTTER_MOTOR_TEMP"],
+        "kit4126_432_cutter_mos_temp" => ["PDT_CUTTER_MOS_TEMP"],
+        "kit4126_432_subcutter_motor_temp" => ["PDT_SUBCUTTER_MOTOR_TEMP"],
+        "kit4126_432_subcutter_mos_temp" => ["PDT_SUBCUTTER_MOS_TEMP"],
+        "kit4126_432_charge_station_temp" => ["PDT_CHARGE_STATION_TEMP"],
+        _ => []
     };
 
     private async Task RunConnectCheckingFactoryChecksAsync()
     {
         if (MamoSuiteTestRequested is null || !_connectCheckingBusy) return;
         var candidates = MamoSuite210Catalog.Tests
-            .Where(test => ConnectCheckingFactoryRowKey(test.Key) is not null &&
+            .Where(test => ConnectCheckingFactoryRowKeys(test.Key).Count > 0 &&
                            test.Risk == MamoSuiteTestRisk.ReadOnly &&
                            test.Set is null && test.Done is null &&
                            test.AppliesTo(_robotProfile))
             .ToArray();
         var verified = 0;
+        var linkResponses = 0;
         var unverified = 0;
         var tested = 0;
+        var mcuResults = new Dictionary<string, MamoSuiteServiceTestResult>(StringComparer.Ordinal);
         foreach (var test in candidates)
         {
-            var rowKey = ConnectCheckingFactoryRowKey(test.Key);
-            if (rowKey is null || !_mamoSuiteConnectivityByKey.TryGetValue(rowKey, out var row) ||
-                row.UnsupportedByModel) continue;
-
+            var keys = ConnectCheckingFactoryRowKeys(test.Key);
+            if (!keys.Any(key => _mamoSuiteConnectivityByKey.TryGetValue(key, out var entry) &&
+                                  !entry.UnsupportedByModel))
+                continue;
             MamoSuiteConnectivityStatusText.Text =
-                $"Заводской опрос {tested + 1}/{candidates.Length} · {test.Label}";
+                $"Безопасный OEM GET {tested + 1}/{candidates.Length} · {test.Label}";
             try
             {
-                // Do not send SET/DONE, motor commands or state-changing LiDAR tests.
+                // GET only. This path has NO motor, lift, LiDAR SET/DONE or manual interaction.
                 var result = await MamoSuiteTestRequested.Invoke(test.Key, CancellationToken.None);
                 tested++;
                 if (result.Time < _connectCheckingCaptureStartedAt) continue;
 
-                // An actual PDT_INFO54 result is authoritative over an OEM readout.
-                if (row.HardwareUpdatedAt is { } nativeAt &&
-                    nativeAt >= _connectCheckingCaptureStartedAt &&
-                    row.Source.StartsWith("PDT_INFO 54", StringComparison.OrdinalIgnoreCase))
-                    continue;
-
-                var qualified = test.Rules.Count > 0 &&
-                                result.Passed is not null &&
-                                !string.IsNullOrWhiteSpace(result.Raw) &&
-                                !result.Summary.Contains("UNVERIFIED", StringComparison.OrdinalIgnoreCase);
-                var verdict = qualified ? (result.Passed == true ? "PASS" : "FAIL") :
-                    string.IsNullOrWhiteSpace(result.Raw) ? "NO DATA" : "UNVERIFIED";
-
-                // Multiple validated checks may contribute to one grouped LiDAR
-                // function row: a verified FAIL takes precedence over PASS.
-                if (row.HardwareUpdatedAt >= _connectCheckingCaptureStartedAt &&
-                    row.Source.StartsWith("OEM CHECK", StringComparison.OrdinalIgnoreCase))
+                if (test.Key is "kit4126_hm442_mcu_log" or "kit4126_hm442_mcu_data")
                 {
-                    if (row.HardwareStatus == "FAIL" && verdict != "FAIL") continue;
-                    if (row.HardwareStatus == "PASS" && (verdict is "NO DATA" or "UNVERIFIED")) continue;
-                    if (row.HardwareStatus == "UNVERIFIED" && verdict == "NO DATA") continue;
+                    mcuResults[test.Key] = result;
+                    continue; // Evaluate MCU only after both independent routes responded.
                 }
 
-                row.HardwareStatus = verdict;
-                row.HardwareRaw = $"{test.Label} · {result.Summary}";
-                row.Source = $"OEM CHECK · {test.Get.DisplayText} · {test.Key}";
-                row.HardwareUpdatedAt = result.Time;
-                if (qualified) verified++;
-                else unverified++;
+                var noData = result.Summary.StartsWith("NO DATA", StringComparison.OrdinalIgnoreCase) ||
+                             string.IsNullOrWhiteSpace(result.Raw);
+                var qualified = !noData && test.Rules.Count > 0 &&
+                                result.Passed is not null &&
+                                !result.Summary.Contains("UNVERIFIED", StringComparison.OrdinalIgnoreCase);
+                var isMotorTelemetry = test.Key is "kit4126_hm442_wheel_link" or
+                                                  "kit4126_hm442_cutter_link";
+                var isPassiveLink = test.Key.StartsWith("kit4126_hm442_", StringComparison.Ordinal);
+                var hasUsefulRx = !noData && result.Summary.StartsWith("RX", StringComparison.OrdinalIgnoreCase);
+                var verdict = noData ? "NO DATA" :
+                    qualified ? (result.Passed == true ? "PASS" : "FAIL") :
+                    hasUsefulRx && isMotorTelemetry ? "RX ONLY" :
+                    hasUsefulRx && isPassiveLink ? "LINK OK" : "UNVERIFIED";
+
+                foreach (var key in keys)
+                {
+                    if (!_mamoSuiteConnectivityByKey.TryGetValue(key, out var row) || row.UnsupportedByModel)
+                        continue;
+                    // Native PDT54 rows (if available) outrank a transport-only GET.
+                    if (row.HardwareUpdatedAt is { } nativeAt &&
+                        nativeAt >= _connectCheckingCaptureStartedAt &&
+                        row.Source.StartsWith("PDT_INFO 54", StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    // Keep proven failures and never downgrade verified PASS to unqualified RX.
+                    if (row.HardwareUpdatedAt >= _connectCheckingCaptureStartedAt &&
+                        row.Source.StartsWith("OEM CHECK", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (row.HardwareStatus == "FAIL" && verdict != "FAIL") continue;
+                        if (row.HardwareStatus == "PASS" &&
+                            verdict is "NO DATA" or "UNVERIFIED" or "LINK OK" or "RX ONLY") continue;
+                        if (row.HardwareStatus != "NO DATA" && verdict == "NO DATA") continue;
+                    }
+                    row.HardwareStatus = verdict;
+                    row.HardwareRaw = $"{test.Label} · {result.Summary}";
+                    row.Source = $"OEM CHECK · {test.Get.DisplayText} · {test.Key}";
+                    row.HardwareUpdatedAt = result.Time;
+                    if (qualified) verified++;
+                    else if (verdict is "LINK OK" or "RX ONLY") linkResponses++;
+                    else unverified++;
+                }
             }
             catch (Exception error)
             {
                 tested++;
-                // A timeout or unsupported OEM route is not a sensor FAIL.
-                if (row.HardwareStatus == "NO DATA")
-                    row.HardwareRaw = $"{test.Label}: проверка не завершена ({error.GetType().Name})";
+                foreach (var key in keys)
+                    if (_mamoSuiteConnectivityByKey.TryGetValue(key, out var row) &&
+                        row.HardwareStatus == "NO DATA")
+                        row.HardwareRaw = $"{test.Label}: NO DATA ({error.GetType().Name})";
             }
+        }
+
+        if (_mamoSuiteConnectivityByKey.TryGetValue("PDT_MCU", out var mcu) &&
+            !mcu.UnsupportedByModel && mcuResults.Count > 0 &&
+            !(mcu.HardwareUpdatedAt >= _connectCheckingCaptureStartedAt &&
+              mcu.Source.StartsWith("PDT_INFO 54", StringComparison.OrdinalIgnoreCase)))
+        {
+            var both = mcuResults.Count == 2;
+            var passed = both && mcuResults.Values.All(result =>
+                result.Passed == true && result.Summary.StartsWith("PASS", StringComparison.OrdinalIgnoreCase));
+            var failed = mcuResults.Values.Any(result =>
+                result.Passed == false && result.Summary.StartsWith("FAIL", StringComparison.OrdinalIgnoreCase) &&
+                !string.IsNullOrWhiteSpace(result.Raw));
+            mcu.HardwareStatus = passed ? "PASS" : failed ? "FAIL" : "UNVERIFIED";
+            mcu.HardwareRaw = string.Join(" · ", mcuResults.Values.Select(result =>
+                $"{result.Label}: {result.Summary}"));
+            mcu.Source = "OEM CHECK · MCU Log 130/5 + MCU Data 130/6 → 13";
+            mcu.HardwareUpdatedAt = mcuResults.Values.Max(result => result.Time);
+            if (passed || failed) verified++;
+            else unverified++;
         }
 
         var nativeReport = _lastMamoSuiteConnectivityAt is { } receivedAt &&
                            receivedAt >= _connectCheckingCaptureStartedAt;
         var route = _robotProfile.HardwareCode.Equals("HM442", StringComparison.OrdinalIgnoreCase)
-            ? "HM442 · OEM заводские GET (без PDT 54)"
-            : nativeReport ? "PDT 54 + OEM" : "PDT 54 NO RESPONSE · OEM";
+            ? "HM442 · прямые безопасные OEM GET · без PDT54"
+            : nativeReport ? "PDT54 + OEM" : "PDT54 NO RESPONSE · OEM";
         MamoSuiteConnectivityStatusText.Text =
-            $"{route} · " +
-            $"проверок {tested} · проверенных критериев {verified} · без критерия/ответа {unverified} · " +
+            $"{route} · опросов {tested} · заводских вердиктов {verified} · " +
+            $"ответов связи/телеметрии {linkResponses} · без вердикта/ответа {unverified} · " +
             $"снимок {DateTime.Now:HH:mm:ss}";
         MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource(
-            nativeReport || verified > 0 ? "AccentBrush" : "WarnBrush");
+            nativeReport || verified > 0 || linkResponses > 0 ? "AccentBrush" : "WarnBrush");
     }
 
     private async Task RunConnectCheckingAsync(bool automatic)
@@ -2004,9 +2052,12 @@ public partial class NodesWindow : Window
         var pass = eligible.Count(row => row.HardwareStatus == "PASS");
         var fail = eligible.Count(row => row.HardwareStatus == "FAIL");
         var unverified = eligible.Count(row => row.HardwareStatus == "UNVERIFIED");
+        var link = eligible.Count(row => row.HardwareStatus == "LINK OK");
+        var telemetry = eligible.Count(row => row.HardwareStatus == "RX ONLY");
         var noData = eligible.Count(row => row.HardwareStatus == "NO DATA");
         ConnectionChecksSummaryText.Text =
-            $"CONNECT CHECK · PASS {pass} · FAIL {fail} · НЕ ПОДТВЕРЖДЕНО {unverified} · NO DATA {noData}";
+            $"CONNECT CHECK · PASS {pass} · FAIL {fail} · LINK OK {link} · RX ONLY {telemetry} · " +
+            $"UNVERIFIED {unverified} · NO DATA {noData}";
     }
 
     /// <summary>
@@ -2933,7 +2984,15 @@ public partial class NodesWindow : Window
                 activeThreshold: 0.10, zeroThreshold: 0.05),
             Series("voltage", "Напряжение", "#45D49D", "V", true, scaleGroup: "charge-voltage", scaleMinimum: 18, scaleMaximum: 26),
             Series("soc", "SOC", "#FFB648", "%", true, ChartSeriesRenderMode.Line, scaleGroup: "charge-soc", scaleMinimum: 0, scaleMaximum: 100),
-            Series("power", "Мощность со знаком", "#E879F9", "W", true, scaleGroup: "charge-power"));
+            Series("power", "Мощность со знаком", "#E879F9", "W", true, scaleGroup: "charge-power"),
+            Series("charger_source_voltage", "Зарядник→IC · U", "#7DD3FC", "V",
+                scaleGroup: "charge-circuit-voltage", trackLabel: "CHARGER"),
+            Series("charger_source_current", "Зарядник→IC · I", "#38BDF8", "A",
+                scaleGroup: "charge-circuit-current", trackLabel: "CHARGER"),
+            Series("charger_battery_voltage", "IC→батарея · U", "#B4F06A", "V",
+                scaleGroup: "charge-circuit-voltage", trackLabel: "CHARGER"),
+            Series("charger_battery_current", "IC→батарея · I", "#F59E0B", "A",
+                scaleGroup: "charge-circuit-current", trackLabel: "CHARGER"));
         ChargingSocHistoryChart.Unit = "%";
         ChargingSocHistoryChart.Configure(Series("soc", "SOC", "#FFB648"));
         ChargingSocHistoryChart.FixedMinimum = 0;
@@ -3737,6 +3796,73 @@ public partial class NodesWindow : Window
             "Limit / target / voltage / temperature / MOS: NO DATA, пока точный LIVE-транспорт не подтверждён.";
     }
 
+    private bool HasChargingInfoMeasurement() =>
+        _latestChargingInfoValues.Keys.Any(key =>
+            key is "charger2ic_V" or "charger2ic_A" or "ic2battery_V" or "ic2battery_A" or
+                   "charger_voltage" or "charger_current" or "ic_battery_voltage" or "ic_battery_current");
+
+    private double? FreshChargingInfoValue(DateTimeOffset now, params string[] keys)
+    {
+        if (_lastChargingInfoAt is not { } received ||
+            (now - received).TotalSeconds is < -2 or > 25) return null;
+        foreach (var key in keys)
+            if (_latestChargingInfoValues.TryGetValue(key, out var value) && double.IsFinite(value))
+                return value;
+        return null;
+    }
+
+    private Dictionary<string, double> CurrentChargerCircuitValues(DateTimeOffset now)
+    {
+        var data = new Dictionary<string, double>();
+        void Add(string destination, params string[] keys)
+        {
+            if (FreshChargingInfoValue(now, keys) is { } value)
+                data[destination] = value;
+        }
+        Add("charger_source_voltage", "charger2ic_V", "charger_voltage");
+        Add("charger_source_current", "charger2ic_A", "charger_current");
+        Add("charger_battery_voltage", "ic2battery_V", "ic_battery_voltage");
+        Add("charger_battery_current", "ic2battery_A", "ic_battery_current");
+        return data;
+    }
+
+    private void RefreshChargingCircuitReadout(DateTimeOffset now)
+    {
+        var fresh = _lastChargingInfoAt is { } received &&
+                    (now - received).TotalSeconds is >= -2 and <= 25;
+        static string Label(double? value, string unit) =>
+            value is { } measured ? measured.ToString("0.00", CultureInfo.InvariantCulture) + " " + unit
+                                  : "— " + unit;
+        ChargerToIcVoltageText.Text = Label(FreshChargingInfoValue(now, "charger2ic_V", "charger_voltage"), "V");
+        ChargerToIcCurrentText.Text = Label(FreshChargingInfoValue(now, "charger2ic_A", "charger_current"), "A");
+        IcToBatteryVoltageText.Text = Label(FreshChargingInfoValue(now, "ic2battery_V", "ic_battery_voltage"), "V");
+        IcToBatteryCurrentText.Text = Label(FreshChargingInfoValue(now, "ic2battery_A", "ic_battery_current"), "A");
+        ChargingCircuitStatusText.Text = fresh
+            ? $"130/9 RX · {received:HH:mm:ss} · измерения доступны, без оценки FAIL вне зарядной станции"
+            : _lastChargingInfoAt is null ? "NO DATA · ожидается числовой ответ 130/9"
+            : "STALE · последний ответ 130/9 устарел";
+    }
+
+    private async void RefreshChargingCircuitButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (FirmwarePdtProbeRequested is null) return;
+        if (sender is WpfButton button) button.IsEnabled = false;
+        ChargingCircuitStatusText.Text = "130/9 · ожидается ответ робота…";
+        try
+        {
+            await FirmwarePdtProbeRequested.Invoke("charging_info");
+            RefreshChargingCircuitReadout(DateTimeOffset.Now);
+        }
+        catch (Exception error)
+        {
+            ChargingCircuitStatusText.Text = $"130/9 · NO DATA ({error.GetType().Name})";
+        }
+        finally
+        {
+            if (sender is WpfButton button) button.IsEnabled = true;
+        }
+    }
+
     private void RefreshFirmwareChargingDetails()
     {
         // On the tested H723, 130/9, 130/62 and 130/67 may return ACK-only.
@@ -4531,6 +4657,16 @@ public partial class NodesWindow : Window
                 break;
             case "charging_info":
                 foreach (var item in snapshot.Values) _latestFirmwareChargerValues[item.Key] = item.Value;
+                _latestChargingInfoValues.Clear();
+                foreach (var item in snapshot.Values) _latestChargingInfoValues[item.Key] = item.Value;
+                _lastChargingInfoAt = HasChargingInfoMeasurement() ? time : null;
+                RefreshChargingCircuitReadout(time);
+                if (_lastChargingInfoAt is not null && _chargingHasStarted && !_showingChargingHistory)
+                {
+                    var circuitPoint = CurrentChargerCircuitValues(time);
+                    if (circuitPoint.Count > 0)
+                        ChargingElectricalHistoryChart.AddSample(time, circuitPoint);
+                }
                 FirmwareChargerCircuitText.Text = $"CHARGING INFO 9 · {FirmwareNumericSummary(snapshot.Values)}";
                 StressFirmwareProbeText.Text = $"CHARGING INFO 9 · {FirmwareNumericSummary(snapshot.Values)}";
                 RefreshFirmwareChargingDetails();
@@ -5161,6 +5297,7 @@ public partial class NodesWindow : Window
     private void ApplyChargingLiveSample(IReadOnlyDictionary<string, double> values, DateTimeOffset time)
     {
         if (_chargingSuppressedByDischarge || _dischargeRecording) return;
+        RefreshChargingCircuitReadout(time);
         if (!values.TryGetValue("voltage", out var voltage) ||
             !values.TryGetValue("current", out var current) ||
             !values.TryGetValue("level", out var soc)) return;

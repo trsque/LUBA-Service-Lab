@@ -156,6 +156,8 @@ public sealed class MamoSuiteConnectivityRow : INotifyPropertyChanged
         "N/A" => "N/A · этот узел не был представлен в ответе данной конфигурации.",
         "NO DATA" => "NO DATA · заводской или отдельный проверенный тест не дал результата.",
         "UNVERIFIED" => "UNVERIFIED · ответ на отдельный опрос получен, но проверенного критерия PASS/FAIL нет.",
+        "LINK OK" => "LINK OK · адресованный безопасный запрос получил ответ узла. Это не полный аппаратный тест.",
+        "RX ONLY" => "RX ONLY · получена телеметрия контроллера. Подключение и механическая работа двигателя НЕ проверены.",
         _ => $"{HardwareStatus} · исходное значение сохранено в диагностическом логе."
     };
 
@@ -181,6 +183,10 @@ public sealed class MamoSuiteConnectivityRow : INotifyPropertyChanged
 
     private static MediaBrush StatusBrush(string status)
     {
+        if (status is "LINK OK")
+            return new MediaSolidColorBrush(MediaColor.FromRgb(69, 190, 213));
+        if (status is "RX ONLY")
+            return new MediaSolidColorBrush(MediaColor.FromRgb(119, 173, 215));
         if (status.Contains("PASS", StringComparison.OrdinalIgnoreCase) ||
             status.Contains("CONNECTED", StringComparison.OrdinalIgnoreCase) ||
             status.Contains("DETECTED", StringComparison.OrdinalIgnoreCase) ||

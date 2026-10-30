@@ -4996,6 +4996,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         var nextBmsPoll = DateTimeOffset.MinValue;
         var nextDetailedBmsPoll = DateTimeOffset.MinValue;
         var nextStationTemperaturePoll = DateTimeOffset.MinValue;
+        var nextChargingCircuitPoll = DateTimeOffset.MinValue;
         var nextSnapshotPoll = DateTimeOffset.MinValue;
         BlePollingProfile? previousProfile = null;
         // Read-only confirmed module reports; decouple RTK link/AGC from 130/60.
@@ -5080,6 +5081,15 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                         // independent charger V/I were available; retain manual probe.
                         await _robot.RequestStationTemperatureAsync(cancellationToken);
                         nextStationTemperaturePoll = DateTimeOffset.Now + profile.StationTemperatureInterval;
+                    }
+                    // Separate read-only charging circuit GET (130/9). Only poll while
+                    // charging is confirmed, never during motor tests or high-speed mode.
+                    // A zero on an undocked robot is NOT a charger failure.
+                    if (!profile.SuppressSlowPdt && !_highSpeedTelemetry && !WorkspaceBusy &&
+                        IsChargingConfirmed() && DateTimeOffset.Now >= nextChargingCircuitPoll)
+                    {
+                        nextChargingCircuitPoll = DateTimeOffset.Now.AddSeconds(12);
+                        await _robot.RequestChargingInfoAsync(cancellationToken);
                     }
                     if (!profile.SuppressSlowPdt && !_highSpeedTelemetry && !WorkspaceBusy &&
                         DateTimeOffset.Now >= nextRtkLinkPoll)

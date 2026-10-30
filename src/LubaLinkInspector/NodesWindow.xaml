@@ -1907,7 +1907,38 @@
                                                Text="MamoSuite 2.10.1: IR Align 6 · Charge Check 40 · Station Temp 68.&#x0a;Charging Info 9: charger 24–28 V / ≥1.3 A · IC→battery 21–26 V / ≥1.3 A.&#x0a;Температура станции: сервисный диапазон 20–50 °C."/>
                                 </StackPanel>
                             </GroupBox>
-                            <UniformGrid Columns="6" Margin="0,0,0,4">
+                            <GroupBox Header="Зарядная цепь · отдельный безопасный OEM опрос 130/9" Margin="0,0,0,10">
+                    <StackPanel Margin="10,8">
+                        <DockPanel Margin="0,0,0,8">
+                            <Button DockPanel.Dock="Right" Content="Обновить значения" Padding="12,6"
+                                    Click="RefreshChargingCircuitButton_Click"/>
+                            <TextBlock x:Name="ChargingCircuitStatusText" TextWrapping="Wrap"
+                                       VerticalAlignment="Center" Text="NO DATA · ещё нет ответа 130/9"/>
+                        </DockPanel>
+                        <UniformGrid Columns="4">
+                            <Border Style="{StaticResource MetricCard}"><StackPanel>
+                                <TextBlock Style="{StaticResource MetricTitle}" Text="Зарядник → IC · напряжение"/>
+                                <TextBlock x:Name="ChargerToIcVoltageText" Style="{StaticResource MetricValue}" Text="— V"/>
+                            </StackPanel></Border>
+                            <Border Style="{StaticResource MetricCard}"><StackPanel>
+                                <TextBlock Style="{StaticResource MetricTitle}" Text="Зарядник → IC · ток"/>
+                                <TextBlock x:Name="ChargerToIcCurrentText" Style="{StaticResource MetricValue}" Text="— A"/>
+                            </StackPanel></Border>
+                            <Border Style="{StaticResource MetricCard}"><StackPanel>
+                                <TextBlock Style="{StaticResource MetricTitle}" Text="IC → батарея · напряжение"/>
+                                <TextBlock x:Name="IcToBatteryVoltageText" Style="{StaticResource MetricValue}" Text="— V"/>
+                            </StackPanel></Border>
+                            <Border Style="{StaticResource MetricCard}"><StackPanel>
+                                <TextBlock Style="{StaticResource MetricTitle}" Text="IC → батарея · ток"/>
+                                <TextBlock x:Name="IcToBatteryCurrentText" Style="{StaticResource MetricValue}" Text="— A"/>
+                            </StackPanel></Border>
+                        </UniformGrid>
+                        <TextBlock Margin="2,7,0,0" Foreground="{StaticResource MutedBrush}"
+                            TextWrapping="Wrap"
+                            Text="Независимые данные зарядной цепи. Ноль без фактической зарядки не считается неисправностью; ток BMS не подставляется вместо тока зарядника."/>
+                    </StackPanel>
+                </GroupBox>
+                <UniformGrid Columns="6" Margin="0,0,0,4">
                                 <Border Style="{StaticResource MetricCard}">
                                     <StackPanel>
                                         <TextBlock Style="{StaticResource MetricTitle}" Text="Время зарядки"/>
