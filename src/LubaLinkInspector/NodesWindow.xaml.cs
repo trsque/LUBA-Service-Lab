@@ -1225,7 +1225,7 @@ public partial class NodesWindow : Window
                     row.Source.StartsWith("OEM CHECK", StringComparison.OrdinalIgnoreCase))
                 {
                     if (row.HardwareStatus == "FAIL" && verdict != "FAIL") continue;
-                    if (row.HardwareStatus == "PASS" && verdict is "NO DATA" or "UNVERIFIED") continue;
+                    if (row.HardwareStatus == "PASS" && (verdict is "NO DATA" or "UNVERIFIED")) continue;
                     if (row.HardwareStatus == "UNVERIFIED" && verdict == "NO DATA") continue;
                 }
 
@@ -1478,11 +1478,10 @@ public partial class NodesWindow : Window
                 (!_robotProfile.Capabilities.WheelMotors && row.Key is "PDT_LEFT_MOTOR" or "PDT_RIGHT_MOTOR") ||
                 (!_robotProfile.Capabilities.CuttingMotors && row.Key == "PDT_CUTTER_MOTOR") ||
                 (!_robotProfile.Capabilities.LiftMechanism && row.Key == "PDT_LIFT_MOTOR") ||
-                (row.Key.StartsWith("PDT_", StringComparison.OrdinalIgnoreCase) &&
-                 row.Key is "PDT_WHEEL_MOTOR_TEMP" or "PDT_WHEEL_MOS_TEMP" or
-                     "PDT_CUTTER_MOTOR_TEMP" or "PDT_CUTTER_MOS_TEMP" or
-                     "PDT_SUBCUTTER_MOTOR_TEMP" or "PDT_SUBCUTTER_MOS_TEMP" or
-                     "PDT_CHARGE_STATION_TEMP" &&
+                ((row.Key is "PDT_WHEEL_MOTOR_TEMP" or "PDT_WHEEL_MOS_TEMP" or
+                    "PDT_CUTTER_MOTOR_TEMP" or "PDT_CUTTER_MOS_TEMP" or
+                    "PDT_SUBCUTTER_MOTOR_TEMP" or "PDT_SUBCUTTER_MOS_TEMP" or
+                    "PDT_CHARGE_STATION_TEMP") &&
                  !_robotProfile.HardwareCode.Equals("HM432", StringComparison.OrdinalIgnoreCase)));
         }
         RefreshAvailableConnectivityRows();
