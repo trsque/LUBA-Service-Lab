@@ -25,6 +25,9 @@ public partial class NodesWindow
         }
 
         VisualModeToggleButton.IsEnabled = false;
+        // Attach the WPF browser surface before requesting a WebView2 controller.
+        ProfessionalDashboardView.Visibility = Visibility.Collapsed;
+        VisualDashboardHost.Visibility = Visibility.Visible;
         try
         {
             if (!await VisualDashboardHost.StartAsync())
