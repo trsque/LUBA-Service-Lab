@@ -7473,8 +7473,9 @@ public partial class NodesWindow : Window
         var anyRecentRx = (bmsAt is { } bt && now - bt <= TimeSpan.FromSeconds(25)) ||
                           (_lastWheelTelemetryAt is { } wt && now - wt <= TimeSpan.FromSeconds(12)) ||
                           (positioningAt is { } pt && now - pt <= TimeSpan.FromSeconds(16));
-        DashboardMonitorHealthText.Text = anyRecentRx ? $"Активные проблемы: {_activeErrorCount}" : "NO DATA";
-        DashboardMonitorHealthText.Foreground = !anyRecentRx ? muted :
+        var hasAlertEvidence = _activeErrorCount > 0 || anyRecentRx;
+        DashboardMonitorHealthText.Text = hasAlertEvidence ? $"Активные проблемы: {_activeErrorCount}" : "NO DATA";
+        DashboardMonitorHealthText.Foreground = !hasAlertEvidence ? muted :
             (MediaBrush)FindResource(_activeErrorCount > 0 ? "WarnBrush" : "TextBrush");
     }
 
