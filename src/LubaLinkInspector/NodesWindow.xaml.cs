@@ -7678,6 +7678,21 @@ public partial class NodesWindow : Window
         DashboardMonitorHealthText.Text = hasAlertEvidence ? $"Активные проблемы: {_activeErrorCount}" : "NO DATA";
         DashboardMonitorHealthText.Foreground = !hasAlertEvidence ? muted :
             (MediaBrush)FindResource(_activeErrorCount > 0 ? "WarnBrush" : "TextBrush");
+        // Header chip is evidence-driven, unlike a decorative permanent LIVE label.
+        bool Recent(DateTimeOffset? at, int seconds) =>
+            at is { } rx && now - rx <= TimeSpan.FromSeconds(seconds);
+        var liveRx = Recent(bmsAt, 25) || Recent(_lastWheelTelemetryAt, 12) ||
+                     Recent(_lastCutterSampleAt, 12) || Recent(_lastLiftAt, 12) ||
+                     Recent(positioningAt, 16) || Recent(_lastLidarTelemetryAt, 16);
+        var everRx = bmsAt is not null || _lastWheelTelemetryAt is not null ||
+                     _lastCutterSampleAt is not null || _lastLiftAt is not null ||
+                     positioningAt is not null || _lastLidarTelemetryAt is not null;
+        var nextStatus = liveRx ? "● LIVE RX · статус телеметрии, не PASS" :
+                         everRx ? "● STALE · ожидаем новый RX" : "○ NO DATA · ожидаем RX";
+        var nextBrush = (MediaBrush)FindResource(liveRx ? "AccentBrush" : everRx ? "WarnBrush" : "MutedBrush");
+        if (DashboardLiveLinkText.Text != nextStatus) DashboardLiveLinkText.Text = nextStatus;
+        if (!Equals(DashboardLiveLinkText.Foreground, nextBrush))
+            DashboardLiveLinkText.Foreground = nextBrush;
     }
 
     private void Touch(DateTimeOffset? time = null)
