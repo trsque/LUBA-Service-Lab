@@ -89,9 +89,12 @@ require(ble, "missingNamedLidarField", "unverified LiDAR scalar must be explicit
 require(ble, "RX · OEM телеметрия получена", "IMU status:OK still displayed as inconclusive")
 require(ble, "UNVERIFIED RX · ответ получен", "LiDAR unlabelled zero must be unverified")
 require(nodes_cs, "ApplyOemReadOnlyEvidence", "OEM results not reflected in Electronics")
-require(nodes_cs, 'row.LiveStatus = lidar', "LiDAR row never receives OEM evidence")
-require(nodes_cs, '"UNVERIFIED RX"', "LiDAR row lacks unverified RX state")
-require(nodes_cs, "OEM UNVERIFIED {unverified}", "Connect Checking summary conflates unverified and live")
+require(nodes_cs, 'ConnectCheckingFactoryRowKey', "OEM tests not mapped to the Connect Checking table")
+require(nodes_cs, 'test.Rules.Count > 0 &&', "PASS/FAIL without factory test criteria")
+require(nodes_cs, 'result.Passed is not null', "PASS/FAIL without explicit OEM verdict")
+require(nodes_cs, 'var verdict = qualified', "raw OEM transport RX must not become PASS")
+require(nodes_cs, '"UNVERIFIED"', "unverified OEM data not distinguished from PASS")
+require(nodes_cs, 'await RunConnectCheckingFactoryChecksAsync();', "OEM check batch missing from manual button")
 require(nodes_cs, "var lidarOperationalEvidence = pps is > 0", "ACK-only LiDAR falsely marked operational")
 require(nodes_cs, 'Pick("pps", "sync_status")', "OEM named LiDAR PPS not parsed")
 require(nodes_cs, 'Pick("blind", "zone", "gap_angle")', "OEM LiDAR zero angle not parsed")
@@ -102,7 +105,8 @@ require(decoder, '109 or 110 when sender == 13', "LiDAR routing not scoped to se
 require(decoder, 'sender == 1 && decoded is not null', "legacy MCU LiDAR text route not guarded")
 require(decoder, 'An unqualified "ok"/"0" is an ACK', "UART ok synthesized from bare ACK")
 rows = (SRC / "Models" / "MamoSuiteConnectivityRow.cs").read_text(encoding="utf-8")
-require(rows, '"UNVERIFIED RX" or "OEM RAW RX"', "unverified LiDAR rendered as generic telemetry PASS")
+require(rows, 'public string DisplayCombinedStatus => DisplayHardwareStatus;', "table still displays transport RX statuses")
+require(rows, 'public MediaBrush CombinedBrush => HardwareBrush;', "table still colors raw telemetry as PASS")
 
 # LUBA3 v0.61.6 field screenshot: LiDAR gap and PPS were rendered
 # identically from the last test, and 16:21:02 single-shot RX stayed live even
@@ -127,10 +131,20 @@ startup = workspace_cs.split('private async Task InitializeServiceCapabilitiesAs
 assert 'RequestConnectivityCheckAsync' not in startup, (
     "FAIL: startup still sends an implicit PDT_INFO54 query while manual mode is selected"
 )
-require(nodes_cs, 'TimeSpan.FromSeconds(30)', "OEM RX freshness timeout missing")
-require(nodes_cs, 'row.LiveStatus = "STALE RX";', "OEM LiDAR still appears as current after >30 s")
-require(nodes_cs, 'OEM STALE {staleOem}', "stale OEM RX missing from connectivity summary")
-require(rows, '"STALE RX" ? LiveStatus', "stale LiDAR RX state not exposed in connectivity table")
+# Connect Checking has become a frozen factory-verdict-only table.
+assert 'row.LiveStatus = "TELEMETRY RX"' not in nodes_cs, "passive packet still modifies Connect Checking status"
+assert 'CaptureIndependentReadOnlyConnectivityEvidence' not in nodes_cs, "old RX-based table fallback returned"
+require(nodes_cs, 'A verdict-only summary', "legacy RX counters remain in Connect Checking summary")
+require(nodes_cs, '"PDT_WHEEL_MOTOR_TEMP"', "former Kit wheel motor temperature check missing")
+require(nodes_cs, '"PDT_CUTTER_MOS_TEMP"', "former Kit cutter MOS check missing")
+require(nodes_cs, '"PDT_CHARGE_STATION_TEMP"', "former Kit station temperature check missing")
+assert 'Header="Значение / детали"' not in nodes_xaml, "redundant last table column still visible"
+assert 'Header="Mammotion Kit 4.12' not in nodes_xaml, "separate Kit test panel still visible above table"
+assert 'Header="MCU / SoC и IMU' not in nodes_xaml, "separate MCU/IMU panel still visible"
+require(nodes_xaml, 'Header="СТАТУС"', "compact verdict column missing")
+require(nodes_xaml, 'FontSize="17" FontWeight="Bold"', "high-visibility verdict font missing")
+require(nodes_xaml, 'Value="PASS"', "PASS row styling missing")
+require(nodes_xaml, 'Value="FAIL"', "FAIL row styling missing")
 
 # Dedicated UI / navigation.
 for token in (
