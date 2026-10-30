@@ -472,7 +472,7 @@
 </StackPanel></Border>
 <Border Style="{StaticResource ServiceDashboardCard}" MinHeight="75"><StackPanel>
 <TextBlock FontSize="13" FontWeight="Bold" Text="◉  ПРИВОДЫ"/>
-<TextBlock Style="{StaticResource ServiceDashboardReading}" Margin="0,8,0,0" Text="4 колеса · 2 ножа"/>
+<TextBlock Style="{StaticResource ServiceDashboardReading}" Margin="0,8,0,0" x:Name="DashboardDriveSummaryText" Text="NO DATA"/>
 <TextBlock Style="{StaticResource ServiceDashboardLabel}" Margin="0,4,0,0" Text="Наличие RX не подтверждает исправность"/>
 </StackPanel></Border>
 <Border Style="{StaticResource ServiceDashboardCard}" MinHeight="75"><StackPanel>
