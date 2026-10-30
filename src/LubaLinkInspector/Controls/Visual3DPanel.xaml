@@ -1,0 +1,22 @@
+<UserControl x:Class="LubaLinkInspector.Controls.Visual3DPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:web="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+             MinHeight="300">
+    <Grid Background="#081523">
+        <web:WebView2CompositionControl x:Name="VisualBrowser" Visibility="Collapsed" />
+        <Border x:Name="VisualFallback" Background="#081523" BorderBrush="#26516A"
+                BorderThickness="1" CornerRadius="12">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="530">
+                <TextBlock Text="LUBA 3D VISUAL ENGINE" Foreground="#45D49D" FontSize="22"
+                           FontWeight="Bold" HorizontalAlignment="Center"/>
+                <TextBlock x:Name="FallbackText" Text="Инициализация локального 3D-движка…"
+                           Foreground="#BCD0DF" FontSize="14" TextWrapping="Wrap"
+                           TextAlignment="Center" Margin="0,18,0,0"/>
+                <TextBlock Text="В режиме Professional все диагностические функции доступны без WebView2."
+                           Foreground="#8CAAC0" FontSize="11" TextWrapping="Wrap"
+                           TextAlignment="Center" Margin="0,12,0,0"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>
