@@ -591,6 +591,16 @@
 <Path Data="M 85,142 L 103,142 M 237,142 L 257,142 M 85,292 L 104,292 M 237,292 L 255,292" Stroke="#49798C" StrokeThickness="5" Opacity=".7"/>
 <TextBlock Canvas.Left="152" Canvas.Top="115" Text="LUBA" FontFamily="Segoe UI" FontSize="13" FontWeight="Black" Foreground="#E8F5FB"/>
 <TextBlock Canvas.Left="148" Canvas.Top="23" Text="LUBA" FontFamily="Segoe UI" FontSize="11" FontWeight="Black" Foreground="#233E50"/>
+
+<!-- Four semantic RX lights follow the wheel cards: grey = no data, green = fresh, amber = stale. -->
+<Line X1="67" Y1="127" X2="93" Y2="127" Stroke="#3D7890" StrokeThickness="2.5" Opacity=".7"/>
+<Line X1="247" Y1="127" X2="274" Y2="127" Stroke="#3D7890" StrokeThickness="2.5" Opacity=".7"/>
+<Line X1="67" Y1="281" X2="99" Y2="281" Stroke="#3D7890" StrokeThickness="2.5" Opacity=".7"/>
+<Line X1="241" Y1="281" X2="274" Y2="281" Stroke="#3D7890" StrokeThickness="2.5" Opacity=".7"/>
+<Ellipse x:Name="DashboardRobotLfStatusDot" Canvas.Left="76" Canvas.Top="120" Width="14" Height="14" Fill="#8294AA" Stroke="#C1D6E3" StrokeThickness="1.1"/>
+<Ellipse x:Name="DashboardRobotRfStatusDot" Canvas.Left="249" Canvas.Top="120" Width="14" Height="14" Fill="#8294AA" Stroke="#C1D6E3" StrokeThickness="1.1"/>
+<Ellipse x:Name="DashboardRobotLrStatusDot" Canvas.Left="78" Canvas.Top="274" Width="14" Height="14" Fill="#8294AA" Stroke="#C1D6E3" StrokeThickness="1.1"/>
+<Ellipse x:Name="DashboardRobotRrStatusDot" Canvas.Left="247" Canvas.Top="274" Width="14" Height="14" Fill="#8294AA" Stroke="#C1D6E3" StrokeThickness="1.1"/>
 </Canvas>
 </Viewbox>
 <Grid Grid.Row="1"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
