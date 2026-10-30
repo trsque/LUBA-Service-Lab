@@ -382,6 +382,17 @@ public partial class NodesWindow : Window
         // the visible workspace starts directly with the field monitor.
         NodeTabs.SelectedIndex = 1;
         ConfigureRealtimeCharts();
+        // This mini chart is intentionally isolated from the full-resolution service charts.
+        DashboardPowerChart.ShowStatistics = false;
+        DashboardPowerChart.ShowHiddenSeriesInLegend = false;
+        DashboardPowerChart.ShowLatestValueLabels = false;
+        DashboardPowerChart.ShowPeakValueLabels = false;
+        DashboardPowerChart.CursorGroup = "dashboard-mini-power";
+        DashboardPowerChart.Configure(new RealtimeSeriesDefinition(
+            "dashboard_bms_voltage", "BMS V", MediaColor.FromRgb(69, 212, 157), "V"));
+        DashboardPowerChart.MinHeight = 0;
+        DashboardPowerChart.MinimumSpan = 1;
+        DashboardRecentEventsList.Items.Add("Ожидание подтверждённых событий");
         RobotErrorTimeline.OccurrenceSelected += SelectErrorOccurrenceFromTimeline;
         _positioningSettings = _positioningSettingsStore.Load();
         TestLoraNumberBox.Text = _positioningSettings.TestLoraNumber;
@@ -4123,6 +4134,15 @@ public partial class NodesWindow : Window
         var liveSchemeSoc = numeric.TryGetValue("level", out var schemeSoc) ? schemeSoc : (double?)null;
         SetBatteryPowerReadout(MonitorSchemeBatteryText, liveSchemeVoltage, liveSchemeCurrent, liveSchemeSoc);
         SetMonitorPowerReadout(liveSchemeVoltage, liveSchemeCurrent, liveSchemeSoc, true);
+        // All samples come from the actual BMS message, never fabricated display values.
+        if (liveSchemeVoltage is { } measuredVoltage && double.IsFinite(measuredVoltage))
+            DashboardPowerChart.AddSample(time, new Dictionary<string, double>
+            {
+                ["dashboard_bms_voltage"] = measuredVoltage
+            });
+        var levelAvailable = liveSchemeSoc is { } batteryLevel && batteryLevel is >= 0 and <= 100;
+        DashboardBatteryBar.Value = levelAvailable ? liveSchemeSoc!.Value : 0;
+        DashboardBatteryBar.ToolTip = levelAvailable ? $"BMS RX {time:HH:mm:ss}" : "NO DATA";
         if (_monitorRecording)
         {
             var power = new Dictionary<string, double>();
@@ -7485,6 +7505,11 @@ public partial class NodesWindow : Window
         var now = DateTimeOffset.Now;
         if (now - _lastServiceDashboardPaintAt < TimeSpan.FromMilliseconds(200)) return;
         _lastServiceDashboardPaintAt = now;
+        if (_lastBmsTelemetryAt is null || now - _lastBmsTelemetryAt.Value > TimeSpan.FromSeconds(25))
+        {
+            DashboardBatteryBar.Value = 0;
+            DashboardBatteryBar.ToolTip = "STALE / NO DATA";
+        }
         RefreshServiceDashboard(now);
     }
 
@@ -7662,6 +7687,11 @@ public partial class NodesWindow : Window
         _latestLiftValues.Clear();
         _latestFirmwareChargerValues.Clear();
         _latestFirmwareStationValues.Clear();
+        DashboardPowerChart.Clear();
+        DashboardBatteryBar.Value = 0;
+        DashboardBatteryBar.ToolTip = "NO DATA";
+        DashboardRecentEventsList.Items.Clear();
+        DashboardRecentEventsList.Items.Add("Ожидание подтверждённых событий");
         _serviceDashboardStationTemperatureAt = null;
         _lastServiceDashboardPaintAt = DateTimeOffset.MinValue;
         _estimatedWheelCurrents.Clear();
@@ -10711,6 +10741,7 @@ public partial class NodesWindow : Window
         _activeErrorCount = Math.Max(0, count);
         if (_stressRecording) StressErrorText.Text = _stressErrorEventCount.ToString(CultureInfo.InvariantCulture);
         UpdateRobotOperatingState(DateTimeOffset.Now, null);
+        RefreshServiceDashboard(DateTimeOffset.Now);
     }
 
     private IEnumerable<RealtimeChart> RobotStateCharts()
@@ -10762,6 +10793,18 @@ public partial class NodesWindow : Window
         _activeRobotStateKey = key;
         _activeRobotStateLabel = label + detail;
         _activeRobotStateStartedAt = time;
+        // Timeline only reports decoded transitions; firmware status/telemetry has to exist.
+        if (key != "transition" || _lastRobotSystemStatus is not null)
+        {
+            if (DashboardRecentEventsList.Items.Count == 1 &&
+                DashboardRecentEventsList.Items[0] is string placeholder &&
+                placeholder.StartsWith("Ожидание", StringComparison.Ordinal))
+                DashboardRecentEventsList.Items.Clear();
+            DashboardRecentEventsList.Items.Insert(0,
+                $"{time.ToLocalTime():HH:mm:ss}  ·  {label}");
+            while (DashboardRecentEventsList.Items.Count > 5)
+                DashboardRecentEventsList.Items.RemoveAt(DashboardRecentEventsList.Items.Count - 1);
+        }
         _robotStateSequence++;
         var active = new RealtimeChartOperation($"robot-state-{_robotStateSequence}", _activeRobotStateLabel,
             time, null, color);
