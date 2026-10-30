@@ -480,15 +480,20 @@ public static class MamoSuite210Catalog
             new(130, 109, 13, "ttyS4 tx", 3),
             [Exact("ok")]),
 
-        // Mammotion Kit 4.12.6.0: read-only OEM self-check GETs confirmed by the
-        // 2026-07-27 shipped model profiles. No factory PASS/FAIL thresholds until
-        // the actual model/firmware RX format has been validated on hardware.
-        // Target/receiver is part of each command identity; never globalize 130/x.
-        new("kit4126_imu_status", "IMU", "IMU · статус (Kit 4.12)",
-            "OEM IMU status: response may contain status:OK. Await real RX on model/FW before declaring PASS.",
+        // Mammotion Kit 4.12.6.0: read-only OEM GETs, scoped to model/receiver.
+        // Real LUBA3 v0.61.10 capture on 2026-10-30 verified the 128/4→13 GET
+        // delivers explicit "status:OK" and ax/ay/az/gx/gy/gz. A direct, matched
+        // reply with ALL fields is enough for a scoped IMU firmware self-report
+        // PASS, but not proof of IMU calibration or motion accuracy.
+        // Unsolicited IMU telemetry is never a Connect Checking verdict.
+        // LiDAR 130/110 scalar "0" and temperature-only probes remain UNVERIFIED.
+        new("kit4126_imu_status", "IMU", "IMU · firmware self-check (Kit 4.12)",
+            "READ-ONLY self-report: explicitly polled status:OK plus 3 accelerometer and 3 gyro axes. PASS means firmware reports IMU OK, not sensor calibration.",
             "HM432|HM441|HM442|LB2PL|LUBA 2|LUBA 3", MamoSuiteTestRisk.ReadOnly,
             new(128, 4, 13, null, 4),
-            []),
+            [FieldEquals("status", "OK"),
+             Contains("ax:"), Contains("ay:"), Contains("az:"),
+             Contains("gx:"), Contains("gy:"), Contains("gz:")]),
         new("kit4126_432_wheel_motor_temp", "Колёса", "HM432 · температуры колёсных моторов",
             "Kit 4.12 HM432 GET 130/114: LF/LB/RF/RB motor temperatures. OEM factory reference 20–44 °C; observational only in service.",
             "HM432", MamoSuiteTestRisk.ReadOnly,

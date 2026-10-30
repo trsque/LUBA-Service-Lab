@@ -1262,6 +1262,19 @@ public partial class NodesWindow : Window
         if (ConnectCheckingRequested is null || _connectCheckingBusy) return;
         _connectCheckingBusy = true;
         _connectCheckingCaptureStartedAt = DateTimeOffset.Now;
+        // A new explicit check replaces the prior verdict snapshot. A former
+        // PASS must not be silently retained when the fresh polling times out.
+        // The only time these row values reset is a button/opt-in auto poll.
+        _lastMamoSuiteConnectivityAt = null;
+        _lastMamoSuiteConnectivityType = null;
+        foreach (var row in _mamoSuiteConnectivityRows)
+        {
+            row.HardwareStatus = "NO DATA";
+            row.HardwareRaw = "Новая проверка · результат ожидается";
+            row.HardwareUpdatedAt = null;
+            row.Source = "Connect Checking · новый опрос";
+        }
+        UpdateConnectionChecksSummary(force: true);
         RunConnectCheckingButton.IsEnabled = false;
         MamoSuiteConnectivityStatusText.Text =
             $"{(automatic ? "AUTO" : "MANUAL")} Connect Checking · read-only PDT_INFO 54 · запрос…";
@@ -1277,7 +1290,7 @@ public partial class NodesWindow : Window
                 receivedAt < _connectCheckingCaptureStartedAt)
             {
                 MamoSuiteConnectivityStatusText.Text =
-                    "PDT_INFO 54: нет новых распознанных PDT_* строк. Предыдущий снимок сохранён.";
+                    "PDT_INFO 54: нет новых распознанных PDT_* строк. Проверяем отдельные заводские команды.";
                 MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
             }
         }
@@ -1293,7 +1306,7 @@ public partial class NodesWindow : Window
         catch (Exception error)
         {
             MamoSuiteConnectivityStatusText.Text =
-                $"Connect Checking не завершён · предыдущий снимок сохранён: {error.Message}";
+                $"Connect Checking не завершён: {error.Message}";
             MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource("ErrorBrush");
         }
         finally
