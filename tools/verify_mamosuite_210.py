@@ -119,6 +119,14 @@ require(nodes_cs, 'if (info.PdtType != 54 || !_connectCheckingBusy ||', "unsolic
 assert '_oemFreshnessTimer.Start();' not in nodes_cs, "5-second OEM timer still rewrites manual snapshot"
 require(nodes_cs, 'ConnectCheckingAutoPollCheckBox_Changed', "Connect Checking auto checkbox event missing")
 require(nodes_cs, 'Interval = TimeSpan.FromSeconds(60)', "Connect Checking automatic cadence must be conservative")
+require(nodes_xaml, 'x:Name="ConnectCheckingAutoPollCheckBox"', "manual Connect Checking checkbox UI missing")
+require(nodes_xaml, 'Content="Обновить Connect Checking"', "explicit manual Connect Checking button missing")
+require(nodes_cs, 'await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Background);',
+        "Connect Checking snapshot must process queued WPF RX before it freezes")
+startup = workspace_cs.split('private async Task InitializeServiceCapabilitiesAsync()', 1)[-1].split('private async Task ', 1)[0]
+assert 'RequestConnectivityCheckAsync' not in startup, (
+    "FAIL: startup still sends an implicit PDT_INFO54 query while manual mode is selected"
+)
 require(nodes_cs, 'TimeSpan.FromSeconds(30)', "OEM RX freshness timeout missing")
 require(nodes_cs, 'row.LiveStatus = "STALE RX";', "OEM LiDAR still appears as current after >30 s")
 require(nodes_cs, 'OEM STALE {staleOem}', "stale OEM RX missing from connectivity summary")
