@@ -1,10 +1,7 @@
 name: LUBA Service Lab — Windows x64 (manual)
 
 on:
-  # Temporary single opt-in Visual3D hotfix release; restored after publish.
-  push:
-    branches: [feat/visual3d-threejs-webview2-20261030]
-    paths: [docs/VISUAL3D_V0_61_16_BUILD.trigger]
+  # Expensive Windows build only when explicitly started in Actions.
   workflow_dispatch:
     inputs:
       publish_release:
@@ -170,11 +167,7 @@ jobs:
       # Publishing requires the separate explicit workflow_dispatch checkbox;
       # no automatic EXE upload on push, pull requests, or version tags.
       - name: Publish direct Windows EXE to GitHub Releases
-        if: >-
-          inputs.publish_release == true ||
-          (github.event_name == 'push' &&
-          github.ref == 'refs/heads/feat/visual3d-threejs-webview2-20261030' &&
-          contains(github.event.head_commit.message, 'visual3d startup hotfix'))
+        if: inputs.publish_release == true
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
