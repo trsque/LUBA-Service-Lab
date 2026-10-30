@@ -1,11 +1,7 @@
 name: LUBA Service Lab — Windows x64 (manual)
 
 on:
-  # One-off opt-in hotfix build. The trigger file is created only on direct user request;
-  # this temporary push hook will be removed once v0.61.14-test is published.
-  push:
-    branches: [feat/service-dashboard-approved-visual-20261030]
-    paths: [docs/HOTFIX_BUILD_V0_61_14.trigger]
+  # Expensive Windows build only when explicitly started in Actions.
   workflow_dispatch:
     inputs:
       publish_release:
@@ -155,11 +151,7 @@ jobs:
       # Publishing requires the separate explicit workflow_dispatch checkbox;
       # no automatic EXE upload on push, pull requests, or version tags.
       - name: Publish direct Windows EXE to GitHub Releases
-        if: >-
-          inputs.publish_release == true ||
-          (github.event_name == 'push' &&
-          github.ref == 'refs/heads/feat/service-dashboard-approved-visual-20261030' &&
-          contains(github.event.head_commit.message, 'v0.61.14 hotfix build'))
+        if: inputs.publish_release == true
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
