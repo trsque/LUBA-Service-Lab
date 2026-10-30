@@ -4164,6 +4164,7 @@ public partial class NodesWindow : Window
             SetTemperatureReadout(StationTemperatureNodeText, "Станция", temperature);
             SetTemperatureReadout(MonitorSchemeStationTemperatureText, "Станция", temperature);
             var time = DateTimeOffset.Now;
+            _serviceDashboardStationTemperatureAt = time;
             var values = new Dictionary<string, double> { ["station_temperature"] = temperature };
             if (_monitorRecording) MonitorTemperatureChart.AddSample(time, values);
             ChargingTemperatureHistoryChart.AddSample(time, values);
@@ -7339,8 +7340,152 @@ public partial class NodesWindow : Window
         CutterHealthBorder.BorderBrush = (MediaBrush)FindResource(warning ? "ErrorBrush" : "AccentBrush");
     }
 
-    private void Touch(DateTimeOffset? time = null) =>
+
+    // Service Dashboard uses explicit values rather than binding Text to legacy TextBlocks:
+    // many of the old motor readouts contain Inline Runs, so Text is not a reliable binding source.
+    // No extra BLE requests or assumptions about the physical health of an actuator.
+    private DateTimeOffset _lastServiceDashboardPaintAt = DateTimeOffset.MinValue;
+    private DateTimeOffset? _serviceDashboardStationTemperatureAt;
+
+    private void RefreshServiceDashboard(DateTimeOffset now)
+    {
+        var muted = (MediaBrush)FindResource("MutedBrush");
+        DateTimeOffset? positioningAt = _lastPositioningUpdatedAt == DateTimeOffset.MinValue
+            ? null : _lastPositioningUpdatedAt;
+
+        void Mirror(System.Windows.Controls.TextBlock destination, System.Windows.Controls.TextBlock source,
+            DateTimeOffset? lastRx, int ttlSeconds = 25)
+        {
+            var value = source.Text?.Trim() ?? string.Empty;
+            var noValue = string.IsNullOrWhiteSpace(value) || value.Contains('—') ||
+                          value.Contains("НЕТ ДАННЫХ", StringComparison.OrdinalIgnoreCase) ||
+                          value.Contains("Нет подключения", StringComparison.OrdinalIgnoreCase) ||
+                          value.Equals("NO DATA", StringComparison.OrdinalIgnoreCase);
+            var stale = lastRx is { } rx && now - rx > TimeSpan.FromSeconds(ttlSeconds);
+            destination.Text = noValue || lastRx is null
+                ? "NO DATA"
+                : stale ? "STALE · " + value : value;
+            destination.Foreground = noValue || stale || lastRx is null ? muted : source.Foreground;
+            destination.ToolTip = stale ? $"Последний RX {lastRx:HH:mm:ss} · данные устарели" : source.ToolTip;
+        }
+
+        var bmsAt = _lastBmsTelemetryAt;
+        Mirror(DashboardMonitorVoltageValueText, MonitorVoltageValueText, bmsAt);
+        Mirror(DashboardMonitorVoltageValueText2, MonitorVoltageValueText, bmsAt);
+        Mirror(DashboardMonitorCurrentValueText, MonitorCurrentValueText, bmsAt);
+        Mirror(DashboardMonitorCurrentValueText2, MonitorCurrentValueText, bmsAt);
+        Mirror(DashboardMonitorPowerValueText, MonitorPowerValueText, bmsAt);
+        Mirror(DashboardMonitorPowerValueText2, MonitorPowerValueText, bmsAt);
+        Mirror(DashboardMonitorSocValueText, MonitorSocValueText, bmsAt);
+        Mirror(DashboardMonitorSocValueText2, MonitorSocValueText, bmsAt);
+        Mirror(DashboardMonitorSchemeBatteryTemperatureText, MonitorSchemeBatteryTemperatureText, bmsAt);
+        Mirror(DashboardMonitorSchemeBatteryTemperatureText2, MonitorSchemeBatteryTemperatureText, bmsAt);
+        Mirror(DashboardMonitorSchemeBatteryTemperatureText3, MonitorSchemeBatteryTemperatureText, bmsAt);
+        Mirror(DashboardMonitorSchemeBqTemperatureText, MonitorSchemeBqTemperatureText, bmsAt);
+        Mirror(DashboardMonitorSchemeMosTemperatureText, MonitorSchemeMosTemperatureText, bmsAt);
+        Mirror(DashboardMonitorSchemeMosTemperatureText2, MonitorSchemeMosTemperatureText, bmsAt);
+        Mirror(DashboardMonitorSchemeStationTemperatureText, MonitorSchemeStationTemperatureText,
+            _serviceDashboardStationTemperatureAt, 120);
+
+        Mirror(DashboardMonitorPositionRtkText, MonitorPositionRtkText, positioningAt, 16);
+        Mirror(DashboardMonitorPositionRtkText2, MonitorPositionRtkText, positioningAt, 16);
+        Mirror(DashboardMonitorPositionVioText, MonitorPositionVioText, positioningAt, 16);
+        Mirror(DashboardMonitorPositionVioText2, MonitorPositionVioText, positioningAt, 16);
+        Mirror(DashboardMonitorSchemeRtkQualityText, MonitorSchemeRtkQualityText, positioningAt, 16);
+        Mirror(DashboardMonitorSchemeRtkQualityText2, MonitorSchemeRtkQualityText, positioningAt, 16);
+        Mirror(DashboardPositioningInsText, PositioningInsText, positioningAt, 16);
+        Mirror(DashboardMonitorSchemeLidarText, MonitorSchemeLidarText, _lastLidarTelemetryAt, 16);
+        if (!_robotProfile.Capabilities.Lidar)
+            DashboardMonitorSchemeLidarText.Text = "N/A · модель без LiDAR";
+        Mirror(DashboardMonitorSchemeNetworkText, MonitorSchemeNetworkText, now);
+        Mirror(DashboardMonitorRobotStateText, MonitorRobotStateText, now);
+        Mirror(DashboardMonitorRecordingStatusText, MonitorRecordingStatusText, now);
+
+        // Source is the model-specific RX cache. Never substitute 0 for an absent speed
+        // and never mistake a firmware phase-current report for mechanical motor validation.
+        void Wheel(string prefix, System.Windows.Controls.TextBlock destination)
+        {
+            if (!_lastWheelNodeSamples.TryGetValue(prefix, out var receivedAt))
+            {
+                destination.Text = "NO DATA";
+                destination.Foreground = muted;
+                return;
+            }
+            var speedPresent = _latestWheelValues.TryGetValue(prefix + "WMSpe", out var rawSpeed);
+            var temp = TryTemperature(_latestWheelValues, prefix + "WMTemp");
+            var currentPresent = _latestWheelValues.TryGetValue(prefix + "WMCur", out var rawCurrent);
+            if (!speedPresent && temp is null && !currentPresent)
+            {
+                destination.Text = "NO DATA";
+                destination.Foreground = muted;
+                return;
+            }
+            var speed = speedPresent && double.IsFinite(rawSpeed)
+                ? $"{SignedWheelSpeed(prefix):+0.0;-0.0;0.0} м/с" : "NO DATA";
+            var phase = currentPresent && double.IsFinite(rawCurrent)
+                ? $"фаза {rawCurrent:0.00} RAW" : "N/A";
+            var temperature = temp is null ? "NO DATA" : $"{temp:0.0} °C";
+            var lastValue = $"➤ {speed}  ·  ϟ {phase}  ·  ♨ {temperature}";
+            var stale = now - receivedAt > TimeSpan.FromSeconds(12);
+            destination.Text = stale ? "STALE · " + lastValue : lastValue;
+            destination.Foreground = stale ? muted : (MediaBrush)FindResource("TextBrush");
+            destination.ToolTip = stale ? $"Последний Wheel RX {receivedAt:HH:mm:ss}" : null;
+        }
+
+        Wheel("lf", DashboardMonitorSchemeWheelLfText);
+        Wheel("rf", DashboardMonitorSchemeWheelRfText);
+        Wheel("lb", DashboardMonitorSchemeWheelLrText);
+        Wheel("rb", DashboardMonitorSchemeWheelRrText);
+
+        Mirror(DashboardMonitorSchemeLeftBladeText, MonitorSchemeLeftBladeText, _lastCutterSampleAt, 12);
+        Mirror(DashboardMonitorSchemeLeftBladeCurrentText, MonitorSchemeLeftBladeCurrentText, _lastCutterSampleAt, 12);
+        Mirror(DashboardMonitorSchemeLeftBladeTemperatureText, MonitorSchemeLeftBladeTemperatureText, _lastCutterSampleAt, 12);
+        Mirror(DashboardMonitorSchemeRightBladeText, MonitorSchemeRightBladeText, _lastCutterSampleAt, 12);
+        Mirror(DashboardMonitorSchemeRightBladeCurrentText, MonitorSchemeRightBladeCurrentText, _lastCutterSampleAt, 12);
+        Mirror(DashboardMonitorSchemeRightBladeTemperatureText, MonitorSchemeRightBladeTemperatureText, _lastCutterSampleAt, 12);
+        Mirror(DashboardMonitorSchemeLiftText, MonitorSchemeLiftText, _lastLiftAt, 12);
+
+        void VisualGauge(TelemetryGauge destination, TelemetryGauge source, DateTimeOffset? at)
+        {
+            var fresh = at is { } receivedAt && now - receivedAt <= TimeSpan.FromSeconds(12);
+            destination.Value = fresh ? source.Value : double.NaN;
+            destination.SecondaryValue = fresh ? source.SecondaryValue : double.NaN;
+            destination.Direction = source.Direction;
+            destination.IsActive = fresh && source.IsActive;
+        }
+        VisualGauge(DashboardWheel1Gauge, MonitorSchemeWheelLfGauge, _lastWheelTelemetryAt);
+        VisualGauge(DashboardWheel2Gauge, MonitorSchemeWheelRfGauge, _lastWheelTelemetryAt);
+        VisualGauge(DashboardWheel3Gauge, MonitorSchemeWheelLrGauge, _lastWheelTelemetryAt);
+        VisualGauge(DashboardWheel4Gauge, MonitorSchemeWheelRrGauge, _lastWheelTelemetryAt);
+        VisualGauge(DashboardCutter1Gauge, MonitorSchemeLeftBladeGauge, _lastCutterSampleAt);
+        VisualGauge(DashboardCutter2Gauge, MonitorSchemeRightBladeGauge, _lastCutterSampleAt);
+
+        var freshWheels = new[] { "lf", "rf", "lb", "rb" }.Count(prefix =>
+            _lastWheelNodeSamples.TryGetValue(prefix, out var t) && now - t <= TimeSpan.FromSeconds(12));
+        var freshCutters = new[] { "l", "r" }.Count(prefix =>
+            _lastCutterNodeSamples.TryGetValue(prefix, out var t) && now - t <= TimeSpan.FromSeconds(12));
+        DashboardDriveSummaryText.Text = freshWheels == 0 && freshCutters == 0
+            ? "NO DATA" : $"Колёса {freshWheels}/4 RX · ножи {freshCutters}/2 RX";
+        DashboardDriveSummaryText.Foreground = freshWheels == 0 && freshCutters == 0
+            ? muted : (MediaBrush)FindResource("AccentBrush");
+
+        // Count only reported active alerts. RX counts and no errors do not imply PASS.
+        var anyRecentRx = (bmsAt is { } bt && now - bt <= TimeSpan.FromSeconds(25)) ||
+                          (_lastWheelTelemetryAt is { } wt && now - wt <= TimeSpan.FromSeconds(12)) ||
+                          (positioningAt is { } pt && now - pt <= TimeSpan.FromSeconds(16));
+        DashboardMonitorHealthText.Text = anyRecentRx ? $"Активные проблемы: {_activeErrorCount}" : "NO DATA";
+        DashboardMonitorHealthText.Foreground = !anyRecentRx ? muted :
+            (MediaBrush)FindResource(_activeErrorCount > 0 ? "WarnBrush" : "TextBrush");
+    }
+
+    private void Touch(DateTimeOffset? time = null)
+    {
         LastUpdateText.Text = $"Обновлено {(time ?? DateTimeOffset.Now).ToLocalTime():HH:mm:ss}";
+        var now = DateTimeOffset.Now;
+        if (now - _lastServiceDashboardPaintAt < TimeSpan.FromMilliseconds(200)) return;
+        _lastServiceDashboardPaintAt = now;
+        RefreshServiceDashboard(now);
+    }
 
     public void ConfigureWorkspace(string bindIp, string logFolder, object packetSource)
     {
@@ -7516,6 +7661,8 @@ public partial class NodesWindow : Window
         _latestLiftValues.Clear();
         _latestFirmwareChargerValues.Clear();
         _latestFirmwareStationValues.Clear();
+        _serviceDashboardStationTemperatureAt = null;
+        _lastServiceDashboardPaintAt = DateTimeOffset.MinValue;
         _estimatedWheelCurrents.Clear();
         _wheelSpeeds.Clear();
         _chargingWasActive = false;
@@ -10046,6 +10193,7 @@ public partial class NodesWindow : Window
             RefreshGroupedFirmwareBmsFields(_latestBmsRawValues);
         if (_lastBmsTelemetryAt is null || now - _lastBmsTelemetryAt.Value > TimeSpan.FromSeconds(25))
             MarkLivePowerTelemetryStale();
+        RefreshServiceDashboard(now);
 
         // The stale routine resets dozens of texts, signal dots and animations.
         // Once it has cleared the state (timestamp MinValue), do not repeat each second.
