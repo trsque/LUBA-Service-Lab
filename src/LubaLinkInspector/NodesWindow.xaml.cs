@@ -391,6 +391,7 @@ public partial class NodesWindow : Window
         DashboardPowerChart.Configure(new RealtimeSeriesDefinition(
             "dashboard_bms_voltage", "BMS V", MediaColor.FromRgb(69, 212, 157), "V"));
         DashboardPowerChart.MinHeight = 0;
+        DashboardPowerChart.CompactMode = true; // mini chart: no full-size axes in 120 px card
         DashboardPowerChart.MinimumSpan = 1;
         DashboardRecentEventsList.Items.Add("Ожидание подтверждённых событий");
         RobotErrorTimeline.OccurrenceSelected += SelectErrorOccurrenceFromTimeline;
