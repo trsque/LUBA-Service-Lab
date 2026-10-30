@@ -181,6 +181,18 @@
                     <StackPanel Width="50"><TextBlock x:Name="RtkHeaderIcon" Text="⌖" FontSize="24" HorizontalAlignment="Center" Foreground="#8294AA" ToolTip="RTK: нет данных"/><TextBlock x:Name="RtkHeaderStatusText" FontSize="9.5" FontWeight="SemiBold" Text="—" HorizontalAlignment="Center" Foreground="#8294AA"/></StackPanel>
                 </WrapPanel>
 
+                <Border Grid.Column="3" Width="190" Height="44" HorizontalAlignment="Right"
+                        Margin="0,0,8,0" Background="#0B2134" BorderBrush="#28506B"
+                        BorderThickness="1" CornerRadius="7" Padding="9,4">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Text, ElementName=ProductNameHeaderText}"
+                                   Foreground="#E8F4FF" FontSize="11.5" FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding Text, ElementName=RobotNameHeaderText}"
+                                   Foreground="#93B3CB" FontSize="10.5"
+                                   TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                </Border>
                 <Border Grid.Column="4" Background="#0A1424" BorderBrush="#2A4261" BorderThickness="1"
                         CornerRadius="7" Padding="9,4" Margin="4,0,8,0" MinWidth="88" Height="44">
                     <StackPanel VerticalAlignment="Center">
@@ -190,14 +202,18 @@
                 </Border>
 
                 <StackPanel Grid.Column="5" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                    <Border x:Name="HeaderBatteryBorder" Width="112" Height="44"
+                    <Border x:Name="HeaderBatteryBorder" Width="116" Height="48"
                             Background="#0A1424" BorderBrush="#DCE9F8" BorderThickness="1.5"
                             CornerRadius="7" Padding="4" Margin="0,0,7,0" ToolTip="Напряжение — V&#x0a;Ток — A">
                         <Grid ClipToBounds="True">
                             <Rectangle x:Name="HeaderBatteryFill" HorizontalAlignment="Left" Fill="#53647A"
                                        Width="0" RadiusX="4" RadiusY="4" />
-                            <TextBlock x:Name="SocHeaderText" Text="— %" FontWeight="Bold" FontSize="17"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <TextBlock x:Name="SocHeaderText" Text="— %" FontWeight="Bold" FontSize="16"
+                                           HorizontalAlignment="Center"/>
+                                <TextBlock x:Name="HeaderVoltageText" Text="— V" FontSize="9.5" FontWeight="SemiBold"
+                                           Foreground="#DFEAF7" HorizontalAlignment="Center"/>
+                            </StackPanel>
                         </Grid>
                     </Border>
                     <Button x:Name="ActiveErrorsButton" Padding="11,5" Height="44" MinWidth="154"
