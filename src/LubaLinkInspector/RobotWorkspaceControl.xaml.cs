@@ -602,19 +602,19 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private (WpfButton Button, string Icon, string Label)[] NavigationItems =>
     [
-        (NavMonitorButton, "⌁", "Полевой монитор"),
+        (NavMonitorButton, "⌂", "Главный экран"),
         (NavComplexButton, "◆", "Комплексные тесты"),
-        (NavStressButton, "⚙", "СТРЕСС-ТЕСТ"),
+        (NavStressButton, "⚙", "Стресс-тест"),
         (NavChargingButton, "⚡", "Тест зарядки"),
         (NavDischargeButton, "▾", "Тест разрядки"),
         (NavWheelButton, "◉", "Тест колёс"),
         (NavCuttingButton, "✣", "Тест ножей"),
         (NavLiftButton, "↕", "Тест подъёма"),
-        (NavPositioningButton, "⌖", "Тест RTK / VIO / LiDAR"),
+        (NavPositioningButton, "⌖", "Позиционирование"),
         (NavSystemsButton, "▦", "Электроника"),
         // Dedicated MamoSuite catalog page is temporarily hidden; service tests are integrated into Electronics.
         (NavBatteryButton, "▰", "Аккумулятор"),
-        (NavErrorsButton, "⚠", "Ошибки робота"),
+        (NavErrorsButton, "⚠", "История ошибок"),
         (NavForensicButton, "⌕", "Forensic Lab"),
         (NavLogsButton, "✦", "ChatGPT логи")
     ];
@@ -626,6 +626,11 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         MenuToggleButton.Content = _navigationCollapsed ? "☰" : "☰  Свернуть меню";
         MenuToggleButton.HorizontalContentAlignment = _navigationCollapsed
             ? System.Windows.HorizontalAlignment.Center : System.Windows.HorizontalAlignment.Left;
+        // Section headings have no meaning in the narrow icon-only navigation.
+        var sectionVisibility = _navigationCollapsed ? Visibility.Collapsed : Visibility.Visible;
+        NavMonitoringGroupLabel.Visibility = sectionVisibility;
+        NavTestsGroupLabel.Visibility = sectionVisibility;
+        NavAnalyticsGroupLabel.Visibility = sectionVisibility;
         foreach (var (button, icon, label) in NavigationItems)
         {
             button.Content = _navigationCollapsed ? icon : $"{icon}  {label}";
