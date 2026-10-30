@@ -57,11 +57,8 @@ public sealed class MamoSuiteConnectivityRow : INotifyPropertyChanged
     }
     public bool IsHardwareEnabled => !UnsupportedByModel;
     public bool IsFailure => !UnsupportedByModel &&
-        (HardwareStatus.Contains("FAIL", StringComparison.OrdinalIgnoreCase) ||
-         HardwareStatus.Contains("ERROR", StringComparison.OrdinalIgnoreCase) ||
-         LiveStatus.Contains("FAIL", StringComparison.OrdinalIgnoreCase) ||
-         LiveStatus.Contains("FAULT", StringComparison.OrdinalIgnoreCase) ||
-         LiveStatus.Contains("ERROR", StringComparison.OrdinalIgnoreCase));
+        (HardwareStatus.Equals("FAIL", StringComparison.OrdinalIgnoreCase) ||
+         HardwareStatus.Equals("ERROR", StringComparison.OrdinalIgnoreCase));
     public double RowOpacity => UnsupportedByModel ? 0.40 : 1;
     public string DisplayHardwareStatus => UnsupportedByModel ? "NOT SUPPORTED" : HardwareStatus;
     public int SortPriority => UnsupportedByModel ? 9 : HardwareStatus.ToUpperInvariant() switch
@@ -153,29 +150,23 @@ public sealed class MamoSuiteConnectivityRow : INotifyPropertyChanged
         ? "NOT SUPPORTED · подтверждено профилем модели. Не является неисправностью."
         : HardwareStatus.ToUpperInvariant() switch
     {
-        "PASS" => "PASS · MamoSuite PDT_INFO 54 подтвердил узел.",
-        "FAIL" => "FAIL · MamoSuite PDT_INFO 54 сообщил ошибку узла.",
+        "PASS" => $"PASS · подтверждено отдельным заводским опросом ({Source}). {HardwareRaw}",
+        "FAIL" => $"FAIL · заводской опрос вернул подтверждённый отрицательный результат ({Source}). {HardwareRaw}",
         "NONE" => "NONE · робот вернул NONE. Это не равно FAIL.",
         "N/A" => "N/A · этот узел не был представлен в ответе данной конфигурации.",
-        "NO DATA" => "NO DATA · Connect Checking ещё не дал результата.",
+        "NO DATA" => "NO DATA · заводской или отдельный проверенный тест не дал результата.",
+        "UNVERIFIED" => "UNVERIFIED · ответ на отдельный опрос получен, но проверенного критерия PASS/FAIL нет.",
         _ => $"{HardwareStatus} · исходное значение сохранено в диагностическом логе."
     };
 
-    // Summary intentionally preserves distinction between native hardware check and passive telemetry.
-    public string DisplayCombinedStatus => UnsupportedByModel ? "NOT SUPPORTED" :
-        HardwareStatus is "FAIL" or "PASS" ? HardwareStatus :
-        LiveStatus is "UNVERIFIED RX" or "OEM RAW RX" or "STALE RX" ? LiveStatus :
-        LiveStatus is not "NO DATA" and not "STALE" and not "N/A"
-            ? "TELEMETRY RX" : HardwareStatus;
+    // This table is a frozen diagnostic-result view, not a telemetry monitor.
+    // A passive packet never upgrades a row to PASS or changes its visible status.
+    public string DisplayCombinedStatus => DisplayHardwareStatus;
     public string DisplayCombinedDetails => UnsupportedByModel
-        ? "Отсутствует в подтверждённом профиле модели"
-        : $"PDT54: {HardwareStatus} · {HardwareRaw} · LIVE: {LiveStatus} · {LiveDetails}" +
-          (LiveUpdatedAt is { } at ? $" · RX {at:HH:mm:ss}" : "");
-    public MediaBrush CombinedBrush => UnsupportedByModel
-        ? new MediaSolidColorBrush(MediaColor.FromRgb(119, 133, 151))
-        : HardwareStatus is "FAIL" or "PASS" ? HardwareBrush
-        : LiveStatus is not "NO DATA" and not "STALE" and not "N/A" ? LiveBrush
-        : HardwareBrush;
+        ? "Не поддерживается профилем модели"
+        : $"{HardwareStatus} · {HardwareRaw}" +
+          (HardwareUpdatedAt is { } at ? $" · проверено {at:HH:mm:ss}" : "");
+    public MediaBrush CombinedBrush => HardwareBrush;
     private void NotifyCombined()
     {
         OnPropertyChanged(nameof(DisplayCombinedStatus));
@@ -200,7 +191,7 @@ public sealed class MamoSuiteConnectivityRow : INotifyPropertyChanged
             status.Contains("FAULT", StringComparison.OrdinalIgnoreCase) ||
             status.Contains("ERROR", StringComparison.OrdinalIgnoreCase))
             return new MediaSolidColorBrush(MediaColor.FromRgb(255, 100, 110));
-        if (status is "N/A" or "NO DATA" or "NONE" or "STALE")
+        if (status is "N/A" or "NO DATA" or "NONE" or "STALE" or "UNVERIFIED")
             return new MediaSolidColorBrush(MediaColor.FromRgb(255, 190, 77));
         return new MediaSolidColorBrush(MediaColor.FromRgb(255, 182, 72));
     }
