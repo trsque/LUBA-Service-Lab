@@ -7459,8 +7459,9 @@ public partial class NodesWindow : Window
         Mirror(DashboardMonitorPowerValueText2, MonitorPowerValueText, powerAt);
         Mirror(DashboardMonitorSocValueText, MonitorSocValueText, socAt);
         Mirror(DashboardMonitorSocValueText2, MonitorSocValueText, socAt);
+        var currentLevel = 0d;
         var levelAvailable = socAt is { } levelAt && now - levelAt <= TimeSpan.FromSeconds(25) &&
-                             _latestBmsValues.TryGetValue("level", out var currentLevel) &&
+                             _latestBmsValues.TryGetValue("level", out currentLevel) &&
                              currentLevel is >= 0 and <= 100;
         DashboardBatteryBar.Value = levelAvailable ? currentLevel : 0;
         DashboardBatteryBar.Fill = (MediaBrush)FindResource(levelAvailable ? "AccentBrush" : "MutedBrush");

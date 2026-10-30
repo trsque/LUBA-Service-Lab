@@ -229,3 +229,7 @@
 - WPF updates and chart rendering are coalesced without dropping source samples; chart buffers/downsampling were optimized. JSONL persistence is lossless and separate from UI throttling.
 - Verification completed locally: scheduler regression PASS; Windows Release build PASS. User explicitly approved publication of v0.61.8 as a GitHub prerelease after the self-contained win-x64 EXE was produced.
 - Required robot acceptance: saturate background telemetry then measure STOP latency; verify LIVE/SERVICE/ARCHIVE cadence; repeat PDT54 timeout then accept a 9+ minute old response without PASS replacement; disconnect/reconnect during a pending probe; run a long chart/capture session and compare event counts; confirm all existing service and safety flows.
+## 2026-10-30 · Service Control Dashboard EXE request
+
+- Пользователь явно запросил новый EXE для draft PR #66 `feat/service-dashboard-approved-visual-20261030`; версия ветки поднята до `0.61.13` без слияния draft PR в `main`.
+- Перед публикацией обязательны полные guardrails, Windows Release build и ручной prerelease workflow. Физическая проверка новой компоновки и RX freshness на LUBA 2/LUBA 3 остаётся обязательной.
