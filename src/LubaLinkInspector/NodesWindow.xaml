@@ -555,7 +555,7 @@
                                         
 <Border Grid.Column="1" Grid.RowSpan="2" Style="{StaticResource ServiceDashboardCard}" Padding="9" Background="#0B2134" BorderBrush="#28576B">
 <Grid>
-<Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+<Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="86"/><RowDefinition Height="46"/></Grid.RowDefinitions>
 <Viewbox Grid.Row="0" Stretch="Uniform" MaxHeight="270" Margin="4,0,4,2">
 
 <Canvas Width="340" Height="355" ClipToBounds="False">
@@ -593,14 +593,26 @@
 <TextBlock Canvas.Left="148" Canvas.Top="23" Text="LUBA" FontFamily="Segoe UI" FontSize="11" FontWeight="Black" Foreground="#233E50"/>
 </Canvas>
 </Viewbox>
-<Border Grid.Row="1" Background="#102840" BorderBrush="#386887" BorderThickness="1" CornerRadius="9" Padding="8" Margin="2,3,2,4">
-<Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-<StackPanel Grid.Column="0" HorizontalAlignment="Center"><TextBlock Text="ЛЕВЫЙ НОЖ" FontWeight="Bold" FontSize="11" HorizontalAlignment="Center"/>
-<controls:TelemetryGauge x:Name="DashboardCutter1Gauge" Kind="Cutter" Width="59" Height="57" Minimum="0" Maximum="3000" Value="{Binding Value, ElementName=MonitorSchemeLeftBladeGauge}" SecondaryValue="{Binding SecondaryValue, ElementName=MonitorSchemeLeftBladeGauge}" IsActive="{Binding IsActive, ElementName=MonitorSchemeLeftBladeGauge}" Direction="{Binding Direction, ElementName=MonitorSchemeLeftBladeGauge}"/><TextBlock x:Name="DashboardMonitorSchemeLeftBladeText" Text="NO DATA" TextWrapping="Wrap" Margin="0,3,0,0" /><TextBlock x:Name="DashboardMonitorSchemeLeftBladeCurrentText" Text="NO DATA" TextWrapping="Wrap" Margin="0,3,0,0" /><TextBlock x:Name="DashboardMonitorSchemeLeftBladeTemperatureText" Text="NO DATA" TextWrapping="Wrap" Margin="0,3,0,0" />
-</StackPanel>
-<StackPanel Grid.Column="1" HorizontalAlignment="Center"><TextBlock Text="ПРАВЫЙ НОЖ" FontWeight="Bold" FontSize="11" HorizontalAlignment="Center"/>
-<controls:TelemetryGauge x:Name="DashboardCutter2Gauge" Kind="Cutter" Width="59" Height="57" Minimum="0" Maximum="3000" Value="{Binding Value, ElementName=MonitorSchemeRightBladeGauge}" SecondaryValue="{Binding SecondaryValue, ElementName=MonitorSchemeRightBladeGauge}" IsActive="{Binding IsActive, ElementName=MonitorSchemeRightBladeGauge}" Direction="{Binding Direction, ElementName=MonitorSchemeRightBladeGauge}"/><TextBlock x:Name="DashboardMonitorSchemeRightBladeText" Text="NO DATA" TextWrapping="Wrap" Margin="0,3,0,0" /><TextBlock x:Name="DashboardMonitorSchemeRightBladeCurrentText" Text="NO DATA" TextWrapping="Wrap" Margin="0,3,0,0" /><TextBlock x:Name="DashboardMonitorSchemeRightBladeTemperatureText" Text="NO DATA" TextWrapping="Wrap" Margin="0,3,0,0" />
+<Grid Grid.Row="1"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+<Border Grid.Column="0" Background="#112840" BorderBrush="#356583" BorderThickness="1" CornerRadius="8" Padding="7" Margin="2">
+<Grid><Grid.ColumnDefinitions><ColumnDefinition Width="65"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+<controls:TelemetryGauge x:Name="DashboardCutter1Gauge" Kind="Cutter" Width="54" Height="54" Minimum="0" Maximum="3000" VerticalAlignment="Center"/>
+<StackPanel Grid.Column="1" VerticalAlignment="Center">
+<TextBlock Text="ЛЕВЫЙ НОЖ" FontSize="11" FontWeight="Bold" Foreground="#E5F4FD"/>
+<TextBlock x:Name="DashboardMonitorSchemeLeftBladeText" Text="NO DATA" FontSize="11" TextTrimming="CharacterEllipsis"/>
+<TextBlock x:Name="DashboardMonitorSchemeLeftBladeCurrentText" Text="NO DATA" FontSize="11" TextTrimming="CharacterEllipsis"/>
+<TextBlock x:Name="DashboardMonitorSchemeLeftBladeTemperatureText" Text="NO DATA" FontSize="11" TextTrimming="CharacterEllipsis"/>
 </StackPanel></Grid></Border>
+<Border Grid.Column="1" Background="#112840" BorderBrush="#356583" BorderThickness="1" CornerRadius="8" Padding="7" Margin="2">
+<Grid><Grid.ColumnDefinitions><ColumnDefinition Width="65"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+<controls:TelemetryGauge x:Name="DashboardCutter2Gauge" Kind="Cutter" Width="54" Height="54" Minimum="0" Maximum="3000" VerticalAlignment="Center"/>
+<StackPanel Grid.Column="1" VerticalAlignment="Center">
+<TextBlock Text="ПРАВЫЙ НОЖ" FontSize="11" FontWeight="Bold" Foreground="#E5F4FD"/>
+<TextBlock x:Name="DashboardMonitorSchemeRightBladeText" Text="NO DATA" FontSize="11" TextTrimming="CharacterEllipsis"/>
+<TextBlock x:Name="DashboardMonitorSchemeRightBladeCurrentText" Text="NO DATA" FontSize="11" TextTrimming="CharacterEllipsis"/>
+<TextBlock x:Name="DashboardMonitorSchemeRightBladeTemperatureText" Text="NO DATA" FontSize="11" TextTrimming="CharacterEllipsis"/>
+</StackPanel></Grid></Border>
+</Grid>
 <Border Grid.Row="2" Background="#102840" BorderBrush="#254962" BorderThickness="1" CornerRadius="8" Padding="8" Margin="2,0,2,2">
 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center"><TextBlock Text="↕  ПОДЪЁМ ДЕКИ    " Style="{StaticResource ServiceDashboardLabel}" VerticalAlignment="Center"/><TextBlock x:Name="DashboardMonitorSchemeLiftText" Text="NO DATA" FontSize="21" FontWeight="Bold" VerticalAlignment="Center"/></StackPanel>
 </Border>
