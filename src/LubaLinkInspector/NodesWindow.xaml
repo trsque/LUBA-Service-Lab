@@ -131,6 +131,22 @@
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>
+
+        <LinearGradientBrush x:Key="ServiceRobotBodyBrush" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#FFFFFF" Offset="0"/>
+            <GradientStop Color="#E1EEF5" Offset="0.28"/>
+            <GradientStop Color="#B1C8D6" Offset="0.65"/>
+            <GradientStop Color="#718FA3" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="ServiceRobotTireBrush" StartPoint="0,0" EndPoint="1,0">
+            <GradientStop Color="#203C50" Offset="0"/>
+            <GradientStop Color="#050E19" Offset="0.50"/>
+            <GradientStop Color="#314A60" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="ServiceRobotDeckBrush" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#688BA0" Offset="0"/>
+            <GradientStop Color="#172D40" Offset="1"/>
+        </LinearGradientBrush>
     </Window.Resources>
 
     <Grid Margin="0">
@@ -541,28 +557,40 @@
 <Grid>
 <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
 <Viewbox Grid.Row="0" Stretch="Uniform" MaxHeight="270" Margin="4,0,4,2">
-<Canvas Width="310" Height="340">
-<!-- Vector chassis and wheels, not a photo; no robot-state claims or counterfeit status LEDs. -->
-<Rectangle Canvas.Left="19" Canvas.Top="68" Width="64" Height="104" RadiusX="21" RadiusY="21" Fill="#071320" Stroke="#345369" StrokeThickness="3" RenderTransformOrigin="0.5,0.5"/>
-<Rectangle Canvas.Left="226" Canvas.Top="68" Width="64" Height="104" RadiusX="21" RadiusY="21" Fill="#071320" Stroke="#345369" StrokeThickness="3"/>
-<Rectangle Canvas.Left="19" Canvas.Top="219" Width="64" Height="104" RadiusX="21" RadiusY="21" Fill="#071320" Stroke="#345369" StrokeThickness="3"/>
-<Rectangle Canvas.Left="226" Canvas.Top="219" Width="64" Height="104" RadiusX="21" RadiusY="21" Fill="#071320" Stroke="#345369" StrokeThickness="3"/>
-<Path Data="M 89,17 C 114,4 197,4 223,17 L 239,78 L 237,247 C 234,287 211,324 183,334 L 123,334 C 96,324 78,287 73,247 L 73,78 Z" Fill="#B8CDDA" Stroke="#718DA3" StrokeThickness="3"/>
-<Path Data="M 104,34 C 120,23 189,23 205,34 L 211,106 L 100,106 Z" Fill="#E7F0F5" Stroke="#F9FFFF" StrokeThickness="2"/>
-<Rectangle Canvas.Left="114" Canvas.Top="49" Width="82" Height="47" RadiusX="11" RadiusY="11" Fill="#152E3D" Stroke="#4E7188" StrokeThickness="2"/>
-<Rectangle Canvas.Left="133" Canvas.Top="58" Width="44" Height="27" RadiusX="6" RadiusY="6" Fill="#091724"/>
-<Path Data="M 88,115 L 221,115 L 221,239 Q 155,275 88,239 Z" Fill="#4C6C7B" Stroke="#97ACB9" StrokeThickness="2"/>
-<Ellipse Canvas.Left="103" Canvas.Top="147" Width="91" Height="91" Fill="#183146" Stroke="#7C9AAF" StrokeThickness="4"/>
-<Ellipse Canvas.Left="159" Canvas.Top="147" Width="91" Height="91" Fill="#183146" Stroke="#7C9AAF" StrokeThickness="4"/>
-<Ellipse Canvas.Left="128" Canvas.Top="173" Width="38" Height="38" Fill="#405C70" Stroke="#79A6BA"/>
-<Ellipse Canvas.Left="185" Canvas.Top="173" Width="38" Height="38" Fill="#405C70" Stroke="#79A6BA"/>
-<Path Data="M 105,253 L 209,253 L 195,308 L 115,308 Z" Fill="#8CA8B9" Stroke="#B8CFDB" StrokeThickness="2"/>
-<Line X1="155" Y1="115" X2="155" Y2="335" Stroke="#A9C1CA" StrokeThickness="1" Opacity="0.4"/>
-<Ellipse Canvas.Left="55" Canvas.Top="115" Width="13" Height="13" Fill="#4DE0A9"/>
-<Ellipse Canvas.Left="242" Canvas.Top="115" Width="13" Height="13" Fill="#4DE0A9"/>
-<Ellipse Canvas.Left="55" Canvas.Top="264" Width="13" Height="13" Fill="#4DE0A9"/>
-<Ellipse Canvas.Left="242" Canvas.Top="264" Width="13" Height="13" Fill="#4DE0A9"/>
-<TextBlock Canvas.Left="121" Canvas.Top="103" FontSize="11" FontWeight="Bold" Foreground="#EAF4FC" Text="LUBA"/>
+
+<Canvas Width="340" Height="355" ClipToBounds="False">
+<Ellipse Canvas.Left="51" Canvas.Top="44" Width="241" Height="282" Fill="#010812" Opacity="0.6"/>
+<Rectangle Canvas.Left="3" Canvas.Top="54" Width="76" Height="138" RadiusX="27" RadiusY="27" Fill="{StaticResource ServiceRobotTireBrush}" Stroke="#4A6D84" StrokeThickness="3"/>
+<Rectangle Canvas.Left="17" Canvas.Top="62" Width="48" Height="121" RadiusX="19" RadiusY="19" Fill="#0A1625" Stroke="#243E53" StrokeThickness="2"/><Path Data="M 15 67 L 30 73 M 66 67 L 52 73" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Path Data="M 15 81 L 30 87 M 66 81 L 52 87" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Path Data="M 15 95 L 30 101 M 66 95 L 52 101" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Path Data="M 15 109 L 30 115 M 66 109 L 52 115" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Path Data="M 15 123 L 30 129 M 66 123 L 52 129" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Path Data="M 15 137 L 30 143 M 66 137 L 52 143" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Path Data="M 15 151 L 30 157 M 66 151 L 52 157" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Path Data="M 15 165 L 30 171 M 66 165 L 52 171" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Rectangle Canvas.Left="30" Canvas.Top="110" Width="21" Height="27" RadiusX="9" RadiusY="9" Fill="#36596D" Stroke="#9AB7C7" StrokeThickness="1.5"/>
+<Rectangle Canvas.Left="261" Canvas.Top="54" Width="76" Height="138" RadiusX="27" RadiusY="27" Fill="{StaticResource ServiceRobotTireBrush}" Stroke="#4A6D84" StrokeThickness="3"/>
+<Rectangle Canvas.Left="275" Canvas.Top="62" Width="48" Height="121" RadiusX="19" RadiusY="19" Fill="#0A1625" Stroke="#243E53" StrokeThickness="2"/><Path Data="M 273 67 L 288 73 M 324 67 L 310 73" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Path Data="M 273 81 L 288 87 M 324 81 L 310 87" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Path Data="M 273 95 L 288 101 M 324 95 L 310 101" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Path Data="M 273 109 L 288 115 M 324 109 L 310 115" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Path Data="M 273 123 L 288 129 M 324 123 L 310 129" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Path Data="M 273 137 L 288 143 M 324 137 L 310 143" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Path Data="M 273 151 L 288 157 M 324 151 L 310 157" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Path Data="M 273 165 L 288 171 M 324 165 L 310 171" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Rectangle Canvas.Left="288" Canvas.Top="110" Width="21" Height="27" RadiusX="9" RadiusY="9" Fill="#36596D" Stroke="#9AB7C7" StrokeThickness="1.5"/>
+<Rectangle Canvas.Left="3" Canvas.Top="209" Width="76" Height="138" RadiusX="27" RadiusY="27" Fill="{StaticResource ServiceRobotTireBrush}" Stroke="#4A6D84" StrokeThickness="3"/>
+<Rectangle Canvas.Left="17" Canvas.Top="217" Width="48" Height="121" RadiusX="19" RadiusY="19" Fill="#0A1625" Stroke="#243E53" StrokeThickness="2"/><Path Data="M 15 222 L 30 228 M 66 222 L 52 228" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Path Data="M 15 236 L 30 242 M 66 236 L 52 242" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Path Data="M 15 250 L 30 256 M 66 250 L 52 256" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Path Data="M 15 264 L 30 270 M 66 264 L 52 270" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Path Data="M 15 278 L 30 284 M 66 278 L 52 284" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Path Data="M 15 292 L 30 298 M 66 292 L 52 298" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Path Data="M 15 306 L 30 312 M 66 306 L 52 312" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Path Data="M 15 320 L 30 326 M 66 320 L 52 326" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Rectangle Canvas.Left="30" Canvas.Top="265" Width="21" Height="27" RadiusX="9" RadiusY="9" Fill="#36596D" Stroke="#9AB7C7" StrokeThickness="1.5"/>
+<Rectangle Canvas.Left="261" Canvas.Top="209" Width="76" Height="138" RadiusX="27" RadiusY="27" Fill="{StaticResource ServiceRobotTireBrush}" Stroke="#4A6D84" StrokeThickness="3"/>
+<Rectangle Canvas.Left="275" Canvas.Top="217" Width="48" Height="121" RadiusX="19" RadiusY="19" Fill="#0A1625" Stroke="#243E53" StrokeThickness="2"/><Path Data="M 273 222 L 288 228 M 324 222 L 310 228" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Path Data="M 273 236 L 288 242 M 324 236 L 310 242" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Path Data="M 273 250 L 288 256 M 324 250 L 310 256" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Path Data="M 273 264 L 288 270 M 324 264 L 310 270" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Path Data="M 273 278 L 288 284 M 324 278 L 310 284" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Path Data="M 273 292 L 288 298 M 324 292 L 310 298" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Path Data="M 273 306 L 288 312 M 324 306 L 310 312" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Path Data="M 273 320 L 288 326 M 324 320 L 310 326" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Rectangle Canvas.Left="288" Canvas.Top="265" Width="21" Height="27" RadiusX="9" RadiusY="9" Fill="#36596D" Stroke="#9AB7C7" StrokeThickness="1.5"/>
+<Path Data="M 113,16 C 139,1 205,1 229,16 L 261,84 L 255,269 Q 249,313 223,342 L 116,342 Q 88,315 82,270 L 78,84 Z" Fill="{StaticResource ServiceRobotBodyBrush}" Stroke="#8CB1C8" StrokeThickness="4"/>
+<Path Data="M 120,30 Q 170,10 223,30 L 244,91 L 98,91 Z" Fill="#EDF6FA" Stroke="#F9FFFF" StrokeThickness="3"/>
+<Path Data="M 105,103 L 236,103 L 240,268 Q 170,306 99,268 Z" Fill="{StaticResource ServiceRobotDeckBrush}" Stroke="#C0D5E1" StrokeThickness="3"/>
+<Path Data="M 118,113 L 225,113 L 224,164 L 117,164 Z" Fill="#142E41" Stroke="#7B9AAF" StrokeThickness="1.5"/>
+<Rectangle Canvas.Left="122" Canvas.Top="44" Width="98" Height="63" RadiusX="14" RadiusY="14" Fill="#172E40" Stroke="#7D9CAE" StrokeThickness="3"/>
+<Rectangle Canvas.Left="138" Canvas.Top="58" Width="66" Height="38" RadiusX="7" RadiusY="7" Fill="#051322" Stroke="#42627B" StrokeThickness="2"/>
+<Rectangle Canvas.Left="148" Canvas.Top="66" Width="46" Height="23" RadiusX="4" RadiusY="4" Fill="#0B273D"/>
+<Path Data="M 112,30 Q 168,18 225,31" Fill="Transparent" Stroke="#FFFFFF" StrokeThickness="3" Opacity=".7"/>
+<Path Data="M 93,101 L 100,258 M 250,101 L 242,258" Fill="Transparent" Stroke="#E4F3F9" StrokeThickness="3" Opacity=".7"/>
+<Ellipse Canvas.Left="92" Canvas.Top="169" Width="78" Height="78" Fill="#112B3D" Stroke="#8AA8BB" StrokeThickness="3"/>
+<Ellipse Canvas.Left="99" Canvas.Top="176" Width="64" Height="64" Fill="#3F6077" Stroke="#142A3B" StrokeThickness="2"/>
+<Path Data="M 104 207 L 156 208 M 116 183 L 146 233 M 146 183 L 116 233" Stroke="#829FB2" StrokeThickness="4" StrokeStartLineCap="Round"/>
+<Ellipse Canvas.Left="123" Canvas.Top="200" Width="16" Height="16" Fill="#EAF5FC" Stroke="#20384D" StrokeThickness="2"/><Ellipse Canvas.Left="172" Canvas.Top="169" Width="78" Height="78" Fill="#112B3D" Stroke="#8AA8BB" StrokeThickness="3"/>
+<Ellipse Canvas.Left="179" Canvas.Top="176" Width="64" Height="64" Fill="#3F6077" Stroke="#142A3B" StrokeThickness="2"/>
+<Path Data="M 184 207 L 236 208 M 196 183 L 226 233 M 226 183 L 196 233" Stroke="#829FB2" StrokeThickness="4" StrokeStartLineCap="Round"/>
+<Ellipse Canvas.Left="203" Canvas.Top="200" Width="16" Height="16" Fill="#EAF5FC" Stroke="#20384D" StrokeThickness="2"/>
+<Path Data="M 112,285 Q 171,312 228,285 L 218,333 L 121,333 Z" Fill="#B2CAD9" Stroke="#EDF8FC" StrokeThickness="2"/>
+<Path Data="M 126,299 L 217,299 L 207,325 L 137,325 Z" Fill="#7596A9" Opacity="0.75"/>
+<Line X1="170" Y1="108" X2="170" Y2="338" Stroke="#E3F0F6" StrokeThickness="1.5" Opacity="0.22"/>
+<Ellipse Canvas.Left="132" Canvas.Top="160" Width="6" Height="6" Fill="#112C40" Stroke="#7D9BAB" StrokeThickness="1"/><Ellipse Canvas.Left="132" Canvas.Top="245" Width="6" Height="6" Fill="#112C40" Stroke="#7D9BAB" StrokeThickness="1"/><Ellipse Canvas.Left="202" Canvas.Top="160" Width="6" Height="6" Fill="#112C40" Stroke="#7D9BAB" StrokeThickness="1"/><Ellipse Canvas.Left="202" Canvas.Top="245" Width="6" Height="6" Fill="#112C40" Stroke="#7D9BAB" StrokeThickness="1"/>
+<Path Data="M 85,142 L 103,142 M 237,142 L 257,142 M 85,292 L 104,292 M 237,292 L 255,292" Stroke="#49798C" StrokeThickness="5" Opacity=".7"/>
+<TextBlock Canvas.Left="152" Canvas.Top="115" Text="LUBA" FontFamily="Segoe UI" FontSize="13" FontWeight="Black" Foreground="#E8F5FB"/>
+<TextBlock Canvas.Left="148" Canvas.Top="23" Text="LUBA" FontFamily="Segoe UI" FontSize="11" FontWeight="Black" Foreground="#233E50"/>
 </Canvas>
 </Viewbox>
 <Border Grid.Row="1" Background="#102840" BorderBrush="#386887" BorderThickness="1" CornerRadius="9" Padding="8" Margin="2,3,2,4">
