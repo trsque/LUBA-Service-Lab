@@ -1178,6 +1178,10 @@ public partial class NodesWindow : Window
         try
         {
             await ConnectCheckingRequested.Invoke();
+            // The BLE waiter may complete before the WPF snapshot callback reaches
+            // the dispatcher. Drain its queued application before freezing the table.
+            await Task.Delay(250);
+            await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Background);
             if (_lastMamoSuiteConnectivityAt is not { } receivedAt ||
                 receivedAt < _connectCheckingCaptureStartedAt)
             {
