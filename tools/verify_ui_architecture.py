@@ -475,4 +475,40 @@ require(nodes_cs, r"NO LIVE BLE getter",
 if "snapshot.Values.Count == 0 ? null : hasRightMotor" in nodes_cs:
     raise SystemExit("FAIL: missing right-wheel telemetry is still a hardware FAIL")
 
+
+# Approved Service Control Dashboard: visual structure and confirmed RX data wiring.
+dashboard = nodes_xaml.split("<!-- Approved service dashboard concept.", 1)[-1].split(
+    'Header="Подробная техническая схема', 1)[0]
+assert '<Viewbox Stretch="Uniform" StretchDirection="DownOnly"' in dashboard, (
+    "Dashboard must scale to the viewport instead of clipping horizontally")
+assert 'Width="1410" Height="687"' in dashboard, "Dashboard composition geometry was changed unexpectedly"
+assert 'Columns="6"' in dashboard, "Dashboard top summary strip is not six compact cards"
+for name in (
+    "DashboardMonitorVoltageValueText", "DashboardMonitorCurrentValueText",
+    "DashboardMonitorPowerValueText", "DashboardMonitorSocValueText",
+    "DashboardBatteryBar", "DashboardPowerChart",
+    "DashboardMonitorPositionRtkText", "DashboardMonitorPositionVioText",
+    "DashboardDriveSummaryText", "DashboardMonitorHealthText",
+    "DashboardRecentEventsList", "DashboardMonitorSchemeLiftText",
+    "DashboardTempBatteryBar", "DashboardTempBqBar",
+    "DashboardTempMosBar", "DashboardTempStationBar",
+    "DashboardWheel1Gauge", "DashboardWheel2Gauge",
+    "DashboardWheel3Gauge", "DashboardWheel4Gauge",
+    "DashboardCutter1Gauge", "DashboardCutter2Gauge",
+    "DashboardMonitorSchemeLidarText",
+):
+    require(dashboard, fr'x:Name="{name}"', f"Dashboard live control {name} missing")
+for name in ("Lf", "Rf", "Lr", "Rr"):
+    require(dashboard, fr'x:Name="DashboardWheel{name}RxDot"',
+            f"Wheel {name} RX freshness light missing")
+require(nodes_cs, r"RefreshServiceDashboard\(now\)", "dashboard telemetry refresh disconnected")
+require(nodes_cs, r"DashboardPowerChart.AddSample\(time", "dashboard voltage chart lacks measured BMS RX")
+require(nodes_cs, r"DashboardBatteryBar.Value = levelAvailable", "dashboard SOC bar is not BMS-driven")
+require(nodes_cs, r"TemperatureMeter\(DashboardTempStationBar", "station thermometer is not live")
+require(nodes_cs, r"rxDot.ToolTip = stale", "wheel dot lacks RX/STALE labelling")
+assert 'Content="4/4 OK"' not in dashboard and 'Content="2/2 OK"' not in dashboard, (
+    "Dashboard must not invent motor self-test PASS states")
+require(main_xaml, r'x:Name="HeaderVoltageText"', "robot status strip voltage missing")
+require(main_cs, r'HeaderVoltageText.Text = voltage', "robot status strip voltage not BMS-backed")
+
 print("PASS: UI XML, multi-level charts, live state/errors and complex-test guardrails verified")
