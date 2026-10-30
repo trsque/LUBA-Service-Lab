@@ -7417,16 +7417,32 @@ public partial class NodesWindow : Window
             DateTimeOffset? lastRx, int ttlSeconds = 25)
         {
             var value = source.Text?.Trim() ?? string.Empty;
-            var noValue = string.IsNullOrWhiteSpace(value) || value.Contains('—') ||
-                          value.Contains("НЕТ ДАННЫХ", StringComparison.OrdinalIgnoreCase) ||
-                          value.Contains("Нет подключения", StringComparison.OrdinalIgnoreCase) ||
-                          value.Equals("NO DATA", StringComparison.OrdinalIgnoreCase);
+            // Partial sensor reports often contain a mix of valid fields and em dashes.
+            // Do not discard the entire panel just because one field is missing.
+            bool MissingLine(string line)
+            {
+                var item = line.Trim();
+                return item.Length == 0 || item == "—" ||
+                       item.StartsWith("— ", StringComparison.Ordinal) ||
+                       item.StartsWith("NO DATA", StringComparison.OrdinalIgnoreCase) ||
+                       item.Contains("НЕТ ДАННЫХ", StringComparison.OrdinalIgnoreCase) ||
+                       item.Contains("Нет подключения", StringComparison.OrdinalIgnoreCase) ||
+                       item.EndsWith(" —", StringComparison.Ordinal) ||
+                       item.EndsWith("— V", StringComparison.Ordinal) ||
+                       item.EndsWith("— A", StringComparison.Ordinal) ||
+                       item.EndsWith("— W", StringComparison.Ordinal) ||
+                       item.Equals("SOC —", StringComparison.OrdinalIgnoreCase);
+            }
+            var noValue = value.Split('\n').All(MissingLine);
             var stale = lastRx is { } rx && now - rx > TimeSpan.FromSeconds(ttlSeconds);
-            destination.Text = noValue || lastRx is null
-                ? "NO DATA"
-                : stale ? "STALE · " + value : value;
-            destination.Foreground = noValue || stale || lastRx is null ? muted : source.Foreground;
-            destination.ToolTip = stale ? $"Последний RX {lastRx:HH:mm:ss} · данные устарели" : source.ToolTip;
+            var nextText = noValue || lastRx is null
+                ? "NO DATA" : stale ? "STALE · " + value : value;
+            var nextColor = noValue || stale || lastRx is null ? muted : source.Foreground;
+            var nextTooltip = stale ? $"Последний RX {lastRx:HH:mm:ss} · данные устарели" : source.ToolTip;
+            if (!string.Equals(destination.Text, nextText, StringComparison.Ordinal))
+                destination.Text = nextText;
+            if (!Equals(destination.Foreground, nextColor)) destination.Foreground = nextColor;
+            if (!Equals(destination.ToolTip, nextTooltip)) destination.ToolTip = nextTooltip;
         }
 
         var bmsAt = _lastBmsTelemetryAt;
