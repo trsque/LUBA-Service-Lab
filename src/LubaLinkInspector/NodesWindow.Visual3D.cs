@@ -109,11 +109,14 @@ public partial class NodesWindow
             var extendedKey = prefix + "KMExtSpe";
             var originalAt = DashboardCutterFieldAt(key);
             var extendedAt = DashboardCutterFieldAt(extendedKey);
-            var latestAt = originalAt is { } a && extendedAt is { } b
-                ? (DateTimeOffset?)(a > b ? a : b) : originalAt ?? extendedAt;
-            // Same normalized mechanical-RPM source as the existing WPF motor cards.
-            return Metric(_latestCuttingValues.TryGetValue(key, out var rpm) ? rpm : null,
-                latestAt, 12);
+            var useExtended = extendedAt is { } ext &&
+                (originalAt is not { } main || ext > main);
+            var selectedKey = useExtended ? extendedKey : key;
+            var selectedAt = useExtended ? extendedAt : originalAt;
+            // Use the actual source corresponding to its timestamp; never revive an old
+            // primary RPM value merely because an unrelated extended frame arrived.
+            return Metric(_latestCuttingValues.TryGetValue(selectedKey, out var rpm) ? rpm : null,
+                selectedAt, 12);
         }
 
         var positioningKnown = _lastPositioningUpdatedAt != DateTimeOffset.MinValue;
