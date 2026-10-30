@@ -1,12 +1,7 @@
-name: LUBA Service Lab — Windows x64 (one-shot v0.61.11)
+name: LUBA Service Lab — Windows x64 (manual)
 
 on:
-  # User-requested one-shot Windows test EXE for v0.61.11.
-  # Revert this push trigger after verified release upload.
-  push:
-    branches: [fix/imu-explicit-selftest-v06111-20261030]
-    paths:
-      - '.github/workflows/windows-build.yml'
+  # Expensive Windows build only when explicitly started in Actions.
   workflow_dispatch:
     inputs:
       publish_release:
@@ -153,7 +148,7 @@ jobs:
       # Publishing requires the separate explicit workflow_dispatch checkbox;
       # no automatic EXE upload on push, pull requests, or version tags.
       - name: Publish direct Windows EXE to GitHub Releases
-        if: inputs.publish_release == true || (github.event_name == 'push' && github.ref == 'refs/heads/fix/imu-explicit-selftest-v06111-20261030')
+        if: inputs.publish_release == true
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
