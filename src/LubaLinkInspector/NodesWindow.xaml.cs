@@ -7600,10 +7600,15 @@ public partial class NodesWindow : Window
                 text.ToolTip = !known ? "НЕТ ДАННЫХ" :
                     $"Последний прямой RX {at:HH:mm:ss} · это не тест исправности";
             }
-            var speedKey = prefix + "KMSpe";
+            var mainSpeedKey = prefix + "KMSpe";
+            var extendedSpeedKey = prefix + "KMExtSpe";
+            var useExtendedSpeed = extSpeed is { } extRx &&
+                (mainSpeed is not { } mainRx || extRx > mainRx);
+            var speedKey = useExtendedSpeed ? extendedSpeedKey : mainSpeedKey;
+            var selectedSpeedAt = useExtendedSpeed ? extSpeed : mainSpeed;
             var rpm = _latestCuttingValues.TryGetValue(speedKey, out var rpmValue) &&
                       double.IsFinite(rpmValue) ? (double?)rpmValue : null;
-            Set(rpmText, rpm is { } sr ? $"↻ {sr:+0;-0;0} rpm" : "", rpmAt);
+            Set(rpmText, rpm is { } sr ? $"↻ {sr:+0;-0;0} rpm" : "", selectedSpeedAt);
             var currentKey = prefix + "KMCur";
             var extCurrentKey = prefix + "KMExtCur";
             var preferExtendedCurrent = DashboardCutterFieldAt(extCurrentKey) is { } recentExt &&
@@ -7654,14 +7659,48 @@ public partial class NodesWindow : Window
         {
             var mainAt = DashboardCutterFieldAt(prefix + "KMSpe");
             var extAt = DashboardCutterFieldAt(prefix + "KMExtSpe");
-            var latestAt = mainAt is { } t1 && extAt is { } t2
-                ? (DateTimeOffset?)(t1 > t2 ? t1 : t2) : mainAt ?? extAt;
-            var rpm = _latestCuttingValues.TryGetValue(prefix + "KMSpe", out var speed) &&
+            var useExtended = extAt is { } ext &&
+                (mainAt is not { } main || ext > main);
+            var key = prefix + (useExtended ? "KMExtSpe" : "KMSpe");
+            var rpmAt = useExtended ? extAt : mainAt;
+            var rpm = _latestCuttingValues.TryGetValue(key, out var speed) &&
                       double.IsFinite(speed) ? (double?)speed : null;
-            GaugeValue(gauge, rpm, latestAt, 3000, 100);
+            GaugeValue(gauge, rpm, rpmAt, 3000, 100);
         }
         CutterGauge(DashboardCutter1Gauge, "l");
         CutterGauge(DashboardCutter2Gauge, "r");
+
+        // Native WPF visual polish: animated halos only while the matching
+        // per-field RPM or wheel-speed value is fresh AND physically nonzero.
+        // RX activity is not an OEM self-test PASS, and stale frames never pulse.
+        void MotionHalo(System.Windows.Shapes.Ellipse halo, bool running)
+        {
+            if (halo.Tag is bool wasRunning && wasRunning == running) return;
+            halo.Tag = running;
+            halo.BeginAnimation(UIElement.OpacityProperty, null);
+            if (!running)
+            {
+                halo.Opacity = 0;
+                halo.ToolTip = "НЕТ ДВИЖЕНИЯ / STALE / NO DATA · не является PASS";
+                return;
+            }
+
+            halo.ToolTip = "ДВИЖЕНИЕ ПО СВЕЖЕМУ RX · не является PASS";
+            halo.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation
+            {
+                From = 0.28,
+                To = 0.84,
+                Duration = TimeSpan.FromMilliseconds(950),
+                AutoReverse = true,
+                RepeatBehavior = RepeatBehavior.Forever
+            });
+        }
+        MotionHalo(DashboardWheelLfMotionHalo, DashboardWheel1Gauge.IsActive);
+        MotionHalo(DashboardWheelRfMotionHalo, DashboardWheel2Gauge.IsActive);
+        MotionHalo(DashboardWheelLrMotionHalo, DashboardWheel3Gauge.IsActive);
+        MotionHalo(DashboardWheelRrMotionHalo, DashboardWheel4Gauge.IsActive);
+        MotionHalo(DashboardCutterLeftMotionHalo, DashboardCutter1Gauge.IsActive);
+        MotionHalo(DashboardCutterRightMotionHalo, DashboardCutter2Gauge.IsActive);
 
         bool WheelAnyFresh(string prefix) =>
             new[] { "WMSpe", "WMCur", "WMTemp" }.Any(suffix =>
