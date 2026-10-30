@@ -138,6 +138,8 @@ public sealed class RealtimeChart : FrameworkElement
     public int PreferredTimeLabelSeconds { get; set; } = 300;
     public bool AdaptiveTimeLabels { get; set; } = true;
     public bool ShowStatistics { get; set; } = true;
+    /// <summary>Compact RX-only sparkline for dashboard cards; suppress full chart axes and interaction.</summary>
+    public bool CompactMode { get; set; }
     public bool ShowHiddenSeriesInLegend { get; set; } = true;
     /// <summary>Draws each scale group as a separate horizontal track on one common time axis.</summary>
     public bool MultiTrackMode { get; set; }
@@ -429,6 +431,11 @@ public sealed class RealtimeChart : FrameworkElement
             new Rect(0.5, 0.5, width - 1, height - 1), 8, 8);
 
         _legendHitAreas.Clear();
+        if (CompactMode)
+        {
+            DrawCompactSparkline(dc, width, height);
+            return;
+        }
         var visibleSeries = _series.Where(item => IsSeriesVisible(item.Key)).ToArray();
         var legendSeries = ShowHiddenSeriesInLegend ? _series.ToArray() : visibleSeries;
         var hasRightAxis = !MultiTrackMode && visibleSeries.Any(item => item.UseRightAxis);
@@ -481,6 +488,64 @@ public sealed class RealtimeChart : FrameworkElement
         if (_hoverPosition is not null && _hoverTime is not null)
             DrawHover(dc, _hoverPosition.Value, _hoverTime.Value, visibleSeries);
         DrawClearButton(dc, true);
+    }
+
+    // A 100–140 px card cannot fit the 98 px chart-axis margin, legends and time labels.
+    // Draw a true-data-only sparkline instead; keep the full analyzer chart unchanged.
+    private void DrawCompactSparkline(DrawingContext dc, double width, double height)
+    {
+        _clearButtonArea = Rect.Empty;
+        _hoverPosition = null;
+        _hoverTime = null;
+        _plotArea = new Rect(7, 26, Math.Max(1, width - 14), Math.Max(1, height - 34));
+        var definition = _series.FirstOrDefault(item => IsSeriesVisible(item.Key));
+        if (definition is null) return;
+        var samples = _samples[definition.Key];
+        if (samples.Count == 0)
+        {
+            DrawText(dc, "NO DATA", 11, new WpfPoint(8, Math.Max(8, height / 2 - 7)),
+                MediaColor.FromRgb(146, 161, 181));
+            return;
+        }
+
+        // Only received samples are drawn. The window is bounded to avoid excessive
+        // work on each WPF repaint, but no data are synthesized or repeated.
+        var count = Math.Min(120, samples.Count);
+        var first = samples.Count - count;
+        var low = double.PositiveInfinity;
+        var high = double.NegativeInfinity;
+        for (var i = first; i < samples.Count; i++)
+        {
+            low = Math.Min(low, samples[i].Value);
+            high = Math.Max(high, samples[i].Value);
+        }
+        var padding = Math.Max(0.25, (high - low) * 0.15);
+        var fullSpan = high - low + 2 * padding;
+        var color = definition.Color;
+        var grid = PenFor(MediaColor.FromRgb(40, 72, 94), 0.7);
+        var centerY = _plotArea.Top + _plotArea.Height / 2;
+        dc.DrawLine(grid, new WpfPoint(_plotArea.Left, centerY),
+            new WpfPoint(_plotArea.Right, centerY));
+        WpfPoint Point(int index)
+        {
+            var sample = samples[first + index];
+            var x = _plotArea.Left + (count == 1 ? _plotArea.Width / 2 :
+                _plotArea.Width * index / (count - 1d));
+            var y = _plotArea.Bottom - (sample.Value - low + padding) / fullSpan * _plotArea.Height;
+            return new WpfPoint(x, y);
+        }
+        for (var index = 1; index < count; index++)
+        {
+            if ((samples[first + index].Time - samples[first + index - 1].Time).TotalSeconds >
+                BreakLineAfterSeconds) continue;
+            dc.DrawLine(PenFor(color, 1.8), Point(index - 1), Point(index));
+        }
+        var latest = samples[^1];
+        var lastPoint = Point(count - 1);
+        dc.DrawEllipse(BrushFor(color), new WpfPen(MediaBrushes.White, 0.7), lastPoint, 2.8, 2.8);
+        var unit = definition.Unit ?? Unit;
+        var valueLabel = $"{FormatNumeric(definition, latest.Value)}{(string.IsNullOrWhiteSpace(unit) ? "" : " " + unit)}";
+        DrawText(dc, valueLabel, 11, new WpfPoint(8, 5), color);
     }
 
     private void DrawClearButton(DrawingContext dc, bool enabled)
@@ -1079,7 +1144,7 @@ public sealed class RealtimeChart : FrameworkElement
                 dc.DrawLine(isLabel ? gridPen : minorTimePen, new WpfPoint(x, area.Top), new WpfPoint(x, area.Bottom));
             if (!isLabel) continue;
             DrawText(dc, time.ToLocalTime().ToString(labelSeconds < 60 ? "HH:mm:ss" : "HH:mm"), 11,
-                new WpfPoint(Math.Clamp(x - 18, area.Left, area.Right - 36), _plotArea.Bottom + 7),
+                new WpfPoint(Math.Clamp(x - 18, area.Left, Math.Max(area.Left, area.Right - 36)), _plotArea.Bottom + 7),
                 MediaColor.FromRgb(156, 176, 201));
             drewLabel = true;
         }
@@ -1134,13 +1199,13 @@ public sealed class RealtimeChart : FrameworkElement
                     ? FormatStateValue(definition, nearest.Value)
                     : $"{FormatNumeric(definition, nearest.Value)}{(string.IsNullOrWhiteSpace(unit) ? string.Empty : " " + unit)}";
                 var formatted = CreateText(valueText, 9.5, MediaColor.FromRgb(238, 244, 252));
-                var x = Math.Clamp(point.X + 4, area.Left, area.Right - formatted.Width - 7);
-                var y = Math.Clamp(point.Y - formatted.Height - 4, area.Top, area.Bottom - formatted.Height);
+                var x = Math.Clamp(point.X + 4, area.Left, Math.Max(area.Left, area.Right - formatted.Width - 7));
+                var y = Math.Clamp(point.Y - formatted.Height - 4, area.Top, Math.Max(area.Top, area.Bottom - formatted.Height));
                 var rect = new Rect(x - 2, y - 1, formatted.Width + 4, formatted.Height + 2);
                 var attempts = 0;
                 while (lastRects.Any(existing => existing.IntersectsWith(rect)) && attempts++ < 4)
                 {
-                    y = Math.Clamp(y + formatted.Height + 2, area.Top, area.Bottom - formatted.Height);
+                    y = Math.Clamp(y + formatted.Height + 2, area.Top, Math.Max(area.Top, area.Bottom - formatted.Height));
                     rect = new Rect(x - 2, y - 1, formatted.Width + 4, formatted.Height + 2);
                 }
                 dc.DrawRoundedRectangle(new SolidColorBrush(MediaColor.FromArgb(205, 14, 28, 47)), null, rect, 3, 3);
@@ -1435,7 +1500,7 @@ public sealed class RealtimeChart : FrameworkElement
         dc.DrawLine(new WpfPen(new SolidColorBrush(MediaColor.FromArgb(210, 210, 224, 242)), 1),
             new WpfPoint(x, _plotArea.Top), new WpfPoint(x, _plotArea.Bottom));
         DrawLabel(dc, time.ToLocalTime().ToString("HH:mm:ss"),
-            new WpfPoint(Math.Clamp(x - 42, _plotArea.Left, _plotArea.Right - 88), _plotArea.Bottom + 3),
+            new WpfPoint(Math.Clamp(x - 42, _plotArea.Left, Math.Max(_plotArea.Left, _plotArea.Right - 88)), _plotArea.Bottom + 3),
             MediaColor.FromRgb(210, 224, 242));
         var robotState = _operations.LastOrDefault(operation =>
             operation.Key.StartsWith("robot-state-", StringComparison.OrdinalIgnoreCase) &&
@@ -1478,7 +1543,7 @@ public sealed class RealtimeChart : FrameworkElement
             var labelX = point.X + 9;
             if (labelX > _plotArea.Right - Math.Min(210, text.Length * 7)) labelX = point.X - Math.Min(220, text.Length * 7.3);
             var labelY = Math.Clamp(point.Y - 13 + labelOffset,
-                _plotArea.Top + hoverHeaderOffset, _plotArea.Bottom - 23);
+                _plotArea.Top + hoverHeaderOffset, Math.Max(_plotArea.Top + hoverHeaderOffset, _plotArea.Bottom - 23));
             DrawLabel(dc, text, new WpfPoint(labelX, labelY), color);
             labelOffset = labelOffset == 0 ? 22 : -labelOffset;
         }
