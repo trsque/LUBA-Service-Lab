@@ -36,6 +36,22 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
+      - name: Install Node.js for offline Three.js bundle
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Validate and bundle offline Three.js scene
+        working-directory: src/LubaLinkInspector/Visual3D
+        shell: pwsh
+        run: |
+          node --check main.js
+          npm install --no-audit --no-fund
+          npm run build
+          if (!(Test-Path 'dist/index.html') -or !(Test-Path 'dist/app.js')) {
+            throw 'Visual3D offline bundle is incomplete'
+          }
+
       - name: Verify protocol and safety guardrails
         run: python tools/verify_protocol.py
 
