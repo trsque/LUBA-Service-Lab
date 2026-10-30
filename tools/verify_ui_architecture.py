@@ -525,7 +525,7 @@ for position in ("Lf", "Rf", "Lr", "Rr"):
             f"robot body {position} RX node not wired")
 require(nodes_cs, r'GaugeValue\(gauge, speed, DashboardWheelFieldAt\(key\)',
         "dashboard wheel animation not based on fresh motor speed RX")
-require(nodes_cs, r'GaugeValue\(gauge, rpm, latestAt, 3000, 100\)',
+require(nodes_cs, r'GaugeValue\(gauge, rpm, rpmAt, 3000, 100\)',
         "dashboard cutter animation not based on confirmed motor RPM")
 require(nodes_cs, r'DashboardBmsFieldAt\("level"\)', "SOC freshness must track the actual BMS field")
 require(nodes_cs, r'DashboardBmsFieldAt\("voltage"\)', "voltage freshness must track the actual BMS field")
@@ -546,6 +546,16 @@ require(main_cs, r"SetDashboardNotifications\(_robotNotifications\)",
         "Robot notification timeline is not connected to actual history")
 require(nodes_cs, r"public void SetDashboardNotifications\(IEnumerable<RobotErrorOccurrence>",
         "Dashboard cannot accept robot-originated errors")
+
+# Original WPF concept: motion halos reflect active, fresh speed/RPM only.
+for halo in ("WheelLf", "WheelRf", "WheelLr", "WheelRr", "CutterLeft", "CutterRight"):
+    require(dashboard, fr'x:Name="Dashboard{halo}MotionHalo"',
+            f"native concept motion halo {halo} missing")
+    require(nodes_cs, fr'MotionHalo\\(Dashboard{halo}MotionHalo',
+            f"native concept motion halo {halo} not wired to telemetry")
+require(nodes_cs, r"halo\\.Tag is bool wasRunning && wasRunning == running",
+        "motion animation restarts on each polling tick")
+require(nodes_cs, r"halo\\.Opacity = 0", "motion halo persists after stopped/stale RX")
 
 assert 'Content="4/4 OK"' not in dashboard and 'Content="2/2 OK"' not in dashboard, (
     "Dashboard must not invent motor self-test PASS states")
