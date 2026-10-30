@@ -1302,77 +1302,79 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
-                                <Expander Header="MCU / SoC и IMU · подробные данные внутри Connect Checking" Margin="4,12,4,5" IsExpanded="False">
-                                    <WrapPanel Margin="0,0,0,8">
-                            <Border Style="{StaticResource MetricCard}" MinWidth="390" MaxWidth="760"><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="MCU / SOC"/><TextBlock x:Name="CommunicationDiagnosticStatusText" FontWeight="Bold" Text="Ожидание данных"/><TextBlock x:Name="CommunicationDiagnosticText" Margin="0,6,0,0" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Text="MCU Log —&#x0a;MCU Data —&#x0a;SoC Self-Check —"/></StackPanel></Border>
-                            <Border Style="{StaticResource MetricCard}" MinWidth="390" MaxWidth="760"><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="IMU"/><TextBlock x:Name="ImuDiagnosticStatusText" FontWeight="Bold" Text="Ожидание данных"/><TextBlock x:Name="ImuDiagnosticText" Margin="0,6,0,0" Foreground="{StaticResource MutedBrush}" Text="Ускорения —&#x0a;гироскоп —&#x0a;температура —" TextWrapping="Wrap"/></StackPanel></Border>
-                        </WrapPanel>
-                                </Expander>
-                                <GroupBox Header="Mammotion Kit 4.12.6.0 · отдельные OEM-проверки (READ ONLY)"
-                                          Margin="0,8,0,12">
-                                    <StackPanel Margin="10">
-                                        <TextBlock Text="Ручное чтение OEM IMU, LiDAR и модельных температур моторов/MOS. Без движения, изменения режима LiDAR и автоматического PASS. Нужны реальные ответы робота."
-                                                   TextWrapping="Wrap" Margin="0,0,0,8"/>
-                                        <Button x:Name="Kit4126ReadOnlyButton"
-                                                Content="Считать IMU / LiDAR / температуры · Kit 4.12"
-                                                HorizontalAlignment="Left" Padding="12,8"
-                                                Click="Kit4126ReadOnlyButton_Click" Margin="0,0,0,8"/>
-                                        <TextBlock x:Name="Kit4126ReadOnlyStatusText"
-                                                   Text="Не запускалось · выберите робота и нажмите кнопку."
-                                                   TextWrapping="Wrap" FontFamily="Consolas"/>
-                                    </StackPanel>
-                                </GroupBox>
+                                <!-- Existing binding targets stay available to the monitor,
+                                     but the redundant test panels are no longer displayed.
+                                     Their safe factory tests are integrated into the table's button. -->
+                                <StackPanel Visibility="Collapsed">
+                                    <TextBlock x:Name="CommunicationDiagnosticStatusText" Text="Ожидание данных"/>
+                                    <TextBlock x:Name="CommunicationDiagnosticText" Text="MCU Log —"/>
+                                    <TextBlock x:Name="ImuDiagnosticStatusText" Text="Ожидание данных"/>
+                                    <TextBlock x:Name="ImuDiagnosticText" Text="Ускорения —"/>
+                                    <Button x:Name="Kit4126ReadOnlyButton"
+                                            Content="Legacy OEM read-only"
+                                            Click="Kit4126ReadOnlyButton_Click"/>
+                                    <TextBlock x:Name="Kit4126ReadOnlyStatusText" Text="Не запускалось"/>
+                                </StackPanel>
                                 <DataGrid x:Name="MamoSuiteConnectivityGrid" AutoGenerateColumns="False"
                                           IsReadOnly="True" HeadersVisibility="Column" GridLinesVisibility="Horizontal"
                                           CanUserAddRows="False" CanUserDeleteRows="False"
                                           CanUserReorderColumns="False" CanUserResizeRows="False"
                                           CanUserSortColumns="False" SelectionMode="Single"
-                                          MinRowHeight="30" ColumnHeaderHeight="30" MaxHeight="620"
+                                          MinRowHeight="33" ColumnHeaderHeight="36" MaxHeight="560"
                                           ScrollViewer.VerticalScrollBarVisibility="Auto"
-                                          Background="#0E1D30" RowBackground="#0E1D30" AlternatingRowBackground="#142438"
-                                          BorderBrush="#2A4261" HorizontalGridLinesBrush="#2A4261"
-                                          VerticalGridLinesBrush="#2A4261" FontSize="12">
+                                          Background="#0E1D30" RowBackground="#0E1D30"
+                                          AlternatingRowBackground="#142438"
+                                          BorderBrush="#2A4261" HorizontalGridLinesBrush="#22364E"
+                                          VerticalGridLinesBrush="#22364E" FontSize="15" FontWeight="SemiBold">
                                     <DataGrid.RowStyle>
                                         <Style TargetType="{x:Type DataGridRow}">
                                             <Setter Property="Opacity" Value="{Binding RowOpacity}"/>
                                             <Setter Property="IsEnabled" Value="{Binding IsHardwareEnabled}"/>
                                             <Setter Property="ToolTip" Value="{Binding HardwareTooltip}"/>
                                             <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsFailure}" Value="True">
-                                                    <Setter Property="Background" Value="#582331"/>
-                                                    <DataTrigger.EnterActions>
-                                                        <BeginStoryboard Name="ConnectCheckingFaultPulse">
-                                                            <Storyboard>
-                                                                <DoubleAnimation Storyboard.TargetProperty="Opacity" From="1" To="0.55"
-                                                                                 Duration="0:0:0.9" AutoReverse="True" RepeatBehavior="Forever"/>
-                                                            </Storyboard>
-                                                        </BeginStoryboard>
-                                                    </DataTrigger.EnterActions>
-                                                    <DataTrigger.ExitActions>
-                                                        <StopStoryboard BeginStoryboardName="ConnectCheckingFaultPulse"/>
-                                                    </DataTrigger.ExitActions>
+                                                <DataTrigger Binding="{Binding DisplayHardwareStatus}" Value="PASS">
+                                                    <Setter Property="Background" Value="#143728"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding DisplayHardwareStatus}" Value="FAIL">
+                                                    <Setter Property="Background" Value="#54232D"/>
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
                                     </DataGrid.RowStyle>
                                     <DataGrid.Columns>
-                                        <DataGridTextColumn Header="#" Binding="{Binding NodeNumber}" Width="36"/>
-                                        <DataGridTextColumn Header="Узел" Binding="{Binding Name}" Width="1.1*" MinWidth="116"/>
-                                        <DataGridTextColumn Header="Категория" Binding="{Binding Group}" Width="0.85*" MinWidth="100"/>
-                                        <DataGridTemplateColumn Header="Статус" Width="1.0*" MinWidth="115">
+                                        <DataGridTextColumn Header="#" Binding="{Binding NodeNumber}" Width="48"/>
+                                        <DataGridTextColumn Header="Узел" Binding="{Binding Name}" Width="1.7*" MinWidth="170"/>
+                                        <DataGridTextColumn Header="Категория" Binding="{Binding Group}" Width="1.2*" MinWidth="135"/>
+                                        <DataGridTemplateColumn Header="СТАТУС" Width="1*" MinWidth="155">
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate>
-                                                    <TextBlock Text="{Binding DisplayCombinedStatus}" Foreground="{Binding CombinedBrush}"
-                                                               FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                                                </DataTemplate>
-                                            </DataGridTemplateColumn.CellTemplate>
-                                        </DataGridTemplateColumn>
-                                        <DataGridTemplateColumn Header="Значение / детали" Width="3.6*" MinWidth="360">
-                                            <DataGridTemplateColumn.CellTemplate>
-                                                <DataTemplate>
-                                                    <TextBlock Text="{Binding DisplayCombinedDetails}" TextWrapping="Wrap"
-                                                               VerticalAlignment="Center" Padding="4,3"
-                                                               ToolTip="{Binding DisplayCombinedDetails}"/>
+                                                    <Border Padding="11,4" CornerRadius="6"
+                                                            HorizontalAlignment="Left" BorderThickness="1">
+                                                        <Border.Style>
+                                                            <Style TargetType="{x:Type Border}">
+                                                                <Setter Property="Background" Value="#263548"/>
+                                                                <Setter Property="BorderBrush" Value="#51637A"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding DisplayHardwareStatus}" Value="PASS">
+                                                                        <Setter Property="Background" Value="#125038"/>
+                                                                        <Setter Property="BorderBrush" Value="#43D89B"/>
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding DisplayHardwareStatus}" Value="FAIL">
+                                                                        <Setter Property="Background" Value="#672532"/>
+                                                                        <Setter Property="BorderBrush" Value="#FF6876"/>
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding DisplayHardwareStatus}" Value="UNVERIFIED">
+                                                                        <Setter Property="Background" Value="#5A451D"/>
+                                                                        <Setter Property="BorderBrush" Value="#FFCB71"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Border.Style>
+                                                        <TextBlock Text="{Binding DisplayHardwareStatus}"
+                                                                   Foreground="{Binding HardwareBrush}"
+                                                                   FontSize="17" FontWeight="Bold"
+                                                                   VerticalAlignment="Center"/>
+                                                    </Border>
                                                 </DataTemplate>
                                             </DataGridTemplateColumn.CellTemplate>
                                         </DataGridTemplateColumn>
