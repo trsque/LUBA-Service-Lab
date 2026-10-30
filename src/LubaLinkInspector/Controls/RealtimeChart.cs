@@ -58,6 +58,8 @@ public sealed class RealtimeChart : FrameworkElement
     private readonly record struct AxisScale(double Minimum, double Maximum, double Step);
 
     private readonly Dictionary<string, List<Sample>> _samples = new(StringComparer.OrdinalIgnoreCase);
+    // WPF Pen/Brush allocation per point used to dominate the visible charts at high RX rates.
+    private readonly Dictionary<(MediaColor Color, double Thickness, bool Dashed), WpfPen> _linePenCache = new();
     private readonly Dictionary<string, bool> _visibility = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Rect> _legendHitAreas = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, AxisScale> _groupScales = new(StringComparer.OrdinalIgnoreCase);
@@ -497,17 +499,33 @@ public sealed class RealtimeChart : FrameworkElement
         for (var start = 0; start < visible.Length; start += bucketSize)
         {
             var end = Math.Min(visible.Length, start + bucketSize);
-            var indexes = new[]
+            var minIndex = start;
+            var maxIndex = start;
+            for (var index = start + 1; index < end; index++)
             {
-                start,
-                Enumerable.Range(start, end - start).MinBy(index => visible[index].Value),
-                Enumerable.Range(start, end - start).MaxBy(index => visible[index].Value),
-                end - 1
-            };
+                if (visible[index].Value < visible[minIndex].Value) minIndex = index;
+                if (visible[index].Value > visible[maxIndex].Value) maxIndex = index;
+            }
+            var indexes = new[] { start, minIndex, maxIndex, end - 1 };
             foreach (var index in indexes.Distinct().OrderBy(index => index))
                 rendered.Add(visible[index]);
         }
         return rendered;
+    }
+
+    private WpfPen CachedLinePen(MediaColor color, double thickness, bool dashed = false)
+    {
+        var key = (color, thickness, dashed);
+        if (_linePenCache.TryGetValue(key, out var cached)) return cached;
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        var pen = new WpfPen(brush, thickness)
+        {
+            DashStyle = dashed ? DashStyles.Dash : DashStyles.Solid
+        };
+        pen.Freeze();
+        _linePenCache.Add(key, pen);
+        return pen;
     }
 
     private void DrawSeries(DrawingContext dc, RealtimeSeriesDefinition definition)
@@ -522,19 +540,25 @@ public sealed class RealtimeChart : FrameworkElement
         if (definition.RenderMode == ChartSeriesRenderMode.Column) DrawColumns(dc, definition, points, scale, area);
         else if (points.Count > 1)
         {
-            var warningPen = new WpfPen(new SolidColorBrush(MediaColor.FromRgb(255, 74, 91)), 3);
+            var warningPen = CachedLinePen(MediaColor.FromRgb(255, 74, 91), 3);
             for (var index = 1; index < points.Count; index++)
             {
-                if ((points[index].Time - points[index - 1].Time).TotalSeconds > BreakLineAfterSeconds ||
-                    _explicitGaps.Any(gap => gap > points[index - 1].Time && gap <= points[index].Time)) continue;
+                var elapsed = (points[index].Time - points[index - 1].Time).TotalSeconds;
+                var uncertainInterval = elapsed > BreakLineAfterSeconds;
+                // Keep real disconnects and very long losses open. Short polling pauses
+                // are connected with a dashed bridge, NEVER a false measured solid line.
+                if (_explicitGaps.Any(gap => gap > points[index - 1].Time && gap <= points[index].Time) ||
+                    elapsed > Math.Max(45, BreakLineAfterSeconds * 3) ||
+                    (definition.IsState && uncertainInterval)) continue;
                 var displayValue = IsTemperatureSeries(definition)
                     ? Math.Max(points[index - 1].Value, points[index].Value)
                     : (points[index - 1].Value + points[index].Value) / 2d;
                 var displayColor = ValueColor(definition, displayValue);
-                var pen = definition.IsState || IsTemperatureSeries(definition) || IsSignedSeries(definition) || IsSatelliteSeries(definition)
-                    ? new WpfPen(new SolidColorBrush(displayColor), displayColor == definition.Color ? 2 : 3)
-                    : peakMask[index - 1] || peakMask[index]
-                        ? warningPen : new WpfPen(new SolidColorBrush(definition.Color), 2);
+                var pen = uncertainInterval ? CachedLinePen(definition.Color, 2, dashed: true)
+                    : definition.IsState || IsTemperatureSeries(definition) || IsSignedSeries(definition) || IsSatelliteSeries(definition)
+                        ? CachedLinePen(displayColor, displayColor == definition.Color ? 2 : 3)
+                        : peakMask[index - 1] || peakMask[index]
+                            ? warningPen : CachedLinePen(definition.Color, 2);
                 var previous = Map(points[index - 1], definition, scale, area);
                 var current = Map(points[index], definition, scale, area);
                 if (definition.RenderMode == ChartSeriesRenderMode.Step)
