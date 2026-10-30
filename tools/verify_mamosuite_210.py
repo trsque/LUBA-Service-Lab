@@ -75,7 +75,7 @@ require(nodes_cs, '"kit4126_imu_status" => "PDT_IMU"', "IMU Kit factory test not
 require(nodes_cs, '"lidar442_gap" => "PDT_LIDAR"', "LiDAR Kit factory test not moved into the table")
 require(nodes_cs, 'public void ShowLuba3OemConnectivityFallback(', "legacy OEM transport readout compatibility method missing")
 require(catalog, 'HM442|LB2PL|LUBA 2|LUBA 3', "LUBA3 firmware/product profile cannot use OEM IMU test")
-assert 'PDT_INFO 54 NO RESPONSE' in workspace_cs, "PDT54 absence is not reported distinctly"
+assert 'PDT_INFO 54 NO RESPONSE' in nodes_cs, "PDT54 absence must be reported by Connect Checking UI"
 
 # Actual LUBA 3 v0.61.5-test screenshot (2026-10-29): IMU status:OK
 # with ax/ay/az/gx/gy/gz/temp, while both HM442 LiDAR OEM GETs
