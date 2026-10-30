@@ -1,7 +1,10 @@
-name: LUBA Service Lab — Windows x64 (manual)
+name: LUBA Service Lab — Windows x64 (one-shot dashboard EXE)
 
 on:
-  # Expensive Windows build only when explicitly started in Actions.
+  # One-shot EXE expressly requested by the owner. Restrict to the approved dashboard branch.
+  push:
+    branches:
+      - feat/service-dashboard-approved-visual-20261030
   workflow_dispatch:
     inputs:
       publish_release:
@@ -148,7 +151,7 @@ jobs:
       # Publishing requires the separate explicit workflow_dispatch checkbox;
       # no automatic EXE upload on push, pull requests, or version tags.
       - name: Publish direct Windows EXE to GitHub Releases
-        if: inputs.publish_release == true
+        if: inputs.publish_release == true || (github.event_name == 'push' && github.ref == 'refs/heads/feat/service-dashboard-approved-visual-20261030')
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
