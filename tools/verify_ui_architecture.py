@@ -511,6 +511,24 @@ require(nodes_cs, r"CaptureDashboardWheelFields\(normalizedWheelValues, time\)",
 require(nodes_cs, r"DashboardWheelFieldAt\(speedKey\)", "wheel speed lacks independent freshness")
 require(nodes_cs, r'DashboardBmsFieldAt\("level"\)', "SOC freshness must track the actual BMS field")
 require(nodes_cs, r'DashboardBmsFieldAt\("voltage"\)', "voltage freshness must track the actual BMS field")
+
+require(nodes_cs, r"_dashboardBmsFieldRx\[field\] = time",
+        "BMS partial frames may promote older measurement to live")
+require(nodes_cs, r"currentBmsFields.TryGetValue\(\"voltage\"",
+        "Dashboard voltage chart is fed from cached rather than actual RX")
+require(nodes_cs, r"CaptureDashboardCutterFields\(snapshot.Values, time\)",
+        "Cutter packet field-level timestamps are not captured")
+require(nodes_cs, r"DashboardCutterFieldAt\(prefix \+ \"KMSpe\"\)",
+        "Cutter RPM lacks its own freshness check")
+require(nodes_cs, r"DashboardCutterFieldAt\(prefix \+ \"KMCur\"\)",
+        "Cutter direct current lacks its own freshness check")
+require(nodes_cs, r"var noValue = value.Split\('\\n'\).All\(MissingLine\)",
+        "Partial RTK/network messages must preserve valid fields")
+require(main_cs, r"SetDashboardNotifications\(_robotNotifications\)",
+        "Robot notification timeline is not connected to actual history")
+require(nodes_cs, r"public void SetDashboardNotifications\(IEnumerable<RobotErrorOccurrence>",
+        "Dashboard cannot accept robot-originated errors")
+
 assert 'Content="4/4 OK"' not in dashboard and 'Content="2/2 OK"' not in dashboard, (
     "Dashboard must not invent motor self-test PASS states")
 require(main_xaml, r'x:Name="HeaderVoltageText"', "robot status strip voltage missing")
