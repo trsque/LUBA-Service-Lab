@@ -562,6 +562,13 @@ require(nodes_xaml, r'x:Name="VisualDashboardHost"', "Visual3D host missing")
 require(nodes_xaml, r'x:Name="ProfessionalDashboardView"', "Professional fallback removed")
 require(nodes_xaml, r'Click="ToggleVisualMode_Click"', "VisualMode switch missing")
 require(visual_xaml, r"WebView2CompositionControl", "3D is not embedded in WPF")
+require(visual_xaml, r'WebView2CompositionControl[^>]*Visibility="Visible"',
+        "Regression v0.61.15: collapsed WebView2 host may hang during core initialization")
+require(visual_cs, r"DispatcherPriority.Loaded", "WebView2 host is not loaded before initialization")
+require(visual_cs, r"await _readySignal.Task.WaitAsync", "3D startup does not await JS ready handshake")
+require(visual_cs, r"EnsureCoreWebView2Async\(environment\)[\s\S]*?WaitAsync\(TimeSpan",
+        "WebView2 initialization lacks a bounded timeout")
+require(visual_cs, r"core.NavigationCompleted", "3D navigation failures are not reported")
 require(visual_cs, r"SetVirtualHostNameToFolderMapping", "offline 3D mapping missing")
 require(visual_cs, r"CoreWebView2HostResourceAccessKind.DenyCors", "offline host CORS guard missing")
 require(visual_cs, r"PostWebMessageAsJson", "read-only C# to 3D telemetry link missing")
