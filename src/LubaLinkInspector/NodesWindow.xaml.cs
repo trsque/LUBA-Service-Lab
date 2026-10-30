@@ -4105,8 +4105,22 @@ public partial class NodesWindow : Window
             return;
 
         RecordStressTelemetryFrame(time, snapshot.Node, snapshot.Values);
-        // A fresh RX revokes any stale tooltip attached to the readout, without
-        // recreating the values or their entire WPF container.
+        // Clear only freshness markers for the stream actually refreshed.
+        // Keep other streams' last values and timestamps untouched.
+        switch (snapshot.Node)
+        {
+            case "wheel":
+                foreach (var target in new[] { MonitorSchemeWheelLfText, MonitorSchemeWheelRfText,
+                             MonitorSchemeWheelLrText, MonitorSchemeWheelRrText }) target.ToolTip = null;
+                break;
+            case "cutting":
+                MonitorSchemeLeftBladeText.ToolTip = null;
+                MonitorSchemeRightBladeText.ToolTip = null;
+                break;
+            case "lift": MonitorLiftCardText.ToolTip = null; break;
+            case "imu": MonitorOrientationText.ToolTip = null; break;
+            case "lidar": MonitorSchemeLidarText.ToolTip = null; break;
+        }
         switch (snapshot.Node)
         {
             case "wheel":
@@ -10015,32 +10029,52 @@ public partial class NodesWindow : Window
             foreach (var target in new[] { MonitorSchemeWheelLfText, MonitorSchemeWheelRfText,
                          MonitorSchemeWheelLrText, MonitorSchemeWheelRrText })
             {
-                target.Foreground = (MediaBrush)FindResource("MutedBrush");
-                target.ToolTip = $"STALE · последнее Wheel RX {wheelAt:HH:mm:ss}";
+                if (target.ToolTip is not string previous ||
+                    !previous.StartsWith("STALE", StringComparison.Ordinal))
+                {
+                    target.Foreground = (MediaBrush)FindResource("MutedBrush");
+                    target.ToolTip = $"STALE · последнее Wheel RX {wheelAt:HH:mm:ss}";
+                }
             }
         }
         if (_lastCutterSampleAt is { } cutterAt && now - cutterAt > staleAfter)
         {
             foreach (var target in new[] { MonitorSchemeLeftBladeText, MonitorSchemeRightBladeText })
             {
-                target.Foreground = (MediaBrush)FindResource("MutedBrush");
-                target.ToolTip = $"STALE · последнее Cutter RX {cutterAt:HH:mm:ss}";
+                if (target.ToolTip is not string previous ||
+                    !previous.StartsWith("STALE", StringComparison.Ordinal))
+                {
+                    target.Foreground = (MediaBrush)FindResource("MutedBrush");
+                    target.ToolTip = $"STALE · последнее Cutter RX {cutterAt:HH:mm:ss}";
+                }
             }
         }
         if (_lastLiftAt is { } liftAt && now - liftAt > staleAfter)
         {
-            MonitorLiftCardText.Foreground = (MediaBrush)FindResource("MutedBrush");
-            MonitorLiftCardText.ToolTip = $"STALE · последнее Lift RX {liftAt:HH:mm:ss}";
+            if (MonitorLiftCardText.ToolTip is not string previous ||
+                !previous.StartsWith("STALE", StringComparison.Ordinal))
+            {
+                MonitorLiftCardText.Foreground = (MediaBrush)FindResource("MutedBrush");
+                MonitorLiftCardText.ToolTip = $"STALE · последнее Lift RX {liftAt:HH:mm:ss}";
+            }
         }
         if (_lastOrientationTelemetryAt is { } imuAt && now - imuAt > staleAfter)
         {
-            MonitorOrientationText.Foreground = (MediaBrush)FindResource("MutedBrush");
-            MonitorOrientationText.ToolTip = $"STALE · последнее IMU RX {imuAt:HH:mm:ss}";
+            if (MonitorOrientationText.ToolTip is not string previous ||
+                !previous.StartsWith("STALE", StringComparison.Ordinal))
+            {
+                MonitorOrientationText.Foreground = (MediaBrush)FindResource("MutedBrush");
+                MonitorOrientationText.ToolTip = $"STALE · последнее IMU RX {imuAt:HH:mm:ss}";
+            }
         }
         if (_lastLidarTelemetryAt is { } lidarAt && now - lidarAt > staleAfter)
         {
-            MonitorSchemeLidarText.Foreground = (MediaBrush)FindResource("MutedBrush");
-            MonitorSchemeLidarText.ToolTip = $"STALE · последнее LiDAR RX {lidarAt:HH:mm:ss}";
+            if (MonitorSchemeLidarText.ToolTip is not string previous ||
+                !previous.StartsWith("STALE", StringComparison.Ordinal))
+            {
+                MonitorSchemeLidarText.Foreground = (MediaBrush)FindResource("MutedBrush");
+                MonitorSchemeLidarText.ToolTip = $"STALE · последнее LiDAR RX {lidarAt:HH:mm:ss}";
+            }
         }
         if (_robotProfile.Capabilities.Lidar && _lastLidarTelemetryAt is null)
         {
