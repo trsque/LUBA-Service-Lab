@@ -51,6 +51,15 @@ remote_xaml = (SRC / "RemoteRobotWindow.xaml").read_text(encoding="utf-8")
 remote_cs = (SRC / "RemoteRobotWindow.xaml.cs").read_text(encoding="utf-8")
 pdt_registry = (SRC / "Models" / "PdtFirmwareRegistry.cs").read_text(encoding="utf-8")
 
+# Regression for v0.61.13: the 124 px BMS card made the old chart's
+# 98 px left margin exceed its available time-label maximum (66.076 px).
+require(chart, r"public bool CompactMode", "dashboard compact chart mode missing")
+require(chart, r"DrawCompactSparkline\(dc, width, height\)", "mini chart still uses full-size axes")
+require(chart, r"Math\.Max\(area\.Left, area\.Right - 36\)", "narrow time-axis clamp can throw")
+require(chart, r"Math\.Max\(area\.Left, area\.Right - formatted\.Width - 7\)",
+        "narrow point-label clamp can throw")
+require(nodes_cs, r"DashboardPowerChart\.CompactMode = true",
+        "BMS mini chart does not enable crash-safe compact rendering")
 require(chart, r"public bool MultiTrackMode", "multi-track chart mode missing")
 require(chart, r"SharedViewChanged", "synchronized chart zoom missing")
 require(chart, r"BreakLineAfterSeconds", "telemetry gap handling missing")
