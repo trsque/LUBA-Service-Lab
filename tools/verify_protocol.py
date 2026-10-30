@@ -367,7 +367,7 @@ def check_project() -> None:
     assert chart.is_file() and "RealtimeSeriesDefinition" in chart_source, \
         "Realtime chart control is missing"
     assert "MaximumStoredSamplesPerSeries" in chart_source and "CompactIfNeeded" in chart_source \
-        and "RenderSamples" in chart_source and "MinBy" in chart_source and "MaxBy" in chart_source, \
+        and "RenderSamples" in chart_source and "AddBucketExtrema" in chart_source, \
         "Long-running chart compaction or peak-preserving render decimation is missing"
     ambiguous_wpf_patterns = {
         r"\bnew\s+Pen\s*\(": "unqualified Pen",
@@ -376,7 +376,7 @@ def check_project() -> None:
         r"\bnew\s+Point\s*\(": "unqualified Point",
         r"\bMouseEventArgs\s+\w+": "unqualified MouseEventArgs",
         r"\bColor\.FromRgb": "unqualified Color",
-        r"(?<!Media)Brushes\.": "unqualified Brushes",
+        r"(?<!Media)(?<![\w.])Brushes\.": "unqualified Brushes",
     }
     for pattern, name in ambiguous_wpf_patterns.items():
         assert not re.search(pattern, chart_source), f"Ambiguous WPF/WinForms type remains: {name}"
@@ -525,7 +525,7 @@ def check_project() -> None:
         "Wheel/lift fallback or firmware-confirmed cutter phase current is missing"
     assert "RequestAutomaticDetailedBmsPollAsync" in ble_client \
         and "IsErrorHistoryReadActive" in ble_client \
-        and "DetailedBmsPollSeconds" in code_behind, \
+        and "DetailedBmsInterval" in code_behind, \
         "Detailed temperature polling or exclusive error-history scheduling is missing"
     field_bms_start = ble_client.find("private async Task RequestBmsDiagnosticCoreAsync")
     field_bms_end = ble_client.find("private async Task<string?> SendMessageBusAndWaitAsync", field_bms_start)

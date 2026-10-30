@@ -59,23 +59,23 @@ public sealed class CaptureStore : IAsyncDisposable
 
     private sealed class CaptureSession : IAsyncDisposable
     {
-        private const int Capacity = 4096;
         private const int FlushBatchSize = 32;
         private readonly Channel<DiagnosticEvent> _queue;
         private readonly StreamWriter _writer;
         private readonly Task _writerTask;
-        private long _dropped;
 
         private CaptureSession(StreamWriter writer)
         {
             _writer = writer;
-            _queue = Channel.CreateBounded<DiagnosticEvent>(new BoundedChannelOptions(Capacity)
+            // The capture is the forensic source of truth. UI state may be coalesced and TX
+            // background work may be dropped before transmission, but an event that already
+            // happened must never disappear from JSONL merely because the disk writer is
+            // briefly slower than BLE notifications. The single reader still batches writes,
+            // while the unbounded in-memory hand-off keeps BLE callbacks non-blocking.
+            _queue = Channel.CreateUnbounded<DiagnosticEvent>(new UnboundedChannelOptions
             {
                 SingleReader = true,
                 SingleWriter = false,
-                // TryWrite returns false at capacity, so BLE processing never blocks and
-                // the skipped-packet counter remains exact.
-                FullMode = BoundedChannelFullMode.Wait,
                 AllowSynchronousContinuations = false
             });
             _writerTask = Task.Run(WriteLoopAsync);
@@ -105,10 +105,7 @@ public sealed class CaptureStore : IAsyncDisposable
             return session;
         }
 
-        public void TryAppend(DiagnosticEvent item)
-        {
-            if (!_queue.Writer.TryWrite(item)) Interlocked.Increment(ref _dropped);
-        }
+        public void TryAppend(DiagnosticEvent item) => _queue.Writer.TryWrite(item);
 
         private async Task WriteLoopAsync()
         {
@@ -121,18 +118,6 @@ public sealed class CaptureStore : IAsyncDisposable
                 batchCount = 0;
             }
 
-            var dropped = Interlocked.Read(ref _dropped);
-            if (dropped > 0)
-            {
-                await _writer.WriteLineAsync(JsonSerializer.Serialize(new
-                {
-                    time = DateTimeOffset.Now,
-                    kind = "META",
-                    summary = $"Capture overload protection: skipped {dropped} packets",
-                    hex = string.Empty,
-                    text = "BLE and UI processing continued normally."
-                }));
-            }
             await _writer.FlushAsync();
         }
 

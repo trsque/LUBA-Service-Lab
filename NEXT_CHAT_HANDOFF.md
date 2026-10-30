@@ -220,3 +220,12 @@
 4. Читая логи, приводить всё к timestamp + source + session + evidence; не выдавать совпадение ошибок по времени за доказанную аппаратную первопричину.
 5. Не выполнять моторные действия, STOP-bypass, скрытые factory command или навигационное управление без точных проверенных контрактов и независимой безопасной остановки.
 6. **Последний запрос пользователя (2026-10-20):** расследовать два корня Local (LUBA Link Inspector и LUBA Service Lab) и My Documents, переименовать публичное приложение в LUBA Service Lab, всё добавить в ТЗ. Найден ещё третий корень Local LUBA Diagnostic Lab/TestSessions и Roaming legacy. В FUTURE_CHANGES.md добавлены фактические места в коде, централизованный AppPaths, запрет автоматического Documents, безопасная недеструктивная миграция всех JSONL/sessions/settings/secrets, обновление EXE/CI/docs и тесты. Только документация; текущие файлы не удалять.
+## 2026-10-30 · BLE/UI performance implementation (v0.61.8 prerelease)
+
+- Implemented unified priority TX scheduling, bounded/deduplicated background polling and transient backoff in `BleTxScheduler`; all BLE writes now pass through it. Safety STOP/END paths are `Critical`.
+- Added adaptive `LIVE/SERVICE/ARCHIVE` polling profiles and scopes. Archive transfer suppresses slow probes; service operations receive the service profile; mode transitions are journalled.
+- Added exact PDT_INFO correlation by `sessionId` plus BLE connection generation. PDT54 is single-flight with timeout-after-TX and exponential bounded backoff. Late replies are shown as `LATE RX` and journalled, but do not alter the latest authoritative PASS/FAIL.
+- Added QUEUE WAIT/TX/FIRST RX/COMPLETE RX/decode/UI UPDATE timings. Multipart BLUFI assembly now preserves first/complete-frame timestamps.
+- WPF updates and chart rendering are coalesced without dropping source samples; chart buffers/downsampling were optimized. JSONL persistence is lossless and separate from UI throttling.
+- Verification completed locally: scheduler regression PASS; Windows Release build PASS. User explicitly approved publication of v0.61.8 as a GitHub prerelease after the self-contained win-x64 EXE was produced.
+- Required robot acceptance: saturate background telemetry then measure STOP latency; verify LIVE/SERVICE/ARCHIVE cadence; repeat PDT54 timeout then accept a 9+ minute old response without PASS replacement; disconnect/reconnect during a pending probe; run a long chart/capture session and compare event counts; confirm all existing service and safety flows.

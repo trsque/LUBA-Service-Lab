@@ -111,6 +111,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     }
 
     private readonly BleRobotClient _robot = new();
+    private readonly BleWorkloadController _bleWorkload = new();
     private int _parkingReturnPending;
     private readonly CaptureStore _capture = new();
 
@@ -159,12 +160,6 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private readonly HashSet<string> _activeErrorNotificationKeys = new(StringComparer.Ordinal);
     private readonly Queue<RobotErrorOccurrence> _robotNotificationToastQueue = new();
     private readonly HashSet<ulong> _visibleAddresses = [];
-    private const int FastPollDelayMilliseconds = 850;
-    private const int HighSpeedPollDelayMilliseconds = 120;
-    private const int BmsPollSeconds = 1;
-    private const int DetailedBmsPollSeconds = 10;
-    private const int SnapshotPollSeconds = 2;
-    private const int StationTemperaturePollSeconds = 5;
     private CancellationTokenSource? _automaticPollingCancellation;
     private Task? _automaticPollingTask;
     private CancellationTokenSource? _systemMonitoringCancellation;
@@ -270,8 +265,19 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _robot.PacketReceived += RobotOnPacketReceived;
         // PDT_INFO carries lossless strings (RTK link states, MCU statuses, firmware versions).
         // Keep it out of the numeric-only coalescing path and update only this robot's workspace.
-        _robot.PdtInfoReceived += info => _ = Dispatcher.BeginInvoke(
-            new Action(() => _nodesWindow.ApplyPdtInfoSnapshot(info, DateTimeOffset.Now)));
+        _robot.PdtInfoObserved += observation =>
+        {
+            var queuedAt = DateTimeOffset.UtcNow;
+            _ = Dispatcher.BeginInvoke(new Action(() =>
+            {
+                var started = Stopwatch.GetTimestamp();
+                _nodesWindow.ApplyPdtInfoObservation(observation, DateTimeOffset.Now);
+                var applyMs = (Stopwatch.GetTimestamp() - started) * 1000d / Stopwatch.Frequency;
+                CaptureUiMarker("PDT_INFO PROFILE · UI UPDATE",
+                    $"type={observation.Snapshot.PdtType}; sessionId={observation.Snapshot.SessionId}; disposition={observation.Disposition}; " +
+                    $"dispatcher_wait_ms={(DateTimeOffset.UtcNow - queuedAt).TotalMilliseconds:0.0}; apply_ms={applyMs:0.0}");
+            }));
+        };
         _robot.WheelMotorValidationReceived += validation => _ = Dispatcher.BeginInvoke(
             new Action(() => _nodesWindow.ApplyWheelMotorValidation(validation)));
         _robot.PerformanceStatsChanged += RobotOnPerformanceStatsChanged;
@@ -340,15 +346,17 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _nodesWindow.GuidedDiagnosticRequested += RunGuidedDiagnosticAsync;
         // Manual/automatic electronics probes need the real task result so the UI can
         // distinguish RX, timeout and disconnect without reporting a false success.
-        _nodesWindow.FirmwarePdtProbeRequested += key => _robot.RequestFirmwarePdtProbeAsync(key);
+        _nodesWindow.FirmwarePdtProbeRequested += key =>
+            RunServiceRequestAsync(() => _robot.RequestFirmwarePdtProbeAsync(key));
         _nodesWindow.MamoSuiteTestRequested += (key, token) =>
-            _robot.RunMamoSuiteServiceTestAsync(key, token);
+            RunServiceRequestAsync(() => _robot.RunMamoSuiteServiceTestAsync(key, token));
         _nodesWindow.MamoSuiteEndpointProbeRequested += ProbeMamoSuiteEndpointAsync;
         // The VA32XZEJ / LUBA 3 firmware 2.3.31.69 did not reply to PDT_INFO
         // type 54 in two live captures even while 130/24,25,43,46 kept answering.
         // Never equate missing OEM connectivity report to dead motors.
         _nodesWindow.ConnectCheckingRequested += async () =>
         {
+            using var serviceTraffic = _bleWorkload.Enter(BleWorkloadMode.Service);
             try
             {
                 await _robot.RequestConnectivityCheckAsync();
@@ -411,6 +419,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         };
         _nodesWindow.QuickMotorLinksRequested += async () =>
         {
+            using var serviceTraffic = _bleWorkload.Enter(BleWorkloadMode.Service);
             if (!_robot.IsConnected) throw new InvalidOperationException("Робот не подключён по BLE.");
             try { await _robot.RequestConnectivityCheckAsync(); }
             catch (TimeoutException)
@@ -1245,6 +1254,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             _nodesWindow.ApplyGuidedDiagnosticFailure(kind, "Сначала подключите робота по BLE.");
             return;
         }
+        using var serviceTraffic = _bleWorkload.Enter(BleWorkloadMode.Service);
         var isolateAgc = kind == GuidedDiagnosticKind.GnssAgc;
         var restartPolling = isolateAgc && _automaticPollingTask is not null;
         try
@@ -3125,6 +3135,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             != MessageBoxResult.Yes)
             return null;
 
+        using var archiveTraffic = _bleWorkload.Enter(BleWorkloadMode.Archive);
+        CaptureUiMarker("BLE MODE · ARCHIVE",
+            "Фоновые опросы разрежены; критическое управление и журналирование продолжаются");
         _logCancellation?.Cancel();
         _logCancellation?.Dispose();
         _logCancellation = new CancellationTokenSource(TimeSpan.FromMinutes(30));
@@ -3217,6 +3230,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             if (_logCancellation?.IsCancellationRequested != true)
                 _nodesWindow.SetLogDownloadState(false, LogProgressText.Text, LogProgress.Value);
             _activeAiArchiveProgress = null;
+            CaptureUiMarker("BLE MODE · ARCHIVE END",
+                "Адаптивный опрос вернётся к предыдущему режиму после выхода из операции");
         }
     }
 
@@ -5047,14 +5062,11 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private async Task AutomaticPollingLoopAsync(CancellationToken cancellationToken)
     {
         var mini = _robot.Profile.IsMini;
-        var bmsPollSeconds = mini ? 3 : BmsPollSeconds;
-        var detailedBmsPollSeconds = mini ? 30 : DetailedBmsPollSeconds;
-        var snapshotPollSeconds = mini ? 5 : SnapshotPollSeconds;
-        var stationPollSeconds = mini ? 15 : StationTemperaturePollSeconds;
         var nextBmsPoll = DateTimeOffset.MinValue;
         var nextDetailedBmsPoll = DateTimeOffset.MinValue;
         var nextStationTemperaturePoll = DateTimeOffset.MinValue;
         var nextSnapshotPoll = DateTimeOffset.MinValue;
+        BlePollingProfile? previousProfile = null;
         // Read-only confirmed module reports; decouple RTK link/AGC from 130/60.
         // Never run them in high-speed actuator tests or interleave with an active test.
         var nextRtkLinkPoll = DateTimeOffset.MinValue;
@@ -5064,6 +5076,27 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         {
             while (!cancellationToken.IsCancellationRequested && _robot.IsConnected)
             {
+                var mode = _bleWorkload.CurrentMode;
+                if (mode == BleWorkloadMode.Live &&
+                    (WorkspaceBusy || _prioritySystemDiagnosticPending || _highSpeedTelemetry))
+                    mode = BleWorkloadMode.Service;
+                var profile = BlePollingProfile.Create(mode, mini, _highSpeedTelemetry);
+                if (previousProfile != profile)
+                {
+                    var now = DateTimeOffset.Now;
+                    static DateTimeOffset Earlier(DateTimeOffset scheduled, DateTimeOffset candidate) =>
+                        scheduled == DateTimeOffset.MinValue || scheduled > candidate ? candidate : scheduled;
+                    nextBmsPoll = Earlier(nextBmsPoll, now + profile.BmsInterval);
+                    nextDetailedBmsPoll = Earlier(nextDetailedBmsPoll, now + profile.DetailedBmsInterval);
+                    nextSnapshotPoll = Earlier(nextSnapshotPoll, now + profile.SnapshotInterval);
+                    nextStationTemperaturePoll = Earlier(nextStationTemperaturePoll,
+                        now + profile.StationTemperatureInterval);
+                    previousProfile = profile;
+                    CaptureUiMarker($"BLE MODE · {profile.Mode.ToString().ToUpperInvariant()}",
+                        $"loop={profile.LoopDelay.TotalMilliseconds:0}ms; BMS={profile.BmsInterval.TotalSeconds:0}s; " +
+                        $"detailed={profile.DetailedBmsInterval.TotalSeconds:0}s; slowPdt={!profile.SuppressSlowPdt}");
+                }
+
                 if (!_nodesWindow.AutoPollEnabled)
                 {
                     AutoPollStatusText.Text = "Автоопрос приостановлен";
@@ -5097,43 +5130,44 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                     if (DateTimeOffset.Now >= nextDetailedBmsPoll)
                     {
                         await _robot.RequestAutomaticDetailedBmsPollAsync(cancellationToken);
-                        nextDetailedBmsPoll = DateTimeOffset.Now.AddSeconds(detailedBmsPollSeconds);
-                        nextBmsPoll = DateTimeOffset.Now.AddMilliseconds(
-                            _highSpeedTelemetry ? 350 : bmsPollSeconds * 1000);
+                        nextDetailedBmsPoll = DateTimeOffset.Now + profile.DetailedBmsInterval;
+                        nextBmsPoll = DateTimeOffset.Now + profile.BmsInterval;
                     }
                     else if (DateTimeOffset.Now >= nextBmsPoll)
                     {
                         await _robot.RequestAutomaticBmsPollAsync(cancellationToken);
-                        nextBmsPoll = DateTimeOffset.Now.AddMilliseconds(
-                            _highSpeedTelemetry ? 350 : bmsPollSeconds * 1000);
+                        nextBmsPoll = DateTimeOffset.Now + profile.BmsInterval;
                     }
                     if (DateTimeOffset.Now >= nextSnapshotPoll)
                     {
                         await _robot.RequestSystemSnapshotAsync();
-                        nextSnapshotPoll = DateTimeOffset.Now.AddSeconds(snapshotPollSeconds);
+                        nextSnapshotPoll = DateTimeOffset.Now + profile.SnapshotInterval;
                     }
                     if (DateTimeOffset.Now >= nextStationTemperaturePoll)
                     {
                         // 130/9 returns only ACK on the tested H723. Do not repeat it as if
                         // independent charger V/I were available; retain manual probe.
                         await _robot.RequestStationTemperatureAsync(cancellationToken);
-                        nextStationTemperaturePoll = DateTimeOffset.Now.AddSeconds(stationPollSeconds);
+                        nextStationTemperaturePoll = DateTimeOffset.Now + profile.StationTemperatureInterval;
                     }
-                    if (!_highSpeedTelemetry && !WorkspaceBusy && DateTimeOffset.Now >= nextRtkLinkPoll)
+                    if (!profile.SuppressSlowPdt && !_highSpeedTelemetry && !WorkspaceBusy &&
+                        DateTimeOffset.Now >= nextRtkLinkPoll)
                     {
                         nextRtkLinkPoll = DateTimeOffset.Now.AddSeconds(75);
                         try { await _robot.RequestFirmwarePdtProbeAsync("pdtinfo:7", cancellationToken); }
                         catch (TimeoutException) { nextRtkLinkPoll = DateTimeOffset.Now.AddMinutes(5); }
                         catch (InvalidOperationException) { nextRtkLinkPoll = DateTimeOffset.Now.AddMinutes(5); }
                     }
-                    else if (!_highSpeedTelemetry && !WorkspaceBusy && DateTimeOffset.Now >= nextRtkAgcInfoPoll)
+                    else if (!profile.SuppressSlowPdt && !_highSpeedTelemetry && !WorkspaceBusy &&
+                             DateTimeOffset.Now >= nextRtkAgcInfoPoll)
                     {
                         nextRtkAgcInfoPoll = DateTimeOffset.Now.AddSeconds(85);
                         try { await _robot.RequestFirmwarePdtProbeAsync("pdtinfo:60", cancellationToken); }
                         catch (TimeoutException) { nextRtkAgcInfoPoll = DateTimeOffset.Now.AddMinutes(5); }
                         catch (InvalidOperationException) { nextRtkAgcInfoPoll = DateTimeOffset.Now.AddMinutes(5); }
                     }
-                    else if (!_highSpeedTelemetry && !WorkspaceBusy && DateTimeOffset.Now >= nextDriverInfoPoll)
+                    else if (!profile.SuppressSlowPdt && !_highSpeedTelemetry && !WorkspaceBusy &&
+                             DateTimeOffset.Now >= nextDriverInfoPoll)
                     {
                         // PDT_INFO 4 is live-validated. Poll infrequently; normal motor
                         // streams remain 130/24 and 130/25 and always take precedence.
@@ -5142,14 +5176,15 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                         catch (TimeoutException) { nextDriverInfoPoll = DateTimeOffset.Now.AddMinutes(5); }
                         catch (InvalidOperationException) { nextDriverInfoPoll = DateTimeOffset.Now.AddMinutes(5); }
                     }
-                    await _robot.RequestFastTelemetryPollAsync(cancellationToken, mini && !_highSpeedTelemetry);
+                    await _robot.RequestFastTelemetryPollAsync(cancellationToken, profile.LightweightMotorCycle);
                     AutoPollStatusText.Text = _highSpeedTelemetry
-                        ? $"Быстрый тест: {DateTime.Now:HH:mm:ss} · моторы максимально быстро · BMS ~0,35 с"
-                        : $"Телеметрия обновлена: {DateTime.Now:HH:mm:ss} · моторы {(mini ? "по очереди" : "~1 с")} · BMS {bmsPollSeconds} с · полный BMS {detailedBmsPollSeconds} с";
+                        ? $"SERVICE: {DateTime.Now:HH:mm:ss} · моторы 2 раза/с · BMS {profile.BmsInterval.TotalSeconds:0} с"
+                        : $"{profile.Mode.ToString().ToUpperInvariant()}: {DateTime.Now:HH:mm:ss} · моторы {(profile.LightweightMotorCycle ? "по очереди" : "пакетом")} · BMS {profile.BmsInterval.TotalSeconds:0} с · полный BMS {profile.DetailedBmsInterval.TotalSeconds:0} с";
                     _nodesWindow.SetAutoPollStatus(
                         _highSpeedTelemetry
-                            ? $"БЫСТРЫЙ РЕЖИМ · {DateTime.Now:HH:mm:ss} · частота ограничена временем ответа робота"
-                            : $"Обновлено {DateTime.Now:HH:mm:ss} · моторы {(mini ? "по очереди" : "~1 с")} · BMS {bmsPollSeconds} с · температуры {detailedBmsPollSeconds} с");
+                            ? $"SERVICE · {DateTime.Now:HH:mm:ss} · моторы 2 раза/с, STOP остаётся критическим"
+                            : $"{profile.Mode.ToString().ToUpperInvariant()} · {DateTime.Now:HH:mm:ss} · " +
+                              $"BMS {profile.BmsInterval.TotalSeconds:0} с · температуры {profile.DetailedBmsInterval.TotalSeconds:0} с");
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
@@ -5161,9 +5196,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                     _nodesWindow.SetAutoPollStatus($"Ошибка автоопроса: {error.Message}");
                 }
 
-                await Task.Delay(_highSpeedTelemetry ? HighSpeedPollDelayMilliseconds :
-                        mini ? 1800 : FastPollDelayMilliseconds,
-                    cancellationToken);
+                await Task.Delay(profile.LoopDelay, cancellationToken);
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -5213,12 +5246,25 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private async Task RunUiActionAsync(Func<Task> action)
     {
+        using var serviceTraffic = _bleWorkload.Enter(BleWorkloadMode.Service);
         try { await action(); }
         catch (Exception exception)
         {
             MessageBox.Show(OwnerWindow, exception.Message, "LUBA Service Lab", MessageBoxButton.OK,
                 MessageBoxImage.Error);
         }
+    }
+
+    private async Task RunServiceRequestAsync(Func<Task> action)
+    {
+        using var serviceTraffic = _bleWorkload.Enter(BleWorkloadMode.Service);
+        await action();
+    }
+
+    private async Task<T> RunServiceRequestAsync<T>(Func<Task<T>> action)
+    {
+        using var serviceTraffic = _bleWorkload.Enter(BleWorkloadMode.Service);
+        return await action();
     }
 
     private static string? DetectLocalIpv4()

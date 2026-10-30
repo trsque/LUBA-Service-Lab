@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Input;
@@ -51,13 +52,47 @@ public sealed record RealtimeChartOperation(
 public sealed class RealtimeChart : FrameworkElement
 {
     private const int DefaultMaximumStoredSamples = 6_000;
+    private const int DefaultRenderIntervalMilliseconds = 600;
     private const double CompactionTriggerFactor = 1.20;
     private static event Action<RealtimeChart, string, DateTimeOffset?>? SharedCursorChanged;
     private static event Action<RealtimeChart, string, DateTimeOffset, DateTimeOffset>? SharedViewChanged;
     private sealed record Sample(DateTimeOffset Time, double Value);
     private readonly record struct AxisScale(double Minimum, double Maximum, double Step);
+    private readonly record struct SampleStatistics(double Minimum, double Maximum, double Average);
+    private readonly record struct PenKey(MediaColor Color, double Thickness);
+
+    /// <summary>
+    /// Reusable non-copying window over a series. A view is only consumed synchronously
+    /// during one render pass; AddSample never mutates a list while OnRender is running.
+    /// </summary>
+    private sealed class SampleView : IReadOnlyList<Sample>
+    {
+        private List<Sample> _source = [];
+        private int _start;
+
+        public int Count { get; private set; }
+        public Sample this[int index] => index >= 0 && index < Count
+            ? _source[_start + index]
+            : throw new ArgumentOutOfRangeException(nameof(index));
+
+        public void Reset(List<Sample> source, int start, int count)
+        {
+            _source = source;
+            _start = start;
+            Count = count;
+        }
+
+        public IEnumerator<Sample> GetEnumerator()
+        {
+            for (var index = 0; index < Count; index++) yield return _source[_start + index];
+        }
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+    }
 
     private readonly Dictionary<string, List<Sample>> _samples = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, SampleView> _visibleSampleViews = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, List<Sample>> _renderSampleBuffers = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, bool> _visibility = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Rect> _legendHitAreas = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, AxisScale> _groupScales = new(StringComparer.OrdinalIgnoreCase);
@@ -66,6 +101,8 @@ public sealed class RealtimeChart : FrameworkElement
     private readonly List<RealtimeChartOperation> _operations = [];
     private readonly List<DateTimeOffset> _explicitGaps = [];
     private readonly Typeface _typeface = new("Segoe UI");
+    private readonly Dictionary<MediaColor, SolidColorBrush> _frameBrushes = [];
+    private readonly Dictionary<PenKey, WpfPen> _framePens = [];
     private Rect _plotArea;
     private Rect _clearButtonArea;
     private DateTimeOffset _dataStart;
@@ -150,14 +187,14 @@ public sealed class RealtimeChart : FrameworkElement
         SharedCursorChanged += OnSharedCursorChanged;
         SharedViewChanged += OnSharedViewChanged;
         // Telemetry may arrive several times per second for many charts at once.  A
-        // bounded ~5-Hz telemetry refresh keeps controls responsive while every raw
+        // bounded ~1.7-Hz telemetry refresh keeps controls responsive while every raw
         // packet continues to be written to the diagnostic run/log model.  Decorative
         // gauges use their own 10–15 FPS cap; charts do not need screen-refresh cadence.
         // Rendering hundreds/thousands of plot points at Render priority can delay
         // input/ScrollViewer processing. The capture and samples still run at full rate.
         _renderTimer = new DispatcherTimer(DispatcherPriority.Background)
         {
-            Interval = TimeSpan.FromMilliseconds(350)
+            Interval = TimeSpan.FromMilliseconds(DefaultRenderIntervalMilliseconds)
         };
         _renderTimer.Tick += (_, _) =>
         {
@@ -173,10 +210,14 @@ public sealed class RealtimeChart : FrameworkElement
         _series.Clear();
         _series.AddRange(series);
         _samples.Clear();
+        _visibleSampleViews.Clear();
+        _renderSampleBuffers.Clear();
         _visibility.Clear();
         foreach (var item in series)
         {
             _samples[item.Key] = [];
+            _visibleSampleViews[item.Key] = new SampleView();
+            _renderSampleBuffers[item.Key] = new List<Sample>();
             _visibility[item.Key] = true;
         }
         var trackCount = Math.Max(1, series.Where(item => IsSeriesVisible(item.Key))
@@ -221,8 +262,12 @@ public sealed class RealtimeChart : FrameworkElement
 
     public void MarkTelemetryGap(DateTimeOffset time)
     {
-        if (_explicitGaps.Count == 0 || Math.Abs((_explicitGaps[^1] - time).TotalSeconds) > 1)
-            _explicitGaps.Add(time);
+        var index = _explicitGaps.BinarySearch(time);
+        if (index < 0) index = ~index;
+        if (index > 0 && Math.Abs((_explicitGaps[index - 1] - time).TotalSeconds) <= 1 ||
+            index < _explicitGaps.Count && Math.Abs((_explicitGaps[index] - time).TotalSeconds) <= 1)
+            return;
+        _explicitGaps.Insert(index, time);
         InvalidateVisual();
     }
 
@@ -283,12 +328,12 @@ public sealed class RealtimeChart : FrameworkElement
         var limit = Math.Max(1_000, MaximumStoredSamplesPerSeries);
         if (points.Count <= limit * CompactionTriggerFactor) return;
 
-        var source = points.ToArray();
         // Keep the newest portion unmodified for precise live inspection.  Only the
         // older visual history is compacted; every bucket preserves first/min/max/last
         // so narrow current and temperature peaks cannot disappear.
         var recentCount = Math.Min(1_500, Math.Max(250, limit / 4));
-        var oldCount = Math.Max(0, source.Length - recentCount);
+        var sourceCount = points.Count;
+        var oldCount = Math.Max(0, sourceCount - recentCount);
         var oldTarget = Math.Max(4, limit - recentCount);
         var bucketCount = Math.Max(2, oldTarget / 4);
         var bucketSize = Math.Max(1, (int)Math.Ceiling(oldCount / (double)bucketCount));
@@ -300,16 +345,39 @@ public sealed class RealtimeChart : FrameworkElement
             var maxIndex = start;
             for (var index = start + 1; index < end; index++)
             {
-                if (source[index].Value < source[minIndex].Value) minIndex = index;
-                if (source[index].Value > source[maxIndex].Value) maxIndex = index;
+                if (points[index].Value < points[minIndex].Value) minIndex = index;
+                if (points[index].Value > points[maxIndex].Value) maxIndex = index;
             }
-            var indexes = new[] { start, minIndex, maxIndex, end - 1 };
-            foreach (var index in indexes.Distinct().OrderBy(index => index))
-                compacted.Add(source[index]);
+            AddBucketExtrema(compacted, points, start, minIndex, maxIndex, end - 1);
         }
-        for (var index = oldCount; index < source.Length; index++) compacted.Add(source[index]);
+        for (var index = oldCount; index < sourceCount; index++) compacted.Add(points[index]);
         points.Clear();
         points.AddRange(compacted);
+    }
+
+    private static void AddBucketExtrema(List<Sample> target, IReadOnlyList<Sample> source,
+        int first, int minimum, int maximum, int last)
+    {
+        Span<int> indexes = stackalloc int[4] { first, minimum, maximum, last };
+        // Four-item insertion sort is cheaper than allocating Distinct/OrderBy iterators.
+        for (var index = 1; index < indexes.Length; index++)
+        {
+            var value = indexes[index];
+            var position = index - 1;
+            while (position >= 0 && indexes[position] > value)
+            {
+                indexes[position + 1] = indexes[position];
+                position--;
+            }
+            indexes[position + 1] = value;
+        }
+        var previous = -1;
+        foreach (var index in indexes)
+        {
+            if (index == previous) continue;
+            target.Add(source[index]);
+            previous = index;
+        }
     }
 
     public void Clear()
@@ -352,6 +420,8 @@ public sealed class RealtimeChart : FrameworkElement
     protected override void OnRender(DrawingContext dc)
     {
         base.OnRender(dc);
+        _frameBrushes.Clear();
+        _framePens.Clear();
         var width = Math.Max(ActualWidth, 1);
         var height = Math.Max(ActualHeight, 1);
         dc.DrawRoundedRectangle(new SolidColorBrush(MediaColor.FromRgb(10, 20, 36)),
@@ -390,15 +460,12 @@ public sealed class RealtimeChart : FrameworkElement
         }
         else
         {
-            var left = visibleSeries.Where(item => !item.UseRightAxis)
-                .SelectMany(item => VisibleSamples(item.Key).Select(point => PlotValue(item, point.Value))).ToArray();
-            var right = visibleSeries.Where(item => item.UseRightAxis)
-                .SelectMany(item => VisibleSamples(item.Key).Select(point => PlotValue(item, point.Value))).ToArray();
             var leftStateOnly = visibleSeries.Where(item => !item.UseRightAxis).All(item => item.IsState);
             var rightStateOnly = visibleSeries.Where(item => item.UseRightAxis).All(item => item.IsState);
-            _leftScale = BuildScale(left, FixedMinimum, FixedMaximum, MinimumSpan, TickCount, leftStateOnly);
-            _rightScale = BuildScale(right, RightFixedMinimum, RightFixedMaximum, RightMinimumSpan,
-                RightTickCount, rightStateOnly);
+            _leftScale = BuildAxisScale(visibleSeries, false, FixedMinimum, FixedMaximum,
+                MinimumSpan, TickCount, leftStateOnly);
+            _rightScale = BuildAxisScale(visibleSeries, true, RightFixedMinimum,
+                RightFixedMaximum, RightMinimumSpan, RightTickCount, rightStateOnly);
             DrawGrid(dc, _leftScale, _rightScale, hasRightAxis);
         }
         DrawOperations(dc);
@@ -459,10 +526,15 @@ public sealed class RealtimeChart : FrameworkElement
         _viewSeconds = Math.Max(1, (_viewEnd - _viewStart).TotalSeconds);
     }
 
-    private IEnumerable<Sample> VisibleSamples(string key)
+    private IReadOnlyList<Sample> VisibleSamples(string key)
     {
         var points = _samples[key];
-        if (points.Count == 0) yield break;
+        var view = _visibleSampleViews[key];
+        if (points.Count == 0)
+        {
+            view.Reset(points, 0, 0);
+            return view;
+        }
         var low = 0;
         var high = points.Count;
         while (low < high)
@@ -480,32 +552,34 @@ public sealed class RealtimeChart : FrameworkElement
             if (points[middle].Time <= _viewEnd) low = middle + 1;
             else high = middle;
         }
-        for (var index = start; index < low; index++) yield return points[index];
+        view.Reset(points, start, low - start);
+        return view;
     }
 
     private IReadOnlyList<Sample> RenderSamples(string key)
     {
-        var visible = VisibleSamples(key).ToArray();
+        var visible = VisibleSamples(key);
         // Drawing more points than horizontal pixels adds no information, but it makes
         // multi-hour WPF charts progressively slower. Preserve extrema in each bucket so
         // narrow current/temperature peaks remain visible.
         var maximum = Math.Max(240, (int)Math.Ceiling(_plotArea.Width * 1.35));
-        if (visible.Length <= maximum) return visible;
+        if (visible.Count <= maximum) return visible;
         var bucketCount = Math.Max(2, maximum / 4);
-        var bucketSize = Math.Max(1, (int)Math.Ceiling(visible.Length / (double)bucketCount));
-        var rendered = new List<Sample>(maximum);
-        for (var start = 0; start < visible.Length; start += bucketSize)
+        var bucketSize = Math.Max(1, (int)Math.Ceiling(visible.Count / (double)bucketCount));
+        var rendered = _renderSampleBuffers[key];
+        rendered.Clear();
+        if (rendered.Capacity < maximum) rendered.Capacity = maximum;
+        for (var start = 0; start < visible.Count; start += bucketSize)
         {
-            var end = Math.Min(visible.Length, start + bucketSize);
-            var indexes = new[]
+            var end = Math.Min(visible.Count, start + bucketSize);
+            var minIndex = start;
+            var maxIndex = start;
+            for (var index = start + 1; index < end; index++)
             {
-                start,
-                Enumerable.Range(start, end - start).MinBy(index => visible[index].Value),
-                Enumerable.Range(start, end - start).MaxBy(index => visible[index].Value),
-                end - 1
-            };
-            foreach (var index in indexes.Distinct().OrderBy(index => index))
-                rendered.Add(visible[index]);
+                if (visible[index].Value < visible[minIndex].Value) minIndex = index;
+                if (visible[index].Value > visible[maxIndex].Value) maxIndex = index;
+            }
+            AddBucketExtrema(rendered, visible, start, minIndex, maxIndex, end - 1);
         }
         return rendered;
     }
@@ -522,19 +596,24 @@ public sealed class RealtimeChart : FrameworkElement
         if (definition.RenderMode == ChartSeriesRenderMode.Column) DrawColumns(dc, definition, points, scale, area);
         else if (points.Count > 1)
         {
-            var warningPen = new WpfPen(new SolidColorBrush(MediaColor.FromRgb(255, 74, 91)), 3);
+            var warningPen = PenFor(MediaColor.FromRgb(255, 74, 91), 3);
+            var explicitGapIndex = FirstGapAfter(points[0].Time);
             for (var index = 1; index < points.Count; index++)
             {
+                while (explicitGapIndex < _explicitGaps.Count &&
+                       _explicitGaps[explicitGapIndex] <= points[index - 1].Time) explicitGapIndex++;
+                var hasExplicitGap = explicitGapIndex < _explicitGaps.Count &&
+                                     _explicitGaps[explicitGapIndex] <= points[index].Time;
                 if ((points[index].Time - points[index - 1].Time).TotalSeconds > BreakLineAfterSeconds ||
-                    _explicitGaps.Any(gap => gap > points[index - 1].Time && gap <= points[index].Time)) continue;
+                    hasExplicitGap) continue;
                 var displayValue = IsTemperatureSeries(definition)
                     ? Math.Max(points[index - 1].Value, points[index].Value)
                     : (points[index - 1].Value + points[index].Value) / 2d;
                 var displayColor = ValueColor(definition, displayValue);
                 var pen = definition.IsState || IsTemperatureSeries(definition) || IsSignedSeries(definition) || IsSatelliteSeries(definition)
-                    ? new WpfPen(new SolidColorBrush(displayColor), displayColor == definition.Color ? 2 : 3)
+                    ? PenFor(displayColor, displayColor == definition.Color ? 2 : 3)
                     : peakMask[index - 1] || peakMask[index]
-                        ? warningPen : new WpfPen(new SolidColorBrush(definition.Color), 2);
+                        ? warningPen : PenFor(definition.Color, 2);
                 var previous = Map(points[index - 1], definition, scale, area);
                 var current = Map(points[index], definition, scale, area);
                 if (definition.RenderMode == ChartSeriesRenderMode.Step)
@@ -549,6 +628,38 @@ public sealed class RealtimeChart : FrameworkElement
         DrawPoint(dc, definition, points[^1], scale, area);
     }
 
+    private int FirstGapAfter(DateTimeOffset time)
+    {
+        var low = 0;
+        var high = _explicitGaps.Count;
+        while (low < high)
+        {
+            var middle = low + (high - low) / 2;
+            if (_explicitGaps[middle] <= time) low = middle + 1;
+            else high = middle;
+        }
+        return low;
+    }
+
+    private SolidColorBrush BrushFor(MediaColor color)
+    {
+        if (_frameBrushes.TryGetValue(color, out var brush)) return brush;
+        brush = new SolidColorBrush(color);
+        brush.Freeze();
+        _frameBrushes[color] = brush;
+        return brush;
+    }
+
+    private WpfPen PenFor(MediaColor color, double thickness)
+    {
+        var key = new PenKey(color, thickness);
+        if (_framePens.TryGetValue(key, out var pen)) return pen;
+        pen = new WpfPen(BrushFor(color), thickness);
+        pen.Freeze();
+        _framePens[key] = pen;
+        return pen;
+    }
+
     private bool[] BuildPeakMask(RealtimeSeriesDefinition definition, IReadOnlyList<Sample> points)
     {
         var mask = new bool[points.Count];
@@ -558,11 +669,29 @@ public sealed class RealtimeChart : FrameworkElement
             ApplyUnexpectedZeroMask(definition, points, mask);
         if (definition.IsState || points.Count < 9) return mask;
 
-        var values = points.Select(point => point.Value).OrderBy(value => value).ToArray();
-        var median = Median(values);
-        var deviations = values.Select(value => Math.Abs(value - median)).OrderBy(value => value).ToArray();
-        var mad = Median(deviations);
-        var range = Math.Max(values[^1] - values[0], MinimumSpan);
+        var pool = ArrayPool<double>.Shared;
+        var values = pool.Rent(points.Count);
+        var deviations = pool.Rent(points.Count);
+        double median;
+        double mad;
+        double rawRange;
+        try
+        {
+            for (var index = 0; index < points.Count; index++) values[index] = points[index].Value;
+            Array.Sort(values, 0, points.Count);
+            median = Median(values, points.Count);
+            rawRange = values[points.Count - 1] - values[0];
+            for (var index = 0; index < points.Count; index++)
+                deviations[index] = Math.Abs(points[index].Value - median);
+            Array.Sort(deviations, 0, points.Count);
+            mad = Median(deviations, points.Count);
+        }
+        finally
+        {
+            pool.Return(values);
+            pool.Return(deviations);
+        }
+        var range = Math.Max(rawRange, MinimumSpan);
         var threshold = Math.Max(Math.Max(mad * 6.0, range * 0.12), MinimumSpan * 0.10);
         var minimumProminence = MinimumSignificantProminence(definition, range);
         if (threshold <= 0 || !double.IsFinite(threshold)) return mask;
@@ -586,12 +715,19 @@ public sealed class RealtimeChart : FrameworkElement
             var sign = Math.Sign(deviation);
             for (var offset = 1; offset <= 3; offset++)
             {
-                foreach (var neighbour in new[] { index - offset, index + offset })
+                var left = index - offset;
+                var right = index + offset;
+                if (left >= 0)
                 {
-                    if (neighbour < 0 || neighbour >= points.Count) continue;
-                    var neighbourDeviation = points[neighbour].Value - median;
-                    if (Math.Sign(neighbourDeviation) == sign && Math.Abs(neighbourDeviation) >= threshold * 0.42)
-                        mask[neighbour] = true;
+                    var neighbourDeviation = points[left].Value - median;
+                    if (Math.Sign(neighbourDeviation) == sign &&
+                        Math.Abs(neighbourDeviation) >= threshold * 0.42) mask[left] = true;
+                }
+                if (right < points.Count)
+                {
+                    var neighbourDeviation = points[right].Value - median;
+                    if (Math.Sign(neighbourDeviation) == sign &&
+                        Math.Abs(neighbourDeviation) >= threshold * 0.42) mask[right] = true;
                 }
             }
         }
@@ -617,7 +753,13 @@ public sealed class RealtimeChart : FrameworkElement
     {
         var activeThreshold = Math.Abs(definition.ActiveThreshold ?? 0.10);
         var zeroThreshold = Math.Abs(definition.ZeroThreshold ?? 0.05);
-        var active = points.Select(point => Math.Abs(point.Value) >= activeThreshold).ToArray();
+        var active = new bool[points.Count];
+        var lastActiveIndex = -1;
+        for (var sampleIndex = 0; sampleIndex < points.Count; sampleIndex++)
+        {
+            active[sampleIndex] = Math.Abs(points[sampleIndex].Value) >= activeThreshold;
+            if (active[sampleIndex]) lastActiveIndex = sampleIndex;
+        }
         var activeBefore = false;
         var index = 0;
         while (index < points.Count)
@@ -636,7 +778,7 @@ public sealed class RealtimeChart : FrameworkElement
             var start = index;
             while (index + 1 < points.Count && Math.Abs(points[index + 1].Value) <= zeroThreshold) index++;
             var end = index;
-            var activeAfter = Enumerable.Range(end + 1, points.Count - end - 1).Any(sampleIndex => active[sampleIndex]);
+            var activeAfter = lastActiveIndex > end;
             // A zero plateau is an interruption only when the signal was active before it
             // and becomes active again afterwards.  A normal final stop stays in the
             // regular series colour and is not misdiagnosed as a fault.
@@ -650,13 +792,29 @@ public sealed class RealtimeChart : FrameworkElement
         }
     }
 
-    private static double Median(IReadOnlyList<double> orderedValues)
+    private static double Median(double[] orderedValues, int count)
     {
-        if (orderedValues.Count == 0) return 0;
-        var middle = orderedValues.Count / 2;
-        return orderedValues.Count % 2 == 0
+        if (count == 0) return 0;
+        var middle = count / 2;
+        return count % 2 == 0
             ? (orderedValues[middle - 1] + orderedValues[middle]) / 2
             : orderedValues[middle];
+    }
+
+    private static double MedianValue(IReadOnlyList<Sample> points)
+    {
+        if (points.Count == 0) return 0;
+        var values = ArrayPool<double>.Shared.Rent(points.Count);
+        try
+        {
+            for (var index = 0; index < points.Count; index++) values[index] = points[index].Value;
+            Array.Sort(values, 0, points.Count);
+            return Median(values, points.Count);
+        }
+        finally
+        {
+            ArrayPool<double>.Shared.Return(values);
+        }
     }
 
     private void DrawColumns(DrawingContext dc, RealtimeSeriesDefinition definition, IReadOnlyList<Sample> points,
@@ -667,7 +825,7 @@ public sealed class RealtimeChart : FrameworkElement
         {
             var point = Map(sample, definition, scale, area);
             var color = ValueColor(definition, sample.Value);
-            dc.DrawRoundedRectangle(new SolidColorBrush(MediaColor.FromArgb(185, color.R, color.G, color.B)), null,
+            dc.DrawRoundedRectangle(BrushFor(MediaColor.FromArgb(185, color.R, color.G, color.B)), null,
                 new Rect(point.X - width / 2, point.Y, width, Math.Max(1, area.Bottom - point.Y)), 2, 2);
         }
     }
@@ -676,7 +834,7 @@ public sealed class RealtimeChart : FrameworkElement
         Rect area)
     {
         var color = ValueColor(definition, sample.Value);
-        dc.DrawEllipse(new SolidColorBrush(color), null, Map(sample, definition, scale, area), 3.5, 3.5);
+        dc.DrawEllipse(BrushFor(color), null, Map(sample, definition, scale, area), 3.5, 3.5);
     }
 
     private IReadOnlyList<IReadOnlyList<Sample>> SplitAtGaps(IReadOnlyList<Sample> points)
@@ -721,9 +879,7 @@ public sealed class RealtimeChart : FrameworkElement
             var group = groups[index];
             var first = group.First();
             var area = new Rect(_plotArea.Left, _plotArea.Top + index * (height + gap), _plotArea.Width, height);
-            var values = group.SelectMany(item => VisibleSamples(item.Key)
-                .Select(sample => PlotValue(item, sample.Value))).ToArray();
-            var scale = BuildScale(values, first.ScaleMinimum, first.ScaleMaximum,
+            var scale = BuildSeriesScale(group, first.ScaleMinimum, first.ScaleMaximum,
                 Math.Max(MinimumSpan, 0.0001), Math.Clamp(TickCount, 2, 16),
                 group.All(item => item.IsState));
             _groupPlotAreas[group.Key] = area;
@@ -867,8 +1023,7 @@ public sealed class RealtimeChart : FrameworkElement
             var points = RenderSamples(definition.Key);
             if (points.Count < 2) continue;
             var mask = BuildPeakMask(definition, points);
-            var ordered = points.Select(point => point.Value).OrderBy(value => value).ToArray();
-            var median = Median(ordered);
+            var median = MedianValue(points);
             var index = 0;
             while (index < mask.Length)
             {
@@ -1174,15 +1329,18 @@ public sealed class RealtimeChart : FrameworkElement
         var y = 10d;
         foreach (var definition in series)
         {
-            var visible = VisibleSamples(definition.Key).ToArray();
-            var latest = visible.LastOrDefault();
+            var visible = VisibleSamples(definition.Key);
+            var latest = visible.Count == 0 ? null : visible[^1];
             var unit = definition.Unit ?? (definition.UseRightAxis ? RightUnit : Unit);
             var suffix = string.IsNullOrWhiteSpace(unit) ? string.Empty : " " + unit;
             var value = latest is null ? "—" : $"{FormatNumeric(definition, latest.Value)}{suffix}";
-            var stats = latest is null || !ShowStatistics || definition.IsState ? string.Empty :
-                $" · min {FormatNumeric(definition, visible.Min(item => item.Value))}" +
-                $" · avg {FormatNumeric(definition, TimeWeightedAverage(visible))}" +
-                $" · max {FormatNumeric(definition, visible.Max(item => item.Value))}";
+            var sampleStatistics = latest is null || !ShowStatistics || definition.IsState
+                ? default(SampleStatistics?)
+                : ComputeStatistics(visible);
+            var stats = sampleStatistics is null ? string.Empty :
+                $" · min {FormatNumeric(definition, sampleStatistics.Value.Minimum)}" +
+                $" · avg {FormatNumeric(definition, sampleStatistics.Value.Average)}" +
+                $" · max {FormatNumeric(definition, sampleStatistics.Value.Maximum)}";
             var enabled = IsSeriesVisible(definition.Key);
             var text = $"{(enabled ? "●" : "○")} {definition.Label}: {(enabled ? value + stats : "скрыто")}";
             var estimatedWidth = Math.Max(120, text.Length * 6.7);
@@ -1221,19 +1379,24 @@ public sealed class RealtimeChart : FrameworkElement
         }
     }
 
-    private static double TimeWeightedAverage(IReadOnlyList<Sample> samples)
+    private static SampleStatistics ComputeStatistics(IReadOnlyList<Sample> samples)
     {
-        if (samples.Count == 0) return 0;
-        if (samples.Count == 1) return samples[0].Value;
+        if (samples.Count == 0) return default;
+        var minimum = samples[0].Value;
+        var maximum = samples[0].Value;
+        if (samples.Count == 1) return new SampleStatistics(minimum, maximum, samples[0].Value);
         double totalSeconds = 0;
         double weighted = 0;
         for (var index = 1; index < samples.Count; index++)
         {
+            minimum = Math.Min(minimum, samples[index].Value);
+            maximum = Math.Max(maximum, samples[index].Value);
             var seconds = Math.Max(0, (samples[index].Time - samples[index - 1].Time).TotalSeconds);
             totalSeconds += seconds;
             weighted += (samples[index - 1].Value + samples[index].Value) / 2 * seconds;
         }
-        return totalSeconds <= 0 ? samples[^1].Value : weighted / totalSeconds;
+        return new SampleStatistics(minimum, maximum,
+            totalSeconds <= 0 ? samples[^1].Value : weighted / totalSeconds);
     }
 
     private void OnMouseLeftButtonDown(object sender, WpfMouseButtonEventArgs args)
@@ -1331,16 +1494,49 @@ public sealed class RealtimeChart : FrameworkElement
         return Math.Abs((before.Time - target).Ticks) <= Math.Abs((after.Time - target).Ticks) ? before : after;
     }
 
-    private static AxisScale BuildScale(double[] values, double? fixedMinimum, double? fixedMaximum,
-        double minimumSpan, int requestedTicks, bool stateOnly = false)
+    private AxisScale BuildAxisScale(IReadOnlyList<RealtimeSeriesDefinition> definitions, bool useRightAxis,
+        double? fixedMinimum, double? fixedMaximum, double minimumSpan, int requestedTicks, bool stateOnly)
+    {
+        return BuildSeriesScale(definitions.Where(item => item.UseRightAxis == useRightAxis),
+            fixedMinimum, fixedMaximum, minimumSpan, requestedTicks, stateOnly);
+    }
+
+    private AxisScale BuildSeriesScale(IEnumerable<RealtimeSeriesDefinition> definitions,
+        double? fixedMinimum, double? fixedMaximum, double minimumSpan, int requestedTicks,
+        bool stateOnly = false)
+    {
+        var hasValues = false;
+        var rawMinimum = double.PositiveInfinity;
+        var rawMaximum = double.NegativeInfinity;
+        foreach (var definition in definitions)
+        {
+            var samples = VisibleSamples(definition.Key);
+            for (var index = 0; index < samples.Count; index++)
+            {
+                var value = PlotValue(definition, samples[index].Value);
+                if (value < rawMinimum) rawMinimum = value;
+                if (value > rawMaximum) rawMaximum = value;
+                hasValues = true;
+            }
+        }
+        return BuildScale(hasValues, rawMinimum, rawMaximum, fixedMinimum, fixedMaximum,
+            minimumSpan, requestedTicks, stateOnly);
+    }
+
+    private static AxisScale BuildScale(bool hasValues, double rawMinimum, double rawMaximum,
+        double? fixedMinimum, double? fixedMaximum, double minimumSpan, int requestedTicks,
+        bool stateOnly = false)
     {
         var ticks = Math.Clamp(requestedTicks, 2, 16);
         if (stateOnly && fixedMinimum is not null && fixedMaximum is not null)
             return new AxisScale(fixedMinimum.Value, fixedMaximum.Value,
                 Math.Max((fixedMaximum.Value - fixedMinimum.Value) / ticks, 0.000001));
 
-        var rawMinimum = values.Length == 0 ? fixedMinimum ?? 0 : values.Min();
-        var rawMaximum = values.Length == 0 ? fixedMaximum ?? rawMinimum + minimumSpan : values.Max();
+        if (!hasValues)
+        {
+            rawMinimum = fixedMinimum ?? 0;
+            rawMaximum = fixedMaximum ?? rawMinimum + minimumSpan;
+        }
         var preferredStep = fixedMinimum is not null && fixedMaximum is not null
             ? Math.Abs(fixedMaximum.Value - fixedMinimum.Value) / ticks
             : NiceNumber(Math.Max(rawMaximum - rawMinimum, minimumSpan) / ticks);

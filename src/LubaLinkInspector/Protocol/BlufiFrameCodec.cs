@@ -2,10 +2,16 @@ using System.Buffers.Binary;
 
 namespace LubaLinkInspector.Protocol;
 
+public sealed record BlufiAssembledPayload(
+    byte[] Payload,
+    DateTimeOffset FirstFrameAt,
+    DateTimeOffset CompleteFrameAt);
+
 public sealed class BlufiFrameAssembler
 {
     private MemoryStream? _fragments;
     private int _expectedLength;
+    private DateTimeOffset? _fragmentsStartedAt;
 
     public byte[] CreateSimpleFrame(ReadOnlySpan<byte> payload, ref byte sequence)
     {
@@ -23,7 +29,15 @@ public sealed class BlufiFrameAssembler
 
     public bool TryAccept(ReadOnlySpan<byte> frame, out byte[]? payload)
     {
-        payload = null;
+        var accepted = TryAccept(frame, DateTimeOffset.UtcNow, out var assembled);
+        payload = assembled?.Payload;
+        return accepted;
+    }
+
+    public bool TryAccept(ReadOnlySpan<byte> frame, DateTimeOffset receivedAt,
+        out BlufiAssembledPayload? assembled)
+    {
+        assembled = null;
         if (frame.Length < 4) return false;
 
         var frameControl = frame[1];
@@ -42,6 +56,7 @@ public sealed class BlufiFrameAssembler
             {
                 _expectedLength = remainingBeforeFrame;
                 _fragments = new MemoryStream(_expectedLength);
+                _fragmentsStartedAt = receivedAt;
             }
             else if (remainingBeforeFrame != _expectedLength - _fragments.Length)
             {
@@ -50,27 +65,29 @@ public sealed class BlufiFrameAssembler
             }
 
             _fragments.Write(body);
-            return TryComplete(out payload);
+            return TryComplete(receivedAt, out assembled);
         }
 
         if (_fragments is not null)
         {
             _fragments.Write(body);
-            return TryComplete(out payload);
+            return TryComplete(receivedAt, out assembled);
         }
 
-        payload = body.ToArray();
+        assembled = new BlufiAssembledPayload(body.ToArray(), receivedAt, receivedAt);
         return true;
     }
 
-    private bool TryComplete(out byte[]? payload)
+    private bool TryComplete(DateTimeOffset completedAt, out BlufiAssembledPayload? assembled)
     {
-        payload = null;
+        assembled = null;
         if (_fragments is null || _fragments.Length < _expectedLength) return false;
-        payload = _fragments.ToArray().Take(_expectedLength).ToArray();
+        var payload = _fragments.ToArray().Take(_expectedLength).ToArray();
+        assembled = new BlufiAssembledPayload(payload, _fragmentsStartedAt ?? completedAt, completedAt);
         _fragments.Dispose();
         _fragments = null;
         _expectedLength = 0;
+        _fragmentsStartedAt = null;
         return true;
     }
 
@@ -79,5 +96,6 @@ public sealed class BlufiFrameAssembler
         _fragments?.Dispose();
         _fragments = null;
         _expectedLength = 0;
+        _fragmentsStartedAt = null;
     }
 }

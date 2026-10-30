@@ -751,3 +751,13 @@
 - Зарядки считать по подтверждённым переходам после рабочего периода, не по повторяющимся сообщениям; отдельно показывать неизвестный/открытый цикл.
 - Дальнейшие этапы из нижнего блока LOCAL FORENSIC LAB остаются обязательными: BlackBox quantitative decoding, RPM/actual/current, normalised timestamps, SQLite index, repair before/after, report privacy. **Ничего из этого не отмечать завершённым без теста и реального подтверждения.**
 
+## BLE/UI performance hardening implemented (2026-10-29, source only)
+
+- Added one bounded priority FF01 TX scheduler: `Critical` safety stops pre-empt `Service`, `Normal`, and deduplicated `Background` polling; FIFO is preserved within a priority. Background work is capped, expires when stale, is dropped on disconnect, and retries only bounded transient ATT/Windows busy errors. Critical stops are never discarded because a short-lived UI token was cancelled.
+- Added adaptive workloads: `LIVE`, `SERVICE`, and `ARCHIVE`. Service tests temporarily increase the relevant telemetry cadence; archive transfer suppresses expensive probes; normal live polling remains conservative. Mode changes and intervals are captured in JSONL.
+- PDT_INFO responses now use a 30-minute, capacity-bounded exact `sessionId` ledger and BLE connection generation. PDT54 permits one active request, starts its 8-second timeout after physical TX, and applies 15/30/60/120/240/300-second timeout backoff. `LATE`, `DUPLICATE`, `ORPHAN`, and stale-connection RX remain visible in diagnostics but cannot replace the authoritative current PASS/FAIL.
+- Added stage profiling: `QUEUE WAIT`, physical `TX`, `FIRST RX`, multipart `COMPLETE RX`, decode, total, dispatcher wait, and `UI UPDATE`. TX/RX performance records and UI markers are retained in the lossless JSONL capture.
+- WPF telemetry remains coalesced; charts accept every sample but invalidate at a bounded cadence, downsample with first/min/max/last preservation, reuse buffers, and avoid repeated full-range copies/sorts. Capture persistence is now an unbounded single-reader channel so display throttling cannot silently lose forensic events.
+- Automated coverage includes scheduler priority/FIFO, deduplication, bounded queue, stale expiry, cancellation, and retry backoff; protocol/UI architecture checks and Windows Release build are required before release.
+- A self-contained Windows x64 EXE v0.61.8 was requested and approved for publication as a GitHub prerelease. Robot validation remains pending: emergency-stop latency under load; no starvation during SERVICE/ARCHIVE; exact PDT54 authoritative/late/duplicate behavior including a reply delayed 9+ minutes; reconnect generation isolation; long JSONL completeness; chart responsiveness and memory over a long session.
+

@@ -3665,6 +3665,30 @@ public partial class NodesWindow : Window
     /// still uses the existing typed flow. Raw states are NOT interpreted as faults,
     /// disconnections, FIX or healthy unless firmware semantics are established.
     /// </summary>
+    public void ApplyPdtInfoObservation(PdtInfoObservation observation, DateTimeOffset time)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            _ = Dispatcher.BeginInvoke(new Action(() => ApplyPdtInfoObservation(observation, time)));
+            return;
+        }
+        if (observation.IsAuthoritative)
+        {
+            ApplyPdtInfoSnapshot(observation.Snapshot, time);
+            return;
+        }
+
+        if (observation.Snapshot.PdtType == 54)
+        {
+            var delay = observation.Timing?.Total;
+            MamoSuiteConnectivityStatusText.Text =
+                $"{observation.Disposition.ToString().ToUpperInvariant()} RX" +
+                (delay is null ? string.Empty : $" · {delay.Value:hh\\:mm\\:ss\\.fff}") +
+                $" · sessionId={observation.Snapshot.SessionId} · ответ старой/неактуальной сессии; текущий PASS/FAIL не изменён";
+            MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
+        }
+    }
+
     public void ApplyPdtInfoSnapshot(PdtInfoSnapshot info, DateTimeOffset time)
     {
         if (!Dispatcher.CheckAccess())

@@ -17,10 +17,11 @@ public sealed record BlePerformanceSnapshot(double PacketsPerSecond, double Aver
 
 public sealed class BleRobotClient : IAsyncDisposable
 {
+    private sealed record IncomingPayload(byte[] Payload, DateTimeOffset FirstFrameAt, DateTimeOffset CompleteFrameAt);
     private readonly ConcurrentDictionary<ulong, BleDeviceItem> _devices = new();
     private readonly BlufiFrameAssembler _frames = new();
     private readonly SemaphoreSlim _operationGate = new(1, 1);
-    private readonly SemaphoreSlim _writeGate = new(1, 1);
+    private readonly BleTxScheduler _txScheduler = new();
     private readonly ConcurrentDictionary<(int Type, int SubCommand), TaskCompletionSource<string?>>
         _messageBusWaiters = new();
     // MamoSuite service replies are often multipart: an empty ACK arrives first and the
@@ -30,10 +31,14 @@ public sealed class BleRobotClient : IAsyncDisposable
         _mamoSuiteResponseCollectors = new();
     private readonly ConcurrentDictionary<string, TaskCompletionSource<AgcSnapshot>> _agcWaiters = new();
     private readonly ConcurrentDictionary<string, TaskCompletionSource<PdtInfoSnapshot>> _pdtInfoWaiters = new();
+    private readonly PdtInfoCorrelationLedger _pdtInfoCorrelation = new();
+    private readonly Pdt54Backoff _pdt54Backoff = new();
+    private readonly SemaphoreSlim _connectivityGate = new(1, 1);
+    private long _connectionGeneration;
     private TaskCompletionSource<BmsSnapshot>? _detailedBmsWaiter;
     private bool _detailedBmsTransportUnavailable;
     private readonly SemaphoreSlim _agcGate = new(1, 1);
-    private readonly Channel<byte[]> _incomingPayloads = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions
+    private readonly Channel<IncomingPayload> _incomingPayloads = Channel.CreateUnbounded<IncomingPayload>(new UnboundedChannelOptions
     {
         SingleReader = true,
         SingleWriter = false,
@@ -90,6 +95,7 @@ public sealed class BleRobotClient : IAsyncDisposable
 
     public BleRobotClient()
     {
+        _txScheduler.Profiled += TxSchedulerOnProfiled;
         _incomingProcessorTask = Task.Run(() => ProcessIncomingPayloadsAsync(_incomingProcessorCancellation.Token));
     }
 
@@ -119,6 +125,7 @@ public sealed class BleRobotClient : IAsyncDisposable
         NodeTelemetrySnapshot?>? PacketReceived;
     /// <summary>Unmodified read-only PDT_INFO responses; retains string fields, versions and raw state codes.</summary>
     public event Action<PdtInfoSnapshot>? PdtInfoReceived;
+    public event Action<PdtInfoObservation>? PdtInfoObserved;
     /// <summary>
     /// Active wheelSet verification. PASS requires measured motion feedback from
     /// every LF/RF/LB/RB channel; PDT_INFO 4 state codes are never used as presence.
@@ -132,6 +139,7 @@ public sealed class BleRobotClient : IAsyncDisposable
     public event Action<RobotNotification>? RobotNotificationReceived;
     public event Action<RobotTaskControlAck>? NavigationReturnAckReceived;
     public event Action<BlePerformanceSnapshot>? PerformanceStatsChanged;
+    public event Action<BleTxProfile>? TxProfiled;
 
     public void SetReadOnlyFieldMode(bool enabled)
     {
@@ -206,6 +214,7 @@ public sealed class BleRobotClient : IAsyncDisposable
                 _detailedBmsTransportUnavailable = false;
                 Interlocked.Exchange(ref _detailedBmsWaiter, null)?.TrySetCanceled();
                 StateChanged?.Invoke($"Подключено: {_device.Name} · FF02 активен");
+                Interlocked.Increment(ref _connectionGeneration);
                 ConnectionChanged?.Invoke(true, $"Подключено: {_device.Name}");
                 return;
             }
@@ -413,18 +422,19 @@ public sealed class BleRobotClient : IAsyncDisposable
 
     public async Task DisconnectAsync()
     {
+        Interlocked.Increment(ref _connectionGeneration);
         if (IsConnected)
         {
             try
             {
                 if (_wheelTestActive)
-                    await SendPayloadAsync(LubaProtocol.CreateWheelMotorTestRequest(0, NextSequence()),
+                    await SendCriticalPayloadAsync(LubaProtocol.CreateWheelMotorTestRequest(0, NextSequence()),
                         "Аварийная остановка колёсных моторов перед отключением");
                 if (_cuttingTestActive)
-                    await SendPayloadAsync(LubaProtocol.CreateCuttingMotorTestRequest(false, NextSequence()),
+                    await SendCriticalPayloadAsync(LubaProtocol.CreateCuttingMotorTestRequest(false, NextSequence()),
                         "Аварийная остановка режущих моторов перед отключением");
                 if (_autoMapRunActive && _autoMapRunVariant is { } variant)
-                    await SendPayloadAsync(LubaProtocol.CreateAutoMapRunRequest(variant, false,
+                    await SendCriticalPayloadAsync(LubaProtocol.CreateAutoMapRunRequest(variant, false,
                             NextSequence(), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()),
                         "Auto Map Run · аварийное завершение перед отключением");
                 if (_pdtModeActive)
@@ -437,6 +447,7 @@ public sealed class BleRobotClient : IAsyncDisposable
                 StateChanged?.Invoke($"Не удалось завершить сервисный режим перед отключением: {error.Message}");
             }
         }
+        _txScheduler.DropPendingBackground("BLE disconnect");
         _cuttingTestActive = false;
         _wheelTestActive = false;
         _autoMapRunActive = false;
@@ -676,7 +687,7 @@ public sealed class BleRobotClient : IAsyncDisposable
                 throw new InvalidOperationException("Сначала завершите активные сервисные испытания приводов / Auto Map.");
             var waiter = new TaskCompletionSource<RobotTaskControlAck>(TaskCreationOptions.RunContinuationsAsynchronously);
             Interlocked.Exchange(ref _endTaskWaiter, waiter)?.TrySetCanceled();
-            await SendPayloadAsync(LubaProtocol.CreateEndTaskRequest(NextSequence(), _profile.IsLuba3),
+            await SendCriticalPayloadAsync(LubaProtocol.CreateEndTaskRequest(NextSequence(), _profile.IsLuba3),
                 "END TASK · MamoSuite NavTaskCtrl type=1/action=4");
             try
             {
@@ -945,7 +956,7 @@ public sealed class BleRobotClient : IAsyncDisposable
                 StateChanged?.Invoke($"Auto Map Run · {variant} запущен и подтверждён движением");
                 return;
             }
-            await SendPayloadAsync(LubaProtocol.CreateAutoMapRunRequest(variant, false,
+            await SendCriticalPayloadAsync(LubaProtocol.CreateAutoMapRunRequest(variant, false,
                     NextSequence(), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()),
                 "Auto Map Run · защитная остановка после неподтверждённого запуска");
             throw new InvalidOperationException(
@@ -963,7 +974,7 @@ public sealed class BleRobotClient : IAsyncDisposable
         try
         {
             if (!IsConnected || !_autoMapRunActive || _autoMapRunVariant is not { } variant) return;
-            await SendPayloadAsync(LubaProtocol.CreateAutoMapRunRequest(variant, false,
+            await SendCriticalPayloadAsync(LubaProtocol.CreateAutoMapRunRequest(variant, false,
                     NextSequence(), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()),
                 $"Auto Map Run · штатное завершение · {variant}");
             await Task.Delay(300, cancellationToken);
@@ -990,7 +1001,7 @@ public sealed class BleRobotClient : IAsyncDisposable
                 throw new InvalidOperationException(
                     "MamoSuite Reset заблокирован, пока запущены сервисные моторные тесты.");
             await EnsurePdtModeCoreAsync(cancellationToken, allowFieldObservation: true, forceVerify: true);
-            await SendPayloadAsync(LubaProtocol.CreateAutoMapRunRequest(variant, false,
+            await SendCriticalPayloadAsync(LubaProtocol.CreateAutoMapRunRequest(variant, false,
                     NextSequence(), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()),
                 $"Auto Map Run · сброс остаточного состояния · {variant}");
             _autoMapRunActive = false;
@@ -1271,15 +1282,19 @@ public sealed class BleRobotClient : IAsyncDisposable
                     1 => SafeDiagnosticCommand.CuttingMotors,
                     _ => SafeDiagnosticCommand.LiftMechanism
                 };
-                await SendDiagnosticCoreAsync(command);
+                await SendDiagnosticCoreAsync(command, BleTxPriority.Background,
+                    $"poll:motor:{command}", cancellationToken);
             }
             else
             {
-                await SendDiagnosticCoreAsync(SafeDiagnosticCommand.WheelMotors);
+                await SendDiagnosticCoreAsync(SafeDiagnosticCommand.WheelMotors,
+                    BleTxPriority.Background, "poll:motor:wheel", cancellationToken);
                 await Task.Delay(45, cancellationToken);
-                await SendDiagnosticCoreAsync(SafeDiagnosticCommand.CuttingMotors);
+                await SendDiagnosticCoreAsync(SafeDiagnosticCommand.CuttingMotors,
+                    BleTxPriority.Background, "poll:motor:cutting", cancellationToken);
                 await Task.Delay(45, cancellationToken);
-                await SendDiagnosticCoreAsync(SafeDiagnosticCommand.LiftMechanism);
+                await SendDiagnosticCoreAsync(SafeDiagnosticCommand.LiftMechanism,
+                    BleTxPriority.Background, "poll:motor:lift", cancellationToken);
                 await Task.Delay(45, cancellationToken);
             }
             // Live VS 1.30.29.26 validation (2026-09-11): MessageBus 134/4 was polled
@@ -1292,8 +1307,8 @@ public sealed class BleRobotClient : IAsyncDisposable
             if (_profile.Capabilities.Lidar && cycle % 8 == 0)
             {
                 await Task.Delay(45, cancellationToken);
-                await SendPayloadAsync(LubaProtocol.CreateLidarHealthRequest(NextSequence()),
-                    "Запрос состояния LiDAR");
+                await SendBackgroundPayloadAsync(LubaProtocol.CreateLidarHealthRequest(NextSequence()),
+                    "Запрос состояния LiDAR", "poll:lidar:health", cancellationToken);
             }
         }
         finally
@@ -1310,8 +1325,8 @@ public sealed class BleRobotClient : IAsyncDisposable
             // The live loop needs only the lightweight standard battery report.
             // Extended PDT/BMS and LiDAR queries remain available on demand and must not
             // block motor telemetry every second.
-            await SendPayloadAsync(LubaProtocol.CreateRegularBatteryRequest(NextSequence()),
-                "Быстрый запрос батареи / SOC");
+            await SendBackgroundPayloadAsync(LubaProtocol.CreateRegularBatteryRequest(NextSequence()),
+                "Быстрый запрос батареи / SOC", "poll:battery:regular", cancellationToken);
         }
         finally
         {
@@ -1327,7 +1342,8 @@ public sealed class BleRobotClient : IAsyncDisposable
         await _operationGate.WaitAsync(cancellationToken);
         try
         {
-            await RequestBmsDiagnosticCoreAsync(cancellationToken, forceDetailedProbe: false);
+            await RequestBmsDiagnosticCoreAsync(cancellationToken, forceDetailedProbe: false,
+                priority: BleTxPriority.Background);
         }
         finally
         {
@@ -1336,33 +1352,49 @@ public sealed class BleRobotClient : IAsyncDisposable
     }
 
     public Task RequestChargingInfoAsync(CancellationToken cancellationToken) =>
-        RunSerializedAsync(() => SendPayloadAsync(LubaProtocol.CreateChargingInfoRequest(NextSequence()),
-            "Запрос Charging Info · firmware PDT 130/9"));
+        RunSerializedAsync(() => SendBackgroundPayloadAsync(
+            LubaProtocol.CreateChargingInfoRequest(NextSequence()),
+            "Запрос Charging Info · firmware PDT 130/9", "poll:charging-info", cancellationToken));
 
     public Task RequestStationTemperatureAsync(CancellationToken cancellationToken) =>
         RunSerializedAsync(async () =>
         {
             // H723 firmware 1.30.29.26 confirms typeCommand 68 for station temperature.
             // Keep 69 only as a compatibility fallback for older LUBA 3 service routes.
-            await SendPayloadAsync(LubaProtocol.CreateStationTemperatureRequest(NextSequence()),
-                "Запрос температуры зарядной станции · firmware PDT 68");
+            await SendBackgroundPayloadAsync(LubaProtocol.CreateStationTemperatureRequest(NextSequence()),
+                "Запрос температуры зарядной станции · firmware PDT 68",
+                "poll:station-temperature:68", cancellationToken);
             if (_profile.Generation >= 3)
             {
                 await Task.Delay(120, cancellationToken);
-                await SendPayloadAsync(LubaProtocol.CreateStationTemperatureRequest(NextSequence(), 69),
-                    "Legacy fallback температуры станции · sub 69");
+                await SendBackgroundPayloadAsync(
+                    LubaProtocol.CreateStationTemperatureRequest(NextSequence(), 69),
+                    "Legacy fallback температуры станции · sub 69",
+                    "poll:station-temperature:69", cancellationToken);
             }
         });
 
-    public Task RequestConnectivityCheckAsync(CancellationToken cancellationToken = default) =>
-        RunSerializedAsync(async () =>
+    public async Task RequestConnectivityCheckAsync(CancellationToken cancellationToken = default)
+    {
+        if (!await _connectivityGate.WaitAsync(0, cancellationToken))
+            throw new InvalidOperationException("MamoSuite Connect Checking уже выполняется.");
+        try
         {
             if (!IsConnected) throw new InvalidOperationException("Робот не подключён.");
+            var remaining = _pdt54Backoff.Remaining(DateTimeOffset.UtcNow);
+            if (remaining > TimeSpan.Zero)
+                throw new InvalidOperationException($"PDT_INFO 54 backoff: повтор через {Math.Ceiling(remaining.TotalSeconds)} с.");
+            await _operationGate.WaitAsync(cancellationToken);
+            try
+            {
 
             var descriptor = PdtInfoProbeCatalog.ConnectivityCandidates.Single();
-            var timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var enqueuedAt = DateTimeOffset.UtcNow;
+            var timestamp = enqueuedAt.ToUnixTimeMilliseconds();
             var payload = LubaProtocol.CreatePdtInfoProbeRequest(
                 descriptor, NextSequence(), timestamp, out var sessionId);
+            _pdtInfoCorrelation.Register(sessionId, descriptor.PdtType,
+                Volatile.Read(ref _connectionGeneration), enqueuedAt);
             var waiter = new TaskCompletionSource<PdtInfoSnapshot>(
                 TaskCreationOptions.RunContinuationsAsynchronously);
             if (!_pdtInfoWaiters.TryAdd(sessionId, waiter))
@@ -1372,16 +1404,30 @@ public sealed class BleRobotClient : IAsyncDisposable
             {
                 StateChanged?.Invoke(
                     "MamoSuite Connect Checking · PDT_INFO 54 · ожидание результата (live обычно ~5.6 с)");
-                await SendPayloadAsync(payload,
-                    "MamoSuite Connect Checking · read-only PDT_INFO 54 · live-confirmed");
+                var tx = await SendPayloadAsync(payload,
+                    "MamoSuite Connect Checking · read-only PDT_INFO 54 · live-confirmed",
+                    priority: BleTxPriority.Service, deduplicationKey: $"pdt:54:{sessionId}",
+                    cancellationToken: cancellationToken);
+                _pdtInfoCorrelation.MarkTransmitted(sessionId, tx.StartedAt ?? tx.EnqueuedAt, tx.CompletedAt);
 
                 var completed = await Task.WhenAny(
                     waiter.Task, Task.Delay(TimeSpan.FromSeconds(8), cancellationToken));
                 if (completed != waiter.Task)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (!_pdtInfoCorrelation.MarkTimedOut(sessionId, DateTimeOffset.UtcNow))
+                        await waiter.Task;
+                    else
+                    {
+                        var delay = _pdt54Backoff.RecordTimeout(DateTimeOffset.UtcNow);
+                        StateChanged?.Invoke($"PDT_INFO 54 TIMEOUT · sessionId={sessionId} · backoff={delay.TotalSeconds:0} s");
                     throw new TimeoutException(
                         "Робот не ответил на MamoSuite Connect Checking / PDT_INFO 54 за 8 секунд.");
+                    }
+                }
 
                 var response = await waiter.Task;
+                _pdt54Backoff.RecordAuthoritativeSuccess();
                 var hasPdtRows = response.Values.Keys.Any(key =>
                                      key.StartsWith("PDT_", StringComparison.OrdinalIgnoreCase)) ||
                                  response.RawText.Contains("PDT_", StringComparison.OrdinalIgnoreCase);
@@ -1396,7 +1442,11 @@ public sealed class BleRobotClient : IAsyncDisposable
             {
                 _pdtInfoWaiters.TryRemove(sessionId, out _);
             }
-        });
+            }
+            finally { _operationGate.Release(); }
+        }
+        finally { _connectivityGate.Release(); }
+    }
 
     public Task RequestFirmwarePdtProbeAsync(string key, CancellationToken cancellationToken = default) =>
         RunSerializedAsync(async () =>
@@ -1410,19 +1460,27 @@ public sealed class BleRobotClient : IAsyncDisposable
 
             if (PdtInfoProbeCatalog.Find(key) is { } infoDescriptor)
             {
-                var timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                var enqueuedAt = DateTimeOffset.UtcNow;
+                var timestamp = enqueuedAt.ToUnixTimeMilliseconds();
                 var payload = LubaProtocol.CreatePdtInfoProbeRequest(infoDescriptor, NextSequence(), timestamp, out var sessionId);
+                _pdtInfoCorrelation.Register(sessionId, infoDescriptor.PdtType,
+                    Volatile.Read(ref _connectionGeneration), enqueuedAt);
                 var waiter = new TaskCompletionSource<PdtInfoSnapshot>(TaskCreationOptions.RunContinuationsAsynchronously);
                 if (!_pdtInfoWaiters.TryAdd(sessionId, waiter))
                     throw new InvalidOperationException($"PDT_INFO {infoDescriptor.PdtType} уже выполняется.");
                 try
                 {
-                    await SendPayloadAsync(payload,
+                    var tx = await SendPayloadAsync(payload,
                         $"PDT_INFO read-only probe · type {infoDescriptor.PdtType} · {infoDescriptor.DisplayName}" +
-                        (infoDescriptor.LiveConfirmed ? " · live-confirmed" : " · probe"));
+                        (infoDescriptor.LiveConfirmed ? " · live-confirmed" : " · probe"),
+                        cancellationToken: cancellationToken);
+                    _pdtInfoCorrelation.MarkTransmitted(sessionId, tx.StartedAt ?? tx.EnqueuedAt, tx.CompletedAt);
                     var completed = await Task.WhenAny(waiter.Task, Task.Delay(TimeSpan.FromSeconds(4), cancellationToken));
                     if (completed != waiter.Task)
+                    {
+                        _pdtInfoCorrelation.MarkTimedOut(sessionId, DateTimeOffset.UtcNow);
                         throw new TimeoutException($"Робот не ответил на PDT_INFO {infoDescriptor.PdtType} за 4 секунды.");
+                    }
                     var infoResponse = await waiter.Task;
                     StateChanged?.Invoke($"PDT_INFO RX {infoDescriptor.PdtType} · {infoDescriptor.DisplayName} · {infoResponse.RawText}");
                 }
@@ -1871,7 +1929,7 @@ public sealed class BleRobotClient : IAsyncDisposable
             _cuttingTestActive = false;
             try
             {
-                await SendPayloadAsync(LubaProtocol.CreateCuttingMotorTestRequest(false, NextSequence()),
+                await SendCriticalPayloadAsync(LubaProtocol.CreateCuttingMotorTestRequest(false, NextSequence()),
                     "Защитная остановка после неподтверждённого запуска");
             }
             catch (Exception stopError)
@@ -1959,7 +2017,7 @@ public sealed class BleRobotClient : IAsyncDisposable
             {
                 try
                 {
-                    await SendPayloadAsync(LubaProtocol.CreateWheelMotorTestRequest(0, NextSequence()),
+                    await SendCriticalPayloadAsync(LubaProtocol.CreateWheelMotorTestRequest(0, NextSequence()),
                         "Защитная остановка колёс после сбоя запуска теста разрядки");
                 }
                 catch (Exception error)
@@ -1971,7 +2029,7 @@ public sealed class BleRobotClient : IAsyncDisposable
             {
                 try
                 {
-                    await SendPayloadAsync(LubaProtocol.CreateCuttingMotorTestRequest(false, NextSequence()),
+                    await SendCriticalPayloadAsync(LubaProtocol.CreateCuttingMotorTestRequest(false, NextSequence()),
                         "Защитная остановка ножей после сбоя запуска теста разрядки");
                 }
                 catch (Exception error)
@@ -1990,7 +2048,7 @@ public sealed class BleRobotClient : IAsyncDisposable
 
     public async Task StopCuttingMotorsImmediatelyAsync()
     {
-        await SendPayloadAsync(LubaProtocol.CreateCuttingMotorTestRequest(false, NextSequence()),
+        await SendCriticalPayloadAsync(LubaProtocol.CreateCuttingMotorTestRequest(false, NextSequence()),
             "НЕМЕДЛЕННАЯ остановка режущих моторов");
         _cuttingTestActive = false;
     }
@@ -2030,7 +2088,7 @@ public sealed class BleRobotClient : IAsyncDisposable
             _wheelTestActive = false;
             try
             {
-                await SendPayloadAsync(LubaProtocol.CreateWheelMotorTestRequest(0, NextSequence()),
+                await SendCriticalPayloadAsync(LubaProtocol.CreateWheelMotorTestRequest(0, NextSequence()),
                     "Защитная остановка колёс после неподтверждённого запуска");
             }
             catch (Exception stopError)
@@ -2044,7 +2102,7 @@ public sealed class BleRobotClient : IAsyncDisposable
 
     public async Task StopWheelMotorsImmediatelyAsync()
     {
-        await SendPayloadAsync(LubaProtocol.CreateWheelMotorTestRequest(0, NextSequence()),
+        await SendCriticalPayloadAsync(LubaProtocol.CreateWheelMotorTestRequest(0, NextSequence()),
             "НЕМЕДЛЕННАЯ остановка колёсных моторов");
         _wheelTestActive = false;
     }
@@ -2073,20 +2131,26 @@ public sealed class BleRobotClient : IAsyncDisposable
         await SendDiagnosticCoreAsync(command);
     }
 
-    private Task SendDiagnosticCoreAsync(SafeDiagnosticCommand command) =>
+    private Task SendDiagnosticCoreAsync(SafeDiagnosticCommand command,
+        BleTxPriority priority = BleTxPriority.Service, string? deduplicationKey = null,
+        CancellationToken cancellationToken = default) =>
         SendPayloadAsync(LubaProtocol.CreateSafeDiagnosticRequest(command, NextSequence()), command switch
         {
             SafeDiagnosticCommand.WheelMotors => "Запрос колёсных моторов",
             SafeDiagnosticCommand.CuttingMotors => "Запрос режущих моторов",
             SafeDiagnosticCommand.LiftMechanism => "Запрос механизма подъёма",
             _ => "Безопасный диагностический запрос"
-        });
+        }, priority: priority, deduplicationKey: deduplicationKey,
+            cancellationToken: cancellationToken);
 
     private async Task RequestBmsDiagnosticCoreAsync(
-        CancellationToken cancellationToken, bool forceDetailedProbe = false)
+        CancellationToken cancellationToken, bool forceDetailedProbe = false,
+        BleTxPriority priority = BleTxPriority.Service)
     {
         await SendPayloadAsync(LubaProtocol.CreateRegularBatteryRequest(NextSequence()),
-            "Запрос стандартной телеметрии батареи");
+            "Запрос стандартной телеметрии батареи", priority: priority,
+            deduplicationKey: priority == BleTxPriority.Background ? "poll:battery:regular" : null,
+            cancellationToken: cancellationToken);
         await Task.Delay(180, cancellationToken);
 
         if (_detailedBmsTransportUnavailable && !forceDetailedProbe)
@@ -2096,7 +2160,7 @@ public sealed class BleRobotClient : IAsyncDisposable
         {
             try
             {
-                await EnsurePdtModeCoreAsync(cancellationToken);
+                await EnsurePdtModeCoreAsync(cancellationToken, priority: priority);
             }
             catch (InvalidOperationException error)
             {
@@ -2116,7 +2180,10 @@ public sealed class BleRobotClient : IAsyncDisposable
                 LubaProtocol.CreateSafeDiagnosticRequest(SafeDiagnosticCommand.Battery, NextSequence()),
                 _readOnlyFieldMode
                     ? "Полевое чтение подробного BMS без включения PDT"
-                    : "Запрос батареи / BMS внутри PDT");
+                    : "Запрос батареи / BMS внутри PDT",
+                priority: priority,
+                deduplicationKey: priority == BleTxPriority.Background ? "poll:battery:detailed" : null,
+                cancellationToken: cancellationToken);
 
             var completed = await Task.WhenAny(
                 waiter.Task, Task.Delay(TimeSpan.FromSeconds(1.6), cancellationToken));
@@ -2134,7 +2201,7 @@ public sealed class BleRobotClient : IAsyncDisposable
             // it is the only other read-only battery PDT_INFO id present in MamoSuite.
             if (_profile.Generation >= 3)
             {
-                var legacy = await TryLegacyBatteryPdtInfoAsync(cancellationToken);
+                var legacy = await TryLegacyBatteryPdtInfoAsync(cancellationToken, priority);
                 if (legacy is not null)
                 {
                     _detailedBmsTransportUnavailable = false;
@@ -2162,28 +2229,42 @@ public sealed class BleRobotClient : IAsyncDisposable
         if (_profile.Capabilities.Lidar)
         {
             await SendPayloadAsync(LubaProtocol.CreateLidarHealthRequest(NextSequence()),
-                "Запрос LiDAR: температура, PPS и слепая зона");
+                "Запрос LiDAR: температура, PPS и слепая зона", priority: priority,
+                deduplicationKey: priority == BleTxPriority.Background ? "poll:lidar:health" : null,
+                cancellationToken: cancellationToken);
         }
     }
 
-    private async Task<BmsSnapshot?> TryLegacyBatteryPdtInfoAsync(CancellationToken cancellationToken)
+    private async Task<BmsSnapshot?> TryLegacyBatteryPdtInfoAsync(CancellationToken cancellationToken,
+        BleTxPriority priority = BleTxPriority.Service)
     {
         var descriptor = PdtInfoProbeCatalog.Find("pdtinfo:2");
         if (descriptor is null) return null;
 
-        var timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var enqueuedAt = DateTimeOffset.UtcNow;
+        var timestamp = enqueuedAt.ToUnixTimeMilliseconds();
         var payload = LubaProtocol.CreatePdtInfoProbeRequest(
             descriptor, NextSequence(), timestamp, out var sessionId);
+        _pdtInfoCorrelation.Register(sessionId, descriptor.PdtType,
+            Volatile.Read(ref _connectionGeneration), enqueuedAt);
         var waiter = new TaskCompletionSource<PdtInfoSnapshot>(
             TaskCreationOptions.RunContinuationsAsynchronously);
         if (!_pdtInfoWaiters.TryAdd(sessionId, waiter)) return null;
         try
         {
-            await SendPayloadAsync(payload,
-                "LUBA 3 detailed-BMS fallback · PDT_INFO 2 · read-only discovery");
+            var tx = await SendPayloadAsync(payload,
+                "LUBA 3 detailed-BMS fallback · PDT_INFO 2 · read-only discovery",
+                priority: priority,
+                deduplicationKey: priority == BleTxPriority.Background ? "poll:battery:pdt-info-2" : null,
+                cancellationToken: cancellationToken);
+            _pdtInfoCorrelation.MarkTransmitted(sessionId, tx.StartedAt ?? tx.EnqueuedAt, tx.CompletedAt);
             var completed = await Task.WhenAny(
                 waiter.Task, Task.Delay(TimeSpan.FromSeconds(2.5), cancellationToken));
-            if (completed != waiter.Task) return null;
+            if (completed != waiter.Task)
+            {
+                _pdtInfoCorrelation.MarkTimedOut(sessionId, DateTimeOffset.UtcNow);
+                return null;
+            }
 
             var info = await waiter.Task;
             var normalized = NormalizePdtInfoBattery(info);
@@ -2238,7 +2319,8 @@ public sealed class BleRobotClient : IAsyncDisposable
     }
 
     private async Task EnsurePdtModeCoreAsync(CancellationToken cancellationToken,
-        bool allowFieldObservation = false, bool forceVerify = false)
+        bool allowFieldObservation = false, bool forceVerify = false,
+        BleTxPriority priority = BleTxPriority.Service)
     {
         if (_readOnlyFieldMode && !allowFieldObservation)
             throw new InvalidOperationException(
@@ -2250,7 +2332,7 @@ public sealed class BleRobotClient : IAsyncDisposable
         {
             current = await SendMessageBusAndWaitAsync(
                 LubaProtocol.CreatePdtModeStatusRequest(NextSequence()), "Проверка сервисного режима PDT",
-                83, 2, cancellationToken);
+                83, 2, cancellationToken, priority: priority);
         }
         catch (InvalidOperationException)
         {
@@ -2268,7 +2350,7 @@ public sealed class BleRobotClient : IAsyncDisposable
         {
             acknowledgement = await SendMessageBusAndWaitAsync(
                 LubaProtocol.CreatePdtModeRequest(true, NextSequence()), "Включение сервисного режима PDT",
-                83, 1, cancellationToken);
+                83, 1, cancellationToken, priority: priority);
         }
         catch (InvalidOperationException)
         {
@@ -2286,7 +2368,7 @@ public sealed class BleRobotClient : IAsyncDisposable
         {
             current = await SendMessageBusAndWaitAsync(
                 LubaProtocol.CreatePdtModeStatusRequest(NextSequence()), "Контрольная проверка режима PDT",
-                83, 2, cancellationToken);
+                83, 2, cancellationToken, priority: priority);
         }
         catch (InvalidOperationException)
         {
@@ -2302,7 +2384,8 @@ public sealed class BleRobotClient : IAsyncDisposable
     }
 
     private async Task<string?> SendMessageBusAndWaitAsync(byte[] payload, string summary, int type,
-        int subCommand, CancellationToken cancellationToken, TimeSpan? timeout = null)
+        int subCommand, CancellationToken cancellationToken, TimeSpan? timeout = null,
+        BleTxPriority priority = BleTxPriority.Service)
     {
         var key = (type, subCommand);
         var waiter = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -2310,7 +2393,8 @@ public sealed class BleRobotClient : IAsyncDisposable
             throw new InvalidOperationException($"Уже выполняется запрос MessageBus {type}/{subCommand}.");
         try
         {
-            await SendPayloadAsync(payload, summary);
+            await SendPayloadAsync(payload, summary, priority: priority,
+                cancellationToken: cancellationToken);
             return await waiter.Task.WaitAsync(timeout ?? TimeSpan.FromSeconds(2), cancellationToken);
         }
         catch (TimeoutException)
@@ -2444,36 +2528,101 @@ public sealed class BleRobotClient : IAsyncDisposable
         }
     }
 
-    private async Task SendPayloadAsync(byte[] payload, string summary, bool containsSecrets = false)
+    private async Task<BleTxProfile> SendPayloadAsync(byte[] payload, string summary, bool containsSecrets = false,
+        BleTxPriority priority = BleTxPriority.Service, string? deduplicationKey = null,
+        CancellationToken cancellationToken = default)
     {
-        if (_writeCharacteristic is null || !IsConnected)
-            throw new InvalidOperationException("Сначала подключитесь к роботу.");
-
-        byte[] frame;
-        await _writeGate.WaitAsync();
-        try
+        var profile = await _txScheduler.ScheduleAsync(summary, priority, async _ =>
         {
-            frame = _frames.CreateSimpleFrame(payload, ref _outerSequence);
+            var writeCharacteristic = _writeCharacteristic;
+            if (writeCharacteristic is null || !IsConnected)
+                throw new InvalidOperationException("Сначала подключитесь к роботу.");
+
+            var frame = _frames.CreateSimpleFrame(payload, ref _outerSequence);
             using var writer = new DataWriter();
             writer.WriteBytes(frame);
             var buffer = writer.DetachBuffer();
-            var supportsWithoutResponse = (_writeCharacteristic.CharacteristicProperties &
+            var supportsWithoutResponse = (writeCharacteristic.CharacteristicProperties &
                                            GattCharacteristicProperties.WriteWithoutResponse) != 0;
             var option = supportsWithoutResponse
                 ? GattWriteOption.WriteWithoutResponse
                 : GattWriteOption.WriteWithResponse;
-            var result = await _writeCharacteristic.WriteValueWithResultAsync(buffer, option);
-            if (result.Status != GattCommunicationStatus.Success)
-                throw new InvalidOperationException($"BLE-запись не выполнена: {result.Status}.");
-        }
-        finally
-        {
-            _writeGate.Release();
-        }
+            GattWriteResult result;
+            try
+            {
+                result = await writeCharacteristic.WriteValueWithResultAsync(buffer, option);
+            }
+            catch (Exception error) when (IsTransientWriteException(error))
+            {
+                throw new BleTransientTransportException(
+                    $"Временная ошибка BLE-записи: {error.Message}", error);
+            }
 
-        var sent = new DiagnosticEvent(DateTimeOffset.Now, "TX", summary,
-            containsSecrets ? string.Empty : Convert.ToHexString(frame), null);
-        PacketReceived?.Invoke(sent, null, null, null, null);
+            if (result.Status == GattCommunicationStatus.ProtocolError &&
+                result.ProtocolError is 0x09 or 0x11)
+                throw new BleTransientTransportException(
+                    $"BLE ATT временно занят: 0x{result.ProtocolError:X2}.");
+            if (result.Status != GattCommunicationStatus.Success)
+                throw new InvalidOperationException($"BLE-запись не выполнена: {result.Status}" +
+                    (result.ProtocolError is { } protocolError ? $" (ATT 0x{protocolError:X2})" : string.Empty) + ".");
+
+            // The raw TX record is emitted only after a successful physical FF01 write.
+            // Subscriber/UI failures are isolated so the scheduler never retries a command
+            // that the robot may already have accepted.
+            try
+            {
+                var sent = new DiagnosticEvent(DateTimeOffset.Now, "TX", summary,
+                    containsSecrets ? string.Empty : Convert.ToHexString(frame), null);
+                PacketReceived?.Invoke(sent, null, null, null, null);
+            }
+            catch (Exception eventError)
+            {
+                StateChanged?.Invoke($"TX отправлен, но журнал не принял событие: {eventError.Message}");
+            }
+        }, deduplicationKey,
+            priority == BleTxPriority.Background ? TimeSpan.FromSeconds(2) : null,
+            cancellationToken: cancellationToken);
+
+        if (profile.Outcome is BleTxOutcome.DroppedQueueLimit or BleTxOutcome.DroppedStale)
+            StateChanged?.Invoke($"TX фоновой телеметрии пропущен · {summary} · {profile.Detail}");
+        return profile;
+    }
+
+    private Task SendCriticalPayloadAsync(byte[] payload, string summary) =>
+        // Once a safety/stop command reaches the scheduler it must not inherit a
+        // short-lived UI cancellation token.
+        SendPayloadAsync(payload, summary, priority: BleTxPriority.Critical);
+
+    private Task SendBackgroundPayloadAsync(byte[] payload, string summary, string deduplicationKey,
+        CancellationToken cancellationToken) =>
+        SendPayloadAsync(payload, summary, priority: BleTxPriority.Background,
+            deduplicationKey: deduplicationKey, cancellationToken: cancellationToken);
+
+    private static bool IsTransientWriteException(Exception error)
+    {
+        // ERROR_BUSY / ERROR_RETRY only.  AccessDenied and Unreachable are deliberately
+        // not retried because reconnect/authorization must be resolved explicitly.
+        var win32Code = error.HResult & 0xFFFF;
+        return win32Code is 170 or 1237;
+    }
+
+    private void TxSchedulerOnProfiled(BleTxProfile profile)
+    {
+        try { TxProfiled?.Invoke(profile); }
+        catch { /* Profiling consumers cannot affect transport. */ }
+
+        var text = string.Create(CultureInfo.InvariantCulture,
+            $"id={profile.Id}; priority={profile.Priority}; outcome={profile.Outcome}; " +
+            $"queue_wait_ms={profile.QueueWait.TotalMilliseconds:0.###}; " +
+            $"tx_ms={profile.TxDuration.TotalMilliseconds:0.###}; attempts={profile.Attempts}; " +
+            $"dedupe={profile.DeduplicationKey ?? "-"}; detail={profile.Detail ?? "-"}");
+        var item = new DiagnosticEvent(profile.CompletedAt.ToLocalTime(), "TX-PERF",
+            $"TX PROFILE · {profile.Priority} · {profile.Outcome} · " +
+            $"QUEUE WAIT {profile.QueueWait.TotalMilliseconds:0.0} ms · " +
+            $"TX {profile.TxDuration.TotalMilliseconds:0.0} ms · {profile.Summary}",
+            string.Empty, text);
+        try { PacketReceived?.Invoke(item, null, null, null, null); }
+        catch { /* The raw TX record already exists; profiling must stay best-effort. */ }
     }
 
     private void WatcherOnReceived(BluetoothLEAdvertisementWatcher sender,
@@ -2510,6 +2659,7 @@ public sealed class BleRobotClient : IAsyncDisposable
     private void NotifyCharacteristicOnValueChanged(GattCharacteristic sender,
         GattValueChangedEventArgs args)
     {
+        var receivedAt = DateTimeOffset.UtcNow;
         using var reader = DataReader.FromBuffer(args.CharacteristicValue);
         var raw = new byte[(int)reader.UnconsumedBufferLength];
         reader.ReadBytes(raw);
@@ -2520,9 +2670,9 @@ public sealed class BleRobotClient : IAsyncDisposable
         RawFrameReceived?.Invoke(new DiagnosticEvent(DateTimeOffset.Now, "RX-RAW", frameDescription,
             Convert.ToHexString(raw)));
 
-        if (!_frames.TryAccept(raw, out var payload) || payload is null) return;
+        if (!_frames.TryAccept(raw, receivedAt, out var assembled) || assembled is null) return;
         Interlocked.Increment(ref _incomingQueueSize);
-        if (!_incomingPayloads.Writer.TryWrite(payload))
+        if (!_incomingPayloads.Writer.TryWrite(new IncomingPayload(assembled.Payload, assembled.FirstFrameAt, assembled.CompleteFrameAt)))
             Interlocked.Decrement(ref _incomingQueueSize);
     }
 
@@ -2572,8 +2722,9 @@ public sealed class BleRobotClient : IAsyncDisposable
             Math.Max(0, Volatile.Read(ref _incomingQueueSize)), Interlocked.Read(ref _incomingTotalPackets)));
     }
 
-    private void ProcessDecodedPayload(byte[] payload)
+    private void ProcessDecodedPayload(IncomingPayload incoming)
     {
+        var payload = incoming.Payload;
         var decoded = ProtocolDecoder.Decode(payload);
         if (decoded.WifiNetworkInfo is { } networkInfo)
             Volatile.Read(ref _wifiInfoWaiter)?.TrySetResult(networkInfo);
@@ -2607,10 +2758,22 @@ public sealed class BleRobotClient : IAsyncDisposable
         }
         if (decoded.PdtInfo is not null)
         {
-            StateChanged?.Invoke($"PDT_INFO_RSP · type={decoded.PdtInfo.PdtType?.ToString() ?? "?"} · sessionId={decoded.PdtInfo.SessionId} · {decoded.PdtInfo.RawText}");
-            PdtInfoReceived?.Invoke(decoded.PdtInfo);
-            if (_pdtInfoWaiters.TryRemove(decoded.PdtInfo.SessionId, out var pdtInfoWaiter))
-                pdtInfoWaiter.TrySetResult(decoded.PdtInfo);
+            var observation = _pdtInfoCorrelation.Observe(decoded.PdtInfo,
+                Volatile.Read(ref _connectionGeneration), incoming.FirstFrameAt,
+                incoming.CompleteFrameAt, DateTimeOffset.UtcNow);
+            var timing = observation.Timing;
+            var profile = timing is null ? observation.Detail :
+                $"QUEUE WAIT={timing.QueueWait?.TotalMilliseconds:0.0} ms · TX={timing.Tx?.TotalMilliseconds:0.0} ms · FIRST RX={timing.FirstRx?.TotalMilliseconds:0.0} ms · COMPLETE RX={timing.CompleteRx.TotalMilliseconds:0.0} ms · DECODE={timing.Decode.TotalMilliseconds:0.0} ms · TOTAL={timing.Total.TotalMilliseconds:0.0} ms";
+            StateChanged?.Invoke($"PDT_INFO {observation.Disposition.ToString().ToUpperInvariant()} RX · type={decoded.PdtInfo.PdtType?.ToString() ?? "?"} · sessionId={decoded.PdtInfo.SessionId} · {profile}");
+            PacketReceived?.Invoke(new DiagnosticEvent(DateTimeOffset.Now, "RX-PERF",
+                $"PDT_INFO {decoded.PdtInfo.PdtType} {observation.Disposition.ToString().ToUpperInvariant()} RX · sessionId={decoded.PdtInfo.SessionId}", profile), null, null, null, null);
+            PdtInfoObserved?.Invoke(observation);
+            if (observation.IsAuthoritative)
+            {
+                PdtInfoReceived?.Invoke(decoded.PdtInfo);
+                if (_pdtInfoWaiters.TryRemove(decoded.PdtInfo.SessionId, out var pdtInfoWaiter))
+                    pdtInfoWaiter.TrySetResult(decoded.PdtInfo);
+            }
         }
         if (!string.IsNullOrWhiteSpace(decoded.Snapshot?.LoraNumber))
             Volatile.Read(ref _loraNumberWaiter)?.TrySetResult(decoded.Snapshot.LoraNumber);
@@ -2729,8 +2892,9 @@ public sealed class BleRobotClient : IAsyncDisposable
         catch (OperationCanceledException) { }
         catch (TimeoutException) { }
         _incomingProcessorCancellation.Dispose();
+        _txScheduler.Profiled -= TxSchedulerOnProfiled;
+        await _txScheduler.DisposeAsync();
         _operationGate.Dispose();
-        _writeGate.Dispose();
         _agcGate.Dispose();
     }
 }

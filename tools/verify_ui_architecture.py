@@ -204,7 +204,8 @@ if direct_address < 0 or full_scan < 0 or direct_address > full_scan:
     raise SystemExit("FAIL: first BLE connection does not try cached Bluetooth address first")
 require(main_xaml, r'(?s)<Grid Visibility="Collapsed">.*?x:Name="ProfileHeaderText"',
         "internal profile must remain hidden")
-require(main_cs, r"HighSpeedPollDelayMilliseconds\s*=\s*120", "high-speed test polling missing")
+require(main_cs, r"BlePollingProfile", "adaptive BLE polling profiles are not wired")
+require(main_cs, r"_bleWorkload\.CurrentMode", "LIVE/SERVICE/ARCHIVE mode selection is missing")
 require(main_cs, r"UpdateCurrentStateHeader", "evidence-based current state missing")
 require(nodes_xaml, r'x:Name="ComplexTestsTab"', "complex diagnostics section missing")
 require(nodes_xaml, r'StartComplexScenarioButton_Click', "complex tests are not executable scenarios")
@@ -337,7 +338,7 @@ if not (re.search(r'GuidedDiagnosticKind\.GnssAgc[\s\S]*?CreateWrappedMessageBus
         ("GuidedDiagnosticKind.GnssAgc" in protocol and "PdtFirmwareRegistry.RoverAgc.TypeCommand" in protocol)):
     raise SystemExit("FAIL: direct MamoSuite rover_agc command is missing")
 require(protocol, r'CreatePdtMessageBusModeRequest', "legacy MamoSuite PDT message-bus fallback is missing")
-require(main_cs, r'RequestFastTelemetryPollAsync\(cancellationToken, mini',
+require(main_cs, r'RequestFastTelemetryPollAsync\(cancellationToken, profile\.LightweightMotorCycle',
         "lightweight LUBA Mini telemetry rotation missing")
 if 'RefreshErrorHistoryAsync(false)' in main_cs:
     raise SystemExit("FAIL: persistent error history still starts during first BLE connection")
