@@ -121,7 +121,8 @@
         </Style>
         <Style x:Key="ServiceDashboardLabel" TargetType="TextBlock">
             <Setter Property="Foreground" Value="#AEC4DC"/>
-            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
             <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
         </Style>
         <Style x:Key="ServiceDashboardReading" TargetType="TextBlock">
@@ -454,7 +455,7 @@
                             </DockPanel>
                             
 <!-- Fast, source-bound status strip. No invented actuator PASS or sensor health. -->
-<UniformGrid Columns="3" Margin="0,0,0,7">
+<UniformGrid Columns="6" Margin="0,0,0,7">
 <Border Style="{StaticResource ServiceDashboardCard}" MinHeight="75"><StackPanel>
 <TextBlock FontSize="13" FontWeight="Bold" Text="ϟ  ПИТАНИЕ"/>
 <TextBlock Style="{StaticResource ServiceDashboardReading}" Margin="0,8,0,0" x:Name="DashboardMonitorVoltageValueText" Text="NO DATA"/>
