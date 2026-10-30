@@ -552,4 +552,28 @@ assert 'Content="4/4 OK"' not in dashboard and 'Content="2/2 OK"' not in dashboa
 require(main_xaml, r'x:Name="HeaderVoltageText"', "robot status strip voltage missing")
 require(main_cs, r'HeaderVoltageText.Text = voltage', "robot status strip voltage not BMS-backed")
 
+# v0.61.15: 3D surface is read-only, per-robot, and independent from BLE commands.
+visual_xaml = (SRC / "Controls" / "Visual3DPanel.xaml").read_text(encoding="utf-8")
+visual_cs = (SRC / "Controls" / "Visual3DPanel.xaml.cs").read_text(encoding="utf-8")
+visual_bridge = (SRC / "NodesWindow.Visual3D.cs").read_text(encoding="utf-8")
+visual_js = (SRC / "Visual3D" / "main.js").read_text(encoding="utf-8")
+ET.parse(SRC / "Controls" / "Visual3DPanel.xaml")
+require(nodes_xaml, r'x:Name="VisualDashboardHost"', "Visual3D host missing")
+require(nodes_xaml, r'x:Name="ProfessionalDashboardView"', "Professional fallback removed")
+require(nodes_xaml, r'Click="ToggleVisualMode_Click"', "VisualMode switch missing")
+require(visual_xaml, r"WebView2CompositionControl", "3D is not embedded in WPF")
+require(visual_cs, r"SetVirtualHostNameToFolderMapping", "offline 3D mapping missing")
+require(visual_cs, r"CoreWebView2HostResourceAccessKind.DenyCors", "offline host CORS guard missing")
+require(visual_cs, r"PostWebMessageAsJson", "read-only C# to 3D telemetry link missing")
+require(visual_cs, r"Visual3D.index.html", "single EXE embedded visual assets missing")
+require(visual_bridge, r"DashboardWheelFieldAt\(key\)", "wheel per-field freshness missing")
+require(visual_bridge, r"DashboardCutterFieldAt\(key\)", "cutter per-field freshness missing")
+require(visual_bridge, r"DashboardBmsFieldAt\(field\)", "BMS per-field freshness missing")
+require(visual_bridge, r"VisualDashboardHost.Pause\(\)", "3D motor pause missing")
+require(visual_js, r"const live=!paused &&", "3D stream timeout missing")
+require(visual_js, r"m\?\.fresh", "3D motor animations do not require fresh RX")
+assert "ExecuteScriptAsync" not in visual_cs, "3D host must not issue arbitrary JavaScript"
+assert "StartWheel" not in visual_bridge and "StartCutter" not in visual_bridge, (
+    "3D telemetry bridge must not issue motor commands")
+
 print("PASS: UI XML, multi-level charts, live state/errors and complex-test guardrails verified")
