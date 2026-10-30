@@ -7406,6 +7406,29 @@ public partial class NodesWindow : Window
         Mirror(DashboardMonitorSchemeMosTemperatureText2, MonitorSchemeMosTemperatureText, bmsAt);
         Mirror(DashboardMonitorSchemeStationTemperatureText, MonitorSchemeStationTemperatureText,
             _serviceDashboardStationTemperatureAt, 120);
+        // The temperature bars represent confirmed numeric samples, not sensor health.
+        void TemperatureMeter(TelemetryProgressBar bar, double? measured, bool fresh)
+        {
+            if (!fresh || measured is not { } temp || !double.IsFinite(temp))
+            {
+                bar.Value = 0;
+                bar.ToolTip = fresh ? "NO DATA" : "STALE / NO DATA";
+                bar.Fill = muted;
+                return;
+            }
+            bar.Value = Math.Clamp(temp, 0, 60);
+            bar.Fill = (MediaBrush)FindResource(temp >= 50 ? "ErrorBrush" : temp >= 30 ? "WarnBrush" : "AccentBrush");
+            bar.ToolTip = $"{temp:0.0} °C · только измеренная температура";
+        }
+        var bmsFresh = bmsAt is { } bmsRx && now - bmsRx <= TimeSpan.FromSeconds(25);
+        var batteryFresh = bmsFresh && _lastBatteryTemperatureAt is { } tempRx &&
+                           now - tempRx <= TimeSpan.FromSeconds(30);
+        TemperatureMeter(DashboardTempBatteryBar, _lastBatteryTemperature, batteryFresh);
+        TemperatureMeter(DashboardTempBqBar, ResolveStoredTemperature(_latestBmsValues, "bq_temperature"), bmsFresh);
+        TemperatureMeter(DashboardTempMosBar, ResolveStoredTemperature(_latestBmsValues, "mos_temperature"), bmsFresh);
+        var stationFresh = _serviceDashboardStationTemperatureAt is { } stationRx &&
+                           now - stationRx <= TimeSpan.FromSeconds(120);
+        TemperatureMeter(DashboardTempStationBar, _lastStationTemperature, stationFresh);
 
         Mirror(DashboardMonitorPositionRtkText, MonitorPositionRtkText, positioningAt, 16);
         Mirror(DashboardMonitorPositionRtkText2, MonitorPositionRtkText, positioningAt, 16);
@@ -7696,6 +7719,11 @@ public partial class NodesWindow : Window
         DashboardPowerChart.Clear();
         DashboardBatteryBar.Value = 0;
         DashboardBatteryBar.ToolTip = "NO DATA";
+        foreach (var temperatureBar in new[] { DashboardTempBatteryBar, DashboardTempBqBar, DashboardTempMosBar, DashboardTempStationBar })
+        {
+            temperatureBar.Value = 0;
+            temperatureBar.ToolTip = "NO DATA";
+        }
         DashboardRecentEventsList.Items.Clear();
         DashboardRecentEventsList.Items.Add("Ожидание подтверждённых событий");
         _serviceDashboardStationTemperatureAt = null;
