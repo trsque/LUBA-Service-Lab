@@ -10770,6 +10770,33 @@ public partial class NodesWindow : Window
         target.Padding = new Thickness(6, 2, 6, 2);
     }
 
+    /// <summary>
+    /// Show actual robot notifications from the connected workspace, separate from
+    /// inferred working-mode transitions. The event's original code and timestamp
+    /// are displayed without promoting any event to a hardware PASS.
+    /// </summary>
+    public void SetDashboardNotifications(IEnumerable<RobotErrorOccurrence> notifications)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            var copy = notifications.ToArray();
+            _ = Dispatcher.BeginInvoke(new Action(() => SetDashboardNotifications(copy)));
+            return;
+        }
+        var recent = notifications
+            .OrderByDescending(entry => entry.Time ?? DateTimeOffset.MinValue)
+            .Take(5)
+            .ToArray();
+        if (recent.Length == 0) return;
+        DashboardRecentEventsList.Items.Clear();
+        foreach (var entry in recent)
+        {
+            var stamp = entry.Time?.ToLocalTime().ToString("dd.MM HH:mm") ?? "—";
+            var code = entry.Code != 0 ? $" · код {entry.Code}" : string.Empty;
+            DashboardRecentEventsList.Items.Add($"{stamp}  {entry.Name}{code}");
+        }
+    }
+
     public void SetActiveErrorCount(int count)
     {
         _activeErrorCount = Math.Max(0, count);
