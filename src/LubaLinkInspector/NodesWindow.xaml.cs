@@ -1231,6 +1231,31 @@ public partial class NodesWindow : Window
                                                   "kit4126_hm442_cutter_link";
                 var isPassiveLink = test.Key.StartsWith("kit4126_hm442_", StringComparison.Ordinal);
                 var hasUsefulRx = !noData && result.Summary.StartsWith("RX", StringComparison.OrdinalIgnoreCase);
+                // Even a scalar ACK such as "0" is not evidence of a connected
+                // wheel controller, GNSS receiver or charger circuit.
+                var hasModuleFields = test.Key switch
+                {
+                    "kit4126_hm442_wheel_link" =>
+                        result.Raw.Contains("WMSpe", StringComparison.OrdinalIgnoreCase) ||
+                        result.Raw.Contains("WMTemp", StringComparison.OrdinalIgnoreCase),
+                    "kit4126_hm442_cutter_link" =>
+                        result.Raw.Contains("KMSpe", StringComparison.OrdinalIgnoreCase) ||
+                        result.Raw.Contains("KMCur", StringComparison.OrdinalIgnoreCase),
+                    "kit4126_hm442_bms_link" =>
+                        result.Raw.Contains("bat_level", StringComparison.OrdinalIgnoreCase) ||
+                        result.Raw.Contains("bat_voltage", StringComparison.OrdinalIgnoreCase),
+                    "kit4126_hm442_gnss_link" =>
+                        result.Raw.Contains("cno", StringComparison.OrdinalIgnoreCase) ||
+                        result.Raw.Contains("satelites", StringComparison.OrdinalIgnoreCase),
+                    "kit4126_hm442_charge_link" =>
+                        result.Raw.Contains("charger2ic_", StringComparison.OrdinalIgnoreCase) ||
+                        result.Raw.Contains("ic2battery_", StringComparison.OrdinalIgnoreCase),
+                    "kit4126_hm442_station_ir_link" =>
+                        result.Raw.Contains("ir0_", StringComparison.OrdinalIgnoreCase) ||
+                        result.Raw.Contains("ir1_", StringComparison.OrdinalIgnoreCase),
+                    _ => true
+                };
+                hasUsefulRx &= hasModuleFields;
                 var verdict = noData ? "NO DATA" :
                     qualified ? (result.Passed == true ? "PASS" : "FAIL") :
                     hasUsefulRx && isMotorTelemetry ? "RX ONLY" :
@@ -3838,7 +3863,7 @@ public partial class NodesWindow : Window
         IcToBatteryVoltageText.Text = Label(FreshChargingInfoValue(now, "ic2battery_V", "ic_battery_voltage"), "V");
         IcToBatteryCurrentText.Text = Label(FreshChargingInfoValue(now, "ic2battery_A", "ic_battery_current"), "A");
         ChargingCircuitStatusText.Text = fresh
-            ? $"130/9 RX · {received:HH:mm:ss} · измерения доступны, без оценки FAIL вне зарядной станции"
+            ? $"130/9 RX · {_lastChargingInfoAt.Value:HH:mm:ss} · измерения доступны, без оценки FAIL вне зарядной станции"
             : _lastChargingInfoAt is null ? "NO DATA · ожидается числовой ответ 130/9"
             : "STALE · последний ответ 130/9 устарел";
     }
@@ -7666,6 +7691,9 @@ public partial class NodesWindow : Window
         _latestCuttingValues.Clear();
         _latestLiftValues.Clear();
         _latestFirmwareChargerValues.Clear();
+        _latestChargingInfoValues.Clear();
+        _lastChargingInfoAt = null;
+        RefreshChargingCircuitReadout(DateTimeOffset.Now);
         _latestFirmwareStationValues.Clear();
         _estimatedWheelCurrents.Clear();
         _wheelSpeeds.Clear();
