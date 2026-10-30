@@ -7563,6 +7563,15 @@ public partial class NodesWindow : Window
         Wheel("rf", DashboardMonitorSchemeWheelRfText, DashboardWheelRfRxDot);
         Wheel("lb", DashboardMonitorSchemeWheelLrText, DashboardWheelLrRxDot);
         Wheel("rb", DashboardMonitorSchemeWheelRrText, DashboardWheelRrRxDot);
+        // The robot silhouette and the adjacent wheel card show exactly the same RX state.
+        DashboardRobotLfStatusDot.Fill = DashboardWheelLfRxDot.Fill;
+        DashboardRobotRfStatusDot.Fill = DashboardWheelRfRxDot.Fill;
+        DashboardRobotLrStatusDot.Fill = DashboardWheelLrRxDot.Fill;
+        DashboardRobotRrStatusDot.Fill = DashboardWheelRrRxDot.Fill;
+        DashboardRobotLfStatusDot.ToolTip = DashboardWheelLfRxDot.ToolTip;
+        DashboardRobotRfStatusDot.ToolTip = DashboardWheelRfRxDot.ToolTip;
+        DashboardRobotLrStatusDot.ToolTip = DashboardWheelLrRxDot.ToolTip;
+        DashboardRobotRrStatusDot.ToolTip = DashboardWheelRrRxDot.ToolTip;
 
         // Cutter packets can contain only one side or only one metric. No synthetic
         // 0 RPM / 0 A / healthy state when a particular measurement is absent.
@@ -7613,22 +7622,44 @@ public partial class NodesWindow : Window
             DashboardMonitorSchemeRightBladeCurrentText, DashboardMonitorSchemeRightBladeTemperatureText);
         Mirror(DashboardMonitorSchemeLiftText, MonitorSchemeLiftText, _lastLiftAt, 12);
 
-        void VisualGauge(TelemetryGauge destination, TelemetryGauge source, DateTimeOffset? at)
+        // Gauges are now driven by the same fresh numeric RX as their card labels.
+        // A fresh temperature packet must not revive an old speed animation.
+        void GaugeValue(TelemetryGauge gauge, double? speed, DateTimeOffset? at, double fullScale,
+            double runningThreshold)
         {
-            var fresh = at is { } receivedAt && now - receivedAt <= TimeSpan.FromSeconds(12);
-            destination.Value = fresh ? source.Value : double.NaN;
-            destination.SecondaryValue = fresh ? source.SecondaryValue : double.NaN;
-            destination.Direction = source.Direction;
-            destination.IsActive = fresh && source.IsActive;
+            var fresh = at is { } rx && now - rx <= TimeSpan.FromSeconds(12);
+            var valid = fresh && speed is { } actual && double.IsFinite(actual);
+            var measured = valid ? speed!.Value : 0d;
+            gauge.Value = valid ? Math.Abs(measured) : double.NaN;
+            gauge.SecondaryValue = valid ? Math.Clamp(Math.Abs(measured) / fullScale * 100, 0, 100)
+                                          : double.NaN;
+            gauge.Direction = valid ? (measured < 0 ? -1 : 1) : 1;
+            gauge.IsActive = valid && Math.Abs(measured) >= runningThreshold;
         }
-        VisualGauge(DashboardWheel1Gauge, MonitorSchemeWheelLfGauge, _lastWheelTelemetryAt);
-        VisualGauge(DashboardWheel2Gauge, MonitorSchemeWheelRfGauge, _lastWheelTelemetryAt);
-        VisualGauge(DashboardWheel3Gauge, MonitorSchemeWheelLrGauge, _lastWheelTelemetryAt);
-        VisualGauge(DashboardWheel4Gauge, MonitorSchemeWheelRrGauge, _lastWheelTelemetryAt);
-        VisualGauge(DashboardCutter1Gauge, MonitorSchemeLeftBladeGauge,
-            DashboardCutterFieldAt("lKMSpe") ?? DashboardCutterFieldAt("lKMExtSpe"));
-        VisualGauge(DashboardCutter2Gauge, MonitorSchemeRightBladeGauge,
-            DashboardCutterFieldAt("rKMSpe") ?? DashboardCutterFieldAt("rKMExtSpe"));
+        void WheelGauge(TelemetryGauge gauge, string prefix)
+        {
+            var key = prefix + "WMSpe";
+            var speed = _latestWheelValues.TryGetValue(key, out var value) && double.IsFinite(value)
+                ? (double?)SignedWheelSpeed(prefix) : null;
+            GaugeValue(gauge, speed, DashboardWheelFieldAt(key), 1.2, 0.01);
+        }
+        WheelGauge(DashboardWheel1Gauge, "lf");
+        WheelGauge(DashboardWheel2Gauge, "rf");
+        WheelGauge(DashboardWheel3Gauge, "lb");
+        WheelGauge(DashboardWheel4Gauge, "rb");
+
+        void CutterGauge(TelemetryGauge gauge, string prefix)
+        {
+            var mainAt = DashboardCutterFieldAt(prefix + "KMSpe");
+            var extAt = DashboardCutterFieldAt(prefix + "KMExtSpe");
+            var latestAt = mainAt is { } t1 && extAt is { } t2
+                ? (DateTimeOffset?)(t1 > t2 ? t1 : t2) : mainAt ?? extAt;
+            var rpm = _latestCuttingValues.TryGetValue(prefix + "KMSpe", out var speed) &&
+                      double.IsFinite(speed) ? (double?)speed : null;
+            GaugeValue(gauge, rpm, latestAt, 3000, 100);
+        }
+        CutterGauge(DashboardCutter1Gauge, "l");
+        CutterGauge(DashboardCutter2Gauge, "r");
 
         var freshWheels = new[] { "lf", "rf", "lb", "rb" }.Count(prefix =>
             _lastWheelNodeSamples.TryGetValue(prefix, out var t) && now - t <= TimeSpan.FromSeconds(12));
