@@ -1247,8 +1247,11 @@ public partial class NodesWindow : Window
 
         var nativeReport = _lastMamoSuiteConnectivityAt is { } receivedAt &&
                            receivedAt >= _connectCheckingCaptureStartedAt;
+        var route = _robotProfile.HardwareCode.Equals("HM442", StringComparison.OrdinalIgnoreCase)
+            ? "HM442 · OEM заводские GET (без PDT 54)"
+            : nativeReport ? "PDT 54 + OEM" : "PDT 54 NO RESPONSE · OEM";
         MamoSuiteConnectivityStatusText.Text =
-            $"{(nativeReport ? "PDT 54 + OEM" : "PDT 54 NO RESPONSE · OEM")} · " +
+            $"{route} · " +
             $"проверок {tested} · проверенных критериев {verified} · без критерия/ответа {unverified} · " +
             $"снимок {DateTime.Now:HH:mm:ss}";
         MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource(
@@ -1276,22 +1279,33 @@ public partial class NodesWindow : Window
         }
         UpdateConnectionChecksSummary(force: true);
         RunConnectCheckingButton.IsEnabled = false;
-        MamoSuiteConnectivityStatusText.Text =
-            $"{(automatic ? "AUTO" : "MANUAL")} Connect Checking · read-only PDT_INFO 54 · запрос…";
+        var directHm442Factory = _robotProfile.HardwareCode.Equals(
+            "HM442", StringComparison.OrdinalIgnoreCase);
+        MamoSuiteConnectivityStatusText.Text = directHm442Factory
+            ? $"{(automatic ? "AUTO" : "MANUAL")} Connect Checking · HM442 OEM factory GET · без PDT_INFO54"
+            : $"{(automatic ? "AUTO" : "MANUAL")} Connect Checking · read-only PDT_INFO 54 · запрос…";
         MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
         try
         {
-            await ConnectCheckingRequested.Invoke();
-            // The BLE waiter may complete before the WPF snapshot callback reaches
-            // the dispatcher. Drain its queued application before freezing the table.
-            await Task.Delay(250);
-            await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Background);
-            if (_lastMamoSuiteConnectivityAt is not { } receivedAt ||
-                receivedAt < _connectCheckingCaptureStartedAt)
+            // In the 2026-07-27 Mammotion Kit 4.12.6.0 HM442 profile,
+            // IMU and LiDAR use direct MctlSys MessageBus GETs (128/4 and
+            // 130/110 to receiver 13). On the captured HM442 firmware the
+            // unrelated PDT_INFO54 route repeatedly times out. Do not block
+            // model-confirmed OEM checks behind a mandatory PDT54 wait.
+            if (!directHm442Factory)
             {
-                MamoSuiteConnectivityStatusText.Text =
-                    "PDT_INFO 54: нет новых распознанных PDT_* строк. Проверяем отдельные заводские команды.";
-                MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
+                await ConnectCheckingRequested.Invoke();
+                // Flush the correlated PDT54 snapshot before the OEM one-shot tests.
+                await Task.Delay(250);
+                await Dispatcher.InvokeAsync(() => { },
+                    System.Windows.Threading.DispatcherPriority.Background);
+                if (_lastMamoSuiteConnectivityAt is not { } receivedAt ||
+                    receivedAt < _connectCheckingCaptureStartedAt)
+                {
+                    MamoSuiteConnectivityStatusText.Text =
+                        "PDT_INFO 54: нет новых распознанных PDT_* строк. Проверяем отдельные заводские команды.";
+                    MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
+                }
             }
         }
         catch (TimeoutException error)
