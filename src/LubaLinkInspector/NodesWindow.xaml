@@ -1244,17 +1244,27 @@
                         </Border>
                         <Border Style="{StaticResource MetricCard}" Margin="0,0,0,10">
                             <StackPanel>
-                                <DockPanel Margin="0,0,0,10">
-                                    <StackPanel>
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
                                         <TextBlock FontSize="18" FontWeight="Bold" Text="MamoSuite · Connect Checking"/>
-                                        <TextBlock Margin="0,3,0,0" Foreground="{StaticResource MutedBrush}" Text="PDT_INFO 54 · фактический RX отдельно от поддержки модели · неподдерживаемое оборудование серое"/>
+                                        <TextBlock Margin="0,3,0,0" Foreground="{StaticResource MutedBrush}" Text="PDT_INFO 54 · снимок результатов, по умолчанию только по кнопке · неподдерживаемое оборудование серое" TextWrapping="Wrap"/>
                                     </StackPanel>
-                                    <Button x:Name="RunConnectCheckingButton" DockPanel.Dock="Right" Margin="16,0,0,0" Padding="16,8"
-                                            Content="Запустить Connect Checking" Click="RunConnectCheckingButton_Click"
-                                            ToolTip="Только реальные аппаратные ответы. Отсутствие строки не означает NOT SUPPORTED."/>
-                                </DockPanel>
+                                    <CheckBox x:Name="ConnectCheckingAutoPollCheckBox" Grid.Column="1" Margin="12,0,4,0"
+                                              VerticalAlignment="Center" Content="Автоматический опрос (60 с)"
+                                              IsChecked="False" Checked="ConnectCheckingAutoPollCheckBox_Changed"
+                                              Unchecked="ConnectCheckingAutoPollCheckBox_Changed"
+                                              ToolTip="По умолчанию выключено. При включении выполняет немедленный запрос и затем один раз в 60 секунд. Кнопка работает независимо от галочки."/>
+                                    <Button x:Name="RunConnectCheckingButton" Grid.Column="2" Margin="12,0,0,0" Padding="16,8"
+                                            Content="Обновить Connect Checking" Click="RunConnectCheckingButton_Click"
+                                            ToolTip="Ручная read-only проверка PDT_INFO 54. Обычная фоновая телеметрия не изменяет снимок таблицы."/>
+                                </Grid>
                                 <TextBlock x:Name="MamoSuiteConnectivityStatusText" Margin="0,0,0,8"
-                                           Foreground="{StaticResource MutedBrush}" Text="Ещё не запускался · ожидается MamoSuite PDT_INFO 54"/>
+                                           Foreground="{StaticResource MutedBrush}" Text="РУЧНОЙ РЕЖИМ · нажмите «Обновить Connect Checking»"/>
                                 <TextBlock x:Name="ConnectionChecksSummaryText" Margin="0,0,0,7" Foreground="#AEC3DC" Text="" TextWrapping="Wrap"/>
                                 <ItemsControl x:Name="MamoSuiteConnectivityCards" Visibility="Collapsed">
                                     <ItemsControl.ItemsPanel>
