@@ -75,6 +75,15 @@ require(nodes_cs, '"kit4126_imu_status" => "PDT_IMU"', "IMU Kit factory test not
 require(nodes_cs, '"lidar442_gap" => "PDT_LIDAR"', "LiDAR Kit factory test not moved into the table")
 require(nodes_cs, 'public void ShowLuba3OemConnectivityFallback(', "legacy OEM transport readout compatibility method missing")
 require(catalog, 'HM442|LB2PL|LUBA 2|LUBA 3', "LUBA3 firmware/product profile cannot use OEM IMU test")
+# The 2026-10-30 LUBA3 field capture confirmed a direct 128/4→13
+# firmware status:OK reply with all six inertial axes. Only an explicit,
+# in-flight OEM GET with these fields may upgrade IMU to a scoped PASS.
+require(catalog, '[FieldEquals("status", "OK"),', "IMU direct self-report status criterion missing")
+for axis in ("ax:", "ay:", "az:", "gx:", "gy:", "gz:"):
+    require(catalog, f'Contains("{axis}")', f"IMU explicit OEM self-check must include {axis}")
+require(nodes_cs, 'test.Rules.Count > 0 &&', "Connect Checking cannot accept a rule-free RX as PASS")
+require(nodes_cs, 'result.Passed is not null', "Connect Checking OEM verdict must be explicit")
+
 assert 'PDT_INFO 54 NO RESPONSE' in nodes_cs, "PDT54 absence must be reported by Connect Checking UI"
 
 # Actual LUBA 3 v0.61.5-test screenshot (2026-10-29): IMU status:OK
