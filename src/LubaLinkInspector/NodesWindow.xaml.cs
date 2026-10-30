@@ -30,12 +30,14 @@ public partial class NodesWindow : Window
     {
         Interval = TimeSpan.FromMilliseconds(450)
     };
-    // OEM readouts are single-shot, not a stream. Re-evaluate freshness even
-    // when no other telemetry packets arrive; 86s-old LiDAR RX must not be live.
-    private readonly System.Windows.Threading.DispatcherTimer _oemFreshnessTimer = new()
+    // The Connect Checking grid is a diagnostic SNAPSHOT, never a passive live surface.
+    // No query is sent until the operator presses Refresh or explicitly enables auto.
+    private readonly System.Windows.Threading.DispatcherTimer _connectCheckingAutoTimer = new()
     {
-        Interval = TimeSpan.FromSeconds(5)
+        Interval = TimeSpan.FromSeconds(60)
     };
+    private bool _connectCheckingBusy;
+    private DateTimeOffset _connectCheckingCaptureStartedAt = DateTimeOffset.MinValue;
     private bool _electronicsFastProbeBusy;
     private bool _electronicsFastProbeBumperTurn;
     private DateTimeOffset? _lastBumperProbeAt;
@@ -356,12 +358,15 @@ public partial class NodesWindow : Window
         MamoSuiteConnectivityGrid.ItemsSource = _mamoSuiteConnectivityRows;
         MamoSuiteConnectivityCards.ItemsSource = _mamoSuiteConnectivityRows;
         RefreshAvailableConnectivityRows();
-        UpdateConnectionChecksSummary();
+        UpdateConnectionChecksSummary(force: true);
         _autoMapTimer.Tick += (_, _) => UpdateAutoMapTimer();
         _electronicsFastProbeTimer.Tick += async (_, _) => await RunElectronicsFastProbeTickAsync();
-        _oemFreshnessTimer.Tick += (_, _) => UpdateConnectionChecksSummary();
-        _oemFreshnessTimer.Start();
-        Closed += (_, _) => _oemFreshnessTimer.Stop();
+        _connectCheckingAutoTimer.Tick += async (_, _) =>
+        {
+            if (ConnectCheckingAutoPollCheckBox.IsChecked == true)
+                await RunConnectCheckingAsync(automatic: true);
+        };
+        Closed += (_, _) => _connectCheckingAutoTimer.Stop();
         BuildLiftRuler();
         UpdateLiftRulerVisual(LiftHeightSlider.Value, null);
         // The old overview remains only as a compatibility container for bound fields;
@@ -499,7 +504,7 @@ public partial class NodesWindow : Window
             ? lidarFunction ? new[] { "PDT_LIDAR_FUNC" } : new[] { "PDT_LIDAR" }
             : new[] { "PDT_IMU" };
 
-        foreach (var key in keys)
+        if (_connectCheckingBusy) foreach (var key in keys)
         {
             if (!_mamoSuiteConnectivityByKey.TryGetValue(key, out var row) ||
                 row.UnsupportedByModel) continue;
@@ -1142,43 +1147,70 @@ public partial class NodesWindow : Window
         }
     }
 
-    private async void RunConnectCheckingButton_Click(object sender, RoutedEventArgs e)
+    private async void RunConnectCheckingButton_Click(object sender, RoutedEventArgs e) =>
+        await RunConnectCheckingAsync(automatic: false);
+
+    private void ConnectCheckingAutoPollCheckBox_Changed(object sender, RoutedEventArgs e)
     {
-        if (ConnectCheckingRequested is null) return;
+        if (!IsInitialized) return;
+        if (ConnectCheckingAutoPollCheckBox.IsChecked == true)
+        {
+            _connectCheckingAutoTimer.Start();
+            _ = RunConnectCheckingAsync(automatic: true);
+        }
+        else
+        {
+            _connectCheckingAutoTimer.Stop();
+        }
+    }
+
+    private async Task RunConnectCheckingAsync(bool automatic)
+    {
+        // Timer, checkbox, and button all share the same single-flight operation.
+        // A second request must never overlap the first or reset its evidence window.
+        if (ConnectCheckingRequested is null || _connectCheckingBusy) return;
+        _connectCheckingBusy = true;
+        _connectCheckingCaptureStartedAt = DateTimeOffset.Now;
         RunConnectCheckingButton.IsEnabled = false;
-        MamoSuiteConnectivityStatusText.Text = "MamoSuite Connect Checking · запрос read-only PDT_MOD_CONNECTIVITY…";
+        MamoSuiteConnectivityStatusText.Text =
+            $"{(automatic ? "AUTO" : "MANUAL")} Connect Checking · read-only PDT_INFO 54 · запрос…";
         MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
         try
         {
             await ConnectCheckingRequested.Invoke();
-            if (_lastMamoSuiteConnectivityAt is null)
+            if (_lastMamoSuiteConnectivityAt is not { } receivedAt ||
+                receivedAt < _connectCheckingCaptureStartedAt)
             {
                 MamoSuiteConnectivityStatusText.Text =
-                    "Ответ PDT_INFO 54 получен, но PDT_* строки Connect Checking не распознаны. RAW пакет сохранён.";
+                    "PDT_INFO 54: нет новых распознанных PDT_* строк. Предыдущий снимок сохранён.";
                 MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
             }
         }
         catch (TimeoutException error)
         {
-            // A missing PDT_INFO 54 is not a failure of each physical component.
-            // On LUBA 3, read-only wheelShow/knifeShow/liftMotorShow still work.
-            var freshLimit = DateTimeOffset.Now.AddSeconds(-8);
+            // NO RESPONSE never turns prior hardware rows into fake module failures.
+            // Other live diagnostics continue independently outside this frozen table.
             var liveRows = _mamoSuiteConnectivityRows.Count(row =>
-                !row.UnsupportedByModel && row.LiveUpdatedAt is { } seen && seen >= freshLimit);
+                !row.UnsupportedByModel && row.LiveUpdatedAt is { } seen &&
+                seen >= _connectCheckingCaptureStartedAt);
             MamoSuiteConnectivityStatusText.Text =
-                $"PDT_INFO 54 NO RESPONSE · LIVE RX {liveRows} узлов за 8 с. " +
-                "Аппаратный результат MamoSuite НЕ ПОДТВЕРЖДЁН, но пассивные измерения отображаются ниже. " +
+                $"PDT_INFO 54 NO RESPONSE · отдельные RX за время проверки {liveRows}. " +
+                "Предыдущий снимок Connect Checking сохранён; аппаратный статус НЕ ПОДТВЕРЖДЁН. " +
                 error.Message;
             MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
-            UpdateConnectionChecksSummary();
         }
         catch (Exception error)
         {
-            MamoSuiteConnectivityStatusText.Text = $"Connect Checking не завершён: {error.Message}";
+            MamoSuiteConnectivityStatusText.Text =
+                $"Connect Checking не завершён · предыдущий снимок сохранён: {error.Message}";
             MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource("ErrorBrush");
         }
         finally
         {
+            // Snapshot stops evolving as soon as the explicit check finishes.
+            RefreshConnectCheckingDetails();
+            UpdateConnectionChecksSummary(force: true);
+            _connectCheckingBusy = false;
             RunConnectCheckingButton.IsEnabled = true;
         }
     }
@@ -1353,6 +1385,7 @@ public partial class NodesWindow : Window
 
     private void RefreshConnectCheckingDetails()
     {
+        if (!_connectCheckingBusy) return;
         if (_mamoSuiteConnectivityByKey.TryGetValue("PDT_MCU", out var mcu))
             mcu.ExtraDiagnostics = $"MCU / compute SoC · {CommunicationDiagnosticStatusText.Text} · " +
                                    CommunicationDiagnosticText.Text.Replace('\n', ' ');
@@ -1680,6 +1713,7 @@ public partial class NodesWindow : Window
 
     private void UpdateMamoSuiteLiveLayer(string legacyControlName, string status, string? evidence)
     {
+        if (!_connectCheckingBusy) return;
         string[] keys = legacyControlName switch
         {
             "Check4GModuleText" => ["PDT_4G"],
@@ -1752,7 +1786,8 @@ public partial class NodesWindow : Window
 
     private void ApplyMamoSuiteConnectivitySnapshot(PdtInfoSnapshot info, DateTimeOffset time)
     {
-        if (info.PdtType != 54) return;
+        if (info.PdtType != 54 || !_connectCheckingBusy ||
+            time < _connectCheckingCaptureStartedAt) return;
         var reported = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var field in info.Values)
@@ -1823,9 +1858,13 @@ public partial class NodesWindow : Window
         }
         ApplyElectronicsModelEligibility();
         RefreshConnectCheckingDetails();
-        MamoSuiteConnectivityStatusText.Text = "Ещё не запускался · ожидается MamoSuite PDT_INFO 54";
+        _connectCheckingAutoTimer.Stop();
+        ConnectCheckingAutoPollCheckBox.IsChecked = false;
+        _connectCheckingBusy = false;
+        _connectCheckingCaptureStartedAt = DateTimeOffset.MinValue;
+        MamoSuiteConnectivityStatusText.Text = "РУЧНОЙ РЕЖИМ · нажмите «Обновить Connect Checking»";
         MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource("MutedBrush");
-        UpdateConnectionChecksSummary();
+        UpdateConnectionChecksSummary(force: true);
     }
 
     private void SetConnectionCheck(System.Windows.Shapes.Ellipse dot,
@@ -1859,8 +1898,9 @@ public partial class NodesWindow : Window
         UpdateConnectionChecksSummary();
     }
 
-    private void UpdateConnectionChecksSummary()
+    private void UpdateConnectionChecksSummary(bool force = false)
     {
+        if (!_connectCheckingBusy && !force) return;
         var now = DateTimeOffset.Now;
         foreach (var row in _mamoSuiteConnectivityRows)
         {
@@ -1918,7 +1958,7 @@ public partial class NodesWindow : Window
 
         var wheelFresh = Fresh(_lastWheelTelemetryAt, now);
         var cuttingFresh = Fresh(_lastCutterSampleAt, now);
-        if (!cuttingFresh &&
+        if (_connectCheckingBusy && !cuttingFresh &&
             _mamoSuiteConnectivityByKey.TryGetValue("PDT_CUTTER_MOTOR", out var cutterStatusRow) &&
             cutterStatusRow.LiveStatus == "TELEMETRY RX")
         {
@@ -4282,7 +4322,8 @@ public partial class NodesWindow : Window
                     snapshot.Value("height") is null ? null : true,
                     "LIVE 130/43: датчик положения передаёт высоту. Это не подтверждает исправность подъёмного мотора под нагрузкой.");
                 ApplyLiftTelemetry(snapshot, time);
-                if (_mamoSuiteConnectivityByKey.TryGetValue("PDT_LIFT_MOTOR", out var liftRow) &&
+                if (_connectCheckingBusy &&
+                    _mamoSuiteConnectivityByKey.TryGetValue("PDT_LIFT_MOTOR", out var liftRow) &&
                     snapshot.Value("height") is { } observedHeight)
                 {
                     liftRow.LiveStatus = "POSITION RX";
@@ -4742,7 +4783,8 @@ public partial class NodesWindow : Window
 
         // Read-only knifeShow telemetry is a valid LIVE response even when PDT54
         // does not publish a PDT_CUTTER_MOTOR node. Never infer motor PASS from RX.
-        if (_mamoSuiteConnectivityByKey.TryGetValue("PDT_CUTTER_MOTOR", out var cutterRow))
+        if (_connectCheckingBusy &&
+            _mamoSuiteConnectivityByKey.TryGetValue("PDT_CUTTER_MOTOR", out var cutterRow))
         {
             var hasLeft = snapshot.Values.ContainsKey("lKMSpe") || snapshot.Values.ContainsKey("lKMCur");
             var hasRight = snapshot.Values.ContainsKey("rKMSpe") || snapshot.Values.ContainsKey("rKMCur");
