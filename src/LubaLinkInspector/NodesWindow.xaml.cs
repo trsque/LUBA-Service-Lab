@@ -8592,7 +8592,8 @@ public partial class NodesWindow : Window
             "lift" => LiftTestTab,
             "positioning" or "rtk" => PositioningTestTab,
             "electronics" => SystemMonitorTab,
-            "errors" => ErrorHistoryTab,
+            "battery" => BatteryDiagnosticsTab,
+            "history" or "errors" => ErrorHistoryTab,
             "ai" => AiDiagnosticsTab,
             "forensic" => ForensicLabTab,
             _ => NodeTabs.SelectedItem
