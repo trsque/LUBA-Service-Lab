@@ -551,11 +551,11 @@ require(nodes_cs, r"public void SetDashboardNotifications\(IEnumerable<RobotErro
 for halo in ("WheelLf", "WheelRf", "WheelLr", "WheelRr", "CutterLeft", "CutterRight"):
     require(dashboard, fr'x:Name="Dashboard{halo}MotionHalo"',
             f"native concept motion halo {halo} missing")
-    require(nodes_cs, fr'MotionHalo\\(Dashboard{halo}MotionHalo',
+    require(nodes_cs, fr'MotionHalo\(Dashboard{halo}MotionHalo',
             f"native concept motion halo {halo} not wired to telemetry")
-require(nodes_cs, r"halo\\.Tag is bool wasRunning && wasRunning == running",
+require(nodes_cs, r"halo\.Tag is bool wasRunning && wasRunning == running",
         "motion animation restarts on each polling tick")
-require(nodes_cs, r"halo\\.Opacity = 0", "motion halo persists after stopped/stale RX")
+require(nodes_cs, r"halo\.Opacity = 0", "motion halo persists after stopped/stale RX")
 
 assert 'Content="4/4 OK"' not in dashboard and 'Content="2/2 OK"' not in dashboard, (
     "Dashboard must not invent motor self-test PASS states")
