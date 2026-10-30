@@ -7423,8 +7423,10 @@ public partial class NodesWindow : Window
 
         // Source is the model-specific RX cache. Never substitute 0 for an absent speed
         // and never mistake a firmware phase-current report for mechanical motor validation.
-        void Wheel(string prefix, System.Windows.Controls.TextBlock destination)
+        void Wheel(string prefix, System.Windows.Controls.TextBlock destination, System.Windows.Shapes.Ellipse rxDot)
         {
+            rxDot.Fill = muted;
+            rxDot.ToolTip = "NO DATA · Wheel RX отсутствует";
             if (!_lastWheelNodeSamples.TryGetValue(prefix, out var receivedAt))
             {
                 destination.Text = "NO DATA";
@@ -7445,17 +7447,21 @@ public partial class NodesWindow : Window
             var phase = currentPresent && double.IsFinite(rawCurrent)
                 ? $"фаза {rawCurrent:0.00} RAW" : "N/A";
             var temperature = temp is null ? "NO DATA" : $"{temp:0.0} °C";
-            var lastValue = $"➤ {speed}  ·  ϟ {phase}  ·  ♨ {temperature}";
+            var lastValue = $"➤ {speed}\nϟ {phase}\n♨ {temperature}";
             var stale = now - receivedAt > TimeSpan.FromSeconds(12);
-            destination.Text = stale ? "STALE · " + lastValue : lastValue;
+            destination.Text = stale ? "STALE\n" + lastValue : lastValue;
             destination.Foreground = stale ? muted : (MediaBrush)FindResource("TextBrush");
             destination.ToolTip = stale ? $"Последний Wheel RX {receivedAt:HH:mm:ss}" : null;
+            rxDot.Fill = (MediaBrush)FindResource(stale ? "WarnBrush" : "AccentBrush");
+            rxDot.ToolTip = stale
+                ? $"STALE · последнее Wheel RX {receivedAt:HH:mm:ss}"
+                : $"LIVE RX · {receivedAt:HH:mm:ss} · наличие данных не означает PASS";
         }
 
-        Wheel("lf", DashboardMonitorSchemeWheelLfText);
-        Wheel("rf", DashboardMonitorSchemeWheelRfText);
-        Wheel("lb", DashboardMonitorSchemeWheelLrText);
-        Wheel("rb", DashboardMonitorSchemeWheelRrText);
+        Wheel("lf", DashboardMonitorSchemeWheelLfText, DashboardWheelLfRxDot);
+        Wheel("rf", DashboardMonitorSchemeWheelRfText, DashboardWheelRfRxDot);
+        Wheel("lb", DashboardMonitorSchemeWheelLrText, DashboardWheelLrRxDot);
+        Wheel("rb", DashboardMonitorSchemeWheelRrText, DashboardWheelRrRxDot);
 
         Mirror(DashboardMonitorSchemeLeftBladeText, MonitorSchemeLeftBladeText, _lastCutterSampleAt, 12);
         Mirror(DashboardMonitorSchemeLeftBladeCurrentText, MonitorSchemeLeftBladeCurrentText, _lastCutterSampleAt, 12);
