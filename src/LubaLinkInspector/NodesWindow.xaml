@@ -633,12 +633,19 @@
 </Grid></Border>
 <Border Grid.Row="1" Style="{StaticResource ServiceDashboardCard}" Margin="0,0,0,8">
 <StackPanel>
-<TextBlock FontSize="15" FontWeight="Bold" Text="♨  ТЕМПЕРАТУРЫ"/>
-<TextBlock x:Name="DashboardMonitorSchemeBatteryTemperatureText3" Text="NO DATA" TextWrapping="Wrap" Margin="0,3,0,0" />
-<TextBlock x:Name="DashboardMonitorSchemeBqTemperatureText" Text="NO DATA" TextWrapping="Wrap" Margin="0,3,0,0" />
-<TextBlock x:Name="DashboardMonitorSchemeMosTemperatureText2" Text="NO DATA" TextWrapping="Wrap" Margin="0,3,0,0" />
-<TextBlock x:Name="DashboardMonitorSchemeStationTemperatureText" Text="NO DATA" TextWrapping="Wrap" Margin="0,3,0,0" />
-</StackPanel></Border>
+<TextBlock FontSize="14" FontWeight="Bold" Text="♨  ТЕМПЕРАТУРЫ" Margin="0,0,0,5"/>
+<Grid>
+<Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="80"/></Grid.ColumnDefinitions>
+<Grid.RowDefinitions><RowDefinition Height="22"/><RowDefinition Height="22"/><RowDefinition Height="22"/><RowDefinition Height="22"/></Grid.RowDefinitions>
+<TextBlock x:Name="DashboardMonitorSchemeBatteryTemperatureText3" Grid.Row="0" Text="NO DATA" FontSize="11.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+<TextBlock x:Name="DashboardMonitorSchemeBqTemperatureText" Grid.Row="1" Text="NO DATA" FontSize="11.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+<TextBlock x:Name="DashboardMonitorSchemeMosTemperatureText2" Grid.Row="2" Text="NO DATA" FontSize="11.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+<TextBlock x:Name="DashboardMonitorSchemeStationTemperatureText" Grid.Row="3" Text="NO DATA" FontSize="11.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+<controls:TelemetryProgressBar x:Name="DashboardTempBatteryBar" Grid.Row="0" Grid.Column="1" Height="8" Minimum="0" Maximum="60" Value="0" Fill="#45D49D" Margin="5,0,0,0" VerticalAlignment="Center"/>
+<controls:TelemetryProgressBar x:Name="DashboardTempBqBar" Grid.Row="1" Grid.Column="1" Height="8" Minimum="0" Maximum="60" Value="0" Fill="#45D49D" Margin="5,0,0,0" VerticalAlignment="Center"/>
+<controls:TelemetryProgressBar x:Name="DashboardTempMosBar" Grid.Row="2" Grid.Column="1" Height="8" Minimum="0" Maximum="60" Value="0" Fill="#45D49D" Margin="5,0,0,0" VerticalAlignment="Center"/>
+<controls:TelemetryProgressBar x:Name="DashboardTempStationBar" Grid.Row="3" Grid.Column="1" Height="8" Minimum="0" Maximum="60" Value="0" Fill="#45D49D" Margin="5,0,0,0" VerticalAlignment="Center"/>
+</Grid></StackPanel></Border>
 <Border Grid.Row="2" Style="{StaticResource ServiceDashboardCard}" Margin="0,0,0,8">
 <StackPanel>
 <TextBlock FontSize="15" FontWeight="Bold" Text="⌖  ПОЗИЦИОНИРОВАНИЕ"/>
