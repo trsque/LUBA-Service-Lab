@@ -518,39 +518,39 @@
                                         <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                                         <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource ServiceDashboardCard}" BorderBrush="#28576B" MinHeight="140">
 <StackPanel>
-<StackPanel Orientation="Horizontal"><Ellipse Width="9" Height="9" Fill="#8294AA" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock FontWeight="Bold" FontSize="13" Text="Левое переднее колесо" TextWrapping="Wrap"/></StackPanel>
+<StackPanel Orientation="Horizontal"><Ellipse x:Name="DashboardWheelLfRxDot" Width="9" Height="9" Fill="#8294AA" Margin="0,0,8,0" VerticalAlignment="Center" ToolTip="NO DATA"/><TextBlock FontWeight="Bold" FontSize="13" Text="Левое переднее колесо" TextWrapping="Wrap"/></StackPanel>
 <Grid Margin="0,5,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="88"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
 <controls:TelemetryGauge x:Name="DashboardWheel1Gauge" Kind="Wheel" Width="78" Height="78" Minimum="0" Maximum="1.2" Value="{Binding Value, ElementName=MonitorSchemeWheelLfGauge}" SecondaryValue="{Binding SecondaryValue, ElementName=MonitorSchemeWheelLfGauge}" IsActive="{Binding IsActive, ElementName=MonitorSchemeWheelLfGauge}" Direction="{Binding Direction, ElementName=MonitorSchemeWheelLfGauge}"/>
 <TextBlock Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" x:Name="DashboardMonitorSchemeWheelLfText" Text="NO DATA" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"/>
 </Grid>
-<TextBlock Text="LIVE · скорость / ток / °C" Style="{StaticResource ServiceDashboardLabel}" Margin="0,5,0,0"/>
+<TextBlock Text="RX · скорость / фаза / °C" Style="{StaticResource ServiceDashboardLabel}" Margin="0,5,0,0"/>
 </StackPanel></Border>
                                         <Border Grid.Row="0" Grid.Column="2" Style="{StaticResource ServiceDashboardCard}" BorderBrush="#28576B" MinHeight="140">
 <StackPanel>
-<StackPanel Orientation="Horizontal"><Ellipse Width="9" Height="9" Fill="#8294AA" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock FontWeight="Bold" FontSize="13" Text="Правое переднее колесо" TextWrapping="Wrap"/></StackPanel>
+<StackPanel Orientation="Horizontal"><Ellipse x:Name="DashboardWheelRfRxDot" Width="9" Height="9" Fill="#8294AA" Margin="0,0,8,0" VerticalAlignment="Center" ToolTip="NO DATA"/><TextBlock FontWeight="Bold" FontSize="13" Text="Правое переднее колесо" TextWrapping="Wrap"/></StackPanel>
 <Grid Margin="0,5,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="88"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
 <controls:TelemetryGauge x:Name="DashboardWheel2Gauge" Kind="Wheel" Width="78" Height="78" Minimum="0" Maximum="1.2" Value="{Binding Value, ElementName=MonitorSchemeWheelRfGauge}" SecondaryValue="{Binding SecondaryValue, ElementName=MonitorSchemeWheelRfGauge}" IsActive="{Binding IsActive, ElementName=MonitorSchemeWheelRfGauge}" Direction="{Binding Direction, ElementName=MonitorSchemeWheelRfGauge}"/>
 <TextBlock Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" x:Name="DashboardMonitorSchemeWheelRfText" Text="NO DATA" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"/>
 </Grid>
-<TextBlock Text="LIVE · скорость / ток / °C" Style="{StaticResource ServiceDashboardLabel}" Margin="0,5,0,0"/>
+<TextBlock Text="RX · скорость / фаза / °C" Style="{StaticResource ServiceDashboardLabel}" Margin="0,5,0,0"/>
 </StackPanel></Border>
                                         <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource ServiceDashboardCard}" BorderBrush="#28576B" MinHeight="140">
 <StackPanel>
-<StackPanel Orientation="Horizontal"><Ellipse Width="9" Height="9" Fill="#8294AA" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock FontWeight="Bold" FontSize="13" Text="Левое заднее колесо" TextWrapping="Wrap"/></StackPanel>
+<StackPanel Orientation="Horizontal"><Ellipse x:Name="DashboardWheelLrRxDot" Width="9" Height="9" Fill="#8294AA" Margin="0,0,8,0" VerticalAlignment="Center" ToolTip="NO DATA"/><TextBlock FontWeight="Bold" FontSize="13" Text="Левое заднее колесо" TextWrapping="Wrap"/></StackPanel>
 <Grid Margin="0,5,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="88"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
 <controls:TelemetryGauge x:Name="DashboardWheel3Gauge" Kind="Wheel" Width="78" Height="78" Minimum="0" Maximum="1.2" Value="{Binding Value, ElementName=MonitorSchemeWheelLrGauge}" SecondaryValue="{Binding SecondaryValue, ElementName=MonitorSchemeWheelLrGauge}" IsActive="{Binding IsActive, ElementName=MonitorSchemeWheelLrGauge}" Direction="{Binding Direction, ElementName=MonitorSchemeWheelLrGauge}"/>
 <TextBlock Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" x:Name="DashboardMonitorSchemeWheelLrText" Text="NO DATA" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"/>
 </Grid>
-<TextBlock Text="LIVE · скорость / ток / °C" Style="{StaticResource ServiceDashboardLabel}" Margin="0,5,0,0"/>
+<TextBlock Text="RX · скорость / фаза / °C" Style="{StaticResource ServiceDashboardLabel}" Margin="0,5,0,0"/>
 </StackPanel></Border>
                                         <Border Grid.Row="1" Grid.Column="2" Style="{StaticResource ServiceDashboardCard}" BorderBrush="#28576B" MinHeight="140">
 <StackPanel>
-<StackPanel Orientation="Horizontal"><Ellipse Width="9" Height="9" Fill="#8294AA" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock FontWeight="Bold" FontSize="13" Text="Правое заднее колесо" TextWrapping="Wrap"/></StackPanel>
+<StackPanel Orientation="Horizontal"><Ellipse x:Name="DashboardWheelRrRxDot" Width="9" Height="9" Fill="#8294AA" Margin="0,0,8,0" VerticalAlignment="Center" ToolTip="NO DATA"/><TextBlock FontWeight="Bold" FontSize="13" Text="Правое заднее колесо" TextWrapping="Wrap"/></StackPanel>
 <Grid Margin="0,5,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="88"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
 <controls:TelemetryGauge x:Name="DashboardWheel4Gauge" Kind="Wheel" Width="78" Height="78" Minimum="0" Maximum="1.2" Value="{Binding Value, ElementName=MonitorSchemeWheelRrGauge}" SecondaryValue="{Binding SecondaryValue, ElementName=MonitorSchemeWheelRrGauge}" IsActive="{Binding IsActive, ElementName=MonitorSchemeWheelRrGauge}" Direction="{Binding Direction, ElementName=MonitorSchemeWheelRrGauge}"/>
 <TextBlock Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" x:Name="DashboardMonitorSchemeWheelRrText" Text="NO DATA" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"/>
 </Grid>
-<TextBlock Text="LIVE · скорость / ток / °C" Style="{StaticResource ServiceDashboardLabel}" Margin="0,5,0,0"/>
+<TextBlock Text="RX · скорость / фаза / °C" Style="{StaticResource ServiceDashboardLabel}" Margin="0,5,0,0"/>
 </StackPanel></Border>
                                         
 <Border Grid.Column="1" Grid.RowSpan="2" Style="{StaticResource ServiceDashboardCard}" Padding="9" Background="#0B2134" BorderBrush="#28576B">
