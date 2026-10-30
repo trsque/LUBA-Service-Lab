@@ -509,6 +509,15 @@ require(nodes_cs, r"rxDot.ToolTip = anyFresh", "wheel RX dot lacks per-metric fr
 require(nodes_cs, r"CaptureDashboardWheelFields\(normalizedWheelValues, time\)",
         "per-field wheel RX timestamps not captured")
 require(nodes_cs, r"DashboardWheelFieldAt\(speedKey\)", "wheel speed lacks independent freshness")
+for position in ("Lf", "Rf", "Lr", "Rr"):
+    require(dashboard, fr'x:Name="DashboardRobot{position}StatusDot"',
+            f"robot body {position} RX node missing")
+    require(nodes_cs, fr"DashboardRobot{position}StatusDot.Fill = DashboardWheel{position}RxDot.Fill",
+            f"robot body {position} RX node not wired")
+require(nodes_cs, r'GaugeValue\(gauge, speed, DashboardWheelFieldAt\(key\)',
+        "dashboard wheel animation not based on fresh motor speed RX")
+require(nodes_cs, r'GaugeValue\(gauge, rpm, latestAt, 3000, 100\)',
+        "dashboard cutter animation not based on confirmed motor RPM")
 require(nodes_cs, r'DashboardBmsFieldAt\("level"\)', "SOC freshness must track the actual BMS field")
 require(nodes_cs, r'DashboardBmsFieldAt\("voltage"\)', "voltage freshness must track the actual BMS field")
 
