@@ -111,8 +111,13 @@
         </Style>
 
         <!-- Service Control Dashboard: presentation-only resources; live data comes from existing monitor controls. -->
+        <LinearGradientBrush x:Key="ServiceDashboardPanelGradient" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#122D43" Offset="0"/>
+            <GradientStop Color="#0C2135" Offset=".52"/>
+            <GradientStop Color="#091B2E" Offset="1"/>
+        </LinearGradientBrush>
         <Style x:Key="ServiceDashboardCard" TargetType="Border">
-            <Setter Property="Background" Value="#0B1F32"/>
+            <Setter Property="Background" Value="{StaticResource ServiceDashboardPanelGradient}"/>
             <Setter Property="BorderBrush" Value="#254962"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="11"/>
@@ -465,13 +470,13 @@
 
                         <!-- Approved service dashboard concept. All values bind to existing live monitor data. -->
                         <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Stretch" VerticalAlignment="Top" Margin="0,0,0,6">
-<Grid Width="1410" Height="687">
+<Grid Width="1410" Height="687" Background="#091727">
 <Grid.RowDefinitions>
 <RowDefinition Height="42"/><RowDefinition Height="122"/><RowDefinition Height="402"/><RowDefinition Height="121"/>
 </Grid.RowDefinitions>
                             <DockPanel Grid.Row="0" LastChildFill="False" Margin="4,2,4,2">
                                 <TextBlock Text="SERVICE CONTROL DASHBOARD" FontWeight="Bold" FontSize="19" Foreground="#DDEFFB"/>
-                                <TextBlock DockPanel.Dock="Right" Text="● LIVE RX  ·  NO DATA / STALE  ·  RX ≠ PASS" FontSize="11" Foreground="#7797AD" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                <TextBlock DockPanel.Dock="Right" x:Name="DashboardLiveLinkText" Text="NO DATA · ожидаем RX" FontSize="11" Foreground="#7797AD" ToolTip="Свежесть телеметрии не является OEM PASS" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                             </DockPanel>
                             
 <!-- Fast, source-bound status strip. No invented actuator PASS or sensor health. -->
