@@ -505,7 +505,12 @@ require(nodes_cs, r"RefreshServiceDashboard\(now\)", "dashboard telemetry refres
 require(nodes_cs, r"DashboardPowerChart.AddSample\(time", "dashboard voltage chart lacks measured BMS RX")
 require(nodes_cs, r"DashboardBatteryBar.Value = levelAvailable", "dashboard SOC bar is not BMS-driven")
 require(nodes_cs, r"TemperatureMeter\(DashboardTempStationBar", "station thermometer is not live")
-require(nodes_cs, r"rxDot.ToolTip = stale", "wheel dot lacks RX/STALE labelling")
+require(nodes_cs, r"rxDot.ToolTip = anyFresh", "wheel RX dot lacks per-metric fresh/stale labelling")
+require(nodes_cs, r"CaptureDashboardWheelFields\(normalizedWheelValues, time\)",
+        "per-field wheel RX timestamps not captured")
+require(nodes_cs, r"DashboardWheelFieldAt\(speedKey\)", "wheel speed lacks independent freshness")
+require(nodes_cs, r'DashboardBmsFieldAt\("level"\)', "SOC freshness must track the actual BMS field")
+require(nodes_cs, r'DashboardBmsFieldAt\("voltage"\)', "voltage freshness must track the actual BMS field")
 assert 'Content="4/4 OK"' not in dashboard and 'Content="2/2 OK"' not in dashboard, (
     "Dashboard must not invent motor self-test PASS states")
 require(main_xaml, r'x:Name="HeaderVoltageText"', "robot status strip voltage missing")
