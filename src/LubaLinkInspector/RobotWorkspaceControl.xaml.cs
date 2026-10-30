@@ -4025,6 +4025,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             : null);
         if (!hasUnread) ActiveErrorsButton.Opacity = 1;
         _nodesWindow.SetActiveErrorCount(activeCount);
+        _nodesWindow.SetDashboardNotifications(_robotNotifications);
         WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
     }
 
