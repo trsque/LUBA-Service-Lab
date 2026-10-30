@@ -30,12 +30,14 @@ public partial class NodesWindow : Window
     {
         Interval = TimeSpan.FromMilliseconds(450)
     };
-    // OEM readouts are single-shot, not a stream. Re-evaluate freshness even
-    // when no other telemetry packets arrive; 86s-old LiDAR RX must not be live.
-    private readonly System.Windows.Threading.DispatcherTimer _oemFreshnessTimer = new()
+    // The Connect Checking grid is a diagnostic SNAPSHOT, never a passive live surface.
+    // No query is sent until the operator presses Refresh or explicitly enables auto.
+    private readonly System.Windows.Threading.DispatcherTimer _connectCheckingAutoTimer = new()
     {
-        Interval = TimeSpan.FromSeconds(5)
+        Interval = TimeSpan.FromSeconds(60)
     };
+    private bool _connectCheckingBusy;
+    private DateTimeOffset _connectCheckingCaptureStartedAt = DateTimeOffset.MinValue;
     private bool _electronicsFastProbeBusy;
     private bool _electronicsFastProbeBumperTurn;
     private DateTimeOffset? _lastBumperProbeAt;
@@ -356,12 +358,15 @@ public partial class NodesWindow : Window
         MamoSuiteConnectivityGrid.ItemsSource = _mamoSuiteConnectivityRows;
         MamoSuiteConnectivityCards.ItemsSource = _mamoSuiteConnectivityRows;
         RefreshAvailableConnectivityRows();
-        UpdateConnectionChecksSummary();
+        UpdateConnectionChecksSummary(force: true);
         _autoMapTimer.Tick += (_, _) => UpdateAutoMapTimer();
         _electronicsFastProbeTimer.Tick += async (_, _) => await RunElectronicsFastProbeTickAsync();
-        _oemFreshnessTimer.Tick += (_, _) => UpdateConnectionChecksSummary();
-        _oemFreshnessTimer.Start();
-        Closed += (_, _) => _oemFreshnessTimer.Stop();
+        _connectCheckingAutoTimer.Tick += async (_, _) =>
+        {
+            if (ConnectCheckingAutoPollCheckBox.IsChecked == true)
+                await RunConnectCheckingAsync(automatic: true);
+        };
+        Closed += (_, _) => _connectCheckingAutoTimer.Stop();
         BuildLiftRuler();
         UpdateLiftRulerVisual(LiftHeightSlider.Value, null);
         // The old overview remains only as a compatibility container for bound fields;
@@ -499,7 +504,7 @@ public partial class NodesWindow : Window
             ? lidarFunction ? new[] { "PDT_LIDAR_FUNC" } : new[] { "PDT_LIDAR" }
             : new[] { "PDT_IMU" };
 
-        foreach (var key in keys)
+        if (_connectCheckingBusy) foreach (var key in keys)
         {
             if (!_mamoSuiteConnectivityByKey.TryGetValue(key, out var row) ||
                 row.UnsupportedByModel) continue;
@@ -1142,43 +1147,74 @@ public partial class NodesWindow : Window
         }
     }
 
-    private async void RunConnectCheckingButton_Click(object sender, RoutedEventArgs e)
+    private async void RunConnectCheckingButton_Click(object sender, RoutedEventArgs e) =>
+        await RunConnectCheckingAsync(automatic: false);
+
+    private void ConnectCheckingAutoPollCheckBox_Changed(object sender, RoutedEventArgs e)
     {
-        if (ConnectCheckingRequested is null) return;
+        if (!IsInitialized) return;
+        if (ConnectCheckingAutoPollCheckBox.IsChecked == true)
+        {
+            _connectCheckingAutoTimer.Start();
+            _ = RunConnectCheckingAsync(automatic: true);
+        }
+        else
+        {
+            _connectCheckingAutoTimer.Stop();
+        }
+    }
+
+    private async Task RunConnectCheckingAsync(bool automatic)
+    {
+        // Timer, checkbox, and button all share the same single-flight operation.
+        // A second request must never overlap the first or reset its evidence window.
+        if (ConnectCheckingRequested is null || _connectCheckingBusy) return;
+        _connectCheckingBusy = true;
+        _connectCheckingCaptureStartedAt = DateTimeOffset.Now;
         RunConnectCheckingButton.IsEnabled = false;
-        MamoSuiteConnectivityStatusText.Text = "MamoSuite Connect Checking · запрос read-only PDT_MOD_CONNECTIVITY…";
+        MamoSuiteConnectivityStatusText.Text =
+            $"{(automatic ? "AUTO" : "MANUAL")} Connect Checking · read-only PDT_INFO 54 · запрос…";
         MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
         try
         {
             await ConnectCheckingRequested.Invoke();
-            if (_lastMamoSuiteConnectivityAt is null)
+            // The BLE waiter may complete before the WPF snapshot callback reaches
+            // the dispatcher. Drain its queued application before freezing the table.
+            await Task.Delay(250);
+            await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Background);
+            if (_lastMamoSuiteConnectivityAt is not { } receivedAt ||
+                receivedAt < _connectCheckingCaptureStartedAt)
             {
                 MamoSuiteConnectivityStatusText.Text =
-                    "Ответ PDT_INFO 54 получен, но PDT_* строки Connect Checking не распознаны. RAW пакет сохранён.";
+                    "PDT_INFO 54: нет новых распознанных PDT_* строк. Предыдущий снимок сохранён.";
                 MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
             }
         }
         catch (TimeoutException error)
         {
-            // A missing PDT_INFO 54 is not a failure of each physical component.
-            // On LUBA 3, read-only wheelShow/knifeShow/liftMotorShow still work.
-            var freshLimit = DateTimeOffset.Now.AddSeconds(-8);
+            // NO RESPONSE never turns prior hardware rows into fake module failures.
+            // Other live diagnostics continue independently outside this frozen table.
             var liveRows = _mamoSuiteConnectivityRows.Count(row =>
-                !row.UnsupportedByModel && row.LiveUpdatedAt is { } seen && seen >= freshLimit);
+                !row.UnsupportedByModel && row.LiveUpdatedAt is { } seen &&
+                seen >= _connectCheckingCaptureStartedAt);
             MamoSuiteConnectivityStatusText.Text =
-                $"PDT_INFO 54 NO RESPONSE · LIVE RX {liveRows} узлов за 8 с. " +
-                "Аппаратный результат MamoSuite НЕ ПОДТВЕРЖДЁН, но пассивные измерения отображаются ниже. " +
+                $"PDT_INFO 54 NO RESPONSE · отдельные RX за время проверки {liveRows}. " +
+                "Предыдущий снимок Connect Checking сохранён; аппаратный статус НЕ ПОДТВЕРЖДЁН. " +
                 error.Message;
             MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
-            UpdateConnectionChecksSummary();
         }
         catch (Exception error)
         {
-            MamoSuiteConnectivityStatusText.Text = $"Connect Checking не завершён: {error.Message}";
+            MamoSuiteConnectivityStatusText.Text =
+                $"Connect Checking не завершён · предыдущий снимок сохранён: {error.Message}";
             MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource("ErrorBrush");
         }
         finally
         {
+            // Snapshot stops evolving as soon as the explicit check finishes.
+            RefreshConnectCheckingDetails();
+            UpdateConnectionChecksSummary(force: true);
+            _connectCheckingBusy = false;
             RunConnectCheckingButton.IsEnabled = true;
         }
     }
@@ -1353,6 +1389,7 @@ public partial class NodesWindow : Window
 
     private void RefreshConnectCheckingDetails()
     {
+        if (!_connectCheckingBusy) return;
         if (_mamoSuiteConnectivityByKey.TryGetValue("PDT_MCU", out var mcu))
             mcu.ExtraDiagnostics = $"MCU / compute SoC · {CommunicationDiagnosticStatusText.Text} · " +
                                    CommunicationDiagnosticText.Text.Replace('\n', ' ');
@@ -1680,6 +1717,7 @@ public partial class NodesWindow : Window
 
     private void UpdateMamoSuiteLiveLayer(string legacyControlName, string status, string? evidence)
     {
+        if (!_connectCheckingBusy) return;
         string[] keys = legacyControlName switch
         {
             "Check4GModuleText" => ["PDT_4G"],
@@ -1752,7 +1790,8 @@ public partial class NodesWindow : Window
 
     private void ApplyMamoSuiteConnectivitySnapshot(PdtInfoSnapshot info, DateTimeOffset time)
     {
-        if (info.PdtType != 54) return;
+        if (info.PdtType != 54 || !_connectCheckingBusy ||
+            time < _connectCheckingCaptureStartedAt) return;
         var reported = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var field in info.Values)
@@ -1823,9 +1862,13 @@ public partial class NodesWindow : Window
         }
         ApplyElectronicsModelEligibility();
         RefreshConnectCheckingDetails();
-        MamoSuiteConnectivityStatusText.Text = "Ещё не запускался · ожидается MamoSuite PDT_INFO 54";
+        _connectCheckingAutoTimer.Stop();
+        ConnectCheckingAutoPollCheckBox.IsChecked = false;
+        _connectCheckingBusy = false;
+        _connectCheckingCaptureStartedAt = DateTimeOffset.MinValue;
+        MamoSuiteConnectivityStatusText.Text = "РУЧНОЙ РЕЖИМ · нажмите «Обновить Connect Checking»";
         MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource("MutedBrush");
-        UpdateConnectionChecksSummary();
+        UpdateConnectionChecksSummary(force: true);
     }
 
     private void SetConnectionCheck(System.Windows.Shapes.Ellipse dot,
@@ -1859,8 +1902,9 @@ public partial class NodesWindow : Window
         UpdateConnectionChecksSummary();
     }
 
-    private void UpdateConnectionChecksSummary()
+    private void UpdateConnectionChecksSummary(bool force = false)
     {
+        if (!_connectCheckingBusy && !force) return;
         var now = DateTimeOffset.Now;
         foreach (var row in _mamoSuiteConnectivityRows)
         {
@@ -1918,7 +1962,7 @@ public partial class NodesWindow : Window
 
         var wheelFresh = Fresh(_lastWheelTelemetryAt, now);
         var cuttingFresh = Fresh(_lastCutterSampleAt, now);
-        if (!cuttingFresh &&
+        if (_connectCheckingBusy && !cuttingFresh &&
             _mamoSuiteConnectivityByKey.TryGetValue("PDT_CUTTER_MOTOR", out var cutterStatusRow) &&
             cutterStatusRow.LiveStatus == "TELEMETRY RX")
         {
@@ -3678,7 +3722,7 @@ public partial class NodesWindow : Window
             return;
         }
 
-        if (observation.Snapshot.PdtType == 54)
+        if (observation.Snapshot.PdtType == 54 && _connectCheckingBusy)
         {
             var delay = observation.Timing?.Total;
             MamoSuiteConnectivityStatusText.Text =
@@ -4129,6 +4173,22 @@ public partial class NodesWindow : Window
             return;
 
         RecordStressTelemetryFrame(time, snapshot.Node, snapshot.Values);
+        // Clear only freshness markers for the stream actually refreshed.
+        // Keep other streams' last values and timestamps untouched.
+        switch (snapshot.Node)
+        {
+            case "wheel":
+                foreach (var target in new[] { MonitorSchemeWheelLfText, MonitorSchemeWheelRfText,
+                             MonitorSchemeWheelLrText, MonitorSchemeWheelRrText }) target.ToolTip = null;
+                break;
+            case "cutting":
+                MonitorSchemeLeftBladeText.ToolTip = null;
+                MonitorSchemeRightBladeText.ToolTip = null;
+                break;
+            case "lift": MonitorLiftCardText.ToolTip = null; break;
+            case "imu": MonitorOrientationText.ToolTip = null; break;
+            case "lidar": MonitorSchemeLidarText.ToolTip = null; break;
+        }
         switch (snapshot.Node)
         {
             case "wheel":
@@ -4306,7 +4366,8 @@ public partial class NodesWindow : Window
                     snapshot.Value("height") is null ? null : true,
                     "LIVE 130/43: датчик положения передаёт высоту. Это не подтверждает исправность подъёмного мотора под нагрузкой.");
                 ApplyLiftTelemetry(snapshot, time);
-                if (_mamoSuiteConnectivityByKey.TryGetValue("PDT_LIFT_MOTOR", out var liftRow) &&
+                if (_connectCheckingBusy &&
+                    _mamoSuiteConnectivityByKey.TryGetValue("PDT_LIFT_MOTOR", out var liftRow) &&
                     snapshot.Value("height") is { } observedHeight)
                 {
                     liftRow.LiveStatus = "POSITION RX";
@@ -4766,7 +4827,8 @@ public partial class NodesWindow : Window
 
         // Read-only knifeShow telemetry is a valid LIVE response even when PDT54
         // does not publish a PDT_CUTTER_MOTOR node. Never infer motor PASS from RX.
-        if (_mamoSuiteConnectivityByKey.TryGetValue("PDT_CUTTER_MOTOR", out var cutterRow))
+        if (_connectCheckingBusy &&
+            _mamoSuiteConnectivityByKey.TryGetValue("PDT_CUTTER_MOTOR", out var cutterRow))
         {
             var hasLeft = snapshot.Values.ContainsKey("lKMSpe") || snapshot.Values.ContainsKey("lKMCur");
             var hasRight = snapshot.Values.ContainsKey("rKMSpe") || snapshot.Values.ContainsKey("rKMCur");
@@ -9844,6 +9906,13 @@ public partial class NodesWindow : Window
         MonitorCurrentValueText.Text = fresh && current is not null ? $"{current:+0.0;-0.0;0.0} A" : "— A";
         MonitorSocValueText.Text = fresh && soc is not null ? $"SOC {soc:0.0}%" : "SOC —";
         MonitorPowerValueText.Text = fresh && power is not null ? $"{power:+0.0;-0.0;0.0} W" : "— W";
+        if (fresh)
+        {
+            MonitorVoltageValueText.ToolTip = null;
+            MonitorCurrentValueText.ToolTip = null;
+            MonitorSocValueText.ToolTip = null;
+            MonitorPowerValueText.ToolTip = null;
+        }
         SetPulsing(MonitorVoltageIcon, fresh && voltage is not null, 0.9);
         SetPulsing(MonitorCurrentIcon, fresh && current is not null, 0.9);
     }
@@ -9858,7 +9927,20 @@ public partial class NodesWindow : Window
         // Without this guard the 1-Hz connection-health timer redundantly rewrites
         // every power indicator even after it has already shown NO DATA.
         if (_powerReadoutStaleApplied) return;
-        SetMonitorPowerReadout(null, null, null, false);
+        _powerReadoutStaleApplied = true;
+        // Preserve the last measured numbers; stale is not the same as never received.
+        var muted = (MediaBrush)FindResource("MutedBrush");
+        MonitorVoltageValueText.Foreground = muted;
+        MonitorCurrentValueText.Foreground = muted;
+        MonitorSocValueText.Foreground = muted;
+        MonitorPowerValueText.Foreground = muted;
+        var hint = $"STALE · последнее BMS RX {_lastBmsTelemetryAt:HH:mm:ss}";
+        MonitorVoltageValueText.ToolTip = hint;
+        MonitorCurrentValueText.ToolTip = hint;
+        MonitorSocValueText.ToolTip = hint;
+        MonitorPowerValueText.ToolTip = hint;
+        SetPulsing(MonitorVoltageIcon, false, 0.9);
+        SetPulsing(MonitorCurrentIcon, false, 0.9);
     }
 
     private void SetBatteryPowerReadout(System.Windows.Controls.TextBlock target, double? voltage,
@@ -9895,7 +9977,9 @@ public partial class NodesWindow : Window
             _ = Dispatcher.BeginInvoke(new Action(() => RefreshLiveTelemetryFreshness(now)));
             return;
         }
-        var staleAfter = TimeSpan.FromSeconds(3);
+        // The service capture shows a median motor poll interval around 3.3s and
+        // deliberate long diagnostics. A 3s timeout made cards blank between valid RX.
+        var staleAfter = TimeSpan.FromSeconds(12);
         if (_lastPdt7At is { } lastRtkInfo && (now - lastRtkInfo).TotalSeconds > 130 &&
             !MonitorPdt7StatusText.Text.StartsWith("STALE", StringComparison.Ordinal))
         {
@@ -9933,7 +10017,7 @@ public partial class NodesWindow : Window
         if (_lastPdt53ReceivedAt is { } bmsAt && (now - bmsAt).TotalSeconds > 12 &&
             FirmwareBmsSourceText.Text.StartsWith("PDT_INFO 53: LIVE", StringComparison.Ordinal))
             RefreshGroupedFirmwareBmsFields(_latestBmsRawValues);
-        if (_lastBmsTelemetryAt is null || now - _lastBmsTelemetryAt.Value > staleAfter)
+        if (_lastBmsTelemetryAt is null || now - _lastBmsTelemetryAt.Value > TimeSpan.FromSeconds(25))
             MarkLivePowerTelemetryStale();
 
         // The stale routine resets dozens of texts, signal dots and animations.
@@ -9961,7 +10045,7 @@ public partial class NodesWindow : Window
                 SetSignalDot(dot, "MutedBrush");
         }
 
-        if (_lastWheelTelemetryAt is null || now - _lastWheelTelemetryAt.Value > staleAfter)
+        if (_lastWheelTelemetryAt is null)
         {
             foreach (var gauge in new[] { MonitorSchemeWheelLfGauge, MonitorSchemeWheelRfGauge, MonitorSchemeWheelLrGauge, MonitorSchemeWheelRrGauge })
             {
@@ -9978,7 +10062,7 @@ public partial class NodesWindow : Window
             }
         }
 
-        if (_lastCutterSampleAt is null || now - _lastCutterSampleAt.Value > staleAfter)
+        if (_lastCutterSampleAt is null)
         {
             _leftCutterRpm = _rightCutterRpm = 0;
             _leftCutterSignedRpm = _rightCutterSignedRpm = 0;
@@ -9993,7 +10077,7 @@ public partial class NodesWindow : Window
             }
         }
 
-        if (_lastLiftAt is null || now - _lastLiftAt.Value > staleAfter)
+        if (_lastLiftAt is null)
         {
             LiftUpArrow.Visibility = Visibility.Collapsed;
             LiftDownArrow.Visibility = Visibility.Collapsed;
@@ -10003,14 +10087,66 @@ public partial class NodesWindow : Window
             MonitorLiftCardText.Foreground = (MediaBrush)FindResource("MutedBrush");
         }
 
-        if (_lastOrientationTelemetryAt is null || now - _lastOrientationTelemetryAt.Value > staleAfter)
+        if (_lastOrientationTelemetryAt is null)
         {
             MonitorOrientationText.Text = "roll — · pitch — · yaw —";
             MonitorOrientationText.Foreground = (MediaBrush)FindResource("MutedBrush");
             SetPulsing(MonitorOrientationText, false, 1);
         }
 
-        if (_robotProfile.Capabilities.Lidar && (_lastLidarTelemetryAt is null || now - _lastLidarTelemetryAt.Value > staleAfter))
+        if (_lastWheelTelemetryAt is { } wheelAt && now - wheelAt > staleAfter)
+        {
+            foreach (var target in new[] { MonitorSchemeWheelLfText, MonitorSchemeWheelRfText,
+                         MonitorSchemeWheelLrText, MonitorSchemeWheelRrText })
+            {
+                if (target.ToolTip is not string previous ||
+                    !previous.StartsWith("STALE", StringComparison.Ordinal))
+                {
+                    target.Foreground = (MediaBrush)FindResource("MutedBrush");
+                    target.ToolTip = $"STALE · последнее Wheel RX {wheelAt:HH:mm:ss}";
+                }
+            }
+        }
+        if (_lastCutterSampleAt is { } cutterAt && now - cutterAt > staleAfter)
+        {
+            foreach (var target in new[] { MonitorSchemeLeftBladeText, MonitorSchemeRightBladeText })
+            {
+                if (target.ToolTip is not string previous ||
+                    !previous.StartsWith("STALE", StringComparison.Ordinal))
+                {
+                    target.Foreground = (MediaBrush)FindResource("MutedBrush");
+                    target.ToolTip = $"STALE · последнее Cutter RX {cutterAt:HH:mm:ss}";
+                }
+            }
+        }
+        if (_lastLiftAt is { } liftAt && now - liftAt > staleAfter)
+        {
+            if (MonitorLiftCardText.ToolTip is not string previous ||
+                !previous.StartsWith("STALE", StringComparison.Ordinal))
+            {
+                MonitorLiftCardText.Foreground = (MediaBrush)FindResource("MutedBrush");
+                MonitorLiftCardText.ToolTip = $"STALE · последнее Lift RX {liftAt:HH:mm:ss}";
+            }
+        }
+        if (_lastOrientationTelemetryAt is { } imuAt && now - imuAt > staleAfter)
+        {
+            if (MonitorOrientationText.ToolTip is not string previous ||
+                !previous.StartsWith("STALE", StringComparison.Ordinal))
+            {
+                MonitorOrientationText.Foreground = (MediaBrush)FindResource("MutedBrush");
+                MonitorOrientationText.ToolTip = $"STALE · последнее IMU RX {imuAt:HH:mm:ss}";
+            }
+        }
+        if (_lastLidarTelemetryAt is { } lidarAt && now - lidarAt > staleAfter)
+        {
+            if (MonitorSchemeLidarText.ToolTip is not string previous ||
+                !previous.StartsWith("STALE", StringComparison.Ordinal))
+            {
+                MonitorSchemeLidarText.Foreground = (MediaBrush)FindResource("MutedBrush");
+                MonitorSchemeLidarText.ToolTip = $"STALE · последнее LiDAR RX {lidarAt:HH:mm:ss}";
+            }
+        }
+        if (_robotProfile.Capabilities.Lidar && _lastLidarTelemetryAt is null)
         {
             SetPulsing(MonitorSchemeLidarBorder, false, 0.85);
             MonitorSchemeLidarBorder.BorderBrush = (MediaBrush)FindResource("MutedBrush");

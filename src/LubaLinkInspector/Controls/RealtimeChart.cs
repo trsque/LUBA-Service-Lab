@@ -59,7 +59,7 @@ public sealed class RealtimeChart : FrameworkElement
     private sealed record Sample(DateTimeOffset Time, double Value);
     private readonly record struct AxisScale(double Minimum, double Maximum, double Step);
     private readonly record struct SampleStatistics(double Minimum, double Maximum, double Average);
-    private readonly record struct PenKey(MediaColor Color, double Thickness);
+    private readonly record struct PenKey(MediaColor Color, double Thickness, bool Dashed = false);
 
     /// <summary>
     /// Reusable non-copying window over a series. A view is only consumed synchronously
@@ -604,16 +604,22 @@ public sealed class RealtimeChart : FrameworkElement
                        _explicitGaps[explicitGapIndex] <= points[index - 1].Time) explicitGapIndex++;
                 var hasExplicitGap = explicitGapIndex < _explicitGaps.Count &&
                                      _explicitGaps[explicitGapIndex] <= points[index].Time;
-                if ((points[index].Time - points[index - 1].Time).TotalSeconds > BreakLineAfterSeconds ||
-                    hasExplicitGap) continue;
+                var sampleInterval = (points[index].Time - points[index - 1].Time).TotalSeconds;
+                var delayedSample = sampleInterval > BreakLineAfterSeconds;
+                // Moderate pauses in real polling are visualized with dashed bridges,
+                // not invented solid measurements. Confirmed disconnects and long
+                // absences remain disconnected. State transitions are never guessed.
+                if (hasExplicitGap || sampleInterval > Math.Max(45, BreakLineAfterSeconds * 3) ||
+                    (definition.IsState && delayedSample)) continue;
                 var displayValue = IsTemperatureSeries(definition)
                     ? Math.Max(points[index - 1].Value, points[index].Value)
                     : (points[index - 1].Value + points[index].Value) / 2d;
                 var displayColor = ValueColor(definition, displayValue);
-                var pen = definition.IsState || IsTemperatureSeries(definition) || IsSignedSeries(definition) || IsSatelliteSeries(definition)
-                    ? PenFor(displayColor, displayColor == definition.Color ? 2 : 3)
-                    : peakMask[index - 1] || peakMask[index]
-                        ? warningPen : PenFor(definition.Color, 2);
+                var pen = delayedSample ? PenFor(definition.Color, 2, dashed: true)
+                    : definition.IsState || IsTemperatureSeries(definition) || IsSignedSeries(definition) || IsSatelliteSeries(definition)
+                        ? PenFor(displayColor, displayColor == definition.Color ? 2 : 3)
+                        : peakMask[index - 1] || peakMask[index]
+                            ? warningPen : PenFor(definition.Color, 2);
                 var previous = Map(points[index - 1], definition, scale, area);
                 var current = Map(points[index], definition, scale, area);
                 if (definition.RenderMode == ChartSeriesRenderMode.Step)
@@ -650,11 +656,12 @@ public sealed class RealtimeChart : FrameworkElement
         return brush;
     }
 
-    private WpfPen PenFor(MediaColor color, double thickness)
+    private WpfPen PenFor(MediaColor color, double thickness, bool dashed = false)
     {
-        var key = new PenKey(color, thickness);
+        var key = new PenKey(color, thickness, dashed);
         if (_framePens.TryGetValue(key, out var pen)) return pen;
         pen = new WpfPen(BrushFor(color), thickness);
+        if (dashed) pen.DashStyle = DashStyles.Dash;
         pen.Freeze();
         _framePens[key] = pen;
         return pen;

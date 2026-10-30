@@ -110,7 +110,23 @@ require(rows, '"UNVERIFIED RX" or "OEM RAW RX"', "unverified LiDAR rendered as g
 require(nodes_cs, 'var lidarFunction = lidar &&', "LiDAR functional/sensor evidence split missing")
 require(nodes_cs, 'result.Key.Contains("pps", StringComparison.OrdinalIgnoreCase)', "PPS must map only to functional LiDAR")
 require(nodes_cs, 'new[] { "PDT_LIDAR_FUNC" } : new[] { "PDT_LIDAR" }', "LiDAR and LiDAR Function overwrite each other")
-require(nodes_cs, '_oemFreshnessTimer.Start();', "OEM freshness cannot expire without new live traffic")
+# Connect Checking is a manual diagnostic snapshot now, not a live dashboard:
+# frozen rows must NOT expire/refresh in the background while auto is unchecked.
+require(nodes_cs, '_connectCheckingAutoTimer.Start();', "opt-in auto Connect Checking scheduler is missing")
+require(nodes_cs, 'if (!_connectCheckingBusy && !force) return;', "Connect Checking summary must stay frozen outside an explicit check")
+require(nodes_cs, 'if (!_connectCheckingBusy) return;', "live updates must not rewrite the frozen Connect Checking snapshot")
+require(nodes_cs, 'if (info.PdtType != 54 || !_connectCheckingBusy ||', "unsolicited PDT54 can still update the frozen table")
+assert '_oemFreshnessTimer.Start();' not in nodes_cs, "5-second OEM timer still rewrites manual snapshot"
+require(nodes_cs, 'ConnectCheckingAutoPollCheckBox_Changed', "Connect Checking auto checkbox event missing")
+require(nodes_cs, 'Interval = TimeSpan.FromSeconds(60)', "Connect Checking automatic cadence must be conservative")
+require(nodes_xaml, 'x:Name="ConnectCheckingAutoPollCheckBox"', "manual Connect Checking checkbox UI missing")
+require(nodes_xaml, 'Content="Обновить Connect Checking"', "explicit manual Connect Checking button missing")
+require(nodes_cs, 'await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Background);',
+        "Connect Checking snapshot must process queued WPF RX before it freezes")
+startup = workspace_cs.split('private async Task InitializeServiceCapabilitiesAsync()', 1)[-1].split('private async Task ', 1)[0]
+assert 'RequestConnectivityCheckAsync' not in startup, (
+    "FAIL: startup still sends an implicit PDT_INFO54 query while manual mode is selected"
+)
 require(nodes_cs, 'TimeSpan.FromSeconds(30)', "OEM RX freshness timeout missing")
 require(nodes_cs, 'row.LiveStatus = "STALE RX";', "OEM LiDAR still appears as current after >30 s")
 require(nodes_cs, 'OEM STALE {staleOem}', "stale OEM RX missing from connectivity summary")
