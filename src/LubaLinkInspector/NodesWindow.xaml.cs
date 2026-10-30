@@ -1164,6 +1164,78 @@ public partial class NodesWindow : Window
         }
     }
 
+    /// <summary>
+    /// Capture real read-only RX produced during the operator's Connect Checking
+    /// request. LUBA 3 / FW 2.3.31.69 commonly does not reply to PDT_INFO 54,
+    /// while IMU 128/4 and 130/24,25,43 continue to answer. Treat these as
+    /// passive evidence ONLY: not MamoSuite hardware PASS, not motor self-test.
+    /// No recurring UI writes and no additional device commands happen here.
+    /// </summary>
+    private int CaptureIndependentReadOnlyConnectivityEvidence()
+    {
+        if (!_connectCheckingBusy) return 0;
+        var now = DateTimeOffset.Now;
+        var captured = 0;
+
+        static bool AnyFinite(IReadOnlyDictionary<string, double> values, params string[] keys) =>
+            keys.Any(key => values.TryGetValue(key, out var value) && double.IsFinite(value));
+
+        static string SnapshotValues(IReadOnlyDictionary<string, double> values, params string[] keys) =>
+            string.Join(" · ", keys
+                .Where(key => values.TryGetValue(key, out var value) && double.IsFinite(value))
+                .Select(key => $"{key}={values[key]:0.###}"));
+
+        void Record(string key, DateTimeOffset? receivedAt, string source, string values)
+        {
+            if (receivedAt is not { } rx || rx < _connectCheckingCaptureStartedAt ||
+                rx > now.AddSeconds(2) || string.IsNullOrWhiteSpace(values) ||
+                !_mamoSuiteConnectivityByKey.TryGetValue(key, out var row) ||
+                row.UnsupportedByModel) return;
+
+            // A valid PDT54 hardware answer retains its independent authority.
+            // Only annotate the read-only telemetry layer, without inventing PASS.
+            row.LiveStatus = "TELEMETRY RX";
+            row.LiveDetails = $"{source} · {values} · read-only RX; аппаратный PASS не проверен";
+            row.LiveUpdatedAt = rx;
+            if (row.HardwareStatus == "NO DATA")
+                row.Source = $"PDT54 NO RESPONSE · независимый {source}";
+            captured++;
+        }
+
+        if (_lastImuTelemetryAt is { } imuAt)
+            Record("PDT_IMU", imuAt, "IMU 128/4",
+                _lastImuTemperature is { } t
+                    ? $"temperature={t:0.##} °C · accelerometer/gyro telemetry"
+                    : "accelerometer/gyro telemetry");
+
+        if (_lastWheelTelemetryAt is { } wheelsAt)
+        {
+            if (AnyFinite(_latestWheelValues, "lfWMSpe", "lbWMSpe", "lfWMCur", "lbWMCur", "lfWMTemp", "lbWMTemp"))
+                Record("PDT_LEFT_MOTOR", wheelsAt, "wheelShow 130/24",
+                    SnapshotValues(_latestWheelValues, "lfWMSpe", "lbWMSpe", "lfWMCur", "lbWMCur", "lfWMTemp", "lbWMTemp"));
+            if (AnyFinite(_latestWheelValues, "rfWMSpe", "rbWMSpe", "rfWMCur", "rbWMCur", "rfWMTemp", "rbWMTemp"))
+                Record("PDT_RIGHT_MOTOR", wheelsAt, "wheelShow 130/24",
+                    SnapshotValues(_latestWheelValues, "rfWMSpe", "rbWMSpe", "rfWMCur", "rbWMCur", "rfWMTemp", "rbWMTemp"));
+        }
+
+        if (_lastCutterSampleAt is { } cutterAt &&
+            AnyFinite(_latestCuttingValues, "lKMSpe", "rKMSpe", "lKMCur", "rKMCur", "lKMTemp", "rKMTemp"))
+            Record("PDT_CUTTER_MOTOR", cutterAt, "knifeShow 130/25",
+                SnapshotValues(_latestCuttingValues,
+                    "lKMSpe", "rKMSpe", "lKMCur", "rKMCur", "lKMTemp", "rKMTemp"));
+
+        if (_lastLiftAt is { } liftAt && _lastLiftHeight is { } height)
+            Record("PDT_LIFT_MOTOR", liftAt, "liftMotorShow 130/43",
+                $"height={height:0.#} mm · position RX, motor under load NOT VERIFIED");
+
+        if (_lastBmsTelemetryAt is { } bmsAt && _latestBmsValues.Count > 0)
+            Record("PDT_BMS", bmsAt, "BMS telemetry",
+                SnapshotValues(_latestBmsValues,
+                    "voltage", "current", "soc", "temperature", "batteryVoltage", "batteryCurrent"));
+
+        return captured;
+    }
+
     private async Task RunConnectCheckingAsync(bool automatic)
     {
         // Timer, checkbox, and button all share the same single-flight operation.
@@ -1211,9 +1283,26 @@ public partial class NodesWindow : Window
         }
         finally
         {
-            // Snapshot stops evolving as soon as the explicit check finishes.
+            // The BLE callback and WPF telemetry update can be queued behind the
+            // completed PDT54 waiter/fallback. Drain the UI once before freezing.
+            await Task.Delay(200);
+            await Dispatcher.InvokeAsync(() => { },
+                System.Windows.Threading.DispatcherPriority.Background);
+            var independentRx = CaptureIndependentReadOnlyConnectivityEvidence();
+            var nativePdt54 = _lastMamoSuiteConnectivityAt is { } receivedAt &&
+                              receivedAt >= _connectCheckingCaptureStartedAt;
+            if (!nativePdt54 && independentRx > 0)
+            {
+                MamoSuiteConnectivityStatusText.Text =
+                    $"PDT_INFO 54 NO RESPONSE · независимые READ-ONLY RX {independentRx} узлов · " +
+                    $"снимок {DateTime.Now:HH:mm:ss}. Это НЕ аппаратный PASS/FAIL.";
+                MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
+            }
+
+            // Snapshot stops evolving after the requested check, including fallback.
             RefreshConnectCheckingDetails();
             UpdateConnectionChecksSummary(force: true);
+            MamoSuiteConnectivityGrid.Items.Refresh();
             _connectCheckingBusy = false;
             RunConnectCheckingButton.IsEnabled = true;
         }
