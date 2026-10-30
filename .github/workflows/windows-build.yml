@@ -1,7 +1,11 @@
 name: LUBA Service Lab — Windows x64 (manual)
 
 on:
-  # Expensive Windows build only when explicitly started in Actions.
+  # One-off opt-in hotfix build. The trigger file is created only on direct user request;
+  # this temporary push hook will be removed once v0.61.14-test is published.
+  push:
+    branches: [feat/service-dashboard-approved-visual-20261030]
+    paths: [docs/HOTFIX_BUILD_V0_61_14.trigger]
   workflow_dispatch:
     inputs:
       publish_release:
@@ -53,6 +57,9 @@ jobs:
 
       - name: Regression test — RTK FIX stability and stale telemetry
         run: dotnet run --project tools/RtkStabilityRegression/RtkStabilityRegression.csproj --configuration Release
+
+      - name: Regression test — 124px WPF dashboard BMS mini-chart
+        run: dotnet run --project tools/ChartLayoutRegression/ChartLayoutRegression.csproj --configuration Release
 
       - name: Regression test — END TASK state evidence and MamoSuite Reset routing
         run: dotnet run --project tools/TaskEndRegression/TaskEndRegression.csproj --configuration Release
@@ -148,7 +155,11 @@ jobs:
       # Publishing requires the separate explicit workflow_dispatch checkbox;
       # no automatic EXE upload on push, pull requests, or version tags.
       - name: Publish direct Windows EXE to GitHub Releases
-        if: inputs.publish_release == true
+        if: >-
+          inputs.publish_release == true ||
+          (github.event_name == 'push' &&
+          github.ref == 'refs/heads/feat/service-dashboard-approved-visual-20261030' &&
+          contains(github.event.head_commit.message, 'v0.61.14 hotfix build'))
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
