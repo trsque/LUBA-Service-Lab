@@ -71,8 +71,8 @@ require(workspace_cs, 'RunServiceRequestAsync(() => _robot.RequestConnectivityCh
 assert 'ShowLuba3OemConnectivityFallback' not in workspace_cs, (
     "FAIL: old duplicated OEM/passive RX fallback still runs on PDT54 timeout"
 )
-require(nodes_cs, '"kit4126_imu_status" => "PDT_IMU"', "IMU Kit factory test not moved into the table")
-require(nodes_cs, '"lidar442_gap" => "PDT_LIDAR"', "LiDAR Kit factory test not moved into the table")
+require(nodes_cs, '"kit4126_imu_status" => ["PDT_IMU"]', "IMU Kit factory test not moved into the table")
+require(nodes_cs, '"lidar442_gap" => ["PDT_LIDAR"]', "LiDAR Kit factory test not moved into the table")
 require(nodes_cs, 'public void ShowLuba3OemConnectivityFallback(', "legacy OEM transport readout compatibility method missing")
 require(catalog, 'HM442|LB2PL|LUBA 2|LUBA 3', "LUBA3 firmware/product profile cannot use OEM IMU test")
 # The 2026-10-30 LUBA3 field capture confirmed a direct 128/4→13
@@ -107,14 +107,43 @@ require(nodes_cs, "ApplyOemReadOnlyEvidence", "OEM results not reflected in Elec
 require(nodes_cs, 'ConnectCheckingFactoryRowKey', "OEM tests not mapped to the Connect Checking table")
 require(nodes_cs, 'test.Rules.Count > 0 &&', "PASS/FAIL without factory test criteria")
 require(nodes_cs, 'result.Passed is not null', "PASS/FAIL without explicit OEM verdict")
-require(nodes_cs, 'var verdict = qualified', "raw OEM transport RX must not become PASS")
+require(nodes_cs, 'var verdict = noData ? "NO DATA" :', "raw OEM transport RX must not become PASS")
 require(nodes_cs, '"UNVERIFIED"', "unverified OEM data not distinguished from PASS")
 require(nodes_cs, 'await RunConnectCheckingFactoryChecksAsync();', "OEM check batch missing from manual button")
+# Model-aware LINK OK/RX ONLY never promotes actuator telemetry to hardware PASS.
+for key, route in (
+    ("kit4126_hm442_mcu_log", "new(130, 5, 13, null, 3)"),
+    ("kit4126_hm442_mcu_data", "new(130, 6, 13, null, 3)"),
+    ("kit4126_hm442_gnss_link", "new(130, 10, 1, null, 3)"),
+    ("kit4126_hm442_bms_link", "new(130, 46, 1, null, 3)"),
+    ("kit4126_hm442_wheel_link", 'new(130, 24, 1, "wheelShow", 3)'),
+    ("kit4126_hm442_cutter_link", 'new(130, 25, 1, "knifeShow", 3)'),
+    ("kit4126_hm442_charge_link", "new(130, 9, 1, null, 3)"),
+    ("kit4126_hm442_station_ir_link", 'new(130, 6, 1, "ir_test", 4)'),
+):
+    begin = catalog.find('new("' + key + '"')
+    assert begin >= 0, f"FAIL: HM442 safe probe missing: {key}"
+    end = catalog.find('new("', begin + 5)
+    entry = catalog[begin:end if end >= 0 else None]
+    assert route in entry, f"FAIL: HM442 probe route changed: {key}"
+    assert "MamoSuiteTestRisk.ReadOnly" in entry and '"HM442"' in entry
+    assert "Set:" not in entry and "Done:" not in entry
+require(nodes_cs, 'var hasModuleFields = test.Key switch', "scalar ACK can still masquerade as a connected module")
+require(nodes_cs, 'mcuResults.Count == 2', "MCU could PASS with only one ping/pong result")
+require(nodes_cs, '"RX ONLY"', "passive motor telemetry can still become a motor PASS")
+require(nodes_xaml, 'x:Name="ChargerToIcVoltageText"', "charger voltage card missing")
+require(nodes_xaml, 'x:Name="IcToBatteryCurrentText"', "IC-to-battery current card missing")
+for token in ('"charger_source_voltage"', '"charger_source_current"',
+              '"charger_battery_voltage"', '"charger_battery_current"'):
+    require(nodes_cs, token, "charger U/I chart series missing")
+require(workspace_cs, 'await _robot.RequestChargingInfoAsync(cancellationToken);',
+        "non-mutating 130/9 charger polling missing")
+
 # HM442 factory-profile route must skip the unrelated and repeatedly timed-out
 # PDT_INFO54 request and execute only individually scoped, read-only OEM GETs.
 require(nodes_cs, 'var directHm442Factory = _robotProfile.HardwareCode.Equals(', "HM442 factory route selection missing")
 require(nodes_cs, 'if (!directHm442Factory)', "HM442 still blocked behind PDT_INFO54")
-require(nodes_cs, '"HM442 · OEM заводские GET (без PDT 54)"', "HM442 status does not expose actual route")
+require(nodes_cs, '"HM442 · прямые безопасные OEM GET · без PDT54"', "HM442 status does not expose actual route")
 require(nodes_cs, 'test.Risk == MamoSuiteTestRisk.ReadOnly &&', "HM442 OEM factory batch may run mutating tests")
 require(nodes_cs, 'test.Set is null && test.Done is null', "HM442 OEM factory batch may run SET/DONE")
 
