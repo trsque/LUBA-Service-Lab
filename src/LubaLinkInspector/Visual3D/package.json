@@ -1,0 +1,15 @@
+{
+  "name": "luba-service-lab-visual3d",
+  "version": "0.61.15",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build"
+  },
+  "dependencies": {
+    "three": "0.181.0"
+  },
+  "devDependencies": {
+    "vite": "7.1.12"
+  }
+}
