@@ -558,7 +558,7 @@
 <TextBlock Text="RX · скорость / фаза / °C" Style="{StaticResource ServiceDashboardLabel}" Margin="0,5,0,0"/>
 </StackPanel></Border>
                                         
-<Border Grid.Column="1" Grid.RowSpan="2" Style="{StaticResource ServiceDashboardCard}" Padding="9" Background="#0B2134" BorderBrush="#28576B">
+<Border Grid.Column="1" Grid.RowSpan="2" Style="{StaticResource ServiceDashboardCard}" Padding="9" Background="{StaticResource ServiceDashboardPanelGradient}" BorderBrush="#28576B">
 <Grid>
 <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="86"/><RowDefinition Height="46"/></Grid.RowDefinitions>
 <Viewbox Grid.Row="0" Stretch="Uniform" MaxHeight="270" Margin="4,0,4,2">
@@ -602,6 +602,14 @@
 <Line X1="247" Y1="127" X2="274" Y2="127" Stroke="#3D7890" StrokeThickness="2.5" Opacity=".7"/>
 <Line X1="67" Y1="281" X2="99" Y2="281" Stroke="#3D7890" StrokeThickness="2.5" Opacity=".7"/>
 <Line X1="241" Y1="281" X2="274" Y2="281" Stroke="#3D7890" StrokeThickness="2.5" Opacity=".7"/>
+
+<!-- RX-driven motion halos: hidden at rest or STALE, never an OEM PASS indicator. -->
+<Ellipse x:Name="DashboardWheelLfMotionHalo" Canvas.Left="67" Canvas.Top="111" Width="32" Height="32" Stroke="#45D49D" StrokeThickness="2" StrokeDashArray="2,2" Opacity="0" IsHitTestVisible="False"/>
+<Ellipse x:Name="DashboardWheelRfMotionHalo" Canvas.Left="240" Canvas.Top="111" Width="32" Height="32" Stroke="#45D49D" StrokeThickness="2" StrokeDashArray="2,2" Opacity="0" IsHitTestVisible="False"/>
+<Ellipse x:Name="DashboardWheelLrMotionHalo" Canvas.Left="69" Canvas.Top="265" Width="32" Height="32" Stroke="#45D49D" StrokeThickness="2" StrokeDashArray="2,2" Opacity="0" IsHitTestVisible="False"/>
+<Ellipse x:Name="DashboardWheelRrMotionHalo" Canvas.Left="238" Canvas.Top="265" Width="32" Height="32" Stroke="#45D49D" StrokeThickness="2" StrokeDashArray="2,2" Opacity="0" IsHitTestVisible="False"/>
+<Ellipse x:Name="DashboardCutterLeftMotionHalo" Canvas.Left="88" Canvas.Top="165" Width="86" Height="86" Stroke="#45D49D" StrokeThickness="3" Opacity="0" IsHitTestVisible="False"/>
+<Ellipse x:Name="DashboardCutterRightMotionHalo" Canvas.Left="168" Canvas.Top="165" Width="86" Height="86" Stroke="#45D49D" StrokeThickness="3" Opacity="0" IsHitTestVisible="False"/>
 <Ellipse x:Name="DashboardRobotLfStatusDot" Canvas.Left="76" Canvas.Top="120" Width="14" Height="14" Fill="#8294AA" Stroke="#C1D6E3" StrokeThickness="1.1"/>
 <Ellipse x:Name="DashboardRobotRfStatusDot" Canvas.Left="249" Canvas.Top="120" Width="14" Height="14" Fill="#8294AA" Stroke="#C1D6E3" StrokeThickness="1.1"/>
 <Ellipse x:Name="DashboardRobotLrStatusDot" Canvas.Left="78" Canvas.Top="274" Width="14" Height="14" Fill="#8294AA" Stroke="#C1D6E3" StrokeThickness="1.1"/>
