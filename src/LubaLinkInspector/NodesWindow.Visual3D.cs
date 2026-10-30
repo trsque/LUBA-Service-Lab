@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
+using MessageBox = System.Windows.MessageBox;
 
 namespace LubaLinkInspector;
 
