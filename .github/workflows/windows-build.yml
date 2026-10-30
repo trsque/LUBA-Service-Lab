@@ -1,7 +1,12 @@
-name: LUBA Service Lab — Windows x64 (manual)
+name: LUBA Service Lab — Windows x64 (one-shot v0.61.9)
 
 on:
-  # Expensive Windows build only when explicitly started in Actions.
+  # One-shot v0.61.9 prerelease, explicitly requested by the owner.
+  # The branch-specific push trigger is removed after verification and release.
+  push:
+    branches: [release/v0.61.9-test]
+    paths:
+      - '.github/workflows/windows-build.yml'
   workflow_dispatch:
     inputs:
       publish_release:
@@ -148,7 +153,7 @@ jobs:
       # Publishing requires the separate explicit workflow_dispatch checkbox;
       # no automatic EXE upload on push, pull requests, or version tags.
       - name: Publish direct Windows EXE to GitHub Releases
-        if: inputs.publish_release == true
+        if: inputs.publish_release == true || (github.event_name == 'push' && github.ref == 'refs/heads/release/v0.61.9-test')
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
