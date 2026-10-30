@@ -4274,6 +4274,7 @@ public partial class NodesWindow : Window
                 PulseFreshness(MonitorSchemeWheelLrText, "wheel-lr-fresh", time);
                 PulseFreshness(MonitorSchemeWheelRrText, "wheel-rr-fresh", time);
                 var normalizedWheelValues = NormalizeWheelTelemetry(snapshot.Values);
+                CaptureDashboardWheelFields(normalizedWheelValues, time);
                 foreach (var item in snapshot.Values) _latestWheelRawValues[item.Key] = item.Value;
                 foreach (var item in normalizedWheelValues) _latestWheelValues[item.Key] = item.Value;
                 foreach (var prefix in new[] { "lf", "lb", "rf", "rb" })
@@ -4324,6 +4325,7 @@ public partial class NodesWindow : Window
                 break;
             case "wheel_extended":
                 _lastWheelExtendedTelemetryAt = time;
+                CaptureDashboardWheelFields(snapshot.Values, time);
                 foreach (var item in snapshot.Values) _latestWheelValues[item.Key] = item.Value;
                 WheelUnifiedChart.AddSample(time, snapshot.Values);
                 WheelCurrentChart.AddSample(time, PreserveSignedTelemetry(snapshot.Values));
@@ -7371,6 +7373,20 @@ public partial class NodesWindow : Window
     // Partial BMS frames must not make values from earlier detailed frames look fresh.
     private readonly Dictionary<string, DateTimeOffset> _dashboardBmsFieldRx =
         new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, DateTimeOffset> _dashboardWheelFieldRx =
+        new(StringComparer.OrdinalIgnoreCase);
+    private void CaptureDashboardWheelFields(IReadOnlyDictionary<string, double> values, DateTimeOffset time)
+    {
+        foreach (var prefix in new[] { "lf", "rf", "lb", "rb" })
+            foreach (var suffix in new[] { "WMSpe", "WMCur", "WMTemp" })
+            {
+                var key = prefix + suffix;
+                if (values.TryGetValue(key, out var measurement) && double.IsFinite(measurement))
+                    _dashboardWheelFieldRx[key] = time;
+            }
+    }
+    private DateTimeOffset? DashboardWheelFieldAt(string key) =>
+        _dashboardWheelFieldRx.TryGetValue(key, out var at) ? at : null;
 
     private DateTimeOffset? DashboardBmsFieldAt(string key) =>
         _dashboardBmsFieldRx.TryGetValue(key, out var time) ? time : null;
@@ -7472,35 +7488,43 @@ public partial class NodesWindow : Window
         {
             rxDot.Fill = muted;
             rxDot.ToolTip = "NO DATA · Wheel RX отсутствует";
-            if (!_lastWheelNodeSamples.TryGetValue(prefix, out var receivedAt))
+            var speedKey = prefix + "WMSpe";
+            var currentKey = prefix + "WMCur";
+            var temperatureKey = prefix + "WMTemp";
+            var speedAt = DashboardWheelFieldAt(speedKey);
+            var currentAt = DashboardWheelFieldAt(currentKey);
+            var tempAt = DashboardWheelFieldAt(temperatureKey);
+            var newestAt = new[] { speedAt, currentAt, tempAt }
+                .Where(at => at is not null).Select(at => at!.Value)
+                .DefaultIfEmpty(DateTimeOffset.MinValue).Max();
+            if (newestAt == DateTimeOffset.MinValue)
             {
                 destination.Text = "NO DATA";
                 destination.Foreground = muted;
                 return;
             }
-            var speedPresent = _latestWheelValues.TryGetValue(prefix + "WMSpe", out var rawSpeed);
-            var temp = TryTemperature(_latestWheelValues, prefix + "WMTemp");
-            var currentPresent = _latestWheelValues.TryGetValue(prefix + "WMCur", out var rawCurrent);
-            if (!speedPresent && temp is null && !currentPresent)
-            {
-                destination.Text = "NO DATA";
-                destination.Foreground = muted;
-                return;
-            }
-            var speed = speedPresent && double.IsFinite(rawSpeed)
-                ? $"{SignedWheelSpeed(prefix):+0.0;-0.0;0.0} м/с" : "NO DATA";
-            var phase = currentPresent && double.IsFinite(rawCurrent)
-                ? $"фаза {rawCurrent:0.00} RAW" : "N/A";
-            var temperature = temp is null ? "NO DATA" : $"{temp:0.0} °C";
-            var lastValue = $"➤ {speed}\nϟ {phase}\n♨ {temperature}";
-            var stale = now - receivedAt > TimeSpan.FromSeconds(12);
-            destination.Text = stale ? "STALE\n" + lastValue : lastValue;
-            destination.Foreground = stale ? muted : (MediaBrush)FindResource("TextBrush");
-            destination.ToolTip = stale ? $"Последний Wheel RX {receivedAt:HH:mm:ss}" : null;
-            rxDot.Fill = (MediaBrush)FindResource(stale ? "WarnBrush" : "AccentBrush");
-            rxDot.ToolTip = stale
-                ? $"STALE · последнее Wheel RX {receivedAt:HH:mm:ss}"
-                : $"LIVE RX · {receivedAt:HH:mm:ss} · наличие данных не означает PASS";
+            bool Fresh(DateTimeOffset? at) =>
+                at is { } rx && now - rx <= TimeSpan.FromSeconds(12);
+            var speedPresent = _latestWheelValues.TryGetValue(speedKey, out var rawSpeed) &&
+                               double.IsFinite(rawSpeed);
+            var currentPresent = _latestWheelValues.TryGetValue(currentKey, out var rawCurrent) &&
+                                 double.IsFinite(rawCurrent);
+            var temperature = TryTemperature(_latestWheelValues, temperatureKey);
+            var speed = !speedPresent ? "NO DATA" :
+                $"{(Fresh(speedAt) ? "" : "STALE ")}{SignedWheelSpeed(prefix):+0.0;-0.0;0.0} м/с";
+            var phase = !currentPresent ? "N/A" :
+                $"{(Fresh(currentAt) ? "" : "STALE ")}{rawCurrent:0.00} RAW";
+            var thermal = temperature is null ? "NO DATA" :
+                $"{(Fresh(tempAt) ? "" : "STALE ")}{temperature:0.0} °C";
+            destination.Text = $"➤ {speed}\nϟ {phase}\n♨ {thermal}";
+            var anyFresh = Fresh(speedAt) || Fresh(currentAt) || Fresh(tempAt);
+            destination.Foreground = anyFresh ? (MediaBrush)FindResource("TextBrush") : muted;
+            destination.ToolTip = anyFresh ? "Каждое поле имеет собственную метку RX; данные не означают PASS" :
+                $"STALE · последнее поле Wheel RX {newestAt:HH:mm:ss}";
+            rxDot.Fill = (MediaBrush)FindResource(anyFresh ? "AccentBrush" : "WarnBrush");
+            rxDot.ToolTip = anyFresh ?
+                $"LIVE RX · последнее измерение {newestAt:HH:mm:ss} · не является PASS" :
+                $"STALE · последнее Wheel RX {newestAt:HH:mm:ss}";
         }
 
         Wheel("lf", DashboardMonitorSchemeWheelLfText, DashboardWheelLfRxDot);
@@ -7734,6 +7758,7 @@ public partial class NodesWindow : Window
         _latestBmsProfile = BmsFirmwareProfileCatalog.Unknown;
         MarkLivePowerTelemetryStale();
         _latestWheelRawValues.Clear();
+        _dashboardWheelFieldRx.Clear();
         _latestWheelValues.Clear();
         _latestCuttingValues.Clear();
         _latestLiftValues.Clear();
