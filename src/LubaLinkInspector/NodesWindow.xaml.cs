@@ -7661,10 +7661,16 @@ public partial class NodesWindow : Window
         CutterGauge(DashboardCutter1Gauge, "l");
         CutterGauge(DashboardCutter2Gauge, "r");
 
-        var freshWheels = new[] { "lf", "rf", "lb", "rb" }.Count(prefix =>
-            _lastWheelNodeSamples.TryGetValue(prefix, out var t) && now - t <= TimeSpan.FromSeconds(12));
-        var freshCutters = new[] { "l", "r" }.Count(prefix =>
-            _lastCutterNodeSamples.TryGetValue(prefix, out var t) && now - t <= TimeSpan.FromSeconds(12));
+        bool WheelAnyFresh(string prefix) =>
+            new[] { "WMSpe", "WMCur", "WMTemp" }.Any(suffix =>
+                DashboardWheelFieldAt(prefix + suffix) is { } rx &&
+                now - rx <= TimeSpan.FromSeconds(12));
+        bool CutterAnyFresh(string prefix) =>
+            new[] { "KMSpe", "KMCur", "KMTemp", "KMExtSpe", "KMExtCur", "KMExtTemp" }.Any(suffix =>
+                DashboardCutterFieldAt(prefix + suffix) is { } rx &&
+                now - rx <= TimeSpan.FromSeconds(12));
+        var freshWheels = new[] { "lf", "rf", "lb", "rb" }.Count(WheelAnyFresh);
+        var freshCutters = new[] { "l", "r" }.Count(CutterAnyFresh);
         DashboardDriveSummaryText.Text = freshWheels == 0 && freshCutters == 0
             ? "NO DATA" : $"Колёса {freshWheels}/4 RX · ножи {freshCutters}/2 RX";
         DashboardDriveSummaryText.Foreground = freshWheels == 0 && freshCutters == 0
@@ -7672,7 +7678,8 @@ public partial class NodesWindow : Window
 
         // Count only reported active alerts. RX counts and no errors do not imply PASS.
         var anyRecentRx = (bmsAt is { } bt && now - bt <= TimeSpan.FromSeconds(25)) ||
-                          (_lastWheelTelemetryAt is { } wt && now - wt <= TimeSpan.FromSeconds(12)) ||
+                          freshWheels > 0 || freshCutters > 0 ||
+                          (_lastLiftAt is { } liftRx && now - liftRx <= TimeSpan.FromSeconds(12)) ||
                           (positioningAt is { } pt && now - pt <= TimeSpan.FromSeconds(16));
         var hasAlertEvidence = _activeErrorCount > 0 || anyRecentRx;
         DashboardMonitorHealthText.Text = hasAlertEvidence ? $"Активные проблемы: {_activeErrorCount}" : "NO DATA";
@@ -7681,11 +7688,11 @@ public partial class NodesWindow : Window
         // Header chip is evidence-driven, unlike a decorative permanent LIVE label.
         bool Recent(DateTimeOffset? at, int seconds) =>
             at is { } rx && now - rx <= TimeSpan.FromSeconds(seconds);
-        var liveRx = Recent(bmsAt, 25) || Recent(_lastWheelTelemetryAt, 12) ||
-                     Recent(_lastCutterSampleAt, 12) || Recent(_lastLiftAt, 12) ||
-                     Recent(positioningAt, 16) || Recent(_lastLidarTelemetryAt, 16);
-        var everRx = bmsAt is not null || _lastWheelTelemetryAt is not null ||
-                     _lastCutterSampleAt is not null || _lastLiftAt is not null ||
+        var liveRx = Recent(bmsAt, 25) || freshWheels > 0 || freshCutters > 0 ||
+                     Recent(_lastLiftAt, 12) || Recent(positioningAt, 16) ||
+                     Recent(_lastLidarTelemetryAt, 16);
+        var everRx = bmsAt is not null || _dashboardWheelFieldRx.Count > 0 ||
+                     _dashboardCutterFieldRx.Count > 0 || _lastLiftAt is not null ||
                      positioningAt is not null || _lastLidarTelemetryAt is not null;
         var nextStatus = liveRx ? "● LIVE RX · статус телеметрии, не PASS" :
                          everRx ? "● STALE · ожидаем новый RX" : "○ NO DATA · ожидаем RX";
