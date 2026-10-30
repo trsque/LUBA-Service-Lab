@@ -4336,6 +4336,7 @@ public partial class NodesWindow : Window
                 if (_stressRecording) RecordStressTelemetryFrame(time, "wheel_extended", snapshot.Values);
                 break;
             case "cutting":
+                CaptureDashboardCutterFields(snapshot.Values, time);
                 PulseFreshness(MonitorSchemeLeftBladeText, "cutting-left-fresh", time);
                 PulseFreshness(MonitorSchemeRightBladeText, "cutting-right-fresh", time);
                 ApplyCuttingTelemetry(snapshot, time);
@@ -4372,6 +4373,7 @@ public partial class NodesWindow : Window
                 break;
             case "cutting_extended":
                 _lastCutterExtendedTelemetryAt = time;
+                CaptureDashboardCutterFields(snapshot.Values, time);
                 var normalizedCuttingValues = NormalizeCuttingTelemetry(snapshot.Values);
                 if (normalizedCuttingValues.TryGetValue("lKMExtSpe", out var leftExtendedRpm) && !normalizedCuttingValues.ContainsKey("lKMSpe"))
                     normalizedCuttingValues["lKMSpe"] = NormalizeCutterRpmValue(leftExtendedRpm);
@@ -7387,6 +7389,20 @@ public partial class NodesWindow : Window
     }
     private DateTimeOffset? DashboardWheelFieldAt(string key) =>
         _dashboardWheelFieldRx.TryGetValue(key, out var at) ? at : null;
+    private readonly Dictionary<string, DateTimeOffset> _dashboardCutterFieldRx =
+        new(StringComparer.OrdinalIgnoreCase);
+    private void CaptureDashboardCutterFields(IReadOnlyDictionary<string, double> values, DateTimeOffset time)
+    {
+        foreach (var prefix in new[] { "l", "r" })
+            foreach (var suffix in new[] { "KMSpe", "KMCur", "KMTemp", "KMExtSpe", "KMExtCur", "KMExtTemp" })
+            {
+                var key = prefix + suffix;
+                if (values.TryGetValue(key, out var sample) && double.IsFinite(sample))
+                    _dashboardCutterFieldRx[key] = time;
+            }
+    }
+    private DateTimeOffset? DashboardCutterFieldAt(string key) =>
+        _dashboardCutterFieldRx.TryGetValue(key, out var time) ? time : null;
 
     private DateTimeOffset? DashboardBmsFieldAt(string key) =>
         _dashboardBmsFieldRx.TryGetValue(key, out var time) ? time : null;
@@ -7532,12 +7548,48 @@ public partial class NodesWindow : Window
         Wheel("lb", DashboardMonitorSchemeWheelLrText, DashboardWheelLrRxDot);
         Wheel("rb", DashboardMonitorSchemeWheelRrText, DashboardWheelRrRxDot);
 
-        Mirror(DashboardMonitorSchemeLeftBladeText, MonitorSchemeLeftBladeText, _lastCutterSampleAt, 12);
-        Mirror(DashboardMonitorSchemeLeftBladeCurrentText, MonitorSchemeLeftBladeCurrentText, _lastCutterSampleAt, 12);
-        Mirror(DashboardMonitorSchemeLeftBladeTemperatureText, MonitorSchemeLeftBladeTemperatureText, _lastCutterSampleAt, 12);
-        Mirror(DashboardMonitorSchemeRightBladeText, MonitorSchemeRightBladeText, _lastCutterSampleAt, 12);
-        Mirror(DashboardMonitorSchemeRightBladeCurrentText, MonitorSchemeRightBladeCurrentText, _lastCutterSampleAt, 12);
-        Mirror(DashboardMonitorSchemeRightBladeTemperatureText, MonitorSchemeRightBladeTemperatureText, _lastCutterSampleAt, 12);
+        // Cutter packets can contain only one side or only one metric. No synthetic
+        // 0 RPM / 0 A / healthy state when a particular measurement is absent.
+        void Cutter(string prefix, System.Windows.Controls.TextBlock rpmText,
+            System.Windows.Controls.TextBlock currentText, System.Windows.Controls.TextBlock tempText)
+        {
+            var mainSpeed = DashboardCutterFieldAt(prefix + "KMSpe");
+            var extSpeed = DashboardCutterFieldAt(prefix + "KMExtSpe");
+            var rpmAt = mainSpeed is { } ms && extSpeed is { } es
+                ? (DateTimeOffset?)(ms > es ? ms : es) : mainSpeed ?? extSpeed;
+            var currentAt = DashboardCutterFieldAt(prefix + "KMCur") ??
+                            DashboardCutterFieldAt(prefix + "KMExtCur");
+            var temperatureAt = DashboardCutterFieldAt(prefix + "KMTemp") ??
+                                DashboardCutterFieldAt(prefix + "KMExtTemp");
+            bool Fresh(DateTimeOffset? at) => at is { } rx && now - rx <= TimeSpan.FromSeconds(12);
+            void Set(System.Windows.Controls.TextBlock text, string content, DateTimeOffset? at)
+            {
+                bool known = at is not null && !string.IsNullOrEmpty(content);
+                bool fresh = Fresh(at);
+                text.Text = !known ? "NO DATA" : fresh ? content : "STALE · " + content;
+                text.Foreground = fresh ? (MediaBrush)FindResource("TextBrush") : muted;
+                text.ToolTip = !known ? "НЕТ ДАННЫХ" :
+                    $"Последний прямой RX {at:HH:mm:ss} · это не тест исправности";
+            }
+            var speedKey = prefix + "KMSpe";
+            var rpm = _latestCuttingValues.TryGetValue(speedKey, out var rpmValue) &&
+                      double.IsFinite(rpmValue) ? (double?)rpmValue : null;
+            Set(rpmText, rpm is { } sr ? $"↻ {sr:+0;-0;0} rpm" : "", rpmAt);
+            var currentKey = prefix + "KMCur";
+            var extCurrentKey = prefix + "KMExtCur";
+            var hasDirectCurrent = _latestCuttingValues.TryGetValue(currentKey, out var amperes) &&
+                                   double.IsFinite(amperes);
+            if (!hasDirectCurrent)
+                hasDirectCurrent = _latestCuttingValues.TryGetValue(extCurrentKey, out amperes) &&
+                                   double.IsFinite(amperes);
+            Set(currentText, hasDirectCurrent ? $"ϟ {amperes:0.00} A RAW" : "", currentAt);
+            var temp = TryTemperature(_latestCuttingValues, prefix + "KMTemp");
+            Set(tempText, temp is { } degrees ? $"♨ {degrees:0.0} °C" : "", temperatureAt);
+        }
+        Cutter("l", DashboardMonitorSchemeLeftBladeText,
+            DashboardMonitorSchemeLeftBladeCurrentText, DashboardMonitorSchemeLeftBladeTemperatureText);
+        Cutter("r", DashboardMonitorSchemeRightBladeText,
+            DashboardMonitorSchemeRightBladeCurrentText, DashboardMonitorSchemeRightBladeTemperatureText);
         Mirror(DashboardMonitorSchemeLiftText, MonitorSchemeLiftText, _lastLiftAt, 12);
 
         void VisualGauge(TelemetryGauge destination, TelemetryGauge source, DateTimeOffset? at)
@@ -7552,8 +7604,10 @@ public partial class NodesWindow : Window
         VisualGauge(DashboardWheel2Gauge, MonitorSchemeWheelRfGauge, _lastWheelTelemetryAt);
         VisualGauge(DashboardWheel3Gauge, MonitorSchemeWheelLrGauge, _lastWheelTelemetryAt);
         VisualGauge(DashboardWheel4Gauge, MonitorSchemeWheelRrGauge, _lastWheelTelemetryAt);
-        VisualGauge(DashboardCutter1Gauge, MonitorSchemeLeftBladeGauge, _lastCutterSampleAt);
-        VisualGauge(DashboardCutter2Gauge, MonitorSchemeRightBladeGauge, _lastCutterSampleAt);
+        VisualGauge(DashboardCutter1Gauge, MonitorSchemeLeftBladeGauge,
+            DashboardCutterFieldAt("lKMSpe") ?? DashboardCutterFieldAt("lKMExtSpe"));
+        VisualGauge(DashboardCutter2Gauge, MonitorSchemeRightBladeGauge,
+            DashboardCutterFieldAt("rKMSpe") ?? DashboardCutterFieldAt("rKMExtSpe"));
 
         var freshWheels = new[] { "lf", "rf", "lb", "rb" }.Count(prefix =>
             _lastWheelNodeSamples.TryGetValue(prefix, out var t) && now - t <= TimeSpan.FromSeconds(12));
@@ -7761,6 +7815,7 @@ public partial class NodesWindow : Window
         _dashboardWheelFieldRx.Clear();
         _latestWheelValues.Clear();
         _latestCuttingValues.Clear();
+        _dashboardCutterFieldRx.Clear();
         _latestLiftValues.Clear();
         _latestFirmwareChargerValues.Clear();
         _latestFirmwareStationValues.Clear();
