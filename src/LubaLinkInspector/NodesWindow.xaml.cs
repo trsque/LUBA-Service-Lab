@@ -7557,10 +7557,12 @@ public partial class NodesWindow : Window
             var extSpeed = DashboardCutterFieldAt(prefix + "KMExtSpe");
             var rpmAt = mainSpeed is { } ms && extSpeed is { } es
                 ? (DateTimeOffset?)(ms > es ? ms : es) : mainSpeed ?? extSpeed;
-            var currentAt = DashboardCutterFieldAt(prefix + "KMCur") ??
-                            DashboardCutterFieldAt(prefix + "KMExtCur");
-            var temperatureAt = DashboardCutterFieldAt(prefix + "KMTemp") ??
-                                DashboardCutterFieldAt(prefix + "KMExtTemp");
+            DateTimeOffset? Newest(DateTimeOffset? a, DateTimeOffset? b) =>
+                a is { } t1 && b is { } t2 ? (t1 > t2 ? t1 : t2) : a ?? b;
+            var currentAt = Newest(DashboardCutterFieldAt(prefix + "KMCur"),
+                                   DashboardCutterFieldAt(prefix + "KMExtCur"));
+            var temperatureAt = Newest(DashboardCutterFieldAt(prefix + "KMTemp"),
+                                       DashboardCutterFieldAt(prefix + "KMExtTemp"));
             bool Fresh(DateTimeOffset? at) => at is { } rx && now - rx <= TimeSpan.FromSeconds(12);
             void Set(System.Windows.Controls.TextBlock text, string content, DateTimeOffset? at)
             {
@@ -7577,13 +7579,16 @@ public partial class NodesWindow : Window
             Set(rpmText, rpm is { } sr ? $"↻ {sr:+0;-0;0} rpm" : "", rpmAt);
             var currentKey = prefix + "KMCur";
             var extCurrentKey = prefix + "KMExtCur";
-            var hasDirectCurrent = _latestCuttingValues.TryGetValue(currentKey, out var amperes) &&
-                                   double.IsFinite(amperes);
-            if (!hasDirectCurrent)
-                hasDirectCurrent = _latestCuttingValues.TryGetValue(extCurrentKey, out amperes) &&
+            var preferExtendedCurrent = DashboardCutterFieldAt(extCurrentKey) is { } recentExt &&
+                (DashboardCutterFieldAt(currentKey) is not { } mainAt || recentExt > mainAt);
+            var selectedCurrentKey = preferExtendedCurrent ? extCurrentKey : currentKey;
+            var hasDirectCurrent = _latestCuttingValues.TryGetValue(selectedCurrentKey, out var amperes) &&
                                    double.IsFinite(amperes);
             Set(currentText, hasDirectCurrent ? $"ϟ {amperes:0.00} A RAW" : "", currentAt);
-            var temp = TryTemperature(_latestCuttingValues, prefix + "KMTemp");
+            var preferExtendedTemperature = DashboardCutterFieldAt(prefix + "KMExtTemp") is { } extTempAt &&
+                (DashboardCutterFieldAt(prefix + "KMTemp") is not { } mainTempAt || extTempAt > mainTempAt);
+            var temperatureKey = prefix + (preferExtendedTemperature ? "KMExtTemp" : "KMTemp");
+            var temp = TryTemperature(_latestCuttingValues, temperatureKey);
             Set(tempText, temp is { } degrees ? $"♨ {degrees:0.0} °C" : "", temperatureAt);
         }
         Cutter("l", DashboardMonitorSchemeLeftBladeText,
