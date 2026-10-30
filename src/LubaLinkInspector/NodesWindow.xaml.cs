@@ -4071,6 +4071,10 @@ public partial class NodesWindow : Window
     public void ApplyBmsSnapshot(BmsSnapshot snapshot, DateTimeOffset time)
     {
         _lastBmsTelemetryAt = time;
+        var currentBmsFields = ToNumeric(snapshot.Values);
+        foreach (var field in new[] { "voltage", "current", "level", "bq_temperature", "mos_temperature" })
+            if (currentBmsFields.TryGetValue(field, out var measurement) && double.IsFinite(measurement))
+                _dashboardBmsFieldRx[field] = time;
         PulseFreshness(MonitorSocIcon, "bms-fresh", time);
 
         // Detailed type252 and lightweight PDT46 are complementary.  Never replace the
@@ -4135,14 +4139,12 @@ public partial class NodesWindow : Window
         SetBatteryPowerReadout(MonitorSchemeBatteryText, liveSchemeVoltage, liveSchemeCurrent, liveSchemeSoc);
         SetMonitorPowerReadout(liveSchemeVoltage, liveSchemeCurrent, liveSchemeSoc, true);
         // All samples come from the actual BMS message, never fabricated display values.
-        if (liveSchemeVoltage is { } measuredVoltage && double.IsFinite(measuredVoltage))
+        if (currentBmsFields.TryGetValue("voltage", out var measuredVoltage) &&
+            double.IsFinite(measuredVoltage))
             DashboardPowerChart.AddSample(time, new Dictionary<string, double>
             {
                 ["dashboard_bms_voltage"] = measuredVoltage
             });
-        var levelAvailable = liveSchemeSoc is { } batteryLevel && batteryLevel is >= 0 and <= 100;
-        DashboardBatteryBar.Value = levelAvailable ? liveSchemeSoc!.Value : 0;
-        DashboardBatteryBar.ToolTip = levelAvailable ? $"BMS RX {time:HH:mm:ss}" : "NO DATA";
         if (_monitorRecording)
         {
             var power = new Dictionary<string, double>();
@@ -7366,6 +7368,12 @@ public partial class NodesWindow : Window
     // No extra BLE requests or assumptions about the physical health of an actuator.
     private DateTimeOffset _lastServiceDashboardPaintAt = DateTimeOffset.MinValue;
     private DateTimeOffset? _serviceDashboardStationTemperatureAt;
+    // Partial BMS frames must not make values from earlier detailed frames look fresh.
+    private readonly Dictionary<string, DateTimeOffset> _dashboardBmsFieldRx =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    private DateTimeOffset? DashboardBmsFieldAt(string key) =>
+        _dashboardBmsFieldRx.TryGetValue(key, out var time) ? time : null;
 
     private void RefreshServiceDashboard(DateTimeOffset now)
     {
@@ -7390,20 +7398,31 @@ public partial class NodesWindow : Window
         }
 
         var bmsAt = _lastBmsTelemetryAt;
-        Mirror(DashboardMonitorVoltageValueText, MonitorVoltageValueText, bmsAt);
-        Mirror(DashboardMonitorVoltageValueText2, MonitorVoltageValueText, bmsAt);
-        Mirror(DashboardMonitorCurrentValueText, MonitorCurrentValueText, bmsAt);
-        Mirror(DashboardMonitorCurrentValueText2, MonitorCurrentValueText, bmsAt);
-        Mirror(DashboardMonitorPowerValueText, MonitorPowerValueText, bmsAt);
-        Mirror(DashboardMonitorPowerValueText2, MonitorPowerValueText, bmsAt);
-        Mirror(DashboardMonitorSocValueText, MonitorSocValueText, bmsAt);
-        Mirror(DashboardMonitorSocValueText2, MonitorSocValueText, bmsAt);
-        Mirror(DashboardMonitorSchemeBatteryTemperatureText, MonitorSchemeBatteryTemperatureText, bmsAt);
-        Mirror(DashboardMonitorSchemeBatteryTemperatureText2, MonitorSchemeBatteryTemperatureText, bmsAt);
-        Mirror(DashboardMonitorSchemeBatteryTemperatureText3, MonitorSchemeBatteryTemperatureText, bmsAt);
-        Mirror(DashboardMonitorSchemeBqTemperatureText, MonitorSchemeBqTemperatureText, bmsAt);
-        Mirror(DashboardMonitorSchemeMosTemperatureText, MonitorSchemeMosTemperatureText, bmsAt);
-        Mirror(DashboardMonitorSchemeMosTemperatureText2, MonitorSchemeMosTemperatureText, bmsAt);
+        var voltageAt = DashboardBmsFieldAt("voltage");
+        var currentAt = DashboardBmsFieldAt("current");
+        var socAt = DashboardBmsFieldAt("level");
+        var powerAt = voltageAt is { } vRx && currentAt is { } cRx
+            ? (DateTimeOffset?)(vRx < cRx ? vRx : cRx) : null;
+        Mirror(DashboardMonitorVoltageValueText, MonitorVoltageValueText, voltageAt);
+        Mirror(DashboardMonitorVoltageValueText2, MonitorVoltageValueText, voltageAt);
+        Mirror(DashboardMonitorCurrentValueText, MonitorCurrentValueText, currentAt);
+        Mirror(DashboardMonitorCurrentValueText2, MonitorCurrentValueText, currentAt);
+        Mirror(DashboardMonitorPowerValueText, MonitorPowerValueText, powerAt);
+        Mirror(DashboardMonitorPowerValueText2, MonitorPowerValueText, powerAt);
+        Mirror(DashboardMonitorSocValueText, MonitorSocValueText, socAt);
+        Mirror(DashboardMonitorSocValueText2, MonitorSocValueText, socAt);
+        var levelAvailable = socAt is { } levelAt && now - levelAt <= TimeSpan.FromSeconds(25) &&
+                             _latestBmsValues.TryGetValue("level", out var currentLevel) &&
+                             currentLevel is >= 0 and <= 100;
+        DashboardBatteryBar.Value = levelAvailable ? currentLevel : 0;
+        DashboardBatteryBar.Fill = (MediaBrush)FindResource(levelAvailable ? "AccentBrush" : "MutedBrush");
+        DashboardBatteryBar.ToolTip = levelAvailable ? $"SOC {currentLevel:0.0}% · BMS RX {socAt:HH:mm:ss}" : "STALE / NO DATA";
+        Mirror(DashboardMonitorSchemeBatteryTemperatureText, MonitorSchemeBatteryTemperatureText, _lastBatteryTemperatureAt, 30);
+        Mirror(DashboardMonitorSchemeBatteryTemperatureText2, MonitorSchemeBatteryTemperatureText, _lastBatteryTemperatureAt, 30);
+        Mirror(DashboardMonitorSchemeBatteryTemperatureText3, MonitorSchemeBatteryTemperatureText, _lastBatteryTemperatureAt, 30);
+        Mirror(DashboardMonitorSchemeBqTemperatureText, MonitorSchemeBqTemperatureText, DashboardBmsFieldAt("bq_temperature"));
+        Mirror(DashboardMonitorSchemeMosTemperatureText, MonitorSchemeMosTemperatureText, DashboardBmsFieldAt("mos_temperature"));
+        Mirror(DashboardMonitorSchemeMosTemperatureText2, MonitorSchemeMosTemperatureText, DashboardBmsFieldAt("mos_temperature"));
         Mirror(DashboardMonitorSchemeStationTemperatureText, MonitorSchemeStationTemperatureText,
             _serviceDashboardStationTemperatureAt, 120);
         // The temperature bars represent confirmed numeric samples, not sensor health.
@@ -7420,12 +7439,15 @@ public partial class NodesWindow : Window
             bar.Fill = (MediaBrush)FindResource(temp >= 50 ? "ErrorBrush" : temp >= 30 ? "WarnBrush" : "AccentBrush");
             bar.ToolTip = $"{temp:0.0} °C · только измеренная температура";
         }
-        var bmsFresh = bmsAt is { } bmsRx && now - bmsRx <= TimeSpan.FromSeconds(25);
-        var batteryFresh = bmsFresh && _lastBatteryTemperatureAt is { } tempRx &&
+        var batteryFresh = _lastBatteryTemperatureAt is { } tempRx &&
                            now - tempRx <= TimeSpan.FromSeconds(30);
         TemperatureMeter(DashboardTempBatteryBar, _lastBatteryTemperature, batteryFresh);
-        TemperatureMeter(DashboardTempBqBar, ResolveStoredTemperature(_latestBmsValues, "bq_temperature"), bmsFresh);
-        TemperatureMeter(DashboardTempMosBar, ResolveStoredTemperature(_latestBmsValues, "mos_temperature"), bmsFresh);
+        var bqAt = DashboardBmsFieldAt("bq_temperature");
+        var mosAt = DashboardBmsFieldAt("mos_temperature");
+        TemperatureMeter(DashboardTempBqBar, ResolveStoredTemperature(_latestBmsValues, "bq_temperature"),
+            bqAt is { } bqRx && now - bqRx <= TimeSpan.FromSeconds(25));
+        TemperatureMeter(DashboardTempMosBar, ResolveStoredTemperature(_latestBmsValues, "mos_temperature"),
+            mosAt is { } mosRx && now - mosRx <= TimeSpan.FromSeconds(25));
         var stationFresh = _serviceDashboardStationTemperatureAt is { } stationRx &&
                            now - stationRx <= TimeSpan.FromSeconds(120);
         TemperatureMeter(DashboardTempStationBar, _lastStationTemperature, stationFresh);
@@ -7667,6 +7689,7 @@ public partial class NodesWindow : Window
         _dischargeEvents.Clear();
         _monitorAlertKeys.Clear();
         _latestBmsValues.Clear();
+        _dashboardBmsFieldRx.Clear();
         _latestBmsRawValues.Clear();
         _detailedBmsFieldKeys.Clear();
         _lastPdt53ReceivedAt = null;
