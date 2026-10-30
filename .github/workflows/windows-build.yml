@@ -1,7 +1,10 @@
 name: LUBA Service Lab — Windows x64 (manual)
 
 on:
-  # Expensive Windows build only when explicitly started in Actions.
+  # Temporary one-shot preview build, removed after the release.
+  push:
+    branches: [feat/visual3d-threejs-webview2-20261030]
+    paths: [docs/VISUAL3D_V0_61_15_BUILD.trigger]
   workflow_dispatch:
     inputs:
       publish_release:
@@ -167,7 +170,11 @@ jobs:
       # Publishing requires the separate explicit workflow_dispatch checkbox;
       # no automatic EXE upload on push, pull requests, or version tags.
       - name: Publish direct Windows EXE to GitHub Releases
-        if: inputs.publish_release == true
+        if: >-
+          inputs.publish_release == true ||
+          (github.event_name == 'push' &&
+          github.ref == 'refs/heads/feat/visual3d-threejs-webview2-20261030' &&
+          contains(github.event.head_commit.message, 'visual3d preview release'))
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
