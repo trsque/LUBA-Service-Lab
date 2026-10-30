@@ -115,7 +115,7 @@
                         <Ellipse x:Name="MainRobotStateDot" Width="9" Height="9" Margin="0,0,8,0"
                                  VerticalAlignment="Center" Fill="#8294AA"/>
                         <TextBlock x:Name="MainRobotStateText" FontWeight="Bold" FontSize="15"
-                                   Text="ОТКЛЮЧЁН" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                   Text="ОТКЛЮЧЁН" VerticalAlignment="Center" Foreground="#F0F8FF" TextTrimming="CharacterEllipsis"/>
                     </StackPanel>
                 </Border>
 
@@ -324,11 +324,21 @@
                     <ScrollViewer x:Name="NavigationScrollViewer" VerticalScrollBarVisibility="Auto"
                                   HorizontalScrollBarVisibility="Disabled" CanContentScroll="True">
                         <StackPanel>
-                            <Button x:Name="NavMonitorButton" Tag="monitor" Content="⌁  Полевой монитор"
+                            <Button x:Name="NavMonitorButton" Tag="monitor" Content="⌂  Главный экран"
                                     Style="{StaticResource NavigationButtonStyle}" Click="WorkspaceNavigationButton_Click" />
+                            <TextBlock x:Name="NavMonitoringGroupLabel" Text="МОНИТОРИНГ" Margin="14,17,0,6" FontSize="10.5" FontWeight="Bold" Foreground="#7397B6"/>
+                            <Button x:Name="NavSystemsButton" Tag="systems" Content="▦  Электроника"
+                                    Style="{StaticResource NavigationButtonStyle}" Click="WorkspaceNavigationButton_Click" />
+                            <Button x:Name="NavBatteryButton" Tag="battery" Content="▰  Аккумулятор"
+                                    Style="{StaticResource NavigationButtonStyle}" Click="WorkspaceNavigationButton_Click" />
+                            <Button x:Name="NavPositioningButton" Tag="positioning" Content="⌖  Позиционирование"
+                                    Style="{StaticResource NavigationButtonStyle}" Click="WorkspaceNavigationButton_Click" />
+                            <Button x:Name="NavErrorsButton" Tag="history" Content="⚠  История ошибок"
+                                    Style="{StaticResource NavigationButtonStyle}" Click="WorkspaceNavigationButton_Click" />
+                            <TextBlock x:Name="NavTestsGroupLabel" Text="ТЕСТЫ" Margin="14,17,0,6" FontSize="10.5" FontWeight="Bold" Foreground="#7397B6"/>
                             <Button x:Name="NavComplexButton" Tag="complex" Content="◆  Комплексные тесты"
                                     Style="{StaticResource NavigationButtonStyle}" Click="WorkspaceNavigationButton_Click" />
-                            <Button x:Name="NavStressButton" Tag="stress" Content="⚙  СТРЕСС-ТЕСТ"
+                            <Button x:Name="NavStressButton" Tag="stress" Content="⚙  Стресс-тест"
                                     Style="{StaticResource NavigationButtonStyle}" Click="WorkspaceNavigationButton_Click" />
                             <Button x:Name="NavChargingButton" Tag="charging" Content="⚡  Тест зарядки"
                                     Style="{StaticResource NavigationButtonStyle}" Click="WorkspaceNavigationButton_Click" />
@@ -340,22 +350,15 @@
                                     Style="{StaticResource NavigationButtonStyle}" Click="WorkspaceNavigationButton_Click" />
                             <Button x:Name="NavLiftButton" Tag="lift" Content="↕  Тест подъёма"
                                     Style="{StaticResource NavigationButtonStyle}" Click="WorkspaceNavigationButton_Click" />
-                            <Button x:Name="NavPositioningButton" Tag="positioning" Content="⌖  Тест RTK / VIO / LiDAR"
-                                    Style="{StaticResource NavigationButtonStyle}" Click="WorkspaceNavigationButton_Click" />
-                            <Button x:Name="NavSystemsButton" Tag="systems" Content="▦  Электроника"
+                            <TextBlock x:Name="NavAnalyticsGroupLabel" Text="АНАЛИТИКА" Margin="14,17,0,6" FontSize="10.5" FontWeight="Bold" Foreground="#7397B6"/>
+                            <Button x:Name="NavForensicButton" Tag="forensic" Content="⌕  Forensic Lab"
+                                    Style="{StaticResource NavigationButtonStyle}" Click="WorkspaceNavigationButton_Click"
+                                    ToolTip="Локальный анализ полного архива: инциденты, логи и телеметрия" />
+                            <Button x:Name="NavLogsButton" Tag="ai" Content="✦  ChatGPT логи"
                                     Style="{StaticResource NavigationButtonStyle}" Click="WorkspaceNavigationButton_Click" />
                             <Button x:Name="NavMamoSuiteButton" Tag="mamosuite" Visibility="Collapsed" Content="⌬  MamoSuite 2.10"
                                     Style="{StaticResource NavigationButtonStyle}" Click="WorkspaceNavigationButton_Click"
-                                    ToolTip="Заводские и сервисные тесты, восстановленные из MamoSuite 2.10.1.0"/>
-                            <Button x:Name="NavBatteryButton" Tag="battery" Content="▰  Аккумулятор"
-                                    Style="{StaticResource NavigationButtonStyle}" Click="WorkspaceNavigationButton_Click" />
-                            <Button x:Name="NavErrorsButton" Tag="history" Content="⚠  Ошибки робота"
-                                    Style="{StaticResource NavigationButtonStyle}" Click="WorkspaceNavigationButton_Click" />
-                            <Button x:Name="NavForensicButton" Tag="forensic" Content="⌕  Forensic Lab"
-                                    Style="{StaticResource NavigationButtonStyle}" Click="WorkspaceNavigationButton_Click"
-                                    ToolTip="Локальный разбор полного архива: инциденты, исходные строки и параметры" />
-                            <Button x:Name="NavLogsButton" Tag="ai" Content="✦  ChatGPT логи"
-                                    Style="{StaticResource NavigationButtonStyle}" Click="WorkspaceNavigationButton_Click" />
+                                    ToolTip="Заводские и сервисные тесты интегрированы в электронику"/>
                         </StackPanel>
                     </ScrollViewer>
                 </DockPanel>
