@@ -64,6 +64,7 @@ public partial class Visual3DPanel : UserControl
                         type.GetString() == "ready")
                     {
                         _ready = true;
+                        VisualFallback.Visibility = Visibility.Collapsed;
                         if (_pendingSnapshot is { } payload)
                             core.PostWebMessageAsJson(payload);
                     }
