@@ -282,6 +282,15 @@ public partial class NodesWindow : Window
         new("Контроллеры", "PDT_IMU", "IMU"),
         new("Контроллеры", "PDT_BMS", "BMS"),
         new("Контроллеры", "PDT_CHARGE_IC", "Charge IC"),
+        // Factory READ-ONLY Kit 4.12 checks moved from the removed panel.
+        // They need a validated OEM verdict; a temperature value alone is NOT PASS.
+        new("Колёса", "PDT_WHEEL_MOTOR_TEMP", "Wheel motor temperature"),
+        new("Колёса", "PDT_WHEEL_MOS_TEMP", "Wheel MOS temperature"),
+        new("Ножи", "PDT_CUTTER_MOTOR_TEMP", "Cutter motor temperature"),
+        new("Ножи", "PDT_CUTTER_MOS_TEMP", "Cutter MOS temperature"),
+        new("Ножи", "PDT_SUBCUTTER_MOTOR_TEMP", "Subcutter motor temperature"),
+        new("Ножи", "PDT_SUBCUTTER_MOS_TEMP", "Subcutter MOS temperature"),
+        new("Зарядка", "PDT_CHARGE_STATION_TEMP", "Charge station temperature"),
         new("Приводы", "PDT_LEFT_MOTOR", "Left Motor"),
         new("Приводы", "PDT_RIGHT_MOTOR", "Right Motor"),
         new("Приводы", "PDT_CUTTER_MOTOR", "Cutter Motor"),
@@ -1151,6 +1160,101 @@ public partial class NodesWindow : Window
         }
     }
 
+    // The removed Kit 4.12 panel's READ-ONLY checks now live in Connect Checking.
+    // Only a fresh, explicit factory-test verdict backed by a catalog rule may
+    // affect a row. A generic ACK or unsolicited telemetry can NEVER become PASS.
+    private static string? ConnectCheckingFactoryRowKey(string testKey) => testKey switch
+    {
+        "kit4126_imu_status" => "PDT_IMU",
+        "lidar232_temp" or "lidar432_temp" or "lidar432_gap" or "lidar442_gap" => "PDT_LIDAR",
+        "lidar232_eeprom" or "lidar432_pps" or "lidar442_pps" or
+            "lidar432_uart1" or "lidar432_uart7" or "lidar432_uart4" => "PDT_LIDAR_FUNC",
+        "kit4126_432_wheel_motor_temp" => "PDT_WHEEL_MOTOR_TEMP",
+        "kit4126_432_wheel_mos_temp" => "PDT_WHEEL_MOS_TEMP",
+        "kit4126_432_cutter_motor_temp" => "PDT_CUTTER_MOTOR_TEMP",
+        "kit4126_432_cutter_mos_temp" => "PDT_CUTTER_MOS_TEMP",
+        "kit4126_432_subcutter_motor_temp" => "PDT_SUBCUTTER_MOTOR_TEMP",
+        "kit4126_432_subcutter_mos_temp" => "PDT_SUBCUTTER_MOS_TEMP",
+        "kit4126_432_charge_station_temp" => "PDT_CHARGE_STATION_TEMP",
+        _ => null
+    };
+
+    private async Task RunConnectCheckingFactoryChecksAsync()
+    {
+        if (MamoSuiteTestRequested is null || !_connectCheckingBusy) return;
+        var candidates = MamoSuite210Catalog.Tests
+            .Where(test => ConnectCheckingFactoryRowKey(test.Key) is not null &&
+                           test.Risk == MamoSuiteTestRisk.ReadOnly &&
+                           test.Set is null && test.Done is null &&
+                           test.AppliesTo(_robotProfile))
+            .ToArray();
+        var verified = 0;
+        var unverified = 0;
+        var tested = 0;
+        foreach (var test in candidates)
+        {
+            var rowKey = ConnectCheckingFactoryRowKey(test.Key);
+            if (rowKey is null || !_mamoSuiteConnectivityByKey.TryGetValue(rowKey, out var row) ||
+                row.UnsupportedByModel) continue;
+
+            MamoSuiteConnectivityStatusText.Text =
+                $"Заводской опрос {tested + 1}/{candidates.Length} · {test.Label}";
+            try
+            {
+                // Do not send SET/DONE, motor commands or state-changing LiDAR tests.
+                var result = await MamoSuiteTestRequested.Invoke(test.Key, CancellationToken.None);
+                tested++;
+                if (result.Time < _connectCheckingCaptureStartedAt) continue;
+
+                // An actual PDT_INFO54 result is authoritative over an OEM readout.
+                if (row.HardwareUpdatedAt is { } nativeAt &&
+                    nativeAt >= _connectCheckingCaptureStartedAt &&
+                    row.Source.StartsWith("PDT_INFO 54", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                var qualified = test.Rules.Count > 0 &&
+                                result.Passed is not null &&
+                                !string.IsNullOrWhiteSpace(result.Raw) &&
+                                !result.Summary.Contains("UNVERIFIED", StringComparison.OrdinalIgnoreCase);
+                var verdict = qualified ? (result.Passed == true ? "PASS" : "FAIL") :
+                    string.IsNullOrWhiteSpace(result.Raw) ? "NO DATA" : "UNVERIFIED";
+
+                // Multiple validated checks may contribute to one grouped LiDAR
+                // function row: a verified FAIL takes precedence over PASS.
+                if (row.HardwareUpdatedAt >= _connectCheckingCaptureStartedAt &&
+                    row.Source.StartsWith("OEM CHECK", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (row.HardwareStatus == "FAIL" && verdict != "FAIL") continue;
+                    if (row.HardwareStatus == "PASS" && verdict is "NO DATA" or "UNVERIFIED") continue;
+                    if (row.HardwareStatus == "UNVERIFIED" && verdict == "NO DATA") continue;
+                }
+
+                row.HardwareStatus = verdict;
+                row.HardwareRaw = $"{test.Label} · {result.Summary}";
+                row.Source = $"OEM CHECK · {test.Get.DisplayText} · {test.Key}";
+                row.HardwareUpdatedAt = result.Time;
+                if (qualified) verified++;
+                else unverified++;
+            }
+            catch (Exception error)
+            {
+                tested++;
+                // A timeout or unsupported OEM route is not a sensor FAIL.
+                if (row.HardwareStatus == "NO DATA")
+                    row.HardwareRaw = $"{test.Label}: проверка не завершена ({error.GetType().Name})";
+            }
+        }
+
+        var nativeReport = _lastMamoSuiteConnectivityAt is { } receivedAt &&
+                           receivedAt >= _connectCheckingCaptureStartedAt;
+        MamoSuiteConnectivityStatusText.Text =
+            $"{(nativeReport ? "PDT 54 + OEM" : "PDT 54 NO RESPONSE · OEM")} · " +
+            $"проверок {tested} · проверенных критериев {verified} · без критерия/ответа {unverified} · " +
+            $"снимок {DateTime.Now:HH:mm:ss}";
+        MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource(
+            nativeReport || verified > 0 ? "AccentBrush" : "WarnBrush");
+    }
+
     private async Task RunConnectCheckingAsync(bool automatic)
     {
         // Timer, checkbox, and button all share the same single-flight operation.
@@ -1373,7 +1477,13 @@ public partial class NodesWindow : Window
                 (!_robotProfile.Capabilities.Lidar && row.Key is "PDT_LIDAR" or "PDT_LIDAR_FUNC") ||
                 (!_robotProfile.Capabilities.WheelMotors && row.Key is "PDT_LEFT_MOTOR" or "PDT_RIGHT_MOTOR") ||
                 (!_robotProfile.Capabilities.CuttingMotors && row.Key == "PDT_CUTTER_MOTOR") ||
-                (!_robotProfile.Capabilities.LiftMechanism && row.Key == "PDT_LIFT_MOTOR"));
+                (!_robotProfile.Capabilities.LiftMechanism && row.Key == "PDT_LIFT_MOTOR") ||
+                (row.Key.StartsWith("PDT_", StringComparison.OrdinalIgnoreCase) &&
+                 row.Key is "PDT_WHEEL_MOTOR_TEMP" or "PDT_WHEEL_MOS_TEMP" or
+                     "PDT_CUTTER_MOTOR_TEMP" or "PDT_CUTTER_MOS_TEMP" or
+                     "PDT_SUBCUTTER_MOTOR_TEMP" or "PDT_SUBCUTTER_MOS_TEMP" or
+                     "PDT_CHARGE_STATION_TEMP" &&
+                 !_robotProfile.HardwareCode.Equals("HM432", StringComparison.OrdinalIgnoreCase)));
         }
         RefreshAvailableConnectivityRows();
     }
@@ -1863,34 +1973,14 @@ public partial class NodesWindow : Window
     private void UpdateConnectionChecksSummary(bool force = false)
     {
         if (!_connectCheckingBusy && !force) return;
-        var now = DateTimeOffset.Now;
-        foreach (var row in _mamoSuiteConnectivityRows)
-        {
-            // Only OEM one-shot readouts: continuous LIVE streams have their
-            // own health/freshness policy. Keep the original timestamp and RAW,
-            // but visibly mark a 30s-old scalar 0 as stale rather than live RX.
-            if (row.LiveStatus is not ("UNVERIFIED RX" or "OEM RAW RX") ||
-                row.LiveUpdatedAt is not { } seen ||
-                now - seen < TimeSpan.FromSeconds(30)) continue;
-            row.LiveStatus = "STALE RX";
-            row.LiveDetails += " · STALE (>30 s since OEM RX; run test again)";
-        }
-        var pass = _mamoSuiteConnectivityRows.Count(item => item.HardwareStatus == "PASS");
-        var fail = _mamoSuiteConnectivityRows.Count(item => item.HardwareStatus == "FAIL");
-        var value = _mamoSuiteConnectivityRows.Count(item => item.HardwareStatus == "VALUE");
-        var raw = _mamoSuiteConnectivityRows.Count(item =>
-            item.HardwareStatus is "RAW" or "RAW STATE");
-        var none = _mamoSuiteConnectivityRows.Count(item => item.HardwareStatus == "NONE");
-        var notApplicable = _mamoSuiteConnectivityRows.Count(item => item.HardwareStatus == "N/A");
-        var noData = _mamoSuiteConnectivityRows.Count(item => item.HardwareStatus == "NO DATA");
-        var live = _mamoSuiteConnectivityRows.Count(item =>
-            item.LiveStatus is not "NO DATA" and not "STALE" and not "STALE RX" and not "N/A" and not "UNVERIFIED RX");
-        var unverified = _mamoSuiteConnectivityRows.Count(item => item.LiveStatus == "UNVERIFIED RX");
-        var staleOem = _mamoSuiteConnectivityRows.Count(item => item.LiveStatus == "STALE RX");
+        // A verdict-only summary; never mix passive telemetry/transport RX with PASS.
+        var eligible = _mamoSuiteConnectivityRows.Where(row => !row.UnsupportedByModel).ToArray();
+        var pass = eligible.Count(row => row.HardwareStatus == "PASS");
+        var fail = eligible.Count(row => row.HardwareStatus == "FAIL");
+        var unverified = eligible.Count(row => row.HardwareStatus == "UNVERIFIED");
+        var noData = eligible.Count(row => row.HardwareStatus == "NO DATA");
         ConnectionChecksSummaryText.Text =
-            $"MAMOSUITE 54 · PASS {pass} · FAIL {fail} · NONE {none} · RAW {raw} · N/A {notApplicable} · " +
-            $"NO DATA {noData} · LIVE {live}/{_mamoSuiteConnectivityRows.Count} · " +
-            $"OEM UNVERIFIED {unverified} · OEM STALE {staleOem}";
+            $"CONNECT CHECK · PASS {pass} · FAIL {fail} · НЕ ПОДТВЕРЖДЕНО {unverified} · NO DATA {noData}";
     }
 
     /// <summary>
