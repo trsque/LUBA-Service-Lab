@@ -4,7 +4,7 @@
              xmlns:web="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
              MinHeight="300">
     <Grid Background="#081523">
-        <web:WebView2CompositionControl x:Name="VisualBrowser" Visibility="Collapsed" />
+        <web:WebView2CompositionControl x:Name="VisualBrowser" Visibility="Visible" />
         <Border x:Name="VisualFallback" Background="#081523" BorderBrush="#26516A"
                 BorderThickness="1" CornerRadius="12">
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="530">
