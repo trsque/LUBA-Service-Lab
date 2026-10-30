@@ -17,7 +17,7 @@
     <RootNamespace>LubaLinkInspector</RootNamespace>
     <!-- Single source of truth: the .NET SDK derives AssemblyVersion and FileVersion
          from Version so the WPF header, EXE metadata and GitHub release agree. -->
-    <Version>0.61.14</Version>
+    <Version>0.61.15</Version>
   </PropertyGroup>
   <ItemGroup>
     <!-- `.en.` must not be interpreted as a satellite-culture suffix. -->
@@ -31,7 +31,17 @@
     </EmbeddedResource>
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4314.35" />
     <PackageReference Include="ZstdSharp.Port" Version="0.8.8" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
+  </ItemGroup>
+  <!-- Built by Vite before dotnet on CI; both files are embedded in the single EXE. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Visual3D/dist/index.html">
+      <LogicalName>Visual3D.index.html</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Visual3D/dist/app.js">
+      <LogicalName>Visual3D.app.js</LogicalName>
+    </EmbeddedResource>
   </ItemGroup>
 </Project>
