@@ -10,7 +10,7 @@ namespace LubaLinkInspector.Controls;
 /// Visual-only local WebView2 surface. Receives read-only state and never accepts
 /// hardware commands, navigation, external URLs or arbitrary host messages.
 /// </summary>
-public partial class Visual3DPanel : UserControl
+public partial class Visual3DPanel : System.Windows.Controls.UserControl
 {
     private const string VirtualHost = "luba-visual.invalid";
     private bool _ready;
