@@ -64,10 +64,16 @@ require(ble, 'test.Set is null && test.Done is null', "direct OEM route must exc
 require(ble, 'IsMamoSuiteBareAck', "OEM ACK-only responses can still report sensor data")
 require(ble, 'test.Rules.Count > 0 &&', "empty-rule OEM checks still finish on initial ACK")
 require(ble, 'OEM RX ROUTE MISMATCH', "target/receiver mismatch is silently discarded")
-require(workspace_cs, 'ShowLuba3OemConnectivityFallback', "no LUBA3 Electronics fallback when PDT_INFO54 times out")
-require(workspace_cs, '"kit4126_imu_status"', "IMU 128/4 OEM fallback missing")
-require(workspace_cs, '"lidar442_gap"', "LiDAR target 13 OEM fallback missing")
-require(nodes_cs, 'public void ShowLuba3OemConnectivityFallback(', "LUBA3 OEM RX evidence is not shown in Electronics")
+# Manual Connect Checking now owns the factory READ-ONLY fallback and excludes
+# passive telemetry/transport RX, even when PDT54 does not answer.
+require(workspace_cs, 'RunServiceRequestAsync(() => _robot.RequestConnectivityCheckAsync())',
+        "Connect Checking must submit the real read-only PDT54 request")
+assert 'ShowLuba3OemConnectivityFallback' not in workspace_cs, (
+    "FAIL: old duplicated OEM/passive RX fallback still runs on PDT54 timeout"
+)
+require(nodes_cs, '"kit4126_imu_status" => "PDT_IMU"', "IMU Kit factory test not moved into the table")
+require(nodes_cs, '"lidar442_gap" => "PDT_LIDAR"', "LiDAR Kit factory test not moved into the table")
+require(nodes_cs, 'public void ShowLuba3OemConnectivityFallback(', "legacy OEM transport readout compatibility method missing")
 require(catalog, 'HM442|LB2PL|LUBA 2|LUBA 3', "LUBA3 firmware/product profile cannot use OEM IMU test")
 assert 'PDT_INFO 54 NO RESPONSE' in workspace_cs, "PDT54 absence is not reported distinctly"
 
