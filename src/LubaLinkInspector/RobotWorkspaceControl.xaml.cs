@@ -1211,18 +1211,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 if (_robot.Profile.Capabilities.Lidar)
                     await _robot.RequestLidarHealthAsync();
 
-                // MamoSuite Connect Checking is read-only. Run it once after PDT init so
-                // the Electronics page starts with direct hardware evidence when supported.
-                try
-                {
-                    await _robot.RequestConnectivityCheckAsync();
-                }
-                catch (Exception connectivityError)
-                {
-                    await Dispatcher.InvokeAsync(() =>
-                        StatusText.Text =
-                            $"PDT активен · Connect Checking: {connectivityError.Message}");
-                }
+                // Connect Checking is operator-initiated only by default.
+                // Do not inject PDT_INFO 54 into the startup BLE queue; the Electronics
+                // checkbox explicitly opts into a separate 60-second scheduler.
                 return;
             }
             catch (Exception error)
