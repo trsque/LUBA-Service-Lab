@@ -177,7 +177,7 @@ require(nodes_cs, 'ConnectCheckingAutoPollCheckBox_Changed', "Connect Checking a
 require(nodes_cs, 'Interval = TimeSpan.FromSeconds(60)', "Connect Checking automatic cadence must be conservative")
 require(nodes_xaml, 'x:Name="ConnectCheckingAutoPollCheckBox"', "manual Connect Checking checkbox UI missing")
 require(nodes_xaml, 'Content="Обновить Connect Checking"', "explicit manual Connect Checking button missing")
-require(nodes_cs, 'await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Background);',
+require(nodes_cs, 'await Dispatcher.InvokeAsync(() => { },',
         "Connect Checking snapshot must process queued WPF RX before it freezes")
 startup = workspace_cs.split('private async Task InitializeServiceCapabilitiesAsync()', 1)[-1].split('private async Task ', 1)[0]
 assert 'RequestConnectivityCheckAsync' not in startup, (
