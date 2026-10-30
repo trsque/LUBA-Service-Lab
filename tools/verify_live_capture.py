@@ -15,7 +15,7 @@ for label, content, token in [
     ("protocol", reader, "ParsePdtInfoNumericValues"),
     ("protocol", reader, "kv.Groups[\"value\"].Value.Trim()"),
     ("BLE", service, "PdtInfoReceived?.Invoke(decoded.PdtInfo)"),
-    ("robot workspace", workspace, "ApplyPdtInfoSnapshot"),
+    ("robot workspace", workspace, "ApplyPdtInfoObservation"),
     ("robot workspace", workspace, 'RequestFirmwarePdtProbeAsync("pdtinfo:4"'),
     ("RTK", window, 'case 7:'),
     ("AGC", window, 'case 60:'),
