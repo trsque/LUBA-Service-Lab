@@ -366,8 +366,15 @@ def check_project() -> None:
     chart_source = chart.read_text(encoding="utf-8") if chart.is_file() else ""
     assert chart.is_file() and "RealtimeSeriesDefinition" in chart_source, \
         "Realtime chart control is missing"
+    # RenderSamples can preserve bucket extrema either through LINQ MinBy/MaxBy
+    # or the faster hand-written single-pass minIndex/maxIndex scan.
+    retains_extrema = ("MinBy" in chart_source and "MaxBy" in chart_source) or (
+        "minIndex = start" in chart_source and "maxIndex = start" in chart_source
+        and "visible[index].Value < visible[minIndex].Value" in chart_source
+        and "visible[index].Value > visible[maxIndex].Value" in chart_source
+    )
     assert "MaximumStoredSamplesPerSeries" in chart_source and "CompactIfNeeded" in chart_source \
-        and "RenderSamples" in chart_source and "MinBy" in chart_source and "MaxBy" in chart_source, \
+        and "RenderSamples" in chart_source and retains_extrema, \
         "Long-running chart compaction or peak-preserving render decimation is missing"
     ambiguous_wpf_patterns = {
         r"\bnew\s+Pen\s*\(": "unqualified Pen",
