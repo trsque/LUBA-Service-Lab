@@ -1270,6 +1270,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         ProductNameHeaderText.Text = "—";
         FirmwareHeaderText.Text = "—";
         SocHeaderText.Text = "— %";
+        HeaderVoltageText.Text = "— V";
         HeaderBatteryFill.BeginAnimation(FrameworkElement.WidthProperty, null);
         HeaderBatteryFill.BeginAnimation(UIElement.OpacityProperty, null);
         HeaderBatteryFill.Width = 0;
@@ -1333,6 +1334,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         ProfileHeaderText.Text = "—";
         ServerRobotDetailsText.Text = "BLE-связь потеряна; карточка робота очищена до переподключения.";
         SocHeaderText.Text = "— %";
+        HeaderVoltageText.Text = "— V";
         HeaderBatteryFill.BeginAnimation(FrameworkElement.WidthProperty, null);
         HeaderBatteryFill.BeginAnimation(UIElement.OpacityProperty, null);
         HeaderBatteryFill.Width = 0;
@@ -4747,6 +4749,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     {
         soc = Math.Clamp(soc, 0, 100);
         SocHeaderText.Text = $"{soc:0.0}%";
+        HeaderVoltageText.Text = voltage is { } v && double.IsFinite(v) ? $"{v:0.0} V" : "— V";
         HeaderBatteryBorder.ToolTip = $"Напряжение {(voltage is null ? "—" : $"{voltage:0.0}")} V\n" +
                                       $"Ток {(current is null ? "—" : $"{current:0.0}")} A";
         var charging = IsChargingConfirmed();
