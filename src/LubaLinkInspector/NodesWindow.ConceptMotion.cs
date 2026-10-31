@@ -1,7 +1,7 @@
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
-using System.Windows.Shapes;
+using WpfPath = System.Windows.Shapes.Path;
 
 namespace LubaLinkInspector;
 
@@ -17,7 +17,7 @@ public partial class NodesWindow
             return;
         }
 
-        void Wheel(string prefix, Path tread)
+        void Wheel(string prefix, WpfPath tread)
         {
             var field = prefix + "WMSpe";
             var rx = DashboardWheelFieldAt(field);
@@ -26,7 +26,7 @@ public partial class NodesWindow
             var fresh = rx is { } measuredAt &&
                 now >= measuredAt && now - measuredAt <= TimeSpan.FromSeconds(12);
             AnimateTread(tread, fresh ? speed : null,
-                rx, now, prefix.ToUpperInvariant());
+                rx, prefix.ToUpperInvariant());
         }
 
         Wheel("lf", DashboardWheelLfTread);
@@ -46,8 +46,8 @@ public partial class NodesWindow
                 : $"STALE · {_lastLiftHeight:0.0} мм · последнее RX {_lastLiftAt:HH:mm:ss}";
     }
 
-    private static void AnimateTread(Path tread, double? speed,
-        DateTimeOffset? lastRx, DateTimeOffset now, string wheelName)
+    private static void AnimateTread(WpfPath tread, double? speed,
+        DateTimeOffset? lastRx, string wheelName)
     {
         // Speed is taken from the same per-wheel field and timestamp as its
         // numerical WPF card; a temperature/current-only packet cannot revive it.
