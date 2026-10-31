@@ -123,6 +123,12 @@
             <Setter Property="CornerRadius" Value="11"/>
             <Setter Property="Padding" Value="12"/>
             <Setter Property="Margin" Value="4"/>
+            <!-- Subtle hover feedback on native cards, without changing RX status colours. -->
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="BorderBrush" Value="#397B90"/>
+                </Trigger>
+            </Style.Triggers>
         </Style>
         <Style x:Key="ServiceDashboardLabel" TargetType="TextBlock">
             <Setter Property="Foreground" Value="#AEC4DC"/>
@@ -581,6 +587,10 @@
 <Path Data="M 113,16 C 139,1 205,1 229,16 L 261,84 L 255,269 Q 249,313 223,342 L 116,342 Q 88,315 82,270 L 78,84 Z" Fill="{StaticResource ServiceRobotBodyBrush}" Stroke="#8CB1C8" StrokeThickness="4"/>
 <Path Data="M 120,30 Q 170,10 223,30 L 244,91 L 98,91 Z" Fill="#EDF6FA" Stroke="#F9FFFF" StrokeThickness="3"/>
 <Path Data="M 105,103 L 236,103 L 240,268 Q 170,306 99,268 Z" Fill="{StaticResource ServiceRobotDeckBrush}" Stroke="#C0D5E1" StrokeThickness="3"/>
+<!-- Recessed service-deck frame: bright edges and dark seams for 2.5D depth. -->
+<Path Data="M 111,110 L 230,110 L 232,263 Q 171,295 106,262 Z" Fill="Transparent" Stroke="#6DA7BB" StrokeThickness="1.6" Opacity=".68"/>
+<Path Data="M 112,167 L 228,167 M 111,254 Q 170,283 229,254" Fill="Transparent" Stroke="#1D4256" StrokeThickness="3" Opacity=".85"/>
+<Path Data="M 103,112 L 106,260 M 235,112 L 232,260" Fill="Transparent" Stroke="#E2F6FF" StrokeThickness="1.2" Opacity=".55"/>
 <Path Data="M 118,113 L 225,113 L 224,164 L 117,164 Z" Fill="#142E41" Stroke="#7B9AAF" StrokeThickness="1.5"/>
 <Rectangle Canvas.Left="122" Canvas.Top="44" Width="98" Height="63" RadiusX="14" RadiusY="14" Fill="#172E40" Stroke="#7D9CAE" StrokeThickness="3"/>
 <Rectangle Canvas.Left="138" Canvas.Top="58" Width="66" Height="38" RadiusX="7" RadiusY="7" Fill="#051322" Stroke="#42627B" StrokeThickness="2"/>
