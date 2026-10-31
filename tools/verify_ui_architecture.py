@@ -557,6 +557,25 @@ require(nodes_cs, r"halo\.Tag is bool wasRunning && wasRunning == running",
         "motion animation restarts on each polling tick")
 require(nodes_cs, r"halo\.Opacity = 0", "motion halo persists after stopped/stale RX")
 
+concept_motion = (SRC / "NodesWindow.ConceptMotion.cs").read_text(encoding="utf-8")
+for position in ("Lf", "Rf", "Lr", "Rr"):
+    require(dashboard, fr'x:Name="DashboardWheel{position}Tread"',
+            f"Wheel {position} native WPF treadmill overlay missing")
+    require(concept_motion, fr'Wheel\("[a-z]{{2}}", DashboardWheel{position}Tread\)',
+            f"Wheel {position} motion not connected to the RX source")
+require(dashboard, r'x:Name="DashboardLiftRxDot"', "deck RX dot missing")
+require(nodes_cs, r"RefreshConceptMotion\(now\)", "schematic motion refresh not wired")
+require(concept_motion, r"DashboardWheelFieldAt\(field\)",
+        "tire animation does not require per-wheel field timestamp")
+require(concept_motion, r"Math\.Abs\(measured\) >= 0\.01",
+        "tire would animate when motor is stopped")
+require(concept_motion, r"now - measuredAt <= TimeSpan.FromSeconds\(12\)",
+        "stale wheel speed would animate")
+require(concept_motion, r"translation.BeginAnimation\(TranslateTransform.YProperty, null\)",
+        "tire animation does not halt when hidden or stale")
+require(concept_motion, r"DashboardLiftRxDot.Fill", "deck status dot not driven by actual RX")
+
+
 assert 'Content="4/4 OK"' not in dashboard and 'Content="2/2 OK"' not in dashboard, (
     "Dashboard must not invent motor self-test PASS states")
 require(main_xaml, r'x:Name="HeaderVoltageText"', "robot status strip voltage missing")
