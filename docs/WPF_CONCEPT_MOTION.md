@@ -35,3 +35,11 @@ This is a continuation of the approved 1410×687 dashboard concept in PR #66,
    text or introducing horizontal scrolling.
 3. Add subtle per-measurement easing for SOC, temperatures and deck height,
    sourced only from actual fresh RX values.
+
+## Iteration 2 — detailed native schematic (31 October)
+- Added four independently animated tyre-tread overlays on the original top-down WPF LUBA schematic, with LF/RF/LR/RR labels.
+- Translation direction follows signed wheel speed; animation period is bounded for readability rather than intended as a wheel-rotation measurement.
+- Each tread is stopped immediately when its own `WMSpe` timestamp exceeds the 12-second freshness window or the measured value falls below 0.01 m/s. Other wheel fields cannot revive it.
+- Added independent deck-lift RX dot (LIVE / STALE / NO DATA), with last measured millimetres in the tooltip. This is **not** a lift health test.
+- Updated chassis seams and WPF card hover borders while keeping the approved Dashboard proportions, BLE, tests and logging intact.
+- Added structural regression checks to `tools/verify_ui_architecture.py`; a Windows compilation smoke test does not publish a user EXE.
