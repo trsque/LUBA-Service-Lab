@@ -1,7 +1,10 @@
 name: LUBA Service Lab — Windows x64 (manual)
 
 on:
-  # Expensive Windows build only when explicitly started in Actions.
+  # One-shot, verification-only native WPF build. No release upload.
+  push:
+    branches: [feat/concept-dashboard-wpf-motion-20261030]
+    paths: [docs/WPF_CONCEPT_SMOKE.trigger]
   workflow_dispatch:
     inputs:
       publish_release:
