@@ -38,7 +38,7 @@ public partial class NodesWindow
                         double.IsFinite(height);
         var liftFresh = liftKnown && now >= _lastLiftAt!.Value &&
                         now - _lastLiftAt.Value <= TimeSpan.FromSeconds(12);
-        DashboardLiftRxDot.Fill = (Brush)FindResource(
+        DashboardLiftRxDot.Fill = (System.Windows.Media.Brush)FindResource(
             !liftKnown ? "MutedBrush" : liftFresh ? "AccentBrush" : "WarnBrush");
         DashboardLiftRxDot.ToolTip = !liftKnown ? "NO DATA · высота деки не получена" :
             liftFresh
