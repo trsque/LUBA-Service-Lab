@@ -576,6 +576,28 @@ require(concept_motion, r"translation.BeginAnimation\(TranslateTransform.YProper
 require(concept_motion, r"DashboardLiftRxDot.Fill", "deck status dot not driven by actual RX")
 
 
+# Interactive read-only 2D schematic inspector (no 3D engine or service commands).
+schematic_inspector = (SRC / "NodesWindow.SchematicInspector.cs").read_text(encoding="utf-8")
+for hotspot in ("WheelLf", "WheelRf", "WheelLr", "WheelRr",
+                "CutterLeft", "CutterRight", "Bms", "Lift"):
+    require(dashboard, fr'x:Name="DashboardInspect{hotspot}"[^>]+Click="DashboardInspectNode_Click"',
+            f"{hotspot} schematic inspection target missing")
+require(dashboard, r'x:Name="DashboardNodeInspectorPopup"', "schematic inspector popup absent")
+require(dashboard, r'x:Name="DashboardNodeInspectorDetails"', "schematic inspector data panel absent")
+require(schematic_inspector, r"DashboardInspectNode_Click", "schematic inspector handler missing")
+require(schematic_inspector, r"DashboardWheelFieldAt\\(speedKey\\)",
+        "wheel inspector does not use direct speed-field RX time")
+require(schematic_inspector, r"DashboardCutterFieldAt\\(primaryKey\\)",
+        "cutter inspector lacks per-field timestamp")
+require(schematic_inspector, r"DashboardBmsFieldAt\\(\"voltage\"\\)",
+        "BMS inspector lacks per-field RX timestamp")
+require(schematic_inspector, r"now - rx.Value <= TimeSpan.FromSeconds\\(ttlSeconds\\)",
+        "schematic inspector must distinguish LIVE and STALE")
+require(nodes_cs, r"RefreshDashboardNodeInspector\\(now\\)",
+        "inspector not refreshed from existing dashboard RX")
+assert "SendCommand" not in schematic_inspector and "StartMotor" not in schematic_inspector, (
+    "schematic inspector must not issue physical robot commands")
+
 assert 'Content="4/4 OK"' not in dashboard and 'Content="2/2 OK"' not in dashboard, (
     "Dashboard must not invent motor self-test PASS states")
 require(main_xaml, r'x:Name="HeaderVoltageText"', "robot status strip voltage missing")
