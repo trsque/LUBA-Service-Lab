@@ -1,7 +1,10 @@
 name: LUBA Service Lab — Windows x64 (manual)
 
 on:
-  # Expensive Windows build only when explicitly started in Actions.
+  # Temporary one-shot Windows CI, no release; revert after verification.
+  push:
+    branches: [feat/concept-dashboard-wpf-motion-20261030]
+    paths: [docs/WPF_INSPECTOR_CI.trigger]
   workflow_dispatch:
     inputs:
       publish_release:
