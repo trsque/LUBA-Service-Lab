@@ -7702,6 +7702,8 @@ public partial class NodesWindow : Window
         MotionHalo(DashboardCutterLeftMotionHalo, DashboardCutter1Gauge.IsActive);
         MotionHalo(DashboardCutterRightMotionHalo, DashboardCutter2Gauge.IsActive);
         RefreshConceptMotion(now); // native tyre-flow and deck-RX visual, no robot commands
+        if (DashboardNodeInspectorPopup.IsOpen)
+            RefreshDashboardNodeInspector(now); // inspect only the selected node; no polling
 
         bool WheelAnyFresh(string prefix) =>
             new[] { "WMSpe", "WMCur", "WMTemp" }.Any(suffix =>
