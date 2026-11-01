@@ -43,3 +43,13 @@ This is a continuation of the approved 1410×687 dashboard concept in PR #66,
 - Added independent deck-lift RX dot (LIVE / STALE / NO DATA), with last measured millimetres in the tooltip. This is **not** a lift health test.
 - Updated chassis seams and WPF card hover borders while keeping the approved Dashboard proportions, BLE, tests and logging intact.
 - Added structural regression checks to `tools/verify_ui_architecture.py`; a Windows compilation smoke test does not publish a user EXE.
+
+## Iteration 3 — interactive diagnostics on the original 2D schematic (1 November)
+- Added eight keyboard/mouse accessible inspection targets to the **existing WPF** LUBA vector canvas: LF/RF/LR/RR wheel drives, both cutter discs, BMS module and deck lift.
+- Hover outlines and a selected-node highlight identify the currently inspected component. A native WPF popup opens near the selected node. Clicking outside or the close control dismisses it.
+- The popup updates from the existing dashboard refresh cycle, without new BLE requests, active diagnostics, motor commands or polling.
+- Each wheel reports signed measured speed, firmware phase-current RAW and temperature using **independent** RX times (12 s TTL).
+- Cutter data chooses actual primary/extended RPM/current/temperature fields based on their corresponding RX timestamps. It does not revive an older primary value based on a fresh extended packet.
+- BMS shows voltage, current, SOC (25 s TTL) and battery temperature (30 s TTL); the deck shows its measured height and timestamp (12 s TTL).
+- Missing, stale and live fields are labeled separately; LIVE RX is not a PASS result. Unsupported information is not fabricated.
+- Original Professional Dashboard remains the only interface; no Three.js, WebView2, additional runtime, or 3D mode is reintroduced.
