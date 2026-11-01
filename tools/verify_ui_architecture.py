@@ -585,15 +585,15 @@ for hotspot in ("WheelLf", "WheelRf", "WheelLr", "WheelRr",
 require(dashboard, r'x:Name="DashboardNodeInspectorPopup"', "schematic inspector popup absent")
 require(dashboard, r'x:Name="DashboardNodeInspectorDetails"', "schematic inspector data panel absent")
 require(schematic_inspector, r"DashboardInspectNode_Click", "schematic inspector handler missing")
-require(schematic_inspector, r"DashboardWheelFieldAt\\(speedKey\\)",
+require(schematic_inspector, r"DashboardWheelFieldAt\(speedKey\)",
         "wheel inspector does not use direct speed-field RX time")
-require(schematic_inspector, r"DashboardCutterFieldAt\\(primaryKey\\)",
+require(schematic_inspector, r"DashboardCutterFieldAt\(primaryKey\)",
         "cutter inspector lacks per-field timestamp")
-require(schematic_inspector, r"DashboardBmsFieldAt\\(\"voltage\"\\)",
+require(schematic_inspector, r"DashboardBmsFieldAt\(\"voltage\"\)",
         "BMS inspector lacks per-field RX timestamp")
-require(schematic_inspector, r"now - rx.Value <= TimeSpan.FromSeconds\\(ttlSeconds\\)",
+require(schematic_inspector, r"now - rx.Value <= TimeSpan.FromSeconds\(ttlSeconds\)",
         "schematic inspector must distinguish LIVE and STALE")
-require(nodes_cs, r"RefreshDashboardNodeInspector\\(now\\)",
+require(nodes_cs, r"RefreshDashboardNodeInspector\(now\)",
         "inspector not refreshed from existing dashboard RX")
 assert "SendCommand" not in schematic_inspector and "StartMotor" not in schematic_inspector, (
     "schematic inspector must not issue physical robot commands")
