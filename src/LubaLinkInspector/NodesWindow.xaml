@@ -130,6 +130,34 @@
                 </Trigger>
             </Style.Triggers>
         </Style>
+        <!-- Invisible at rest, visibly outlined on hover; hit areas are view-only. -->
+        <Style x:Key="ServiceSchematicHitTarget" TargetType="Button">
+            <Setter Property="Background" Value="#01000000"/>
+            <Setter Property="BorderBrush" Value="#00000000"/>
+            <Setter Property="BorderThickness" Value="2"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="HitOutline" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="12">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="HitOutline" Property="Background" Value="#2637AA90"/>
+                                <Setter TargetName="HitOutline" Property="BorderBrush" Value="#7C45D49D"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="HitOutline" Property="BorderBrush" Value="#E545D49D"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Style x:Key="ServiceDashboardLabel" TargetType="TextBlock">
             <Setter Property="Foreground" Value="#AEC4DC"/>
             <Setter Property="FontSize" Value="11"/>
@@ -569,7 +597,7 @@
 <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="86"/><RowDefinition Height="46"/></Grid.RowDefinitions>
 <Viewbox Grid.Row="0" Stretch="Uniform" MaxHeight="270" Margin="4,0,4,2">
 
-<Canvas Width="340" Height="355" ClipToBounds="False">
+<Canvas x:Name="DashboardSchematicCanvas" Width="340" Height="355" ClipToBounds="False">
 <Ellipse Canvas.Left="51" Canvas.Top="44" Width="241" Height="282" Fill="#010812" Opacity="0.6"/>
 <Rectangle Canvas.Left="3" Canvas.Top="54" Width="76" Height="138" RadiusX="27" RadiusY="27" Fill="{StaticResource ServiceRobotTireBrush}" Stroke="#4A6D84" StrokeThickness="3"/>
 <Rectangle Canvas.Left="17" Canvas.Top="62" Width="48" Height="121" RadiusX="19" RadiusY="19" Fill="#0A1625" Stroke="#243E53" StrokeThickness="2"/><Path Data="M 15 67 L 30 73 M 66 67 L 52 73" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Path Data="M 15 81 L 30 87 M 66 81 L 52 87" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Path Data="M 15 95 L 30 101 M 66 95 L 52 101" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Path Data="M 15 109 L 30 115 M 66 109 L 52 115" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Path Data="M 15 123 L 30 129 M 66 123 L 52 129" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Path Data="M 15 137 L 30 143 M 66 137 L 52 143" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Path Data="M 15 151 L 30 157 M 66 151 L 52 157" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Path Data="M 15 165 L 30 171 M 66 165 L 52 171" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Rectangle Canvas.Left="30" Canvas.Top="110" Width="21" Height="27" RadiusX="9" RadiusY="9" Fill="#36596D" Stroke="#9AB7C7" StrokeThickness="1.5"/>
@@ -634,8 +662,46 @@
 <Ellipse x:Name="DashboardRobotRfStatusDot" Canvas.Left="249" Canvas.Top="120" Width="14" Height="14" Fill="#8294AA" Stroke="#C1D6E3" StrokeThickness="1.1"/>
 <Ellipse x:Name="DashboardRobotLrStatusDot" Canvas.Left="78" Canvas.Top="274" Width="14" Height="14" Fill="#8294AA" Stroke="#C1D6E3" StrokeThickness="1.1"/>
 <Ellipse x:Name="DashboardRobotRrStatusDot" Canvas.Left="247" Canvas.Top="274" Width="14" Height="14" Fill="#8294AA" Stroke="#C1D6E3" StrokeThickness="1.1"/>
+<!-- Visual inspection only: no commands or test starts are exposed from hit targets. -->
+<Button x:Name="DashboardInspectWheelLf" Tag="wheel:lf" Content="" Style="{StaticResource ServiceSchematicHitTarget}" Canvas.Left="7" Canvas.Top="76" Width="70" Height="94" ToolTip="Осмотреть левый передний колёсный мотор · только RX" Click="DashboardInspectNode_Click"/>
+<Button x:Name="DashboardInspectWheelRf" Tag="wheel:rf" Content="" Style="{StaticResource ServiceSchematicHitTarget}" Canvas.Left="263" Canvas.Top="76" Width="70" Height="94" ToolTip="Осмотреть правый передний колёсный мотор · только RX" Click="DashboardInspectNode_Click"/>
+<Button x:Name="DashboardInspectWheelLr" Tag="wheel:lb" Content="" Style="{StaticResource ServiceSchematicHitTarget}" Canvas.Left="7" Canvas.Top="231" Width="70" Height="94" ToolTip="Осмотреть левый задний колёсный мотор · только RX" Click="DashboardInspectNode_Click"/>
+<Button x:Name="DashboardInspectWheelRr" Tag="wheel:rb" Content="" Style="{StaticResource ServiceSchematicHitTarget}" Canvas.Left="263" Canvas.Top="231" Width="70" Height="94" ToolTip="Осмотреть правый задний колёсный мотор · только RX" Click="DashboardInspectNode_Click"/>
+<Button x:Name="DashboardInspectCutterLeft" Tag="cutter:l" Content="" Style="{StaticResource ServiceSchematicHitTarget}" Canvas.Left="94" Canvas.Top="172" Width="75" Height="76" ToolTip="Осмотреть левый режущий мотор · только RX" Click="DashboardInspectNode_Click"/>
+<Button x:Name="DashboardInspectCutterRight" Tag="cutter:r" Content="" Style="{StaticResource ServiceSchematicHitTarget}" Canvas.Left="173" Canvas.Top="172" Width="75" Height="76" ToolTip="Осмотреть правый режущий мотор · только RX" Click="DashboardInspectNode_Click"/>
+<Button x:Name="DashboardInspectBms" Tag="bms" Content="" Style="{StaticResource ServiceSchematicHitTarget}" Canvas.Left="128" Canvas.Top="48" Width="85" Height="51" ToolTip="Осмотреть аккумулятор BMS · только RX" Click="DashboardInspectNode_Click"/>
+<Button x:Name="DashboardInspectLift" Tag="lift" Content="" Style="{StaticResource ServiceSchematicHitTarget}" Canvas.Left="115" Canvas.Top="288" Width="112" Height="44" ToolTip="Осмотреть подъём режущей деки · только RX" Click="DashboardInspectNode_Click"/>
+
 </Canvas>
 </Viewbox>
+<!-- Popup lives outside the Viewbox so its diagnostic text is not scaled down.
+     No control in this popup can send a command to the physical mower. -->
+<Popup x:Name="DashboardNodeInspectorPopup" Grid.Row="0"
+       Placement="MousePoint" StaysOpen="False" AllowsTransparency="True"
+       PopupAnimation="Fade" Closed="DashboardNodeInspector_Closed">
+    <Border Background="#0A1B2D" BorderBrush="#438B9D" BorderThickness="1.5"
+            CornerRadius="11" Padding="13" Width="310"
+            Effect="{x:Null}">
+        <StackPanel>
+            <DockPanel LastChildFill="False">
+                <TextBlock x:Name="DashboardNodeInspectorTitle" DockPanel.Dock="Left"
+                           Foreground="#E8F6FD" FontSize="14" FontWeight="Bold" MaxWidth="255"/>
+                <Button DockPanel.Dock="Right" Content="✕" Cursor="Hand"
+                        Width="26" Height="25" Click="DashboardNodeInspectorClose_Click"
+                        ToolTip="Закрыть диагностику узла" Margin="6,0,0,0"/>
+            </DockPanel>
+            <TextBlock x:Name="DashboardNodeInspectorState" Foreground="#91AABF"
+                       FontSize="11" FontWeight="SemiBold" Margin="0,5,0,6"/>
+            <Separator Background="#294D62" Margin="0,0,0,8"/>
+            <TextBlock x:Name="DashboardNodeInspectorDetails"
+                       Foreground="#D5E8F4" FontSize="12.5" TextWrapping="Wrap"
+                       LineHeight="21"/>
+            <TextBlock Text="Значения только из RX. LIVE не означает PASS."
+                       Foreground="#82A4BA" FontSize="10.5" TextWrapping="Wrap"
+                       Margin="0,10,0,0"/>
+        </StackPanel>
+    </Border>
+</Popup>
 <Grid Grid.Row="1"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
 <Border Grid.Column="0" Background="#112840" BorderBrush="#356583" BorderThickness="1" CornerRadius="8" Padding="7" Margin="2">
 <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="65"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
