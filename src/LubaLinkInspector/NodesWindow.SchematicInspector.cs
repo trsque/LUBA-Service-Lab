@@ -20,6 +20,7 @@ public partial class NodesWindow
             return;
 
         _inspectedSchematicNode = node;
+        HighlightSchematicHitTarget(sender as WpfButton);
         RefreshDashboardNodeInspector(DateTimeOffset.Now);
         DashboardNodeInspectorPopup.IsOpen = true;
     }
@@ -27,8 +28,35 @@ public partial class NodesWindow
     private void DashboardNodeInspectorClose_Click(object sender, RoutedEventArgs e) =>
         DashboardNodeInspectorPopup.IsOpen = false;
 
-    private void DashboardNodeInspector_Closed(object? sender, EventArgs e) =>
+    private void DashboardNodeInspector_Closed(object? sender, EventArgs e)
+    {
         _inspectedSchematicNode = null;
+        HighlightSchematicHitTarget(null);
+    }
+
+    private void HighlightSchematicHitTarget(WpfButton? selected)
+    {
+        foreach (var button in new[]
+        {
+            DashboardInspectWheelLf, DashboardInspectWheelRf,
+            DashboardInspectWheelLr, DashboardInspectWheelRr,
+            DashboardInspectCutterLeft, DashboardInspectCutterRight,
+            DashboardInspectBms, DashboardInspectLift
+        })
+        {
+            if (ReferenceEquals(button, selected))
+            {
+                button.Background = new System.Windows.Media.SolidColorBrush(
+                    System.Windows.Media.Color.FromArgb(40, 69, 212, 157));
+                button.BorderBrush = (MediaBrush)FindResource("AccentBrush");
+            }
+            else
+            {
+                button.ClearValue(System.Windows.Controls.Control.BackgroundProperty);
+                button.ClearValue(System.Windows.Controls.Control.BorderBrushProperty);
+            }
+        }
+    }
 
     private static bool SupportedNode(string node) =>
         node is "wheel:lf" or "wheel:rf" or "wheel:lb" or "wheel:rb"
@@ -63,9 +91,6 @@ public partial class NodesWindow
 
         static double? From(Dictionary<string, double> source, string key) =>
             source.TryGetValue(key, out var value) && double.IsFinite(value) ? value : null;
-
-        DateTimeOffset? Latest(DateTimeOffset? left, DateTimeOffset? right) =>
-            left is { } l && right is { } r ? (l > r ? left : right) : left ?? right;
 
         void CutterField(string prefix, string baseSuffix, string extendedSuffix,
             string title, string format, string unit)
