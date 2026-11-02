@@ -5020,11 +5020,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         var nextStationTemperaturePoll = DateTimeOffset.MinValue;
         var nextSnapshotPoll = DateTimeOffset.MinValue;
         BlePollingProfile? previousProfile = null;
-        // Read-only confirmed module reports; decouple RTK link/AGC from 130/60.
-        // Never run them in high-speed actuator tests or interleave with an active test.
-        var nextRtkLinkPoll = DateTimeOffset.MinValue;
-        var nextRtkAgcInfoPoll = DateTimeOffset.Now.AddSeconds(18);
-        var nextDriverInfoPoll = DateTimeOffset.Now.AddSeconds(7);
+        // Full factory PDT module checks are available explicitly from Electronics.
+        // They can block motor RX for an entire request timeout; never auto-chain
+        // them inside the live graph acquisition loop.
         try
         {
             while (!cancellationToken.IsCancellationRequested && _robot.IsConnected)
@@ -5080,6 +5078,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 _nodesWindow.SetAutoPollStatus("Живая телеметрия выполняется…");
                 try
                 {
+                    // A motor sample is the first operation in every live poll cycle.
+                    await _robot.RequestFastTelemetryPollAsync(cancellationToken, profile.LightweightMotorCycle);
                     if (DateTimeOffset.Now >= nextDetailedBmsPoll)
                     {
                         await _robot.RequestAutomaticDetailedBmsPollAsync(cancellationToken);
@@ -5103,33 +5103,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                         await _robot.RequestStationTemperatureAsync(cancellationToken);
                         nextStationTemperaturePoll = DateTimeOffset.Now + profile.StationTemperatureInterval;
                     }
-                    if (!profile.SuppressSlowPdt && !_highSpeedTelemetry && !WorkspaceBusy &&
-                        DateTimeOffset.Now >= nextRtkLinkPoll)
-                    {
-                        nextRtkLinkPoll = DateTimeOffset.Now.AddSeconds(75);
-                        try { await _robot.RequestFirmwarePdtProbeAsync("pdtinfo:7", cancellationToken); }
-                        catch (TimeoutException) { nextRtkLinkPoll = DateTimeOffset.Now.AddMinutes(5); }
-                        catch (InvalidOperationException) { nextRtkLinkPoll = DateTimeOffset.Now.AddMinutes(5); }
-                    }
-                    else if (!profile.SuppressSlowPdt && !_highSpeedTelemetry && !WorkspaceBusy &&
-                             DateTimeOffset.Now >= nextRtkAgcInfoPoll)
-                    {
-                        nextRtkAgcInfoPoll = DateTimeOffset.Now.AddSeconds(85);
-                        try { await _robot.RequestFirmwarePdtProbeAsync("pdtinfo:60", cancellationToken); }
-                        catch (TimeoutException) { nextRtkAgcInfoPoll = DateTimeOffset.Now.AddMinutes(5); }
-                        catch (InvalidOperationException) { nextRtkAgcInfoPoll = DateTimeOffset.Now.AddMinutes(5); }
-                    }
-                    else if (!profile.SuppressSlowPdt && !_highSpeedTelemetry && !WorkspaceBusy &&
-                             DateTimeOffset.Now >= nextDriverInfoPoll)
-                    {
-                        // PDT_INFO 4 is live-validated. Poll infrequently; normal motor
-                        // streams remain 130/24 and 130/25 and always take precedence.
-                        nextDriverInfoPoll = DateTimeOffset.Now.AddSeconds(120);
-                        try { await _robot.RequestFirmwarePdtProbeAsync("pdtinfo:4", cancellationToken); }
-                        catch (TimeoutException) { nextDriverInfoPoll = DateTimeOffset.Now.AddMinutes(5); }
-                        catch (InvalidOperationException) { nextDriverInfoPoll = DateTimeOffset.Now.AddMinutes(5); }
-                    }
-                    await _robot.RequestFastTelemetryPollAsync(cancellationToken, profile.LightweightMotorCycle);
+                    // Prioritise wheel/cutter measurements BEFORE potentially slow BMS,
+                    // system and station reads, so graphs do not wait for a PDT timeout.
+
                     AutoPollStatusText.Text = _highSpeedTelemetry
                         ? $"SERVICE: {DateTime.Now:HH:mm:ss} · моторы 2 раза/с · BMS {profile.BmsInterval.TotalSeconds:0} с"
                         : $"{profile.Mode.ToString().ToUpperInvariant()}: {DateTime.Now:HH:mm:ss} · моторы {(profile.LightweightMotorCycle ? "по очереди" : "пакетом")} · BMS {profile.BmsInterval.TotalSeconds:0} с · полный BMS {profile.DetailedBmsInterval.TotalSeconds:0} с";
