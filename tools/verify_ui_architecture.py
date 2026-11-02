@@ -488,8 +488,12 @@ if "snapshot.Values.Count == 0 ? null : hasRightMotor" in nodes_cs:
 # Approved Service Control Dashboard: visual structure and confirmed RX data wiring.
 dashboard = nodes_xaml.split("<!-- Approved service dashboard concept.", 1)[-1].split(
     'Header="Подробная техническая схема', 1)[0]
-assert '<Viewbox Stretch="Uniform" StretchDirection="DownOnly"' in dashboard, (
-    "Dashboard must scale to the viewport instead of clipping horizontally")
+assert re.search(r'<Viewbox[^>]*Stretch="Uniform"[^>]*StretchDirection="Both"',
+                 dashboard, re.S), (
+    "Dashboard must scale with the viewport instead of clipping horizontally")
+assert 'x:Name="ServiceDashboardViewbox"' in dashboard, "Dashboard viewport missing"
+assert 'MaxWidth="1510" MaxHeight="738"' in dashboard, (
+    "Dashboard 1080p enlargement must stay bounded to preserve the approved proportions")
 assert 'Width="1410" Height="687"' in dashboard, "Dashboard composition geometry was changed unexpectedly"
 assert 'Columns="6"' in dashboard, "Dashboard top summary strip is not six compact cards"
 for name in (
