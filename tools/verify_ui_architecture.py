@@ -638,6 +638,36 @@ for ambiguous in (1028, 1202, 1005):
 assert "SendCommand" not in schematic_faults and "StartMotor" not in schematic_faults, (
     "fault display must never issue commands to the robot")
 
+# v0.61.18: the four wide motor cards are replaced with one large
+# WPF schematic, source-bound callouts and separate robot-history counters.
+node_centric = (SRC / "NodesWindow.NodeCentric.cs").read_text(encoding="utf-8")
+require(dashboard, r'x:Name="DashboardNodeCentricCanvas" Width="1100" Height="390"',
+        "large WPF node-centric schematic missing")
+require(dashboard, r'x:Name="DashboardSchematicCanvas" Canvas.Left="381"',
+        "physical robot drawing is not placed on enlarged canvas")
+for name in ("Lf", "Rf", "Lr", "Rr", "CutterLeft", "CutterRight", "Bms", "Lift"):
+    require(dashboard, fr'x:Name="NodeError{name}"',
+            f"{name} active/history counter missing")
+require(dashboard, r'x:Name="NodeBmsLiveText"', "BMS data not embedded in robot body")
+require(dashboard, r'x:Name="DashboardMonitorSchemeLiftText"',
+        "deck measurement missing from new schematic")
+require(node_centric, r"QueueNodeCentricHistory\(RobotErrorHistorySnapshot history\)",
+        "robot-specific historic source not connected")
+require(nodes_cs, r"QueueNodeCentricHistory\(history\)",
+        "saved and current robot histories must update the counters")
+require(node_centric, r"Interlocked.Increment\(ref _nodeHistoryGeneration\)",
+        "historical count tasks could cross robot identities")
+require(node_centric, r"RawTimestamp is", "history occurrence deduplication missing")
+require(node_centric, r"GroupBy\(item => item.Identity",
+        "duplicate history fragments must not inflate counts")
+require(node_centric, r"NodeBmsLiveText.Text", "embedded BMS has no live data")
+require(schematic_inspector, r"HistoryForNode\(node\)",
+        "popup does not include per-node historical events")
+require(schematic_inspector, r"entry.Occurrences",
+        "popup does not include occurrences per error code")
+assert 'Grid.Column="0" Grid.Row="0" Style="{StaticResource ServiceDashboardCard}"' not in dashboard, (
+    "old large wheel cards still occupy schematic space")
+
 assert 'Content="4/4 OK"' not in dashboard and 'Content="2/2 OK"' not in dashboard, (
     "Dashboard must not invent motor self-test PASS states")
 require(main_xaml, r'x:Name="HeaderVoltageText"', "robot status strip voltage missing")
