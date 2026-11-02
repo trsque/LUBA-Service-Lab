@@ -7702,6 +7702,7 @@ public partial class NodesWindow : Window
         MotionHalo(DashboardCutterLeftMotionHalo, DashboardCutter1Gauge.IsActive);
         MotionHalo(DashboardCutterRightMotionHalo, DashboardCutter2Gauge.IsActive);
         RefreshConceptMotion(now); // native tyre-flow and deck-RX visual, no robot commands
+        RefreshNodeCentricTelemetry(now);
         if (DashboardNodeInspectorPopup.IsOpen)
             RefreshDashboardNodeInspector(now); // inspect only the selected node; no polling
 
@@ -7795,6 +7796,7 @@ public partial class NodesWindow : Window
 
         if (!string.Equals(_robotIdentity.StableKey, identity.StableKey, StringComparison.OrdinalIgnoreCase))
         {
+            ResetNodeCentricHistory();
             ResetRtkStability();
             _liveChargingSamples.Clear();
             _chargingHasStarted = false;
@@ -8263,6 +8265,7 @@ public partial class NodesWindow : Window
         // Snapshots are already materialized by the decoder/store. Keeping the immutable
         // list reference avoids copying a potentially very large history on the WPF thread.
         _errorHistoryEntries = history.Entries;
+        QueueNodeCentricHistory(history);
         var version = ++_errorHistoryVersion;
         _errorHistoryPreparationCancellation?.Cancel();
         _errorHistoryPreparationCancellation?.Dispose();
