@@ -503,7 +503,11 @@
                         <Border x:Name="LidarHealthBorder" Visibility="Collapsed" Height="0"><TextBlock x:Name="LidarStatusText" Text="Ожидание данных"/></Border>
 
                         <!-- Approved service dashboard concept. All values bind to existing live monitor data. -->
-                        <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Stretch" VerticalAlignment="Top" Margin="0,0,0,6">
+                        <!-- Scale down freely at 900p, but allow at most ~7% enlargement on 1080p.
+     The 1410x687 design geometry and all RX/layout controls are preserved. -->
+<Viewbox x:Name="ServiceDashboardViewbox" Stretch="Uniform" StretchDirection="Both"
+         MaxWidth="1510" MaxHeight="738" HorizontalAlignment="Stretch"
+         VerticalAlignment="Top" Margin="0,0,0,6">
 <Grid Width="1410" Height="687" Background="#091727">
 <Grid.RowDefinitions>
 <RowDefinition Height="42"/><RowDefinition Height="122"/><RowDefinition Height="402"/><RowDefinition Height="121"/>
