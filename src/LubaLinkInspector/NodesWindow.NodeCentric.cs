@@ -108,6 +108,19 @@ public partial class NodesWindow
             var color = active > 0 ? "ErrorBrush" :
                 _nodeHistoryLoaded && count > 0 ? "WarnBrush" : "MutedBrush";
             text.Foreground = (System.Windows.Media.Brush)FindResource(color);
+            // Visual severity belongs to reported error evidence, not motor RX health.
+            // Keep historical warnings amber even when the motor is currently running.
+            if (text.Parent is System.Windows.Controls.Border pill)
+            {
+                pill.BorderThickness = new Thickness(1);
+                pill.BorderBrush = text.Foreground;
+                pill.Background = new System.Windows.Media.SolidColorBrush(
+                    active > 0
+                        ? System.Windows.Media.Color.FromArgb(85, 114, 35, 51)
+                        : _nodeHistoryLoaded && count > 0
+                            ? System.Windows.Media.Color.FromArgb(75, 120, 82, 29)
+                            : System.Windows.Media.Color.FromArgb(45, 56, 79, 99));
+            }
             text.ToolTip = $"Активные коды: {active} · история: " +
                 (_nodeHistoryLoaded ? $"{count} событий" : "не загружена") +
                 "\nДва разных источника: текущие ошибки / сохранённая история робота.";
