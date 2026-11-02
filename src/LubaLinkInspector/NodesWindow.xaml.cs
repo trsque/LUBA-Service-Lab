@@ -4152,7 +4152,8 @@ public partial class NodesWindow : Window
         SetBatteryPowerReadout(MonitorSchemeBatteryText, liveSchemeVoltage, liveSchemeCurrent, liveSchemeSoc);
         SetMonitorPowerReadout(liveSchemeVoltage, liveSchemeCurrent, liveSchemeSoc, true);
         // All samples come from the actual BMS message, never fabricated display values.
-        if (currentBmsFields.TryGetValue("voltage", out var measuredVoltage) &&
+        if (DashboardPowerChart.IsVisible &&
+            currentBmsFields.TryGetValue("voltage", out var measuredVoltage) &&
             double.IsFinite(measuredVoltage))
             DashboardPowerChart.AddSample(time, new Dictionary<string, double>
             {
