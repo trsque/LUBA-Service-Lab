@@ -1,7 +1,10 @@
 name: LUBA Service Lab — Windows x64 (manual)
 
 on:
-  # Expensive Windows build only when explicitly started in Actions.
+  # One-time user-requested node-centric Windows compilation; no release.
+  push:
+    branches: [feat/node-centric-wpf-dashboard-v06118-20261102]
+    paths: [docs/NODE_CENTRIC_WINDOWS_CI.trigger]
   workflow_dispatch:
     inputs:
       publish_release:
