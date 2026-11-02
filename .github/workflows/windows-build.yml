@@ -1,7 +1,10 @@
 name: LUBA Service Lab — Windows x64 (manual)
 
 on:
-  # Expensive Windows build only when explicitly started in Actions.
+  # Temporary one-shot Windows smoke check of 900p Dashboard polish, no release upload.
+  push:
+    branches: [feat/node-dashboard-visual-polish-v06119-20261102]
+    paths: [docs/NODE_DASHBOARD_900P_CI.trigger]
   workflow_dispatch:
     inputs:
       publish_release:
