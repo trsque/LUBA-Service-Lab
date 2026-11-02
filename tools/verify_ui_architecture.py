@@ -615,8 +615,12 @@ for name in ("WheelLf", "WheelRf", "WheelLr", "WheelRr",
 require(dashboard, r'x:Name="DashboardFaultSummaryBadge"', "active fault overview absent")
 require(schematic_faults, r'SetSchematicActiveRobotAlerts\(IEnumerable<RobotErrorOccurrence>',
         "read-only current-error receiver missing")
-require(workspace_cs, r'SetSchematicActiveRobotAlerts\(_currentRobotAlerts\)',
-        "fault overlay driven by historical journal rather than active errors")
+require(workspace_cs, r'SetSchematicActiveRobotAlerts\(locatedErrorCandidates\)',
+        "fault overlay not fed by isolated active manufacturer errors")
+require(workspace_cs, r'locatedErrorCandidates = _activeErrors',
+        "active-error feed not derived from active error snapshot")
+require(workspace_cs, r'entry.Source == "SYS_TOAPP_ERR_CODE" && entry.Code != 0',
+        "generic status notification state could be mistaken for manufacturer motor code")
 require(schematic_faults, r'NodeForCode\(entry.Code\)', "active code not localised conservatively")
 require(schematic_faults, r'active > 0 \? Visibility.Visible : Visibility.Collapsed',
         "stale fault badges are never cleared")
