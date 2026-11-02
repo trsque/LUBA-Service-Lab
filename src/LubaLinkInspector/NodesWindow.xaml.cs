@@ -7591,11 +7591,12 @@ public partial class NodesWindow : Window
             var temperatureAt = Newest(DashboardCutterFieldAt(prefix + "KMTemp"),
                                        DashboardCutterFieldAt(prefix + "KMExtTemp"));
             bool Fresh(DateTimeOffset? at) => at is { } rx && now - rx <= TimeSpan.FromSeconds(12);
-            void Set(System.Windows.Controls.TextBlock text, string content, DateTimeOffset? at)
+            void Set(System.Windows.Controls.TextBlock text, string content, DateTimeOffset? at,
+                string missingLabel = "NO DATA")
             {
                 bool known = at is not null && !string.IsNullOrEmpty(content);
                 bool fresh = Fresh(at);
-                text.Text = !known ? "NO DATA" : fresh ? content : "STALE · " + content;
+                text.Text = !known ? missingLabel : fresh ? content : "STALE · " + content;
                 text.Foreground = fresh ? (MediaBrush)FindResource("TextBrush") : muted;
                 text.ToolTip = !known ? "НЕТ ДАННЫХ" :
                     $"Последний прямой RX {at:HH:mm:ss} · это не тест исправности";
@@ -7621,7 +7622,8 @@ public partial class NodesWindow : Window
                 (DashboardCutterFieldAt(prefix + "KMTemp") is not { } mainTempAt || extTempAt > mainTempAt);
             var temperatureKey = prefix + (preferExtendedTemperature ? "KMExtTemp" : "KMTemp");
             var temp = TryTemperature(_latestCuttingValues, temperatureKey);
-            Set(tempText, temp is { } degrees ? $"♨ {degrees:0.0} °C" : "", temperatureAt);
+            Set(tempText, temp is { } degrees ? $"♨ {degrees:0.0} °C" : "",
+                temperatureAt, "♨ NO RX");
         }
         Cutter("l", DashboardMonitorSchemeLeftBladeText,
             DashboardMonitorSchemeLeftBladeCurrentText, DashboardMonitorSchemeLeftBladeTemperatureText);
@@ -7717,7 +7719,7 @@ public partial class NodesWindow : Window
         var freshWheels = new[] { "lf", "rf", "lb", "rb" }.Count(WheelAnyFresh);
         var freshCutters = new[] { "l", "r" }.Count(CutterAnyFresh);
         DashboardDriveSummaryText.Text = freshWheels == 0 && freshCutters == 0
-            ? "NO DATA" : $"Колёса {freshWheels}/4 RX · ножи {freshCutters}/2 RX";
+            ? "NO DATA" : $"Колёса {freshWheels}/4 RX\nНожи {freshCutters}/2 RX";
         DashboardDriveSummaryText.Foreground = freshWheels == 0 && freshCutters == 0
             ? muted : (MediaBrush)FindResource("AccentBrush");
 
