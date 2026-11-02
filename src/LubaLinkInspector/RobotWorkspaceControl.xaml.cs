@@ -4025,6 +4025,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             : null);
         if (!hasUnread) ActiveErrorsButton.Opacity = 1;
         _nodesWindow.SetActiveErrorCount(activeCount);
+        // Only current, unresolved robot alerts are projected onto the schematic.
+        // The persistent notification journal is a different source and may contain resolved faults.
+        _nodesWindow.SetSchematicActiveRobotAlerts(_currentRobotAlerts);
         _nodesWindow.SetDashboardNotifications(_robotNotifications);
         WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
     }
