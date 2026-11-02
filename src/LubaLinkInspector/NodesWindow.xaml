@@ -555,53 +555,16 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="275"/>
                                 </Grid.ColumnDefinitions>
-                                <Border Grid.Column="0" Background="#091B2E" BorderBrush="#26516A" BorderThickness="1" CornerRadius="12" Padding="5" Margin="3">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions><ColumnDefinition Width="1*"/><ColumnDefinition Width="1.25*"/><ColumnDefinition Width="1*"/></Grid.ColumnDefinitions>
-                                        <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                                        <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource ServiceDashboardCard}" BorderBrush="#28576B" MinHeight="140">
-<StackPanel>
-<StackPanel Orientation="Horizontal"><Ellipse x:Name="DashboardWheelLfRxDot" Width="9" Height="9" Fill="#8294AA" Margin="0,0,8,0" VerticalAlignment="Center" ToolTip="NO DATA"/><TextBlock FontWeight="Bold" FontSize="13" Text="Левое переднее колесо" TextWrapping="Wrap"/></StackPanel>
-<Grid Margin="0,5,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="88"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-<controls:TelemetryGauge x:Name="DashboardWheel1Gauge" Kind="Wheel" Width="78" Height="78" Minimum="0" Maximum="1.2" Value="{Binding Value, ElementName=MonitorSchemeWheelLfGauge}" SecondaryValue="{Binding SecondaryValue, ElementName=MonitorSchemeWheelLfGauge}" IsActive="{Binding IsActive, ElementName=MonitorSchemeWheelLfGauge}" Direction="{Binding Direction, ElementName=MonitorSchemeWheelLfGauge}"/>
-<TextBlock Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" x:Name="DashboardMonitorSchemeWheelLfText" Text="NO DATA" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"/>
-</Grid>
-<TextBlock Text="RX · скорость / фаза / °C" Style="{StaticResource ServiceDashboardLabel}" Margin="0,5,0,0"/>
-</StackPanel></Border>
-                                        <Border Grid.Row="0" Grid.Column="2" Style="{StaticResource ServiceDashboardCard}" BorderBrush="#28576B" MinHeight="140">
-<StackPanel>
-<StackPanel Orientation="Horizontal"><Ellipse x:Name="DashboardWheelRfRxDot" Width="9" Height="9" Fill="#8294AA" Margin="0,0,8,0" VerticalAlignment="Center" ToolTip="NO DATA"/><TextBlock FontWeight="Bold" FontSize="13" Text="Правое переднее колесо" TextWrapping="Wrap"/></StackPanel>
-<Grid Margin="0,5,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="88"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-<controls:TelemetryGauge x:Name="DashboardWheel2Gauge" Kind="Wheel" Width="78" Height="78" Minimum="0" Maximum="1.2" Value="{Binding Value, ElementName=MonitorSchemeWheelRfGauge}" SecondaryValue="{Binding SecondaryValue, ElementName=MonitorSchemeWheelRfGauge}" IsActive="{Binding IsActive, ElementName=MonitorSchemeWheelRfGauge}" Direction="{Binding Direction, ElementName=MonitorSchemeWheelRfGauge}"/>
-<TextBlock Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" x:Name="DashboardMonitorSchemeWheelRfText" Text="NO DATA" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"/>
-</Grid>
-<TextBlock Text="RX · скорость / фаза / °C" Style="{StaticResource ServiceDashboardLabel}" Margin="0,5,0,0"/>
-</StackPanel></Border>
-                                        <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource ServiceDashboardCard}" BorderBrush="#28576B" MinHeight="140">
-<StackPanel>
-<StackPanel Orientation="Horizontal"><Ellipse x:Name="DashboardWheelLrRxDot" Width="9" Height="9" Fill="#8294AA" Margin="0,0,8,0" VerticalAlignment="Center" ToolTip="NO DATA"/><TextBlock FontWeight="Bold" FontSize="13" Text="Левое заднее колесо" TextWrapping="Wrap"/></StackPanel>
-<Grid Margin="0,5,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="88"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-<controls:TelemetryGauge x:Name="DashboardWheel3Gauge" Kind="Wheel" Width="78" Height="78" Minimum="0" Maximum="1.2" Value="{Binding Value, ElementName=MonitorSchemeWheelLrGauge}" SecondaryValue="{Binding SecondaryValue, ElementName=MonitorSchemeWheelLrGauge}" IsActive="{Binding IsActive, ElementName=MonitorSchemeWheelLrGauge}" Direction="{Binding Direction, ElementName=MonitorSchemeWheelLrGauge}"/>
-<TextBlock Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" x:Name="DashboardMonitorSchemeWheelLrText" Text="NO DATA" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"/>
-</Grid>
-<TextBlock Text="RX · скорость / фаза / °C" Style="{StaticResource ServiceDashboardLabel}" Margin="0,5,0,0"/>
-</StackPanel></Border>
-                                        <Border Grid.Row="1" Grid.Column="2" Style="{StaticResource ServiceDashboardCard}" BorderBrush="#28576B" MinHeight="140">
-<StackPanel>
-<StackPanel Orientation="Horizontal"><Ellipse x:Name="DashboardWheelRrRxDot" Width="9" Height="9" Fill="#8294AA" Margin="0,0,8,0" VerticalAlignment="Center" ToolTip="NO DATA"/><TextBlock FontWeight="Bold" FontSize="13" Text="Правое заднее колесо" TextWrapping="Wrap"/></StackPanel>
-<Grid Margin="0,5,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="88"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-<controls:TelemetryGauge x:Name="DashboardWheel4Gauge" Kind="Wheel" Width="78" Height="78" Minimum="0" Maximum="1.2" Value="{Binding Value, ElementName=MonitorSchemeWheelRrGauge}" SecondaryValue="{Binding SecondaryValue, ElementName=MonitorSchemeWheelRrGauge}" IsActive="{Binding IsActive, ElementName=MonitorSchemeWheelRrGauge}" Direction="{Binding Direction, ElementName=MonitorSchemeWheelRrGauge}"/>
-<TextBlock Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" x:Name="DashboardMonitorSchemeWheelRrText" Text="NO DATA" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"/>
-</Grid>
-<TextBlock Text="RX · скорость / фаза / °C" Style="{StaticResource ServiceDashboardLabel}" Margin="0,5,0,0"/>
-</StackPanel></Border>
-                                        
-<Border Grid.Column="1" Grid.RowSpan="2" Style="{StaticResource ServiceDashboardCard}" Padding="9" Background="{StaticResource ServiceDashboardPanelGradient}" BorderBrush="#28576B">
-<Grid>
-<Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="86"/><RowDefinition Height="46"/></Grid.RowDefinitions>
-<Viewbox Grid.Row="0" Stretch="Uniform" MaxHeight="270" Margin="4,0,4,2">
-
-<Canvas x:Name="DashboardSchematicCanvas" Width="340" Height="355" ClipToBounds="False">
+                                
+<!-- Single physical robot is the focus; all source-bound motor controls are co-located with their real nodes. -->
+<Border Grid.Column="0" Background="#091B2E" BorderBrush="#26516A" BorderThickness="1" CornerRadius="12" Padding="4" Margin="3">
+ <Grid>
+  <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Stretch" VerticalAlignment="Top">
+   <Canvas x:Name="DashboardNodeCentricCanvas" Width="1100" Height="390" Background="#0A1B2D" ClipToBounds="True">
+    <Rectangle Canvas.Left="315" Canvas.Top="3" Width="472" Height="380" RadiusX="30" RadiusY="30" Stroke="#1D4356" StrokeThickness="1.5" Fill="#101E2C"/>
+    <Ellipse Canvas.Left="411" Canvas.Top="5" Width="285" Height="374" Fill="#02111E" Opacity=".56"/>
+    <Path Data="M 306 102 L 381 134 M 794 102 L 719 134 M 306 297 L 381 298 M 794 297 L 719 298" Stroke="#47839B" StrokeThickness="1.7" StrokeDashArray="3,3" Opacity=".8"/>
+    <Canvas x:Name="DashboardSchematicCanvas" Canvas.Left="381" Canvas.Top="16" Width="340" Height="355" ClipToBounds="False">
 <Ellipse Canvas.Left="51" Canvas.Top="44" Width="241" Height="282" Fill="#010812" Opacity="0.6"/>
 <Rectangle Canvas.Left="3" Canvas.Top="54" Width="76" Height="138" RadiusX="27" RadiusY="27" Fill="{StaticResource ServiceRobotTireBrush}" Stroke="#4A6D84" StrokeThickness="3"/>
 <Rectangle Canvas.Left="17" Canvas.Top="62" Width="48" Height="121" RadiusX="19" RadiusY="19" Fill="#0A1625" Stroke="#243E53" StrokeThickness="2"/><Path Data="M 15 67 L 30 73 M 66 67 L 52 73" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Path Data="M 15 81 L 30 87 M 66 81 L 52 87" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Path Data="M 15 95 L 30 101 M 66 95 L 52 101" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Path Data="M 15 109 L 30 115 M 66 109 L 52 115" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Path Data="M 15 123 L 30 129 M 66 123 L 52 129" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Path Data="M 15 137 L 30 143 M 66 137 L 52 143" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Path Data="M 15 151 L 30 157 M 66 151 L 52 157" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Path Data="M 15 165 L 30 171 M 66 165 L 52 171" Fill="Transparent" Stroke="#47657A" StrokeThickness="3" Opacity="0.8"/><Rectangle Canvas.Left="30" Canvas.Top="110" Width="21" Height="27" RadiusX="9" RadiusY="9" Fill="#36596D" Stroke="#9AB7C7" StrokeThickness="1.5"/>
@@ -687,18 +650,123 @@
 <Button x:Name="DashboardInspectLift" Tag="lift" Content="" Style="{StaticResource ServiceSchematicHitTarget}" Canvas.Left="115" Canvas.Top="288" Width="112" Height="44" ToolTip="Осмотреть подъём режущей деки · только RX" Click="DashboardInspectNode_Click"/>
 
 </Canvas>
-</Viewbox>
-<!-- Display the original active-problem count; only specific known codes get red pins. -->
-<Border x:Name="DashboardFaultSummaryBadge" Grid.Row="0" VerticalAlignment="Bottom"
-        HorizontalAlignment="Center" Margin="4,0,4,1" Padding="7,3"
-        Background="#EC192537" BorderBrush="#AF5163" BorderThickness="1"
-        CornerRadius="6" Visibility="Collapsed" IsHitTestVisible="False">
-    <TextBlock x:Name="DashboardFaultSummaryText" Text="АКТИВНЫЕ ОШИБКИ"
-               Foreground="#FFD3DA" FontSize="11" FontWeight="SemiBold"/>
-</Border>
-<!-- Popup lives outside the Viewbox so its diagnostic text is not scaled down.
-     No control in this popup can send a command to the physical mower. -->
-<Popup x:Name="DashboardNodeInspectorPopup" Grid.Row="0"
+    <StackPanel Canvas.Left="75" Canvas.Top="55" Width="225" ToolTip="Телеметрия узла ЛЕВОЕ ПЕРЕДНЕЕ · наличие RX не означает PASS">
+ <DockPanel LastChildFill="False" Margin="0,0,0,5">
+  <Ellipse x:Name="DashboardWheelLfRxDot" DockPanel.Dock="Left" Width="8" Height="8" Fill="#8294AA" VerticalAlignment="Center" Margin="0,0,6,0" ToolTip="NO DATA"/>
+  <TextBlock Text="ЛЕВОЕ ПЕРЕДНЕЕ" Foreground="#D9EFFB" FontSize="13" FontWeight="Bold" DockPanel.Dock="Left"/>
+  <Border DockPanel.Dock="Right" Background="#23384A" CornerRadius="6" Padding="5,2" HorizontalAlignment="Right" Margin="7,0,0,0">
+    <TextBlock x:Name="NodeErrorLf" Text="— / —" FontSize="11" Foreground="#9BB4C5" FontWeight="Bold" ToolTip="Активные / История узла"/>
+  </Border>
+ </DockPanel>
+ <Grid>
+  <Grid.ColumnDefinitions><ColumnDefinition Width="57"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+  <controls:TelemetryGauge x:Name="DashboardWheel1Gauge" Grid.Column="0" Kind="Wheel" Width="53" Height="53" Minimum="0" Maximum="1.2" Value="{Binding Value, ElementName=MonitorSchemeWheelLfGauge}" SecondaryValue="{Binding SecondaryValue, ElementName=MonitorSchemeWheelLfGauge}" IsActive="{Binding IsActive, ElementName=MonitorSchemeWheelLfGauge}" Direction="{Binding Direction, ElementName=MonitorSchemeWheelLfGauge}"/>
+  <TextBlock Grid.Column="1" x:Name="DashboardMonitorSchemeWheelLfText" FontSize="13.5" FontWeight="SemiBold" Foreground="#D9EAF5" Margin="5,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" Text="NO DATA"/>
+ </Grid>
+</StackPanel>
+    <StackPanel Canvas.Left="808" Canvas.Top="55" Width="225" ToolTip="Телеметрия узла ПРАВОЕ ПЕРЕДНЕЕ · наличие RX не означает PASS">
+ <DockPanel LastChildFill="False" Margin="0,0,0,5">
+  <Ellipse x:Name="DashboardWheelRfRxDot" DockPanel.Dock="Left" Width="8" Height="8" Fill="#8294AA" VerticalAlignment="Center" Margin="0,0,6,0" ToolTip="NO DATA"/>
+  <TextBlock Text="ПРАВОЕ ПЕРЕДНЕЕ" Foreground="#D9EFFB" FontSize="13" FontWeight="Bold" DockPanel.Dock="Left"/>
+  <Border DockPanel.Dock="Right" Background="#23384A" CornerRadius="6" Padding="5,2" HorizontalAlignment="Right" Margin="7,0,0,0">
+    <TextBlock x:Name="NodeErrorRf" Text="— / —" FontSize="11" Foreground="#9BB4C5" FontWeight="Bold" ToolTip="Активные / История узла"/>
+  </Border>
+ </DockPanel>
+ <Grid>
+  <Grid.ColumnDefinitions><ColumnDefinition Width="57"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+  <controls:TelemetryGauge x:Name="DashboardWheel2Gauge" Grid.Column="0" Kind="Wheel" Width="53" Height="53" Minimum="0" Maximum="1.2" Value="{Binding Value, ElementName=MonitorSchemeWheelRfGauge}" SecondaryValue="{Binding SecondaryValue, ElementName=MonitorSchemeWheelRfGauge}" IsActive="{Binding IsActive, ElementName=MonitorSchemeWheelRfGauge}" Direction="{Binding Direction, ElementName=MonitorSchemeWheelRfGauge}"/>
+  <TextBlock Grid.Column="1" x:Name="DashboardMonitorSchemeWheelRfText" FontSize="13.5" FontWeight="SemiBold" Foreground="#D9EAF5" Margin="5,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" Text="NO DATA"/>
+ </Grid>
+</StackPanel>
+    <StackPanel Canvas.Left="75" Canvas.Top="255" Width="225" ToolTip="Телеметрия узла ЛЕВОЕ ЗАДНЕЕ · наличие RX не означает PASS">
+ <DockPanel LastChildFill="False" Margin="0,0,0,5">
+  <Ellipse x:Name="DashboardWheelLrRxDot" DockPanel.Dock="Left" Width="8" Height="8" Fill="#8294AA" VerticalAlignment="Center" Margin="0,0,6,0" ToolTip="NO DATA"/>
+  <TextBlock Text="ЛЕВОЕ ЗАДНЕЕ" Foreground="#D9EFFB" FontSize="13" FontWeight="Bold" DockPanel.Dock="Left"/>
+  <Border DockPanel.Dock="Right" Background="#23384A" CornerRadius="6" Padding="5,2" HorizontalAlignment="Right" Margin="7,0,0,0">
+    <TextBlock x:Name="NodeErrorLr" Text="— / —" FontSize="11" Foreground="#9BB4C5" FontWeight="Bold" ToolTip="Активные / История узла"/>
+  </Border>
+ </DockPanel>
+ <Grid>
+  <Grid.ColumnDefinitions><ColumnDefinition Width="57"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+  <controls:TelemetryGauge x:Name="DashboardWheel3Gauge" Grid.Column="0" Kind="Wheel" Width="53" Height="53" Minimum="0" Maximum="1.2" Value="{Binding Value, ElementName=MonitorSchemeWheelLrGauge}" SecondaryValue="{Binding SecondaryValue, ElementName=MonitorSchemeWheelLrGauge}" IsActive="{Binding IsActive, ElementName=MonitorSchemeWheelLrGauge}" Direction="{Binding Direction, ElementName=MonitorSchemeWheelLrGauge}"/>
+  <TextBlock Grid.Column="1" x:Name="DashboardMonitorSchemeWheelLrText" FontSize="13.5" FontWeight="SemiBold" Foreground="#D9EAF5" Margin="5,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" Text="NO DATA"/>
+ </Grid>
+</StackPanel>
+    <StackPanel Canvas.Left="808" Canvas.Top="255" Width="225" ToolTip="Телеметрия узла ПРАВОЕ ЗАДНЕЕ · наличие RX не означает PASS">
+ <DockPanel LastChildFill="False" Margin="0,0,0,5">
+  <Ellipse x:Name="DashboardWheelRrRxDot" DockPanel.Dock="Left" Width="8" Height="8" Fill="#8294AA" VerticalAlignment="Center" Margin="0,0,6,0" ToolTip="NO DATA"/>
+  <TextBlock Text="ПРАВОЕ ЗАДНЕЕ" Foreground="#D9EFFB" FontSize="13" FontWeight="Bold" DockPanel.Dock="Left"/>
+  <Border DockPanel.Dock="Right" Background="#23384A" CornerRadius="6" Padding="5,2" HorizontalAlignment="Right" Margin="7,0,0,0">
+    <TextBlock x:Name="NodeErrorRr" Text="— / —" FontSize="11" Foreground="#9BB4C5" FontWeight="Bold" ToolTip="Активные / История узла"/>
+  </Border>
+ </DockPanel>
+ <Grid>
+  <Grid.ColumnDefinitions><ColumnDefinition Width="57"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+  <controls:TelemetryGauge x:Name="DashboardWheel4Gauge" Grid.Column="0" Kind="Wheel" Width="53" Height="53" Minimum="0" Maximum="1.2" Value="{Binding Value, ElementName=MonitorSchemeWheelRrGauge}" SecondaryValue="{Binding SecondaryValue, ElementName=MonitorSchemeWheelRrGauge}" IsActive="{Binding IsActive, ElementName=MonitorSchemeWheelRrGauge}" Direction="{Binding Direction, ElementName=MonitorSchemeWheelRrGauge}"/>
+  <TextBlock Grid.Column="1" x:Name="DashboardMonitorSchemeWheelRrText" FontSize="13.5" FontWeight="SemiBold" Foreground="#D9EAF5" Margin="5,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" Text="NO DATA"/>
+ </Grid>
+</StackPanel>
+    <StackPanel Canvas.Left="215" Canvas.Top="172" Width="145" ToolTip="Мотор ножа — реальные RPM, ток и температура">
+  <DockPanel LastChildFill="False">
+    <TextBlock Text="ЛЕВЫЙ НОЖ" DockPanel.Dock="Left" Foreground="#D5EEF9" FontSize="11.5" FontWeight="Bold"/>
+    <Border DockPanel.Dock="Right" Background="#253D50" CornerRadius="6" Padding="4,1">
+      <TextBlock x:Name="NodeErrorCutterLeft" Text="— / —" Foreground="#9BB4C5" FontSize="11" FontWeight="Bold" ToolTip="Активные / История"/>
+    </Border>
+  </DockPanel>
+  <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
+    <controls:TelemetryGauge x:Name="DashboardCutter1Gauge" Kind="Cutter" Width="40" Height="40" Minimum="0" Maximum="3000"/>
+    <StackPanel Margin="5,0,0,0">
+      <TextBlock x:Name="DashboardMonitorSchemeLeftBladeText" Text="NO DATA" FontSize="11.5" FontWeight="SemiBold"/>
+      <TextBlock x:Name="DashboardMonitorSchemeLeftBladeCurrentText" Text="NO DATA" FontSize="11"/>
+      <TextBlock x:Name="DashboardMonitorSchemeLeftBladeTemperatureText" Text="NO DATA" FontSize="11"/>
+    </StackPanel>
+  </StackPanel>
+</StackPanel>
+    <StackPanel Canvas.Left="741" Canvas.Top="172" Width="145" ToolTip="Мотор ножа — реальные RPM, ток и температура">
+  <DockPanel LastChildFill="False">
+    <TextBlock Text="ПРАВЫЙ НОЖ" DockPanel.Dock="Left" Foreground="#D5EEF9" FontSize="11.5" FontWeight="Bold"/>
+    <Border DockPanel.Dock="Right" Background="#253D50" CornerRadius="6" Padding="4,1">
+      <TextBlock x:Name="NodeErrorCutterRight" Text="— / —" Foreground="#9BB4C5" FontSize="11" FontWeight="Bold" ToolTip="Активные / История"/>
+    </Border>
+  </DockPanel>
+  <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
+    <controls:TelemetryGauge x:Name="DashboardCutter2Gauge" Kind="Cutter" Width="40" Height="40" Minimum="0" Maximum="3000"/>
+    <StackPanel Margin="5,0,0,0">
+      <TextBlock x:Name="DashboardMonitorSchemeRightBladeText" Text="NO DATA" FontSize="11.5" FontWeight="SemiBold"/>
+      <TextBlock x:Name="DashboardMonitorSchemeRightBladeCurrentText" Text="NO DATA" FontSize="11"/>
+      <TextBlock x:Name="DashboardMonitorSchemeRightBladeTemperatureText" Text="NO DATA" FontSize="11"/>
+    </StackPanel>
+  </StackPanel>
+</StackPanel>
+    <!-- BMS inset on the physical battery bay, not an independent card. -->
+    <Border Canvas.Left="489" Canvas.Top="75" Width="128" Padding="5" Background="#ED0D2737" BorderBrush="#527B90" BorderThickness="1" CornerRadius="7">
+      <StackPanel HorizontalAlignment="Center">
+        <DockPanel LastChildFill="False"><TextBlock Text="BMS" FontSize="12" FontWeight="Bold" Foreground="#D6EEF8"/>
+          <TextBlock x:Name="NodeErrorBms" DockPanel.Dock="Right" Text="— / —" Margin="9,0,0,0" FontSize="11" Foreground="#9BB4C5" FontWeight="Bold"/>
+        </DockPanel>
+        <TextBlock x:Name="NodeBmsLiveText" Text="NO DATA" FontSize="12.5" FontWeight="Bold" Foreground="#45D49D" TextAlignment="Center"/>
+        <TextBlock x:Name="NodeBmsDetailText" Text="NO DATA" FontSize="11" Foreground="#B5CEDD" TextAlignment="Center"/>
+      </StackPanel>
+    </Border>
+    <!-- Deck actuator data and total event count attached to lower mechanism. -->
+    <Border Canvas.Left="471" Canvas.Top="317" Width="168" Padding="5" Background="#E90F2B40" BorderBrush="#3D6980" BorderThickness="1" CornerRadius="6">
+      <StackPanel>
+        <DockPanel LastChildFill="False">
+          <Ellipse x:Name="DashboardLiftRxDot" Width="8" Height="8" Fill="#8294AA" Margin="0,0,5,0" VerticalAlignment="Center"/>
+          <TextBlock Text="ПОДЪЁМ" FontSize="11" FontWeight="Bold" Foreground="#D8EBF6"/>
+          <TextBlock x:Name="NodeErrorLift" DockPanel.Dock="Right" Text="— / —" Margin="8,0,0,0" FontSize="11" Foreground="#9BB4C5" FontWeight="Bold"/>
+        </DockPanel>
+        <TextBlock x:Name="DashboardMonitorSchemeLiftText" Text="NO DATA" FontSize="16" FontWeight="Bold" Foreground="#56D8AC" HorizontalAlignment="Center"/>
+      </StackPanel>
+    </Border>
+    <TextBlock Canvas.Left="15" Canvas.Top="365" Text="УЗЛЫ · НАЖМИ НА ДЕТАЛЬ ДЛЯ ИСТОРИИ" Foreground="#668DA5" FontSize="11"/>
+    <TextBlock Canvas.Left="811" Canvas.Top="365" Text="СЧЁТЧИК: АКТИВНЫЕ / ИСТОРИЯ" Foreground="#779CB0" FontSize="11"/>
+   </Canvas>
+  </Viewbox>
+  <Border x:Name="DashboardFaultSummaryBadge" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,2" Padding="7,3" Background="#EC192537" BorderBrush="#AF5163" BorderThickness="1" CornerRadius="6" Visibility="Collapsed" IsHitTestVisible="False">
+    <TextBlock x:Name="DashboardFaultSummaryText" Text="АКТИВНЫЕ ОШИБКИ" Foreground="#FFD3DA" FontSize="11" FontWeight="SemiBold"/>
+  </Border>
+  <Popup x:Name="DashboardNodeInspectorPopup" Grid.Row="0"
        Placement="MousePoint" StaysOpen="False" AllowsTransparency="True"
        PopupAnimation="Fade" Closed="DashboardNodeInspector_Closed">
     <Border Background="#0A1B2D" BorderBrush="#438B9D" BorderThickness="1.5"
@@ -724,35 +792,8 @@
         </StackPanel>
     </Border>
 </Popup>
-<Grid Grid.Row="1"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-<Border Grid.Column="0" Background="#112840" BorderBrush="#356583" BorderThickness="1" CornerRadius="8" Padding="7" Margin="2">
-<Grid><Grid.ColumnDefinitions><ColumnDefinition Width="65"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-<controls:TelemetryGauge x:Name="DashboardCutter1Gauge" Kind="Cutter" Width="54" Height="54" Minimum="0" Maximum="3000" VerticalAlignment="Center"/>
-<StackPanel Grid.Column="1" VerticalAlignment="Center">
-<TextBlock Text="ЛЕВЫЙ НОЖ" FontSize="11" FontWeight="Bold" Foreground="#E5F4FD"/>
-<TextBlock x:Name="DashboardMonitorSchemeLeftBladeText" Text="NO DATA" FontSize="11" TextTrimming="CharacterEllipsis"/>
-<TextBlock x:Name="DashboardMonitorSchemeLeftBladeCurrentText" Text="NO DATA" FontSize="11" TextTrimming="CharacterEllipsis"/>
-<TextBlock x:Name="DashboardMonitorSchemeLeftBladeTemperatureText" Text="NO DATA" FontSize="11" TextTrimming="CharacterEllipsis"/>
-</StackPanel></Grid></Border>
-<Border Grid.Column="1" Background="#112840" BorderBrush="#356583" BorderThickness="1" CornerRadius="8" Padding="7" Margin="2">
-<Grid><Grid.ColumnDefinitions><ColumnDefinition Width="65"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-<controls:TelemetryGauge x:Name="DashboardCutter2Gauge" Kind="Cutter" Width="54" Height="54" Minimum="0" Maximum="3000" VerticalAlignment="Center"/>
-<StackPanel Grid.Column="1" VerticalAlignment="Center">
-<TextBlock Text="ПРАВЫЙ НОЖ" FontSize="11" FontWeight="Bold" Foreground="#E5F4FD"/>
-<TextBlock x:Name="DashboardMonitorSchemeRightBladeText" Text="NO DATA" FontSize="11" TextTrimming="CharacterEllipsis"/>
-<TextBlock x:Name="DashboardMonitorSchemeRightBladeCurrentText" Text="NO DATA" FontSize="11" TextTrimming="CharacterEllipsis"/>
-<TextBlock x:Name="DashboardMonitorSchemeRightBladeTemperatureText" Text="NO DATA" FontSize="11" TextTrimming="CharacterEllipsis"/>
-</StackPanel></Grid></Border>
-</Grid>
-<Border Grid.Row="2" Background="#102840" BorderBrush="#254962" BorderThickness="1" CornerRadius="8" Padding="8" Margin="2,0,2,2">
-<StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-<Ellipse x:Name="DashboardLiftRxDot" Width="8" Height="8" Margin="0,0,10,0" VerticalAlignment="Center" Fill="#8294AA" ToolTip="NO DATA · подъём деки"/>
-<TextBlock Text="↕  ПОДЪЁМ ДЕКИ    " Style="{StaticResource ServiceDashboardLabel}" VerticalAlignment="Center"/><TextBlock x:Name="DashboardMonitorSchemeLiftText" Text="NO DATA" FontSize="21" FontWeight="Bold" VerticalAlignment="Center"/></StackPanel>
+ </Grid>
 </Border>
-</Grid></Border>
-                                    </Grid>
-                                </Border>
-                                
 <Grid Grid.Column="1" Margin="5,0,0,0"><Grid.RowDefinitions><RowDefinition Height="1.02*"/><RowDefinition Height="1.0*"/><RowDefinition Height="1.08*"/></Grid.RowDefinitions>
 <Border Grid.Row="0" Style="{StaticResource ServiceDashboardCard}" Margin="0,4,0,8">
 <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="1.05*"/><ColumnDefinition Width="0.95*"/></Grid.ColumnDefinitions><StackPanel>
