@@ -157,12 +157,24 @@ public partial class NodesWindow
             lines.Add("Команды подъёма доступны только в сервисных тестах.");
         }
 
+        var activeFaults = ActiveFaultsForNode(node);
+        if (activeFaults.Count > 0)
+        {
+            lines.Add("");
+            foreach (var fault in activeFaults)
+                lines.Add($"⚠ АКТИВНЫЙ КОД {fault.Code}: {fault.Name}" +
+                          (fault.Time is { } at ? $" ({at:dd.MM HH:mm})" : ""));
+            lines.Add("Локализация по коду — не окончательный диагноз.");
+        }
         DashboardNodeInspectorDetails.Text = string.Join(Environment.NewLine, lines);
         var state = freshFields > 0 ? "● LIVE RX · текущие измерения" :
             knownFields > 0 ? "● STALE · нет свежих измерений" :
             "○ NO DATA · измерения не получены";
-        DashboardNodeInspectorState.Text = state;
+        DashboardNodeInspectorState.Text = activeFaults.Count > 0
+            ? $"⚠ {activeFaults.Count} активных ошибок · {state}"
+            : state;
         DashboardNodeInspectorState.Foreground = (MediaBrush)FindResource(
+            activeFaults.Count > 0 ? "ErrorBrush" :
             freshFields > 0 ? "AccentBrush" : knownFields > 0 ? "WarnBrush" : "MutedBrush");
     }
 }
