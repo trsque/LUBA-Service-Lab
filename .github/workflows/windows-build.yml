@@ -1,10 +1,7 @@
 name: LUBA Service Lab — Windows x64 (manual)
 
 on:
-  # One-shot verification-only Windows compile of approved WPF/polling branch.
-  push:
-    branches: [feat/approved-dashboard-connect-check-polling-v06119-20261102]
-    paths: [docs/APPROVED_DASHBOARD_POLLING_CI.trigger]
+  # Expensive Windows build only when explicitly started in Actions.
   workflow_dispatch:
     inputs:
       publish_release:
