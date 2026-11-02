@@ -9,7 +9,7 @@ on:
       - '*.sln'
       - '.github/workflows/**'
   pull_request:
-    branches: [main, feat/service-dashboard-approved-visual-20261030, feat/concept-dashboard-wpf-motion-20261030, feat/node-centric-wpf-dashboard-v06118-20261102]
+    branches: [main, feat/service-dashboard-approved-visual-20261030, feat/concept-dashboard-wpf-motion-20261030, feat/node-centric-wpf-dashboard-v06118-20261102, feat/node-dashboard-visual-polish-v06119-20261102]
     paths:
       - 'src/**'
       - 'tools/**'
