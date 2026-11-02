@@ -1,7 +1,10 @@
 name: LUBA Service Lab — Windows x64 (manual)
 
 on:
-  # Expensive Windows build only when explicitly started in Actions.
+  # One-time Windows source/regression compilation, no release upload.
+  push:
+    branches: [feat/concept-dashboard-wpf-motion-20261030]
+    paths: [docs/WPF_FAULT_HIGHLIGHT_CI.trigger]
   workflow_dispatch:
     inputs:
       publish_release:
@@ -56,6 +59,10 @@ jobs:
 
       - name: Regression test — 124px WPF dashboard BMS mini-chart
         run: dotnet run --project tools/ChartLayoutRegression/ChartLayoutRegression.csproj --configuration Release
+
+      - name: Regression test — strict active-error component localisation
+        run: dotnet run --project tools/SchematicFaultRegression/SchematicFaultRegression.csproj --configuration Release
+
 
       - name: Regression test — END TASK state evidence and MamoSuite Reset routing
         run: dotnet run --project tools/TaskEndRegression/TaskEndRegression.csproj --configuration Release
