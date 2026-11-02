@@ -26,6 +26,7 @@ public partial class NodesWindow
 
         _schematicActiveRobotAlerts = snapshot;
         RefreshSchematicActiveFaults();
+        RefreshNodeErrorBadges();
         if (DashboardNodeInspectorPopup.IsOpen)
             RefreshDashboardNodeInspector(DateTimeOffset.Now);
     }
