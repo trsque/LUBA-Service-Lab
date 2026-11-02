@@ -1,10 +1,7 @@
 name: LUBA Service Lab — Windows x64 (manual)
 
 on:
-  # Temporary file-gated explicit v0.61.18 preview; restored after release.
-  push:
-    branches: [feat/node-centric-wpf-dashboard-v06118-20261102]
-    paths: [docs/NODE_CENTRIC_V06118_RELEASE.trigger]
+  # Expensive Windows build only when explicitly started in Actions.
   workflow_dispatch:
     inputs:
       publish_release:
@@ -158,11 +155,7 @@ jobs:
       # Publishing requires the separate explicit workflow_dispatch checkbox;
       # no automatic EXE upload on push, pull requests, or version tags.
       - name: Publish direct Windows EXE to GitHub Releases
-        if: >-
-          inputs.publish_release == true ||
-          (github.event_name == 'push' &&
-           github.ref == 'refs/heads/feat/node-centric-wpf-dashboard-v06118-20261102' &&
-           contains(github.event.head_commit.message, 'publish v0.61.18 node-centric requested EXE'))
+        if: inputs.publish_release == true
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
