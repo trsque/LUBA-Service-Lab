@@ -146,8 +146,10 @@ public partial class NodesWindow
             soc is null ? "MutedBrush" : Recent(socAt,25) ? "AccentBrush" : "WarnBrush");
         NodeBmsDetailText.Text = voltage is null ? "V NO DATA" :
             $"{Number(voltage, "0.0")} V · {(Recent(voltageAt,25) ? "RX" : "STALE")}";
-        NodeBmsDetailText.ToolTip = current is null ? "Ток: NO DATA" :
-            $"Ток: {Number(current, "+0.00;-0.00;0.00")} A · " +
-            (Recent(currentAt,25) ? "LIVE RX" : "STALE");
+        NodeBmsCurrentText.Text = current is null ? "A NO DATA" :
+            $"{Number(current, "+0.00;-0.00;0.00")} A · " +
+            (Recent(currentAt,25) ? "RX" : "STALE");
+        NodeBmsCurrentText.Foreground = (System.Windows.Media.Brush)FindResource(
+            current is null ? "MutedBrush" : Recent(currentAt,25) ? "TextBrush" : "WarnBrush");
     }
 }
