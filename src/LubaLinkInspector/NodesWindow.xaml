@@ -510,7 +510,7 @@
          VerticalAlignment="Top" Margin="0,0,0,6">
 <Grid Width="1410" Height="687" Background="#091727">
 <Grid.RowDefinitions>
-<RowDefinition Height="42"/><RowDefinition Height="122"/><RowDefinition Height="402"/><RowDefinition Height="121"/>
+<RowDefinition Height="42"/><RowDefinition Height="122"/><RowDefinition Height="523"/><RowDefinition Height="0"/>
 </Grid.RowDefinitions>
                             <DockPanel Grid.Row="0" LastChildFill="False" Margin="4,2,4,2">
                                 <TextBlock Text="SERVICE CONTROL DASHBOARD" FontWeight="Bold" FontSize="19" Foreground="#DDEFFB"/>
@@ -518,28 +518,31 @@
                             </DockPanel>
                             
 <!-- Fast, source-bound status strip. No invented actuator PASS or sensor health. -->
-<UniformGrid Grid.Row="1" Columns="6" Margin="0,0,0,3">
+<UniformGrid Grid.Row="1" Columns="3" Margin="0,0,0,3">
 <Border Style="{StaticResource ServiceDashboardCard}" MinHeight="95"><StackPanel>
-<TextBlock FontSize="13" FontWeight="Bold" Text="ϟ  ПИТАНИЕ"/>
-<TextBlock Style="{StaticResource ServiceDashboardReading}" Margin="0,8,0,0" x:Name="DashboardMonitorVoltageValueText" Text="NO DATA"/>
-<TextBlock Style="{StaticResource ServiceDashboardLabel}" x:Name="DashboardMonitorCurrentValueText" Text="NO DATA" TextWrapping="Wrap" Margin="0,4,0,0"/><TextBlock Style="{StaticResource ServiceDashboardLabel}" x:Name="DashboardMonitorPowerValueText" Text="NO DATA" TextWrapping="Wrap" Margin="0,4,0,0"/>
+<TextBlock FontSize="13" FontWeight="Bold" Text="⚡  ПИТАНИЕ"/>
+<UniformGrid Columns="3" Margin="0,5,0,0">
+<StackPanel HorizontalAlignment="Center"><TextBlock x:Name="DashboardPowerVoltageIcon" Text="ϟ" FontSize="25" TextAlignment="Center" Foreground="#45D49D" RenderTransformOrigin="0.5,0.5"/><TextBlock x:Name="DashboardMonitorVoltageValueText" Text="NO DATA" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" Foreground="#45D49D"/></StackPanel>
+<StackPanel HorizontalAlignment="Center"><TextBlock Text="↕" FontSize="25" TextAlignment="Center" Foreground="#46AEFF"/><TextBlock x:Name="DashboardMonitorCurrentValueText" Text="NO DATA" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" Foreground="#46AEFF"/></StackPanel>
+<StackPanel HorizontalAlignment="Center"><TextBlock Text="⌁" FontSize="25" TextAlignment="Center" Foreground="#D880FB"/><TextBlock x:Name="DashboardMonitorPowerValueText" Text="NO DATA" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" Foreground="#D880FB"/></StackPanel>
+</UniformGrid>
 </StackPanel></Border>
 <Border Style="{StaticResource ServiceDashboardCard}" MinHeight="95"><StackPanel>
-<TextBlock FontSize="13" FontWeight="Bold" Text="▰  АККУМУЛЯТОР"/>
+<TextBlock FontSize="13" FontWeight="Bold" Text="АККУМУЛЯТОР"/>
 <TextBlock Style="{StaticResource ServiceDashboardReading}" Margin="0,8,0,0" x:Name="DashboardMonitorSocValueText" Text="NO DATA"/><controls:TelemetryProgressBar x:Name="DashboardBatteryBar" Height="9" Minimum="0" Maximum="100" Value="0" Fill="#45D49D" Margin="0,3,0,5"/>
 <TextBlock Style="{StaticResource ServiceDashboardLabel}" x:Name="DashboardMonitorSchemeBatteryTemperatureText" Text="NO DATA" TextWrapping="Wrap" Margin="0,4,0,0"/>
 </StackPanel></Border>
-<Border Style="{StaticResource ServiceDashboardCard}" MinHeight="95"><StackPanel>
+<Border Style="{StaticResource ServiceDashboardCard}" MinHeight="95" Visibility="Collapsed"><StackPanel>
 <TextBlock FontSize="13" FontWeight="Bold" Text="⌖  ПОЗИЦИОНИРОВАНИЕ"/>
 <TextBlock Style="{StaticResource ServiceDashboardReading}" Margin="0,8,0,0" x:Name="DashboardMonitorPositionRtkText" Text="NO DATA"/>
 <TextBlock Style="{StaticResource ServiceDashboardLabel}" x:Name="DashboardMonitorPositionVioText" Text="NO DATA" TextWrapping="Wrap" Margin="0,4,0,0"/><TextBlock Style="{StaticResource ServiceDashboardLabel}" x:Name="DashboardMonitorSchemeRtkQualityText" Text="NO DATA" TextWrapping="Wrap" Margin="0,4,0,0"/>
 </StackPanel></Border>
-<Border Style="{StaticResource ServiceDashboardCard}" MinHeight="95"><StackPanel>
+<Border Style="{StaticResource ServiceDashboardCard}" MinHeight="95" Visibility="Collapsed"><StackPanel>
 <TextBlock FontSize="13" FontWeight="Bold" Text="◉  ПРИВОДЫ"/>
 <TextBlock x:Name="DashboardDriveSummaryText" Text="NO DATA" Foreground="{StaticResource MutedBrush}" Margin="0,5,0,0" FontSize="16" FontWeight="Bold" TextWrapping="Wrap" LineHeight="19" MaxHeight="40" ToolTip="Количество узлов с подтверждённым свежим RX; не результат теста моторов"/>
 <TextBlock Style="{StaticResource ServiceDashboardLabel}" Margin="0,2,0,0" FontSize="10.5" Text="RX ≠ тест исправности"/>
 </StackPanel></Border>
-<Border Style="{StaticResource ServiceDashboardCard}" MinHeight="95"><StackPanel>
+<Border Style="{StaticResource ServiceDashboardCard}" MinHeight="95" Visibility="Collapsed"><StackPanel>
 <TextBlock FontSize="13" FontWeight="Bold" Text="♨  ТЕМПЕРАТУРЫ"/>
 <TextBlock Style="{StaticResource ServiceDashboardReading}" Margin="0,8,0,0" x:Name="DashboardMonitorSchemeBatteryTemperatureText2" Text="NO DATA"/>
 <TextBlock Style="{StaticResource ServiceDashboardLabel}" x:Name="DashboardMonitorSchemeMosTemperatureText" Text="NO DATA" TextWrapping="Wrap" Margin="0,4,0,0"/>
@@ -797,7 +800,7 @@
 </Popup>
  </Grid>
 </Border>
-<Grid Grid.Column="1" Margin="5,0,0,0"><Grid.RowDefinitions><RowDefinition Height="1.02*"/><RowDefinition Height="1.0*"/><RowDefinition Height="1.08*"/></Grid.RowDefinitions>
+<Grid Grid.Column="1" Margin="5,0,0,0" Visibility="Collapsed" IsHitTestVisible="False"><Grid.RowDefinitions><RowDefinition Height="1.02*"/><RowDefinition Height="1.0*"/><RowDefinition Height="1.08*"/></Grid.RowDefinitions>
 <Border Grid.Row="0" Style="{StaticResource ServiceDashboardCard}" Margin="0,4,0,8">
 <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="1.05*"/><ColumnDefinition Width="0.95*"/></Grid.ColumnDefinitions><StackPanel>
 <TextBlock FontSize="15" FontWeight="Bold" Text="ϟ  ЭЛЕКТРОПИТАНИЕ"/>
@@ -835,8 +838,35 @@
 <TextBlock x:Name="DashboardMonitorSchemeNetworkText" Text="NO DATA" TextWrapping="Wrap" Margin="0,3,0,0" />
 </StackPanel></Border>
 </Grid>
+<Border Grid.Column="1" Style="{StaticResource ServiceDashboardCard}" Margin="4" Padding="7">
+<DockPanel>
+<StackPanel DockPanel.Dock="Top">
+<TextBlock Text="▦  СЕНСОРЫ И СИСТЕМЫ" FontSize="17" FontWeight="Bold" Foreground="#E2F5FC"/>
+<TextBlock Text="Электроника · Connect Checking · заводской снимок" Foreground="#8EACBE" FontSize="11" Margin="0,2,0,4"/>
+<TextBlock Text="{Binding Text, ElementName=MamoSuiteConnectivityStatusText}" FontSize="10.5" Foreground="#E6B96B" TextWrapping="Wrap" MaxHeight="40"/>
+<Button Content="↻  ОБНОВИТЬ CONNECT CHECKING" Margin="0,6,0,6" Padding="8,5" FontSize="11" Click="RunConnectCheckingButton_Click" ToolTip="Только по нажатию: заводской опрос может временно занять BLE"/>
+</StackPanel>
+<ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+<ItemsControl x:Name="DashboardConnectRows">
+<ItemsControl.ItemTemplate>
+<DataTemplate>
+<Border BorderBrush="#254559" BorderThickness="0,0,0,1" Padding="0,6">
+<Grid>
+<Grid.ColumnDefinitions><ColumnDefinition Width="1.05*"/><ColumnDefinition Width="0.7*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+<StackPanel Grid.Column="0"><TextBlock Text="{Binding Name}" FontSize="11.5" Foreground="#D7E8F3" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding Group}" FontSize="9.5" Foreground="#7195A8"/></StackPanel>
+<TextBlock Grid.Column="1" Text="{Binding DisplayHardwareStatus}" Foreground="{Binding HardwareBrush}" FontSize="11" FontWeight="Bold" TextAlignment="Center" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+<TextBlock Grid.Column="2" Text="{Binding HardwareTimeText}" FontSize="10" Foreground="#86A8BD" VerticalAlignment="Center"/>
+</Grid>
+<Border.ToolTip><StackPanel MaxWidth="340"><TextBlock Text="{Binding Key}" FontWeight="Bold"/><TextBlock Text="{Binding DisplayCombinedDetails}" TextWrapping="Wrap"/><TextBlock Text="{Binding Source}" TextWrapping="Wrap"/><TextBlock Text="{Binding ExtraDiagnostics}" TextWrapping="Wrap"/></StackPanel></Border.ToolTip>
+</Border>
+</DataTemplate>
+</ItemsControl.ItemTemplate>
+</ItemsControl>
+</ScrollViewer>
+</DockPanel>
+</Border>
                             </Grid>
-                            <Grid Grid.Row="3" Margin="0,0,0,3">
+                            <Grid Grid.Row="3" Margin="0,0,0,3" Visibility="Collapsed" IsHitTestVisible="False">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="1*"/><ColumnDefinition Width="1.2*"/><ColumnDefinition Width="1.1*"/></Grid.ColumnDefinitions>
                                 <Border Grid.Column="0" Style="{StaticResource ServiceDashboardCard}">
                                     <StackPanel>
