@@ -53,3 +53,15 @@ This is a continuation of the approved 1410×687 dashboard concept in PR #66,
 - BMS shows voltage, current, SOC (25 s TTL) and battery temperature (30 s TTL); the deck shows its measured height and timestamp (12 s TTL).
 - Missing, stale and live fields are labeled separately; LIVE RX is not a PASS result. Unsupported information is not fabricated.
 - Original Professional Dashboard remains the only interface; no Three.js, WebView2, additional runtime, or 3D mode is reintroduced.
+
+## Iteration 4 — active-error localisation and bounded Full HD scaling (2 November)
+- Eight separate red dashed WPF outlines can mark LF, RF, LR, RR, both cutters, BMS and deck lift **only when a current unresolved robot-originated manufacturer error explicitly identifies that exact component**.
+- Source is the workspace's active error snapshot plus explicit nonzero `SYS_TOAPP_ERR_CODE` notifications. Stored journals, resolved notifications and other numeric status IDs are never used for localisation.
+- An intentionally narrow catalogue maps verified codes: LF 111, LR 131, left cutter 313/314/315/316/318, right cutter 323/325/326/328, lift 2711/2741/2742/2747/2748, battery system 2705–2709/2713–2716.
+- Generic error 1028 (wheel motor unspecified), 1202 (cutting disk unspecified), routine low-SOC event 1005, RTK/vision/LiDAR/system errors and unknown codes do **not** illuminate an arbitrary hardware node. They remain in the normal errors journal and are counted in the unobtrusive active-fault summary badge.
+- The existing read-only component popup now displays the matched active error code and name independently from the LIVE/STALE/NO DATA telemetry. Red means an active reported code, **not a proven failed part**; green means fresh data, **not PASS**.
+- A bounded `Viewbox` change preserves the 1410×687 canvas, downscales freely for smaller layouts, and allows at most ~7% enlargement on 1080p screens (1510×738 limit). No horizontal scroll was added and no instrumentation changed.
+- Added `tools/SchematicFaultRegression` with representative code/ambiguity tests, and a Windows verify-only job; no EXE publication and no changes to `main`.
+
+### Safety
+Fault overlays never run a motor, command movement, issue a BLE request, or infer that an error has been resolved. Clearing active error input clears the red highlight. Component-localisation is conservative and can be expanded only with validated manufacturer evidence.
