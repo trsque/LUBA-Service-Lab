@@ -536,8 +536,8 @@
 </StackPanel></Border>
 <Border Style="{StaticResource ServiceDashboardCard}" MinHeight="95"><StackPanel>
 <TextBlock FontSize="13" FontWeight="Bold" Text="◉  ПРИВОДЫ"/>
-<TextBlock Style="{StaticResource ServiceDashboardReading}" Margin="0,8,0,0" x:Name="DashboardDriveSummaryText" Text="NO DATA"/>
-<TextBlock Style="{StaticResource ServiceDashboardLabel}" Margin="0,4,0,0" Text="Наличие RX не подтверждает исправность"/>
+<TextBlock x:Name="DashboardDriveSummaryText" Text="NO DATA" Foreground="{StaticResource MutedBrush}" Margin="0,5,0,0" FontSize="16" FontWeight="Bold" TextWrapping="Wrap" LineHeight="19" MaxHeight="40" ToolTip="Количество узлов с подтверждённым свежим RX; не результат теста моторов"/>
+<TextBlock Style="{StaticResource ServiceDashboardLabel}" Margin="0,2,0,0" FontSize="10.5" Text="RX ≠ тест исправности"/>
 </StackPanel></Border>
 <Border Style="{StaticResource ServiceDashboardCard}" MinHeight="95"><StackPanel>
 <TextBlock FontSize="13" FontWeight="Bold" Text="♨  ТЕМПЕРАТУРЫ"/>
@@ -655,7 +655,7 @@
   <Ellipse x:Name="DashboardWheelLfRxDot" DockPanel.Dock="Left" Width="8" Height="8" Fill="#8294AA" VerticalAlignment="Center" Margin="0,0,6,0" ToolTip="NO DATA"/>
   <TextBlock Text="ЛЕВОЕ ПЕРЕДНЕЕ" Foreground="#D9EFFB" FontSize="13" FontWeight="Bold" DockPanel.Dock="Left"/>
   <Border DockPanel.Dock="Right" Background="#23384A" CornerRadius="6" Padding="5,2" HorizontalAlignment="Right" Margin="7,0,0,0">
-    <TextBlock x:Name="NodeErrorLf" Text="— / —" FontSize="11" Foreground="#9BB4C5" FontWeight="Bold" ToolTip="Активные / История узла"/>
+    <TextBlock x:Name="NodeErrorLf" Text="— / —" FontSize="13" Foreground="#9BB4C5" FontWeight="Bold" ToolTip="Активные / История узла"/>
   </Border>
  </DockPanel>
  <Grid>
@@ -669,7 +669,7 @@
   <Ellipse x:Name="DashboardWheelRfRxDot" DockPanel.Dock="Left" Width="8" Height="8" Fill="#8294AA" VerticalAlignment="Center" Margin="0,0,6,0" ToolTip="NO DATA"/>
   <TextBlock Text="ПРАВОЕ ПЕРЕДНЕЕ" Foreground="#D9EFFB" FontSize="13" FontWeight="Bold" DockPanel.Dock="Left"/>
   <Border DockPanel.Dock="Right" Background="#23384A" CornerRadius="6" Padding="5,2" HorizontalAlignment="Right" Margin="7,0,0,0">
-    <TextBlock x:Name="NodeErrorRf" Text="— / —" FontSize="11" Foreground="#9BB4C5" FontWeight="Bold" ToolTip="Активные / История узла"/>
+    <TextBlock x:Name="NodeErrorRf" Text="— / —" FontSize="13" Foreground="#9BB4C5" FontWeight="Bold" ToolTip="Активные / История узла"/>
   </Border>
  </DockPanel>
  <Grid>
@@ -683,7 +683,7 @@
   <Ellipse x:Name="DashboardWheelLrRxDot" DockPanel.Dock="Left" Width="8" Height="8" Fill="#8294AA" VerticalAlignment="Center" Margin="0,0,6,0" ToolTip="NO DATA"/>
   <TextBlock Text="ЛЕВОЕ ЗАДНЕЕ" Foreground="#D9EFFB" FontSize="13" FontWeight="Bold" DockPanel.Dock="Left"/>
   <Border DockPanel.Dock="Right" Background="#23384A" CornerRadius="6" Padding="5,2" HorizontalAlignment="Right" Margin="7,0,0,0">
-    <TextBlock x:Name="NodeErrorLr" Text="— / —" FontSize="11" Foreground="#9BB4C5" FontWeight="Bold" ToolTip="Активные / История узла"/>
+    <TextBlock x:Name="NodeErrorLr" Text="— / —" FontSize="13" Foreground="#9BB4C5" FontWeight="Bold" ToolTip="Активные / История узла"/>
   </Border>
  </DockPanel>
  <Grid>
@@ -697,7 +697,7 @@
   <Ellipse x:Name="DashboardWheelRrRxDot" DockPanel.Dock="Left" Width="8" Height="8" Fill="#8294AA" VerticalAlignment="Center" Margin="0,0,6,0" ToolTip="NO DATA"/>
   <TextBlock Text="ПРАВОЕ ЗАДНЕЕ" Foreground="#D9EFFB" FontSize="13" FontWeight="Bold" DockPanel.Dock="Left"/>
   <Border DockPanel.Dock="Right" Background="#23384A" CornerRadius="6" Padding="5,2" HorizontalAlignment="Right" Margin="7,0,0,0">
-    <TextBlock x:Name="NodeErrorRr" Text="— / —" FontSize="11" Foreground="#9BB4C5" FontWeight="Bold" ToolTip="Активные / История узла"/>
+    <TextBlock x:Name="NodeErrorRr" Text="— / —" FontSize="13" Foreground="#9BB4C5" FontWeight="Bold" ToolTip="Активные / История узла"/>
   </Border>
  </DockPanel>
  <Grid>
@@ -706,33 +706,33 @@
   <TextBlock Grid.Column="1" x:Name="DashboardMonitorSchemeWheelRrText" FontSize="13.5" FontWeight="SemiBold" Foreground="#D9EAF5" Margin="5,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" Text="NO DATA"/>
  </Grid>
 </StackPanel>
-    <StackPanel Canvas.Left="215" Canvas.Top="172" Width="145" ToolTip="Мотор ножа — реальные RPM, ток и температура">
+    <StackPanel Canvas.Left="207" Canvas.Top="172" Width="159" ToolTip="Мотор ножа — реальные RPM, ток и температура">
   <DockPanel LastChildFill="False">
     <TextBlock Text="ЛЕВЫЙ НОЖ" DockPanel.Dock="Left" Foreground="#D5EEF9" FontSize="11.5" FontWeight="Bold"/>
     <Border DockPanel.Dock="Right" Background="#253D50" CornerRadius="6" Padding="4,1">
-      <TextBlock x:Name="NodeErrorCutterLeft" Text="— / —" Foreground="#9BB4C5" FontSize="11" FontWeight="Bold" ToolTip="Активные / История"/>
+      <TextBlock x:Name="NodeErrorCutterLeft" Text="— / —" Foreground="#9BB4C5" FontSize="13" FontWeight="Bold" ToolTip="Активные / История"/>
     </Border>
   </DockPanel>
   <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
     <controls:TelemetryGauge x:Name="DashboardCutter1Gauge" Kind="Cutter" Width="40" Height="40" Minimum="0" Maximum="3000"/>
     <StackPanel Margin="5,0,0,0">
-      <TextBlock x:Name="DashboardMonitorSchemeLeftBladeText" Text="NO DATA" FontSize="11.5" FontWeight="SemiBold"/>
+      <TextBlock x:Name="DashboardMonitorSchemeLeftBladeText" Text="NO DATA" FontSize="13.5" FontWeight="SemiBold"/>
       <TextBlock x:Name="DashboardMonitorSchemeLeftBladeCurrentText" Text="NO DATA" FontSize="11"/>
       <TextBlock x:Name="DashboardMonitorSchemeLeftBladeTemperatureText" Text="NO DATA" FontSize="11"/>
     </StackPanel>
   </StackPanel>
 </StackPanel>
-    <StackPanel Canvas.Left="741" Canvas.Top="172" Width="145" ToolTip="Мотор ножа — реальные RPM, ток и температура">
+    <StackPanel Canvas.Left="737" Canvas.Top="172" Width="159" ToolTip="Мотор ножа — реальные RPM, ток и температура">
   <DockPanel LastChildFill="False">
     <TextBlock Text="ПРАВЫЙ НОЖ" DockPanel.Dock="Left" Foreground="#D5EEF9" FontSize="11.5" FontWeight="Bold"/>
     <Border DockPanel.Dock="Right" Background="#253D50" CornerRadius="6" Padding="4,1">
-      <TextBlock x:Name="NodeErrorCutterRight" Text="— / —" Foreground="#9BB4C5" FontSize="11" FontWeight="Bold" ToolTip="Активные / История"/>
+      <TextBlock x:Name="NodeErrorCutterRight" Text="— / —" Foreground="#9BB4C5" FontSize="13" FontWeight="Bold" ToolTip="Активные / История"/>
     </Border>
   </DockPanel>
   <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
     <controls:TelemetryGauge x:Name="DashboardCutter2Gauge" Kind="Cutter" Width="40" Height="40" Minimum="0" Maximum="3000"/>
     <StackPanel Margin="5,0,0,0">
-      <TextBlock x:Name="DashboardMonitorSchemeRightBladeText" Text="NO DATA" FontSize="11.5" FontWeight="SemiBold"/>
+      <TextBlock x:Name="DashboardMonitorSchemeRightBladeText" Text="NO DATA" FontSize="13.5" FontWeight="SemiBold"/>
       <TextBlock x:Name="DashboardMonitorSchemeRightBladeCurrentText" Text="NO DATA" FontSize="11"/>
       <TextBlock x:Name="DashboardMonitorSchemeRightBladeTemperatureText" Text="NO DATA" FontSize="11"/>
     </StackPanel>
@@ -742,7 +742,7 @@
     <Border Canvas.Left="489" Canvas.Top="75" Width="128" Padding="5" IsHitTestVisible="False" Background="#ED0D2737" BorderBrush="#527B90" BorderThickness="1" CornerRadius="7">
       <StackPanel HorizontalAlignment="Center">
         <DockPanel LastChildFill="False"><TextBlock Text="BMS" FontSize="12" FontWeight="Bold" Foreground="#D6EEF8"/>
-          <TextBlock x:Name="NodeErrorBms" DockPanel.Dock="Right" Text="— / —" Margin="9,0,0,0" FontSize="11" Foreground="#9BB4C5" FontWeight="Bold"/>
+          <TextBlock x:Name="NodeErrorBms" DockPanel.Dock="Right" Text="— / —" Margin="9,0,0,0" FontSize="13" Foreground="#9BB4C5" FontWeight="Bold"/>
         </DockPanel>
         <TextBlock x:Name="NodeBmsLiveText" Text="NO DATA" FontSize="12.5" FontWeight="Bold" Foreground="#45D49D" TextAlignment="Center"/>
         <TextBlock x:Name="NodeBmsDetailText" Text="NO DATA" FontSize="11" Foreground="#B5CEDD" TextAlignment="Center"/>
@@ -755,7 +755,7 @@
         <DockPanel LastChildFill="False">
           <Ellipse x:Name="DashboardLiftRxDot" Width="8" Height="8" Fill="#8294AA" Margin="0,0,5,0" VerticalAlignment="Center"/>
           <TextBlock Text="ПОДЪЁМ" FontSize="11" FontWeight="Bold" Foreground="#D8EBF6"/>
-          <TextBlock x:Name="NodeErrorLift" DockPanel.Dock="Right" Text="— / —" Margin="8,0,0,0" FontSize="11" Foreground="#9BB4C5" FontWeight="Bold"/>
+          <TextBlock x:Name="NodeErrorLift" DockPanel.Dock="Right" Text="— / —" Margin="8,0,0,0" FontSize="13" Foreground="#9BB4C5" FontWeight="Bold"/>
         </DockPanel>
         <TextBlock x:Name="DashboardMonitorSchemeLiftText" Text="NO DATA" FontSize="16" FontWeight="Bold" Foreground="#56D8AC" HorizontalAlignment="Center"/>
       </StackPanel>
@@ -784,9 +784,11 @@
             <TextBlock x:Name="DashboardNodeInspectorState" Foreground="#91AABF"
                        FontSize="11" FontWeight="SemiBold" Margin="0,5,0,6"/>
             <Separator Background="#294D62" Margin="0,0,0,8"/>
-            <TextBlock x:Name="DashboardNodeInspectorDetails"
-                       Foreground="#D5E8F4" FontSize="12.5" TextWrapping="Wrap"
-                       LineHeight="21"/>
+            <ScrollViewer MaxHeight="245" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <TextBlock x:Name="DashboardNodeInspectorDetails"
+                           Foreground="#D5E8F4" FontSize="12.5" TextWrapping="Wrap"
+                           LineHeight="21"/>
+            </ScrollViewer>
             <TextBlock Text="Значения только из RX. LIVE не означает PASS."
                        Foreground="#82A4BA" FontSize="10.5" TextWrapping="Wrap"
                        Margin="0,10,0,0"/>
@@ -847,18 +849,18 @@
                                 <Border Grid.Column="1" Style="{StaticResource ServiceDashboardCard}">
                                     <StackPanel>
                                         <TextBlock Text="◷  ПОСЛЕДНИЕ СОБЫТИЯ / ОТКЛОНЕНИЯ" FontSize="14" FontWeight="Bold"/>
-                                        <TextBlock Text="Из подтверждённых переходов состояния и уведомлений" Style="{StaticResource ServiceDashboardLabel}" Margin="0,4,0,4"/>
-                                        <ListBox x:Name="DashboardRecentEventsList" BorderThickness="0" Background="Transparent" Foreground="#D5E4F1" MaxHeight="78" FontSize="12" ScrollViewer.VerticalScrollBarVisibility="Auto"/>
+                                        <TextBlock Text="Подтверждённые состояния и уведомления" Style="{StaticResource ServiceDashboardLabel}" Margin="0,2,0,2"/>
+                                        <ListBox x:Name="DashboardRecentEventsList" BorderThickness="0" Background="Transparent" Foreground="#D5E4F1" MaxHeight="56" FontSize="12" ScrollViewer.VerticalScrollBarVisibility="Auto"/>
                                     </StackPanel>
                                 </Border>
                                 <Border Grid.Column="2" Style="{StaticResource ServiceDashboardCard}">
                                     <StackPanel>
                                         <TextBlock Text="▦  БЫСТРЫЕ ДЕЙСТВИЯ" FontSize="14" FontWeight="Bold"/>
-                                        <UniformGrid Columns="2" Margin="0,9,0,0">
-                                            <Button Content="↻  Обновить данные" Margin="2" Padding="6,10" Click="SyncButton_Click"/>
-                                            <Button Tag="battery" Content="▰  Батарея" Margin="2" Padding="6,10" Click="NavigateModeButton_Click"/>
-                                            <Button Tag="complex" Content="◆  Комплексный тест" Margin="2" Padding="6,10" Click="NavigateModeButton_Click"/>
-                                            <Button Tag="history" Content="⚠  История ошибок" Margin="2" Padding="6,10" Click="NavigateModeButton_Click"/>
+                                        <UniformGrid Columns="2" Margin="0,4,0,0">
+                                            <Button Content="↻  Обновить данные" Margin="2" Padding="6,4" Click="SyncButton_Click"/>
+                                            <Button Tag="battery" Content="▰  Батарея" Margin="2" Padding="6,4" Click="NavigateModeButton_Click"/>
+                                            <Button Tag="complex" Content="◆  Комплексный тест" Margin="2" Padding="6,4" Click="NavigateModeButton_Click"/>
+                                            <Button Tag="history" Content="⚠  История ошибок" Margin="2" Padding="6,4" Click="NavigateModeButton_Click"/>
                                         </UniformGrid>
                                     </StackPanel>
                                 </Border>
