@@ -715,6 +715,10 @@ assert 'RequestFirmwarePdtProbeAsync("pdtinfo:60"' not in loop
 assert 'RequestFirmwarePdtProbeAsync("pdtinfo:4"' not in loop
 require(profile, r'TimeSpan.FromSeconds\(mini \? 3 : 2\)',
         "conservative 3 s Mini / 2 s non-Mini live cadence must be preserved")
+require(polling, r'var activelyMoving = \(_lastCutterRpm is > 100 \|\| _lastWheelSpeedAbs is > 0\.02\)',
+        "background GNSS/IMU must not starve graphs during genuine motor motion")
+require(polling, r'if \(_highSpeedTelemetry \|\| activelyMoving\)',
+        "active motor telemetry takes priority over periodic supplementary diagnostics")
 
 assert 'Content="4/4 OK"' not in dashboard and 'Content="2/2 OK"' not in dashboard, (
     "Dashboard must not invent motor self-test PASS states")
