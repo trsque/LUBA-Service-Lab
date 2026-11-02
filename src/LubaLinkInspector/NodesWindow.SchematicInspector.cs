@@ -166,6 +166,22 @@ public partial class NodesWindow
                           (fault.Time is { } at ? $" ({at:dd.MM HH:mm})" : ""));
             lines.Add("Локализация по коду — не окончательный диагноз.");
         }
+        lines.Add("");
+        var nodeHistory = HistoryForNode(node);
+        if (!_nodeHistoryLoaded)
+        {
+            lines.Add("ИСТОРИЯ: НЕ ЗАГРУЖЕНА");
+        }
+        else
+        {
+            lines.Add($"ИСТОРИЯ: {HistoryCount(node)} событий · {nodeHistory.Count} кодов");
+            foreach (var entry in nodeHistory.Take(6))
+                lines.Add($"• {entry.Code} ×{entry.Occurrences} · " +
+                    $"{(entry.LastSeen is { } last ? last.ToLocalTime().ToString("dd.MM.yyyy HH:mm") : "время неизвестно")}" +
+                    $"\n  {entry.Name}");
+            if (nodeHistory.Count > 6)
+                lines.Add($"…ещё {nodeHistory.Count - 6} кодов — см. журнал ошибок.");
+        }
         DashboardNodeInspectorDetails.Text = string.Join(Environment.NewLine, lines);
         var state = freshFields > 0 ? "● LIVE RX · текущие измерения" :
             knownFields > 0 ? "● STALE · нет свежих измерений" :
