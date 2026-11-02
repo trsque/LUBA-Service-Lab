@@ -495,7 +495,8 @@ assert 'x:Name="ServiceDashboardViewbox"' in dashboard, "Dashboard viewport miss
 assert 'MaxWidth="1510" MaxHeight="738"' in dashboard, (
     "Dashboard 1080p enlargement must stay bounded to preserve the approved proportions")
 assert 'Width="1410" Height="687"' in dashboard, "Dashboard composition geometry was changed unexpectedly"
-assert 'Columns="6"' in dashboard, "Dashboard top summary strip is not six compact cards"
+assert '<UniformGrid Grid.Row="1" Columns="3"' in dashboard, (
+    "Approved dashboard has exactly 3 top cards: power, battery, diagnostics")
 for name in (
     "DashboardMonitorVoltageValueText", "DashboardMonitorCurrentValueText",
     "DashboardMonitorPowerValueText", "DashboardMonitorSocValueText",
@@ -515,7 +516,7 @@ for name in ("Lf", "Rf", "Lr", "Rr"):
     require(dashboard, fr'x:Name="DashboardWheel{name}RxDot"',
             f"Wheel {name} RX freshness light missing")
 require(nodes_cs, r"RefreshServiceDashboard\(now\)", "dashboard telemetry refresh disconnected")
-require(nodes_cs, r"DashboardPowerChart.AddSample\(time", "dashboard voltage chart lacks measured BMS RX")
+require(nodes_cs, r"DashboardPowerChart.IsVisible", "removed voltage mini-chart must not collect invisible samples")
 require(nodes_cs, r"DashboardBatteryBar.Value = levelAvailable", "dashboard SOC bar is not BMS-driven")
 require(nodes_cs, r"TemperatureMeter\(DashboardTempStationBar", "station thermometer is not live")
 require(nodes_cs, r"rxDot.ToolTip = anyFresh", "wheel RX dot lacks per-metric fresh/stale labelling")
@@ -668,22 +669,52 @@ require(schematic_inspector, r"entry.Occurrences",
 assert 'Grid.Column="0" Grid.Row="0" Style="{StaticResource ServiceDashboardCard}"' not in dashboard, (
     "old large wheel cards still occupy schematic space")
 
-# v0.61.19 screenshot-driven 900p fit and node-status visual semantics.
-require(dashboard, r'Columns="2" Margin="0,4,0,0"', "compact quick actions layout missing")
-for action in ("Обновить данные", "Батарея", "Комплексный тест", "История ошибок"):
-    require(dashboard, fr'Content="[^"]*{action}" Margin="2" Padding="6,4"',
-            f"900p quick action {action} still has excessive vertical padding")
-require(dashboard, r'x:Name="DashboardDriveSummaryText"[^>]*TextWrapping="Wrap"',
-        "two-line drive summary must wrap without clipping")
-require(nodes_cs, r'Колёса \{freshWheels\}/4 RX\\nНожи \{freshCutters\}/2 RX',
-        "wheel and cutter summary must use separate lines")
-require(dashboard, r'x:Name="DashboardRecentEventsList"[^>]*MaxHeight="56"',
-        "event list still overflows the 900p bottom strip")
+# Approved focused screen and actual Electronics → Connect Checking provenance.
+require(dashboard, r'<RowDefinition Height="523"/><RowDefinition Height="0"/>',
+        "lower card row must not use dashboard height")
+require(dashboard, r'Grid.Row="3"[^>]*Visibility="Collapsed"',
+        "original status/events/actions controls must be hidden, not deleted")
+for panel in ("ПОЗИЦИОНИРОВАНИЕ", "ПРИВОДЫ", "ТЕМПЕРАТУРЫ"):
+    require(dashboard, fr'Text="{panel}"|Text="[^"]*{panel}"',
+            f"Compatibility readout for {panel} must remain, but hidden")
+require(dashboard, r'x:Name="DashboardConnectRows"',
+        "sensor/system dashboard must show actual Connect Checking row models")
+require(nodes_cs, r'DashboardConnectRows.ItemsSource',
+        "Connect Checking rows must be re-used without a second service poll")
+require(dashboard, r'Text="{Binding DisplayHardwareStatus}"',
+        "sensor status must come from frozen hardware diagnostics, not inferred RX")
+require(dashboard, r'Text="{Binding HardwareTimeText}"',
+        "Connect Checking rows must disclose last OEM result time")
+require(dashboard, r'Click="RunConnectCheckingButton_Click"',
+        "Connect Checking must be explicit rather than new automatic BLE requests")
+require(dashboard, r'x:Name="DashboardPowerVoltageIcon"', "RX-only WPF power icon missing")
+require(node_centric, r'DashboardPowerVoltageIcon.Tag',
+        "power glyph animation must not restart for each telemetry packet")
+require(dashboard, r'IsHitTestVisible="False"', "read-only schematic labels must not block node targets")
+for n in ("DashboardWheel1Gauge", "DashboardWheel2Gauge",
+          "DashboardWheel3Gauge", "DashboardWheel4Gauge",
+          "DashboardCutter1Gauge", "DashboardCutter2Gauge"):
+    require(dashboard, fr'x:Name="{n}"[^>]*Canvas.Left',
+            f"{n} must be embedded directly into physical LUBA component")
 require(dashboard, r'<ScrollViewer MaxHeight="245" VerticalScrollBarVisibility="Auto"',
-        "node inspector with historical events must be scrollable")
-require(nodes_cs, r'"♨ NO RX"', "missing cutter-temperature RX not identified")
+        "inspector must scroll for long robot history")
+require(nodes_cs, r'"♨ NO RX"', "absent cutter temp may not be fabricated")
 require(node_centric, r'pill.BorderBrush = text.Foreground',
-        "node error badges no longer show active/history severity")
+        "active and historical error badges need separate severity")
+# Regressions: prioritise fast motor requests and eliminate slow PDT probes from
+# the live graph loop. Slow factory PDT calls remain available on demand.
+polling = (SRC / "RobotWorkspaceControl.xaml.cs").read_text(encoding="utf-8")
+profile = (SRC / "Services" / "AdaptiveBleWorkload.cs").read_text(encoding="utf-8")
+loop = polling.split("private async Task AutomaticPollingLoopAsync", 1)[1].split(
+    "private async Task StopAutomaticPollingAsync", 1)[0]
+assert loop.index("await _robot.RequestFastTelemetryPollAsync") < loop.index(
+    "await _robot.RequestAutomaticDetailedBmsPollAsync"), (
+    "motor samples must precede slow BMS transactions")
+assert 'RequestFirmwarePdtProbeAsync("pdtinfo:7"' not in loop
+assert 'RequestFirmwarePdtProbeAsync("pdtinfo:60"' not in loop
+assert 'RequestFirmwarePdtProbeAsync("pdtinfo:4"' not in loop
+require(profile, r'TimeSpan.FromSeconds\(mini \? 3 : 2\)',
+        "conservative 3 s Mini / 2 s non-Mini live cadence must be preserved")
 
 assert 'Content="4/4 OK"' not in dashboard and 'Content="2/2 OK"' not in dashboard, (
     "Dashboard must not invent motor self-test PASS states")
