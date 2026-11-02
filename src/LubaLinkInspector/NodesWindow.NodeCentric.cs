@@ -153,6 +153,26 @@ public partial class NodesWindow
         var socAt = DashboardBmsFieldAt("level");
         var voltageAt = DashboardBmsFieldAt("voltage");
         var currentAt = DashboardBmsFieldAt("current");
+        // Animate the power glyph only while actual voltage RX is fresh.
+        // Cache the active state: no WPF clock is restarted on every UI tick.
+        var voltageLive = voltage is not null && Recent(voltageAt, 25);
+        if (DashboardPowerVoltageIcon.Tag is not bool wasLive || wasLive != voltageLive)
+        {
+            DashboardPowerVoltageIcon.Tag = voltageLive;
+            DashboardPowerVoltageIcon.BeginAnimation(
+                System.Windows.UIElement.OpacityProperty, null);
+            if (voltageLive)
+                DashboardPowerVoltageIcon.BeginAnimation(
+                    System.Windows.UIElement.OpacityProperty,
+                    new System.Windows.Media.Animation.DoubleAnimation(0.55, 1,
+                        TimeSpan.FromMilliseconds(850))
+                    {
+                        AutoReverse = true,
+                        RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever
+                    });
+            else
+                DashboardPowerVoltageIcon.Opacity = 0.4;
+        }
         NodeBmsLiveText.Text = soc is null ? "SOC NO DATA" :
             $"{Number(soc, "0.0")}% · {(Recent(socAt,25) ? "RX" : "STALE")}";
         NodeBmsLiveText.Foreground = (System.Windows.Media.Brush)FindResource(
