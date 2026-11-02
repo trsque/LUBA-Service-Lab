@@ -861,7 +861,7 @@
 <Border BorderBrush="#254559" BorderThickness="0,0,0,1" Padding="0,6">
 <Grid>
 <Grid.ColumnDefinitions><ColumnDefinition Width="1.05*"/><ColumnDefinition Width="0.7*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-<StackPanel Grid.Column="0"><TextBlock Text="{Binding Name}" FontSize="11.5" Foreground="#D7E8F3" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding Group}" FontSize="9.5" Foreground="#7195A8"/></StackPanel>
+<StackPanel Grid.Column="0"><TextBlock Text="{Binding Name}" FontSize="11.5" Foreground="#D7E8F3" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding HardwareRaw}" FontSize="9.5" Foreground="#83A8BB" TextTrimming="CharacterEllipsis" ToolTip="{Binding HardwareTooltip}"/></StackPanel>
 <TextBlock Grid.Column="1" Text="{Binding DisplayHardwareStatus}" Foreground="{Binding HardwareBrush}" FontSize="11" FontWeight="Bold" TextAlignment="Center" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
 <TextBlock Grid.Column="2" Text="{Binding HardwareTimeText}" FontSize="10" Foreground="#86A8BD" VerticalAlignment="Center"/>
 </Grid>
