@@ -685,6 +685,8 @@ require(dashboard, r'Text="{Binding DisplayHardwareStatus}"',
         "sensor status must come from frozen hardware diagnostics, not inferred RX")
 require(dashboard, r'Text="{Binding HardwareTimeText}"',
         "Connect Checking rows must disclose last OEM result time")
+require(dashboard, r'Text="{Binding HardwareRaw}"',
+        "actual Connect Checking raw field must be visible, never invented")
 require(dashboard, r'Click="RunConnectCheckingButton_Click"',
         "Connect Checking must be explicit rather than new automatic BLE requests")
 require(dashboard, r'x:Name="DashboardPowerVoltageIcon"', "RX-only WPF power icon missing")
