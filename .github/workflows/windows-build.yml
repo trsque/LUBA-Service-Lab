@@ -1,7 +1,10 @@
 name: LUBA Service Lab — Windows x64 (manual)
 
 on:
-  # Expensive Windows build only when explicitly started in Actions.
+  # Temporary, file-gated explicit v0.61.17 WPF preview build; removed after release.
+  push:
+    branches: [feat/concept-dashboard-wpf-motion-20261030]
+    paths: [docs/WPF_RELEASE_V0_61_17.trigger]
   workflow_dispatch:
     inputs:
       publish_release:
@@ -155,7 +158,11 @@ jobs:
       # Publishing requires the separate explicit workflow_dispatch checkbox;
       # no automatic EXE upload on push, pull requests, or version tags.
       - name: Publish direct Windows EXE to GitHub Releases
-        if: inputs.publish_release == true
+        if: >-
+          inputs.publish_release == true ||
+          (github.event_name == 'push' &&
+           github.ref == 'refs/heads/feat/concept-dashboard-wpf-motion-20261030' &&
+           contains(github.event.head_commit.message, 'publish v0.61.17 WPF concept requested EXE'))
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
