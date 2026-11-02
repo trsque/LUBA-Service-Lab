@@ -662,6 +662,16 @@
 <Ellipse x:Name="DashboardRobotRfStatusDot" Canvas.Left="249" Canvas.Top="120" Width="14" Height="14" Fill="#8294AA" Stroke="#C1D6E3" StrokeThickness="1.1"/>
 <Ellipse x:Name="DashboardRobotLrStatusDot" Canvas.Left="78" Canvas.Top="274" Width="14" Height="14" Fill="#8294AA" Stroke="#C1D6E3" StrokeThickness="1.1"/>
 <Ellipse x:Name="DashboardRobotRrStatusDot" Canvas.Left="247" Canvas.Top="274" Width="14" Height="14" Fill="#8294AA" Stroke="#C1D6E3" StrokeThickness="1.1"/>
+<!-- RED = explicitly localised *active* robot error code, independent of green RX activity.
+     Unlocalised generic errors are not projected onto a guessed motor. -->
+<Ellipse x:Name="DashboardFaultWheelLf" Canvas.Left="2" Canvas.Top="55" Width="78" Height="136" Stroke="#FF5064" StrokeThickness="3" StrokeDashArray="4,2" Opacity="0" IsHitTestVisible="False"/>
+<Ellipse x:Name="DashboardFaultWheelRf" Canvas.Left="260" Canvas.Top="55" Width="78" Height="136" Stroke="#FF5064" StrokeThickness="3" StrokeDashArray="4,2" Opacity="0" IsHitTestVisible="False"/>
+<Ellipse x:Name="DashboardFaultWheelLr" Canvas.Left="2" Canvas.Top="210" Width="78" Height="136" Stroke="#FF5064" StrokeThickness="3" StrokeDashArray="4,2" Opacity="0" IsHitTestVisible="False"/>
+<Ellipse x:Name="DashboardFaultWheelRr" Canvas.Left="260" Canvas.Top="210" Width="78" Height="136" Stroke="#FF5064" StrokeThickness="3" StrokeDashArray="4,2" Opacity="0" IsHitTestVisible="False"/>
+<Ellipse x:Name="DashboardFaultCutterLeft" Canvas.Left="88" Canvas.Top="165" Width="86" Height="86" Stroke="#FF5064" StrokeThickness="3" StrokeDashArray="4,2" Opacity="0" IsHitTestVisible="False"/>
+<Ellipse x:Name="DashboardFaultCutterRight" Canvas.Left="168" Canvas.Top="165" Width="86" Height="86" Stroke="#FF5064" StrokeThickness="3" StrokeDashArray="4,2" Opacity="0" IsHitTestVisible="False"/>
+<Rectangle x:Name="DashboardFaultBms" Canvas.Left="120" Canvas.Top="42" Width="101" Height="66" RadiusX="13" RadiusY="13" Stroke="#FF5064" StrokeThickness="3" StrokeDashArray="4,2" Opacity="0" IsHitTestVisible="False"/>
+<Rectangle x:Name="DashboardFaultLift" Canvas.Left="112" Canvas.Top="283" Width="119" Height="50" RadiusX="13" RadiusY="13" Stroke="#FF5064" StrokeThickness="3" StrokeDashArray="4,2" Opacity="0" IsHitTestVisible="False"/>
 <!-- Visual inspection only: no commands or test starts are exposed from hit targets. -->
 <Button x:Name="DashboardInspectWheelLf" Tag="wheel:lf" Content="" Style="{StaticResource ServiceSchematicHitTarget}" Canvas.Left="7" Canvas.Top="76" Width="70" Height="94" ToolTip="Осмотреть левый передний колёсный мотор · только RX" Click="DashboardInspectNode_Click"/>
 <Button x:Name="DashboardInspectWheelRf" Tag="wheel:rf" Content="" Style="{StaticResource ServiceSchematicHitTarget}" Canvas.Left="263" Canvas.Top="76" Width="70" Height="94" ToolTip="Осмотреть правый передний колёсный мотор · только RX" Click="DashboardInspectNode_Click"/>
@@ -674,6 +684,14 @@
 
 </Canvas>
 </Viewbox>
+<!-- Display the original active-problem count; only specific known codes get red pins. -->
+<Border x:Name="DashboardFaultSummaryBadge" Grid.Row="0" VerticalAlignment="Bottom"
+        HorizontalAlignment="Center" Margin="4,0,4,1" Padding="7,3"
+        Background="#EC192537" BorderBrush="#AF5163" BorderThickness="1"
+        CornerRadius="6" Visibility="Collapsed" IsHitTestVisible="False">
+    <TextBlock x:Name="DashboardFaultSummaryText" Text="АКТИВНЫЕ ОШИБКИ"
+               Foreground="#FFD3DA" FontSize="11" FontWeight="SemiBold"/>
+</Border>
 <!-- Popup lives outside the Viewbox so its diagnostic text is not scaled down.
      No control in this popup can send a command to the physical mower. -->
 <Popup x:Name="DashboardNodeInspectorPopup" Grid.Row="0"
