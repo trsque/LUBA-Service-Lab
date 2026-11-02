@@ -52,11 +52,11 @@ public partial class NodesWindow
                     Node = SchematicFaultLocator.NodeForCode(entry.Code)!,
                     // Repeated fragments/sources describing the same original
                     // error event must not inflate the history badge.
-                    Identity = entry.RawTimestamp is { } raw
+                    Identity = entry.RawTimestamp is { } raw && raw != 0
                         ? $"{Math.Abs((long)entry.Code)}:raw:{raw}"
                         : entry.Time is { } time
                             ? $"{Math.Abs((long)entry.Code)}:utc:{time.ToUniversalTime().ToUnixTimeMilliseconds()}"
-                            : $"{Math.Abs((long)entry.Code)}:undated:{entry.Name}:{entry.Message}"
+                            : $"{Math.Abs((long)entry.Code)}:undated:{entry.Name}"
                 })
                 .GroupBy(item => item.Node)
                 .ToDictionary(
