@@ -35,10 +35,13 @@ internal sealed record BlePollingProfile(
                 TimeSpan.FromSeconds(mini ? 15 : 10), TimeSpan.FromSeconds(15),
                 TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(10),
                 TimeSpan.FromSeconds(30), true, true),
+            // Smooth live wheel/cutter acquisition. Small BLE devices keep a
+            // conservative 3-second cadence; others use 2 seconds. Detailed
+            // BMS and factory checks are deliberately NOT repeated at motor rate.
             _ => new BlePollingProfile(BleWorkloadMode.Live,
-                TimeSpan.FromSeconds(mini ? 5 : 3), TimeSpan.FromSeconds(10),
-                TimeSpan.FromSeconds(mini ? 30 : 25), TimeSpan.FromSeconds(mini ? 5 : 3),
-                TimeSpan.FromSeconds(20), mini, false)
+                TimeSpan.FromSeconds(mini ? 3 : 2), TimeSpan.FromSeconds(8),
+                TimeSpan.FromSeconds(mini ? 30 : 25), TimeSpan.FromSeconds(mini ? 5 : 4),
+                TimeSpan.FromSeconds(30), mini, true)
         };
     }
 }
