@@ -366,6 +366,18 @@ public partial class NodesWindow : Window
             row => row.Key, StringComparer.OrdinalIgnoreCase);
         MamoSuiteConnectivityGrid.ItemsSource = _mamoSuiteConnectivityRows;
         MamoSuiteConnectivityCards.ItemsSource = _mamoSuiteConnectivityRows;
+        // Dashboard mirrors the SAME retained, explicitly requested Connect
+        // Checking rows. Never spawn an extra BLE poll for the home screen.
+        var homeSystemKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "PDT_MCU", "PDT_BMS", "PDT_CHARGE_IC",
+            "PDT_4G", "PDT_4G_HUB", "PDT_WIFI", "PDT_LORA",
+            "PDT_DEVICE_RTK", "PDT_CAMERA", "PDT_IR", "PDT_IMU",
+            "PDT_LIDAR", "PDT_FRONT_BUMPER", "PDT_LIFT_MOTOR",
+            "PDT_LEFT_MOTOR", "PDT_RIGHT_MOTOR"
+        };
+        DashboardConnectRows.ItemsSource =
+            _mamoSuiteConnectivityRows.Where(row => homeSystemKeys.Contains(row.Key)).ToArray();
         RefreshAvailableConnectivityRows();
         UpdateConnectionChecksSummary(force: true);
         _autoMapTimer.Tick += (_, _) => UpdateAutoMapTimer();
