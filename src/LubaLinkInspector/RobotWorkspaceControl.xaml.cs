@@ -4972,6 +4972,16 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         while (!cancellationToken.IsCancellationRequested && _robot.IsConnected)
         {
             now = DateTimeOffset.Now;
+            // Repeated slow IMU/GNSS/communication diagnostics should not
+            // pre-empt the frequent wheel/cutter RX during active mowing.
+            // Explicit operator tests and the initial connection check remain.
+            var activelyMoving = (_lastCutterRpm is > 100 || _lastWheelSpeedAbs is > 0.02)
+                && _lastPacketReceivedAt > now.AddSeconds(-5);
+            if (_highSpeedTelemetry || activelyMoving)
+            {
+                await Task.Delay(1000, cancellationToken);
+                continue;
+            }
             GuidedDiagnosticKind? due = now >= nextCommunication ? GuidedDiagnosticKind.Communication
                 : now >= nextImu ? GuidedDiagnosticKind.Imu
                 : now >= nextAgc ? GuidedDiagnosticKind.GnssAgc : null;
