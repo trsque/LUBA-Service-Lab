@@ -178,6 +178,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private double? _lastWheelSpeedAbs;
     private double? _lastCutterRpm;
     private DateTimeOffset? _lastWheelSampleAt;
+    private DateTimeOffset? _lastCutterSampleAt;
     private int? _lastRobotSystemStatus;
     private bool? _workspaceWifiConnected;
     private string? _lastRobotWifiSsid;
@@ -4855,6 +4856,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 UpdateCurrentStateHeader(RobotStateText.Text);
                 break;
             case "cutting":
+                _lastCutterSampleAt = time;
                 var leftRpm = snapshot.Value("lKMSpe") ?? 0;
                 var rightRpm = snapshot.Value("rKMSpe") ?? 0;
                 _lastCutterRpm = Math.Max(Math.Abs(leftRpm), Math.Abs(rightRpm));
@@ -4975,8 +4977,11 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             // Repeated slow IMU/GNSS/communication diagnostics should not
             // pre-empt the frequent wheel/cutter RX during active mowing.
             // Explicit operator tests and the initial connection check remain.
-            var activelyMoving = (_lastCutterRpm is > 100 || _lastWheelSpeedAbs is > 0.02)
-                && _lastPacketReceivedAt > now.AddSeconds(-5);
+            var activelyMoving =
+                (_lastCutterRpm is > 100 &&
+                 _lastCutterSampleAt is { } cutterAt && now - cutterAt < TimeSpan.FromSeconds(5)) ||
+                (_lastWheelSpeedAbs is > 0.02 &&
+                 _lastWheelSampleAt is { } wheelAt && now - wheelAt < TimeSpan.FromSeconds(5));
             if (_highSpeedTelemetry || activelyMoving)
             {
                 await Task.Delay(1000, cancellationToken);
