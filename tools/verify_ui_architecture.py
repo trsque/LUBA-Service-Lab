@@ -668,6 +668,23 @@ require(schematic_inspector, r"entry.Occurrences",
 assert 'Grid.Column="0" Grid.Row="0" Style="{StaticResource ServiceDashboardCard}"' not in dashboard, (
     "old large wheel cards still occupy schematic space")
 
+# v0.61.19 screenshot-driven 900p fit and node-status visual semantics.
+require(dashboard, r'Columns="2" Margin="0,4,0,0"', "compact quick actions layout missing")
+for action in ("Обновить данные", "Батарея", "Комплексный тест", "История ошибок"):
+    require(dashboard, fr'Content="[^"]*{action}" Margin="2" Padding="6,4"',
+            f"900p quick action {action} still has excessive vertical padding")
+require(dashboard, r'x:Name="DashboardDriveSummaryText"[^>]*TextWrapping="Wrap"',
+        "two-line drive summary must wrap without clipping")
+require(nodes_cs, r'Колёса \{freshWheels\}/4 RX\\nНожи \{freshCutters\}/2 RX',
+        "wheel and cutter summary must use separate lines")
+require(dashboard, r'x:Name="DashboardRecentEventsList"[^>]*MaxHeight="56"',
+        "event list still overflows the 900p bottom strip")
+require(dashboard, r'<ScrollViewer MaxHeight="245" VerticalScrollBarVisibility="Auto"',
+        "node inspector with historical events must be scrollable")
+require(nodes_cs, r'"♨ NO RX"', "missing cutter-temperature RX not identified")
+require(node_centric, r'pill.BorderBrush = text.Foreground',
+        "node error badges no longer show active/history severity")
+
 assert 'Content="4/4 OK"' not in dashboard and 'Content="2/2 OK"' not in dashboard, (
     "Dashboard must not invent motor self-test PASS states")
 require(main_xaml, r'x:Name="HeaderVoltageText"', "robot status strip voltage missing")
