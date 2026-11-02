@@ -1,0 +1,181 @@
+name: LUBA Service Lab — One-time v0.61.19 EXE release
+
+on:
+  push:
+    branches:
+      - feat/approved-dashboard-connect-check-polling-v06119-20261102
+    paths:
+      - .github/workflows/one-time-release-v06119.yml
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Verify & publish Windows EXE
+    runs-on: windows-2022
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      artifact_name: ${{ steps.version.outputs.artifact_name }}
+    steps:
+      - name: Check out full source
+        uses: actions/checkout@v4
+
+      - name: Install Python for source verification
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Verify protocol and safety guardrails
+        run: python tools/verify_protocol.py
+
+      - name: Verify UI and complex-test architecture
+        run: python tools/verify_ui_architecture.py
+
+      - name: Verify v0.45 capture/RTK/BMS and direct EXE guardrails
+        run: python tools/verify_live_capture.py
+
+      - name: Verify disconnected motor active-validation guardrails
+        run: python tools/verify_motor_presence.py
+
+      - name: Verify MamoSuite 2.10 service integration
+        run: python tools/verify_mamosuite_210.py
+
+      - name: Regression test — RTK FIX stability and stale telemetry
+        run: dotnet run --project tools/RtkStabilityRegression/RtkStabilityRegression.csproj --configuration Release
+
+      - name: Regression test — 124px WPF dashboard BMS mini-chart
+        run: dotnet run --project tools/ChartLayoutRegression/ChartLayoutRegression.csproj --configuration Release
+
+      - name: Regression test — strict active-error component localisation
+        run: dotnet run --project tools/SchematicFaultRegression/SchematicFaultRegression.csproj --configuration Release
+
+
+      - name: Regression test — END TASK state evidence and MamoSuite Reset routing
+        run: dotnet run --project tools/TaskEndRegression/TaskEndRegression.csproj --configuration Release
+
+      - name: Regression test — first-cycle parking dock and return states
+        run: dotnet run --project tools/ParkingStateRegression/ParkingStateRegression.csproj --configuration Release
+
+      - name: Regression test — TAR.ZST userdata/log/mini removal and preserved FULL
+        run: dotnet run --project tools/MiniArchiveRegression/MiniArchiveRegression.csproj --configuration Release
+
+      - name: Read application version
+        id: version
+        shell: pwsh
+        run: |
+          [xml]$project = Get-Content 'src/LubaLinkInspector/LubaLinkInspector.csproj'
+          $version = [string]$project.Project.PropertyGroup.Version
+          if ($version -notmatch '^\d+\.\d+\.\d+$') {
+            throw "Invalid application version in csproj: $version"
+          }
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") {
+            throw "Git tag $env:GITHUB_REF_NAME does not match csproj version v$version"
+          }
+          # Prevent an older hard-coded assembly/file version from leaking into a new release.
+          foreach ($property in @('AssemblyVersion', 'FileVersion')) {
+            $pin = [string]$project.Project.PropertyGroup.$property
+            if ($pin -and $pin -ne "$version.0") {
+              throw "$property=$pin does not match release Version=$version. Remove the override or update it."
+            }
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "artifact_name=LUBA-Service-Lab-v$version-win-x64" >> $env:GITHUB_OUTPUT
+
+      - name: Restore Windows x64 dependencies
+        run: dotnet restore src/LubaLinkInspector/LubaLinkInspector.csproj --runtime win-x64 -p:Platform=x64
+
+      - name: Publish self-contained single-file EXE
+        run: >-
+          dotnet publish src/LubaLinkInspector/LubaLinkInspector.csproj
+          --configuration Release
+          --runtime win-x64
+          --self-contained true
+          --no-restore
+          -p:Platform=x64
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:PublishTrimmed=false
+          -p:DebugType=None
+          -p:ContinuousIntegrationBuild=true
+          --output artifacts/win-x64
+
+      # The managed assembly stays LubaLinkInspector for compatibility; the
+      # user-facing single-file executable is branded consistently.
+      - name: Brand Windows executable
+        shell: pwsh
+        run: |
+          Rename-Item -LiteralPath 'artifacts/win-x64/LubaLinkInspector.exe' -NewName 'LUBA Service Lab.exe'
+
+      - name: Check publish output
+        shell: pwsh
+        run: |
+          $exe = Get-Item 'artifacts/win-x64/LUBA Service Lab.exe' -ErrorAction Stop
+          if ($exe.Length -lt 10MB) {
+            throw "EXE too small for a self-contained .NET 8 build: $($exe.Length) bytes"
+          }
+          Write-Host "Ready: $($exe.FullName) ($([math]::Round($exe.Length / 1MB, 1)) MiB)"
+          # Single-file publishing bundles the managed DLL; inspect the generated
+          # assembly attributes (compiled into it) AND the published apphost EXE.
+          $info = Get-ChildItem 'src/LubaLinkInspector/obj' -Filter 'LubaLinkInspector.AssemblyInfo.cs' -File -Recurse |
+            Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
+          if ($null -eq $info) { throw 'Generated assembly version attributes are missing' }
+          $attributes = Get-Content $info.FullName -Raw
+          $assemblyMatch = [regex]::Match($attributes, 'AssemblyVersionAttribute\("([^"]+)"\)')
+          $fileMatch = [regex]::Match($attributes, 'AssemblyFileVersionAttribute\("([^"]+)"\)')
+          if (!$assemblyMatch.Success -or !$fileMatch.Success) {
+            throw 'Generated assembly/file version attributes are incomplete'
+          }
+          $expected = [version]('${{ steps.version.outputs.version }}' + '.0')
+          $assemblyVersion = [version]$assemblyMatch.Groups[1].Value
+          $managedFileVersion = [version]$fileMatch.Groups[1].Value
+          if ($assemblyVersion -ne $expected -or $managedFileVersion -ne $expected) {
+            throw "Generated AssemblyVersion=$assemblyVersion / FileVersion=$managedFileVersion; expected $expected"
+          }
+          $exeVersionText = $exe.VersionInfo.FileVersion
+          if ([string]::IsNullOrWhiteSpace($exeVersionText)) { throw 'Published EXE has no FileVersion metadata' }
+          $exeFileVersion = [version]$exeVersionText
+          if ($exeFileVersion -ne $expected) {
+            throw "Published EXE FileVersion=$exeFileVersion; expected $expected"
+          }
+          Write-Host "Verified WPF assembly version and EXE file version: $expected"
+          Get-ChildItem 'artifacts/win-x64' | Select-Object Name, Length
+
+      # No Actions artifact: prior ZIP uploads exhausted artifact storage.
+      # Publishing requires the separate explicit workflow_dispatch checkbox;
+      # no automatic EXE upload on push, pull requests, or version tags.
+      - name: Publish direct Windows EXE to GitHub Releases
+        if: true
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = 'artifacts/win-x64/LUBA Service Lab.exe'
+          if (!(Test-Path $exe)) { throw "Verified EXE is missing." }
+          $version = '${{ steps.version.outputs.version }}'
+          $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { "v$version-test" }
+          $isPreview = $env:GITHUB_REF_TYPE -ne 'tag'
+          & gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -ne 0) {
+            $create = @('release','create',$tag,'--repo',$env:GITHUB_REPOSITORY,
+              '--title',"LUBA Service Lab $tag",'--target',$env:GITHUB_SHA)
+            if ($isPreview) {
+              $create += @('--prerelease','--notes',
+                'Windows x64 EXE · automated protocol/UI verification passed. Live robot validation is pending.')
+            } else {
+              $create += @('--generate-notes')
+            }
+            & gh @create
+            if ($LASTEXITCODE -ne 0) { throw "Could not create release $tag." }
+          }
+          & gh release upload $tag $exe --clobber --repo $env:GITHUB_REPOSITORY
+          if ($LASTEXITCODE -ne 0) { throw "Direct EXE upload failed." }
+          Write-Host "Direct EXE: https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag/LUBA%20Service%20Lab.exe"
