@@ -598,6 +598,38 @@ require(nodes_cs, r"RefreshDashboardNodeInspector\(now\)",
 assert "SendCommand" not in schematic_inspector and "StartMotor" not in schematic_inspector, (
     "schematic inspector must not issue physical robot commands")
 
+# Active manufacturer faults must not be inferred from old journal entries or RX.
+schematic_faults = (SRC / "NodesWindow.SchematicFaults.cs").read_text(encoding="utf-8")
+fault_locator = (SRC / "Models" / "SchematicFaultLocator.cs").read_text(encoding="utf-8")
+workspace_cs = (SRC / "RobotWorkspaceControl.xaml.cs").read_text(encoding="utf-8")
+for name in ("WheelLf", "WheelRf", "WheelLr", "WheelRr",
+             "CutterLeft", "CutterRight", "Bms", "Lift"):
+    require(dashboard, fr'x:Name="DashboardFault{name}"',
+            f"missing fault outline for {name}")
+    require(schematic_faults, fr'Marker\(DashboardFault{name},',
+            f"missing active-error evidence for {name}")
+require(dashboard, r'x:Name="DashboardFaultSummaryBadge"', "active fault overview absent")
+require(schematic_faults, r'SetSchematicActiveRobotAlerts\(IEnumerable<RobotErrorOccurrence>',
+        "read-only current-error receiver missing")
+require(workspace_cs, r'SetSchematicActiveRobotAlerts\(_currentRobotAlerts\)',
+        "fault overlay driven by historical journal rather than active errors")
+require(schematic_faults, r'NodeForCode\(entry.Code\)', "active code not localised conservatively")
+require(schematic_faults, r'active > 0 \? Visibility.Visible : Visibility.Collapsed',
+        "stale fault badges are never cleared")
+require(schematic_inspector, r'ActiveFaultsForNode\(node\)',
+        "inspector does not show active error evidence")
+for code, node in ((111, "wheel:lf"), (131, "wheel:lb"),
+                   (313, "cutter:l"), (323, "cutter:r"),
+                   (2705, "bms"), (2741, "lift")):
+    require(fault_locator, fr'{code}[^=]*=> "{re.escape(node)}"',
+            f"explicit vendor code {code} not mapped correctly")
+for ambiguous in (1028, 1202, 1005):
+    assert not re.search(fr'\b{ambiguous}\s*(?:or|=>)', 
+                         fault_locator.split("switch", 1)[1].split("//", 1)[0]), (
+        f"generic error {ambiguous} must not be mapped to a specific component")
+assert "SendCommand" not in schematic_faults and "StartMotor" not in schematic_faults, (
+    "fault display must never issue commands to the robot")
+
 assert 'Content="4/4 OK"' not in dashboard and 'Content="2/2 OK"' not in dashboard, (
     "Dashboard must not invent motor self-test PASS states")
 require(main_xaml, r'x:Name="HeaderVoltageText"', "robot status strip voltage missing")
