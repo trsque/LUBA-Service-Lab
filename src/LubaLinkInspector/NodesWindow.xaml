@@ -615,6 +615,14 @@
 <TextBlock Canvas.Left="152" Canvas.Top="115" Text="LUBA" FontFamily="Segoe UI" FontSize="13" FontWeight="Black" Foreground="#E8F5FB"/>
 <TextBlock Canvas.Left="148" Canvas.Top="23" Text="LUBA" FontFamily="Segoe UI" FontSize="11" FontWeight="Black" Foreground="#233E50"/>
 
+<!-- Gauges now sit INSIDE physical wheels and cutter discs, above the actual body art.
+     Their WPF animations are still gated by fresh speed / RPM, not by successful tests. -->
+<controls:TelemetryGauge x:Name="DashboardWheel1Gauge" Canvas.Left="17" Canvas.Top="94" Kind="Wheel" Width="53" Height="53" Minimum="0" Maximum="1.2" Value="{Binding Value, ElementName=MonitorSchemeWheelLfGauge}" SecondaryValue="{Binding SecondaryValue, ElementName=MonitorSchemeWheelLfGauge}" IsActive="{Binding IsActive, ElementName=MonitorSchemeWheelLfGauge}" Direction="{Binding Direction, ElementName=MonitorSchemeWheelLfGauge}"/>
+<controls:TelemetryGauge x:Name="DashboardWheel2Gauge" Canvas.Left="267" Canvas.Top="94" Kind="Wheel" Width="53" Height="53" Minimum="0" Maximum="1.2" Value="{Binding Value, ElementName=MonitorSchemeWheelRfGauge}" SecondaryValue="{Binding SecondaryValue, ElementName=MonitorSchemeWheelRfGauge}" IsActive="{Binding IsActive, ElementName=MonitorSchemeWheelRfGauge}" Direction="{Binding Direction, ElementName=MonitorSchemeWheelRfGauge}"/>
+<controls:TelemetryGauge x:Name="DashboardWheel3Gauge" Canvas.Left="17" Canvas.Top="249" Kind="Wheel" Width="53" Height="53" Minimum="0" Maximum="1.2" Value="{Binding Value, ElementName=MonitorSchemeWheelLrGauge}" SecondaryValue="{Binding SecondaryValue, ElementName=MonitorSchemeWheelLrGauge}" IsActive="{Binding IsActive, ElementName=MonitorSchemeWheelLrGauge}" Direction="{Binding Direction, ElementName=MonitorSchemeWheelLrGauge}"/>
+<controls:TelemetryGauge x:Name="DashboardWheel4Gauge" Canvas.Left="267" Canvas.Top="249" Kind="Wheel" Width="53" Height="53" Minimum="0" Maximum="1.2" Value="{Binding Value, ElementName=MonitorSchemeWheelRrGauge}" SecondaryValue="{Binding SecondaryValue, ElementName=MonitorSchemeWheelRrGauge}" IsActive="{Binding IsActive, ElementName=MonitorSchemeWheelRrGauge}" Direction="{Binding Direction, ElementName=MonitorSchemeWheelRrGauge}"/>
+<controls:TelemetryGauge x:Name="DashboardCutter1Gauge" Canvas.Left="103" Canvas.Top="181" Kind="Cutter" Width="40" Height="40" Minimum="0" Maximum="3000"/>
+<controls:TelemetryGauge x:Name="DashboardCutter2Gauge" Canvas.Left="183" Canvas.Top="181" Kind="Cutter" Width="40" Height="40" Minimum="0" Maximum="3000"/>
 <!-- Four semantic RX lights follow the wheel cards: grey = no data, green = fresh, amber = stale. -->
 <Line X1="67" Y1="127" X2="93" Y2="127" Stroke="#3D7890" StrokeThickness="2.5" Opacity=".7"/>
 <Line X1="247" Y1="127" X2="274" Y2="127" Stroke="#3D7890" StrokeThickness="2.5" Opacity=".7"/>
@@ -663,7 +671,7 @@
  </DockPanel>
  <Grid>
   <Grid.ColumnDefinitions><ColumnDefinition Width="57"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-  <controls:TelemetryGauge x:Name="DashboardWheel1Gauge" Grid.Column="0" Kind="Wheel" Width="53" Height="53" Minimum="0" Maximum="1.2" Value="{Binding Value, ElementName=MonitorSchemeWheelLfGauge}" SecondaryValue="{Binding SecondaryValue, ElementName=MonitorSchemeWheelLfGauge}" IsActive="{Binding IsActive, ElementName=MonitorSchemeWheelLfGauge}" Direction="{Binding Direction, ElementName=MonitorSchemeWheelLfGauge}"/>
+  
   <TextBlock Grid.Column="1" x:Name="DashboardMonitorSchemeWheelLfText" FontSize="13.5" FontWeight="SemiBold" Foreground="#D9EAF5" Margin="5,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" Text="NO DATA"/>
  </Grid>
 </StackPanel>
@@ -677,7 +685,7 @@
  </DockPanel>
  <Grid>
   <Grid.ColumnDefinitions><ColumnDefinition Width="57"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-  <controls:TelemetryGauge x:Name="DashboardWheel2Gauge" Grid.Column="0" Kind="Wheel" Width="53" Height="53" Minimum="0" Maximum="1.2" Value="{Binding Value, ElementName=MonitorSchemeWheelRfGauge}" SecondaryValue="{Binding SecondaryValue, ElementName=MonitorSchemeWheelRfGauge}" IsActive="{Binding IsActive, ElementName=MonitorSchemeWheelRfGauge}" Direction="{Binding Direction, ElementName=MonitorSchemeWheelRfGauge}"/>
+  
   <TextBlock Grid.Column="1" x:Name="DashboardMonitorSchemeWheelRfText" FontSize="13.5" FontWeight="SemiBold" Foreground="#D9EAF5" Margin="5,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" Text="NO DATA"/>
  </Grid>
 </StackPanel>
@@ -691,7 +699,7 @@
  </DockPanel>
  <Grid>
   <Grid.ColumnDefinitions><ColumnDefinition Width="57"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-  <controls:TelemetryGauge x:Name="DashboardWheel3Gauge" Grid.Column="0" Kind="Wheel" Width="53" Height="53" Minimum="0" Maximum="1.2" Value="{Binding Value, ElementName=MonitorSchemeWheelLrGauge}" SecondaryValue="{Binding SecondaryValue, ElementName=MonitorSchemeWheelLrGauge}" IsActive="{Binding IsActive, ElementName=MonitorSchemeWheelLrGauge}" Direction="{Binding Direction, ElementName=MonitorSchemeWheelLrGauge}"/>
+  
   <TextBlock Grid.Column="1" x:Name="DashboardMonitorSchemeWheelLrText" FontSize="13.5" FontWeight="SemiBold" Foreground="#D9EAF5" Margin="5,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" Text="NO DATA"/>
  </Grid>
 </StackPanel>
@@ -705,7 +713,7 @@
  </DockPanel>
  <Grid>
   <Grid.ColumnDefinitions><ColumnDefinition Width="57"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-  <controls:TelemetryGauge x:Name="DashboardWheel4Gauge" Grid.Column="0" Kind="Wheel" Width="53" Height="53" Minimum="0" Maximum="1.2" Value="{Binding Value, ElementName=MonitorSchemeWheelRrGauge}" SecondaryValue="{Binding SecondaryValue, ElementName=MonitorSchemeWheelRrGauge}" IsActive="{Binding IsActive, ElementName=MonitorSchemeWheelRrGauge}" Direction="{Binding Direction, ElementName=MonitorSchemeWheelRrGauge}"/>
+  
   <TextBlock Grid.Column="1" x:Name="DashboardMonitorSchemeWheelRrText" FontSize="13.5" FontWeight="SemiBold" Foreground="#D9EAF5" Margin="5,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" Text="NO DATA"/>
  </Grid>
 </StackPanel>
@@ -717,7 +725,7 @@
     </Border>
   </DockPanel>
   <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
-    <controls:TelemetryGauge x:Name="DashboardCutter1Gauge" Kind="Cutter" Width="40" Height="40" Minimum="0" Maximum="3000"/>
+    
     <StackPanel Margin="5,0,0,0">
       <TextBlock x:Name="DashboardMonitorSchemeLeftBladeText" Text="NO DATA" FontSize="13.5" FontWeight="SemiBold"/>
       <TextBlock x:Name="DashboardMonitorSchemeLeftBladeCurrentText" Text="NO DATA" FontSize="11"/>
@@ -733,7 +741,7 @@
     </Border>
   </DockPanel>
   <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
-    <controls:TelemetryGauge x:Name="DashboardCutter2Gauge" Kind="Cutter" Width="40" Height="40" Minimum="0" Maximum="3000"/>
+    
     <StackPanel Margin="5,0,0,0">
       <TextBlock x:Name="DashboardMonitorSchemeRightBladeText" Text="NO DATA" FontSize="13.5" FontWeight="SemiBold"/>
       <TextBlock x:Name="DashboardMonitorSchemeRightBladeCurrentText" Text="NO DATA" FontSize="11"/>
