@@ -746,6 +746,7 @@
         </DockPanel>
         <TextBlock x:Name="NodeBmsLiveText" Text="NO DATA" FontSize="12.5" FontWeight="Bold" Foreground="#45D49D" TextAlignment="Center"/>
         <TextBlock x:Name="NodeBmsDetailText" Text="NO DATA" FontSize="11" Foreground="#B5CEDD" TextAlignment="Center"/>
+        <TextBlock x:Name="NodeBmsCurrentText" Text="NO DATA" FontSize="11" Foreground="#B5CEDD" TextAlignment="Center"/>
       </StackPanel>
     </Border>
     <!-- Deck actuator data and total event count attached to lower mechanism. -->
