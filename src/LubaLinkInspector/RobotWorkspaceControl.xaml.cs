@@ -4025,9 +4025,19 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             : null);
         if (!hasUnread) ActiveErrorsButton.Opacity = 1;
         _nodesWindow.SetActiveErrorCount(activeCount);
-        // Only current, unresolved robot alerts are projected onto the schematic.
-        // The persistent notification journal is a different source and may contain resolved faults.
-        _nodesWindow.SetSchematicActiveRobotAlerts(_currentRobotAlerts);
+        // Only current unresolved error evidence may receive component localisation:
+        // active-error reports and explicit nonzero SYS_TOAPP_ERR_CODE events.
+        // Generic status notifications can reuse numeric State IDs and must never
+        // accidentally light up a motor with a matching manufacturer error number.
+        var locatedErrorCandidates = _activeErrors
+            .Concat(_currentRobotNotificationAlerts.Values.Where(entry =>
+                entry.Source == "SYS_TOAPP_ERR_CODE" && entry.Code != 0))
+            .GroupBy(entry => $"{Math.Abs((long)entry.Code)}:{entry.Node}",
+                StringComparer.OrdinalIgnoreCase)
+            .Select(group => group.OrderByDescending(entry =>
+                entry.Time ?? DateTimeOffset.MinValue).First())
+            .ToArray();
+        _nodesWindow.SetSchematicActiveRobotAlerts(locatedErrorCandidates);
         _nodesWindow.SetDashboardNotifications(_robotNotifications);
         WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
     }
