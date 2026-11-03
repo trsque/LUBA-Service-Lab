@@ -29,3 +29,14 @@ We have confirmed a **motor-board internal CAN infrastructure**, separate **comm
 Next: trace the motor-controller *TX message producer* for selector 0x03/0x04 backwards to sensor acquisition, with a verified passive isolated bus capture where safe. Do not treat model strings, TIM peripheral usage or status 0x10/0x40 as proof of Hall support.
 
 The conversation artifact `LUBA_DRIVE_BOARD_RE_STAGE4_20261103.zip` contains a hash-checked offline firmware evidence scanner and a **synthetic-tested** raw status comparison utility; no binary patch, EXE or actuator test was created.
+
+## Verified FDCAN TX call chain (additional Stage 4 pass)
+
+Further inspection of the actual motor MCU executable recovered one working path for putting a CAN message into the controller transmit FIFO:
+
+- At `0x08022952`: Thumb `BL 0x0802567C`.
+- At `0x080256E2`: Thumb `BL 0x08022EE8`, the CAN Message RAM packing routine.
+- At `0x080256EC`: `STR r0,[r1,#0xD0]`, an FDCAN TX request register offset after the memory copy.
+- The Message RAM base `0x4000AC00` is loaded at `0x08022E34` from literal `0x08022EE0`.
+
+This is direct code evidence of the transmit pipeline, NOT evidence that any particular encoder/Hall status is sent. The producer constructing the three-word motor-status payload must still be found.
