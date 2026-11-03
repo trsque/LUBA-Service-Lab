@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Trace Motorola-side H723 FDCAN TX producer candidates (research only).
+"""Trace motor-controller FDCAN TX producer candidates (research only).
 
 Actual package may be read as the manufacturer Luba-VS ZIP or an original .ota.
 This tool performs *static* ARM Thumb analysis only, never talks to a robot.
@@ -124,7 +124,6 @@ def analyse(ota: bytes, tx_target: int = KNOWN_TX_CALL_TARGET) -> dict:
              [0x08022952, 0x080256E2, 0x080256EC]}
     return {
         "analysis": "LUBA motor MCU FDCAN TX immediate caller site census",
-        "otor_ota_sha256": hashlib.sha256(ota).hexdigest(),
         "motor_ota_sha256": hashlib.sha256(ota).hexdigest(),
         "image_header": ota[:32].hex().upper(),
         "image_length": len(img),
