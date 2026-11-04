@@ -19,6 +19,11 @@ def make_synthetic():
     # 20: bx lr; 22: nop
     image[16:24] = b"\x01\x48\x02\x69\x70\x47\x00\xBF"
     struct.pack_into("<I", image, 24, 0x58020800)
+    # 32: ldr r0,[pc,#4] -> GPIOB base at +40
+    # 34: bl +0 -> call with GPIOB in r0
+    # 38: bx lr
+    image[32:40] = b"\x01\x48\x00\xF0\x00\xF8\x70\x47"
+    struct.pack_into("<I", image, 40, 0x58020400)
     return b"ATOJ" + bytes(28) + bytes(image)
 
 
@@ -36,6 +41,13 @@ class TestGPIOProvenance(unittest.TestCase):
             h["port"] == "GPIOC" and h["register"] == "IDR" and h["access"] == "READ"
             for h in hits
         ), hits)
+
+    def test_gpio_abi_port_argument_call_detected(self):
+        result = analyse(make_synthetic(), allow_other_hash=True)
+        calls = result["gpio_port_argument_calls"]
+        self.assertTrue(any(c["port_argument_r0"] == "GPIOB"
+                            and c["call_site"] == "0x08020022"
+                            for c in calls), calls)
 
     def test_original_hash_required_by_default(self):
         with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
