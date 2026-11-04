@@ -80,6 +80,7 @@ def _track(img, addr, md, types, max_steps=40):
     IMM, MEM, REG, PC = types
     known = {}
     result = []
+    port_arg_calls = []
     for _ in range(max_steps):
         i = _insn(img, addr, md)
         if not i or i.address != addr:
@@ -111,7 +112,6 @@ def _track(img, addr, md, types, max_steps=40):
                             "register_address": f"0x{accessed:08X}",
                             "access": "READ" if op.startswith("ldr") else "WRITE",
                             "constant_written_if_proven": f"0x{value:08X}" if value is not None else None,
-                            "seed": f"0x{_read32(img, addr):08X}" if False else None,
                         })
         if op in ("mov", "movs", "movw", "movt") and len(ops) == 2 \
                 and ops[0].type == REG:
@@ -135,6 +135,16 @@ def _track(img, addr, md, types, max_steps=40):
             if len(ops) == 2 and ops[1].type == IMM and ops[0].reg in known:
                 delta = ops[1].imm * (1 if op.startswith("add") else -1)
                 nextval = (ops[0].reg, known[ops[0].reg] + delta)
+        if op in ("bl", "blx"):
+            for reg, addrvalue in known.items():
+                if md.reg_name(reg) == "r0" and addrvalue in PORT_BASES:
+                    port_arg_calls.append({
+                        "call_site": f"0x{i.address:08X}",
+                        "call": f"{i.mnemonic} {i.op_str}",
+                        "machine_bytes": i.bytes.hex().upper(),
+                        "port_argument_r0": PORT_BASES[addrvalue],
+                        "candidate_only": "Called function not proven to be HAL_GPIO_Init",
+                    })
         try:
             _, writes = i.regs_access()
         except Exception:
@@ -146,7 +156,7 @@ def _track(img, addr, md, types, max_steps=40):
         if _control(i.mnemonic):
             break
         addr += i.size
-    return result
+    return result, port_arg_calls
 
 
 def analyse(ota: bytes, allow_other_hash=False):
@@ -156,7 +166,7 @@ def analyse(ota: bytes, allow_other_hash=False):
         raise ValueError(f"Original motor SHA-256 mismatch: {digest}; "
                          "use --allow-other-hash only for explicit test firmware")
     md, IMM, MEM, REG, PC = reader()
-    literal_refs, hits = [], {}
+    literal_refs, hits, abi_calls = [], {}, {}
     for off in range(0, len(img)-3, 2):
         at = FLASH_BASE + off
         ins = _insn(img, at, md)
@@ -175,8 +185,11 @@ def analyse(ota: bytes, allow_other_hash=False):
             "port": PORT_BASES[ref[1]],
             "insn_bytes": ins.bytes.hex().upper()
         })
-        for h in _track(img, at, md, (IMM, MEM, REG, PC)):
+        accesses, calls = _track(img, at, md, (IMM, MEM, REG, PC))
+        for h in accesses:
             hits[(h["site"], h["register_address"], h["access"])] = h
+        for call in calls:
+            abi_calls[(call["call_site"], call["port_argument_r0"])] = call
     by_register = {}
     for item in hits.values():
         key = f"{item['port']}.{item['register']}"
@@ -195,6 +208,7 @@ def analyse(ota: bytes, allow_other_hash=False):
         "tim3_hall_anchor": "0x0802BECC/0x08028E54",
         "gpio_base_literal_ldr_refs": literal_refs,
         "gpio_peripheral_accesses": list(hits.values()),
+        "gpio_port_argument_calls": list(abi_calls.values()),
         "by_register": by_register,
         "pin_candidates": candidates,
         "unproved": [
@@ -219,7 +233,8 @@ def main():
     report["source"] = filename
     a.out.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"GPIO base references: {len(report['gpio_base_literal_ldr_refs'])}; "
-          f"candidate peripheral reads/writes: {len(report['gpio_peripheral_accesses'])}")
+          f"candidate register reads/writes: {len(report['gpio_peripheral_accesses'])}; "
+          f"GPIO argument calls: {len(report['gpio_port_argument_calls'])}")
     print(f"Report: {a.out}")
 
 
