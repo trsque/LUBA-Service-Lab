@@ -1959,12 +1959,19 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         var nextPeakAt = startedAt.AddSeconds(request.PeakLoadEnabled
             ? random.Next(request.PeakIntervalMinSeconds, request.PeakIntervalMaxSeconds + 1)
             : int.MaxValue / 1000);
-        var wheelProfile = new[] { 20d, 50d, 80d, 35d, 65d, 90d, -45d, 70d, 30d };
+        // Workshop-only plan: no lawn navigation, independent side commands or unverified knife RPM writes.
 
         async Task SetWheelsAsync(double percent, bool peak = false)
         {
             if (!request.Wheels) return;
             var limited = Math.Clamp(Math.Abs(percent), 0, request.MaximumWheelPercent);
+            if (limited > 0 && _nodesWindow.IsStressActuatorGroupSuppressed("WHEEL"))
+                limited = 0;
+            if (limited > 0)
+            {
+                var factor = _nodesWindow.GetStressThermalLoadFactor();
+                limited = factor < 0.15 ? 0 : limited * factor;
+            }
             if (limited < 1)
             {
                 if (wheelsRunning)
@@ -1995,6 +2002,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         async Task SetCuttersAsync(bool enabled, bool peak = false)
         {
             if (!request.CuttingMotors) return;
+            if (_nodesWindow.IsStressActuatorGroupSuppressed("CUTTING") ||
+                _nodesWindow.GetStressThermalLoadFactor() < 0.4)
+                enabled = false;
             if (enabled && !cuttersRunning)
             {
                 await _robot.StartCuttingMotorTestAsync();
@@ -2016,6 +2026,50 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             }
         }
 
+        // A failed actuator command isolates only that *verified control group*.
+        // Hard sensor, power and communication interlocks still abort active load.
+        async Task TrySetWheelsAsync(double percent, bool peak = false)
+        {
+            try { await SetWheelsAsync(percent, peak); }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception error)
+            {
+                _nodesWindow.SuppressStressActuatorGroup("WHEEL", $"Команда привода: {error.Message}");
+                try { await _robot.StopWheelMotorsImmediatelyAsync(); }
+                catch (Exception stopError)
+                {
+                    _nodesWindow.RecordStressAnomaly("wheel-stop-unconfirmed", "SAFETY",
+                        $"Не подтверждена остановка колёс: {stopError.Message}", "CRITICAL");
+                    throw new InvalidOperationException("Wheel STOP cannot be confirmed", stopError);
+                }
+                wheelsRunning = false;
+                _wheelsStartedByApp = false;
+                currentWheelPercent = 0;
+                _nodesWindow.SetWheelRunState(false, "STRESS · wheel group isolated");
+            }
+        }
+
+        async Task TrySetCuttersAsync(bool enabled, bool peak = false)
+        {
+            try { await SetCuttersAsync(enabled, peak); }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception error)
+            {
+                _nodesWindow.SuppressStressActuatorGroup("CUTTING", $"Команда ножей: {error.Message}");
+                try { await _robot.StopCuttingMotorsImmediatelyAsync(); }
+                catch (Exception stopError)
+                {
+                    _nodesWindow.RecordStressAnomaly("cutter-stop-unconfirmed", "SAFETY",
+                        $"Не подтверждена остановка ножей: {stopError.Message}", "CRITICAL");
+                    throw new InvalidOperationException("Cutting STOP cannot be confirmed", stopError);
+                }
+                cuttersRunning = false;
+                _cuttersStartedByApp = false;
+                currentCutterPercent = 0;
+                _nodesWindow.SetCuttingRunState(false, "STRESS · cutter group isolated");
+            }
+        }
+
         double CalculateLoad()
         {
             var wheel = request.Wheels ? Math.Min(100, Math.Abs(currentWheelPercent)) * 0.45 : 0;
@@ -2027,14 +2081,10 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
         (string Stage, int Index, string Next) ResolveStage(TimeSpan elapsed)
         {
-            var ratio = request.Duration.TotalMilliseconds <= 0 ? 0 : Math.Clamp(elapsed.TotalMilliseconds / request.Duration.TotalMilliseconds, 0, 1);
-            if (ratio < 0.03) return ("PREPARE", 1, "RAMP-UP");
-            if (ratio < 0.12) return ("RAMP-UP", 2, "VARIABLE LOAD");
-            if (ratio < 0.45) return ("VARIABLE LOAD", 3, "COMBINED PEAKS");
-            if (ratio < 0.70) return ("COMBINED PEAKS", 4, "SUSTAINED LOAD");
-            if (ratio < 0.90) return ("SUSTAINED LOAD", 5, "COOLDOWN");
-            if (ratio < 1.0) return ("COOLDOWN", 6, "COMPLETE");
-            return ("COMPLETE", 7, "—");
+            var plan = LubaLinkInspector.Services.BenchStressPlanner.At(elapsed, request.Duration, phaseIndex,
+                request.MaximumWheelPercent, request.Wheels, request.CuttingMotors, request.Lift,
+                request.PeakLoadEnabled);
+            return (plan.Stage, plan.Index, plan.Next);
         }
 
         void UpdateStage(TimeSpan elapsed)
@@ -2071,26 +2121,18 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 await Task.Delay(500, token);
             }
 
-            // RAMP-UP: use only commands confirmed by the current PDT implementation.
-            var initialWheelSpeed = Math.Clamp(Math.Min(request.MaximumWheelPercent, 20) / 100.0 * 1.2, 0.2, 1.2);
-            if (request.Wheels || request.CuttingMotors)
-            {
-                await _robot.StartDischargeLoadAsync(new DischargeLoadOptions(request.Wheels, request.CuttingMotors,
-                    false, initialWheelSpeed));
-                wheelsRunning = request.Wheels;
-                cuttersRunning = request.CuttingMotors;
-                _wheelsStartedByApp = wheelsRunning;
-                _cuttersStartedByApp = cuttersRunning;
-                currentWheelPercent = request.Wheels ? 20 : 0;
-                currentCutterPercent = request.CuttingMotors ? 100 : 0;
-                _nodesWindow.RecordStressCommand("LOAD START", "initial combined actuator load", CalculateLoad(),
-                    request.Wheels ? 20 : null, request.CuttingMotors ? 100 : null);
-            }
-
+            // No early shared "StartDischargeLoad": each group is commanded independently,
+            // so a recoverable group fault cannot abort an otherwise healthy workshop session.
             var cooldownStopped = false;
             while (DateTimeOffset.Now - startedAt < request.Duration)
             {
                 CheckSafety();
+                // Once a group has been isolated by a verified fault, remove only its active
+                // load. Never restart an isolated group during the same session.
+                if (_nodesWindow.IsStressActuatorGroupSuppressed("WHEEL") && wheelsRunning)
+                    await TrySetWheelsAsync(0);
+                if (_nodesWindow.IsStressActuatorGroupSuppressed("CUTTING") && cuttersRunning)
+                    await TrySetCuttersAsync(false);
                 var now = DateTimeOffset.Now;
                 var elapsed = now - startedAt;
                 var stage = ResolveStage(elapsed);
@@ -2119,10 +2161,10 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 if (request.PeakLoadEnabled && peakStage && now >= nextPeakAt)
                 {
                     var peakTarget = request.Wheels ? request.MaximumWheelPercent : 0;
-                    if (request.Wheels) await SetWheelsAsync(peakTarget, peak: true);
-                    if (request.CuttingMotors) await SetCuttersAsync(true, peak: true);
+                    if (request.Wheels) await TrySetWheelsAsync(peakTarget, peak: true);
+                    if (request.CuttingMotors) await TrySetCuttersAsync(true, peak: true);
                     double? liftTarget = null;
-                    if (request.Lift)
+                    if (request.Lift && !_nodesWindow.IsStressActuatorGroupSuppressed("LIFT"))
                     {
                         liftTarget = liftTargets[(phaseIndex + 2) % liftTargets.Length];
                         await _robot.SetLiftHeightAsync((int)liftTarget.Value);
@@ -2149,32 +2191,38 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                     continue;
                 }
 
-                if (elapsed.TotalSeconds >= phaseIndex * 7)
+                if (elapsed.TotalSeconds >= phaseIndex * 7 || phaseIndex == 0)
                 {
-                    var profile = wheelProfile[phaseIndex % wheelProfile.Length];
+                    var plan = LubaLinkInspector.Services.BenchStressPlanner.At(elapsed, request.Duration, phaseIndex,
+                        request.MaximumWheelPercent, request.Wheels, request.CuttingMotors, request.Lift,
+                        request.PeakLoadEnabled);
                     if (request.Wheels)
                     {
                         if (phaseIndex > 0 && phaseIndex % 6 == 0)
                         {
-                            await SetWheelsAsync(0);
+                            await TrySetWheelsAsync(0);
                             await Task.Delay(900, token);
+                            CheckSafety();
                         }
-                        await SetWheelsAsync(Math.CopySign(Math.Min(Math.Abs(profile), request.MaximumWheelPercent), profile));
+                        await TrySetWheelsAsync(plan.WheelPercent);
                     }
                     if (request.CuttingMotors)
-                        await SetCuttersAsync(phaseIndex % 5 != 3);
-                    if (request.Lift && phaseIndex % 2 == 0)
+                        await TrySetCuttersAsync(plan.CuttingEnabled);
+                    if (request.Lift && plan.LiftCycle &&
+                        !_nodesWindow.IsStressActuatorGroupSuppressed("LIFT"))
                     {
-                        var target = liftTargets[phaseIndex % liftTargets.Length];
+                        var target = Math.Clamp(_liftMinimum + (int)Math.Round(
+                            (_liftMaximum - _liftMinimum) * plan.LiftFraction), _liftMinimum, _liftMaximum);
                         await _robot.SetLiftHeightAsync(target);
-                        _nodesWindow.RecordStressCommand("LIFT MOVE", $"target {target} mm", CalculateLoad(), liftTarget: target);
+                        _nodesWindow.RecordStressCommand("LIFT MOVE",
+                            $"target {target} mm · workshop {plan.Stage}", CalculateLoad(), liftTarget: target);
                     }
                     phaseIndex++;
                 }
                 await Task.Delay(500, token);
             }
             await SafeStopStressActuatorsAsync();
-            _nodesWindow.UpdateStressStageProgress(request.Duration, request.Duration, "COMPLETE", 7, "—");
+            _nodesWindow.UpdateStressStageProgress(request.Duration, request.Duration, "COMPLETE", 8, "—");
             await _nodesWindow.CompleteStressTestAsync(false, "Заданная длительность завершена.");
         }
         catch (OperationCanceledException)
