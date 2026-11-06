@@ -147,6 +147,7 @@ public partial class NodesWindow : Window
     private DateTimeOffset? _lastBatteryTemperatureAt;
     private double? _lastLidarTemperature;
     private double? _lastCpuTemperature;
+    private double? _stressEmmcTemperature;
     private double? _lastImuTemperature;
     private string[]? _lastUltrasonicIllustrationRaw;
     private string? _lastBumperLeftRaw, _lastBumperRightRaw;
@@ -6166,6 +6167,8 @@ public partial class NodesWindow : Window
         _stressImbalanceSince.Clear();
         _stressAnomalyKeys.Clear();
         _stressSuppressedGroups.Clear();
+        _stressEmmcTemperature = null;
+        StressLatestNoticeText.Text = "Замечаний пока нет · продолжение стендового теста контролируется защитами";
         StressPowerChart.Clear();
         StressWheelChart.Clear();
         StressCuttingChart.Clear();
@@ -6191,7 +6194,7 @@ public partial class NodesWindow : Window
         StressStateText.Foreground = (MediaBrush)FindResource("AccentBrush");
         StressStatusText.Text = "PREPARE · базовая телеметрия перед нагрузкой";
         StressStageNameText.Text = "PREPARE";
-        StressStageCounterText.Text = "ЭТАП 1/7 · 0%";
+        StressStageCounterText.Text = "ЭТАП 1/8 · 0%";
         StressStageProgressBar.Value = 0;
         StressNextStepText.Text = "Далее: RAMP-UP";
         UpdateStressLiveDashboard();
@@ -6234,18 +6237,18 @@ public partial class NodesWindow : Window
     public void UpdateStressStageProgress(TimeSpan elapsed, TimeSpan total, string stage, int stageIndex, string nextStep)
     {
         if (!_stressRecording) return;
-        stageIndex = Math.Clamp(stageIndex, 1, 7);
+        stageIndex = Math.Clamp(stageIndex, 1, 8);
         var percent = total.TotalMilliseconds <= 0 ? 0 : Math.Clamp(elapsed.TotalMilliseconds / total.TotalMilliseconds * 100.0, 0, 100);
         var normalizedStage = string.IsNullOrWhiteSpace(stage) ? "VARIABLE LOAD" : stage.Trim().ToUpperInvariant();
         if (!string.Equals(_stressStage, normalizedStage, StringComparison.OrdinalIgnoreCase))
         {
             _stressStage = normalizedStage;
             _stressStageIndex = stageIndex;
-            RecordStressEvent("STAGE", $"{stageIndex}/7 · {normalizedStage}");
+            RecordStressEvent("STAGE", $"{stageIndex}/8 · {normalizedStage}");
         }
         else _stressStageIndex = stageIndex;
         StressStageNameText.Text = _stressStage;
-        StressStageCounterText.Text = $"ЭТАП {_stressStageIndex}/7 · {percent:0}%";
+        StressStageCounterText.Text = $"ЭТАП {_stressStageIndex}/8 · {percent:0}%";
         StressStageProgressBar.Value = percent;
         StressNextStepText.Text = string.IsNullOrWhiteSpace(nextStep) ? "Далее: —" : $"Далее: {nextStep}";
     }
@@ -6338,10 +6341,34 @@ public partial class NodesWindow : Window
         TrackStressRange("lift_current", Math.Abs(liftShownCurrent));
         StressLiftLiveText.Text = $"Target {(_lastLiftCommandTarget?.ToString(CultureInfo.InvariantCulture) ?? "—")} mm\nActual {(_lastLiftHeight?.ToString("0.0", CultureInfo.InvariantCulture) ?? "—")} mm\nState {_liftDirection}\nCurrent {liftShownCurrent:0.00} A ({liftCurrentSource}) · T {TemperatureText(liftTemp)}";
         StressCommunicationLiveText.Text = $"BLE {(_lastMonitorBluetoothRssi is null ? "—" : _lastMonitorBluetoothRssi.Value.ToString("0", CultureInfo.InvariantCulture) + " dBm")}\nWi-Fi {(_lastMonitorWifiRssi is null ? "—" : _lastMonitorWifiRssi.Value.ToString("0", CultureInfo.InvariantCulture) + " dBm")}\n4G {(_lastMonitorCellularRssi is null ? "—" : _lastMonitorCellularRssi.Value.ToString("0", CultureInfo.InvariantCulture) + " dBm")}\nLoRa {(_liveLoraClientNumber ?? "—")}";
-        StressProfileLiveText.Text = $"Stage {_stressStageIndex}/7 · {_stressStage}\nWheel CMD {_stressWheelCommandPercent:+0;-0;0}%\nCutting {(_stressCutterCommandPercent >= 40 ? "ON" : "OFF")}\nPeak #{_stressPeakCount}";
+        StressProfileLiveText.Text = $"Stage {_stressStageIndex}/8 · {_stressStage}\nWheel CMD {_stressWheelCommandPercent:+0;-0;0}%\nCutting {(_stressCutterCommandPercent >= 40 ? "ON" : "OFF")}\nPeak #{_stressPeakCount}";
         StressHealthLiveText.Text = $"Errors {_stressErrorEventCount} · Resets {_stressResetCount}\nAnomalies {_stressAnomalyKeys.Count}\nRPM drops {_stressRpmDropCount} · Sags {_stressVoltageSagCount}\nComm loss {_stressCommunicationLossCount}";
         StressAuxLiveText.Text = $"LiDAR {(_lastLidarTelemetryAt is { } la && DateTimeOffset.Now - la <= TimeSpan.FromSeconds(3) ? "LIVE" : "—")}\nCamera {(_activeStressRequest?.MonitorCamera == true ? "MONITOR" : "OFF")}\nSensors {(_activeStressRequest?.MonitorSensors == true ? "MONITOR" : "OFF")}\nIMU {(_lastOrientationTelemetryAt is { } oa && DateTimeOffset.Now - oa <= TimeSpan.FromSeconds(3) ? "LIVE" : "—")}";
         StressExtremesLiveText.Text = $"V {StressRange("battery_voltage", "0.00", "V")}\nI MAX {_stressSessionMaximums.GetValueOrDefault("battery_current_abs"):0.00} A\nP MAX {_stressSessionMaximums.GetValueOrDefault("power_abs"):0} W\nAnomalies {_stressAnomalyKeys.Count}";
+
+        var elapsed = DateTimeOffset.Now - (_stressStartedAt ?? DateTimeOffset.Now);
+        var total = _activeStressRequest?.Duration ?? TimeSpan.FromMinutes(5);
+        StressOverview.Refresh(new LubaLinkInspector.Controls.BenchStressOverview.Snapshot(
+            Timestamp: DateTimeOffset.Now,
+            Stage: _stressStage,
+            ProgressPercent: total.TotalSeconds <= 0 ? 0 : elapsed.TotalSeconds / total.TotalSeconds * 100,
+            Elapsed: elapsed, Total: total,
+            LoadIndex: Math.Clamp(Math.Abs(_stressWheelCommandPercent) * 0.45 +
+                _stressCutterCommandPercent * 0.45 + (_activeStressRequest?.Lift == true ? 10 : 0), 0, 100),
+            AnomalyCount: _stressAnomalyKeys.Count,
+            Wheels: _latestWheelValues, Cutting: _latestCuttingValues,
+            LeftKnifeRpm: FiniteValue(_latestCuttingValues, "lKMSpe"),
+            RightKnifeRpm: FiniteValue(_latestCuttingValues, "rKMSpe"),
+            LeftKnifeCurrentRaw: _calculatedLeftCutterCurrent,
+            RightKnifeCurrentRaw: _calculatedRightCutterCurrent,
+            LiftHeightMm: _lastLiftHeight,
+            CpuTemp: _lastCpuTemperature, ImuTemp: _lastImuTemperature,
+            EmmcTemp: _stressEmmcTemperature, BatteryTemp: _lastBatteryTemperature,
+            LidarTemp: _lastLidarTemperature,
+            BatteryVoltage: voltage, BatteryCurrent: current, Soc: soc,
+            MotorTemperatureLimit: _activeStressRequest?.CriticalMotorTemperature ?? 80,
+            GroupStatus: _stressSuppressedGroups.Count == 0 ? null :
+                "Отключены группы: " + string.Join(", ", _stressSuppressedGroups.OrderBy(x => x))));
     }
 
     public void RecordStressCommand(string eventName, string details, double loadPercent,
@@ -6492,6 +6519,10 @@ public partial class NodesWindow : Window
         var anomaly = new StressAnomalyRecord(now, subsystem, description, severity, key);
         StressAnomaliesList.Items.Insert(0, anomaly);
         _activeStressRun?.Anomalies.Add(anomaly);
+        StressLatestNoticeText.Text = $"{now:HH:mm:ss} · {subsystem} · {description}";
+        StressLatestNoticeText.Foreground = severity.Equals("CRITICAL", StringComparison.OrdinalIgnoreCase)
+            ? (MediaBrush)FindResource("ErrorBrush")
+            : (MediaBrush)FindResource("WarnBrush");
         _activeStressRun?.Events.Add($"{now:O} · ANOMALY · {anomaly.DisplayText}");
         var marker = description.Split('·', 2, StringSplitOptions.TrimEntries)[0];
         var operation = new RealtimeChartOperation($"stress-anomaly-{_stressAnomalyKeys.Count}",
@@ -6640,6 +6671,8 @@ public partial class NodesWindow : Window
             _ => _activeStressRequest.MonitorElectronics
         };
         if (!enabled) return;
+        if (values.TryGetValue("emmc_temperature", out var emmcTemp) && emmcTemp is > -40 and < 150)
+            _stressEmmcTemperature = emmcTemp;
         RecordStressTelemetryFrame(time, source, values);
         StressElectronicsChart.AddSample(time, values);
 
