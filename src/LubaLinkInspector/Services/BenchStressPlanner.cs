@@ -38,8 +38,8 @@ public static class BenchStressPlanner
                 cutters && cut, lift && moveLift, liftFraction,
                 enablePeaks && peak, description);
 
-        if (ratio >= 1) return Make("COMPLETE", 7, "—", 0, false, false, false, "Завершён");
-        if (ratio >= 0.91) return Make("COOLDOWN", 6, "COMPLETE", 0, false, false, false, "Охлаждение и наблюдение");
+        if (ratio >= 1) return Make("COMPLETE", 8, "—", 0, false, false, false, "Завершён");
+        if (ratio >= 0.91) return Make("COOLDOWN", 7, "COMPLETE", 0, false, false, false, "Охлаждение и наблюдение");
         if (ratio < 0.04) return Make("PREPARE", 1, "RAMP-UP", 0, false, false, false, "Исходная телеметрия");
         if (ratio < 0.15)
         {
