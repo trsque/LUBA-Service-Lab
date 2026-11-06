@@ -3179,9 +3179,9 @@
                                     <ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <StackPanel>
-                                    <TextBlock FontSize="26" FontWeight="Bold" Text="FULL SYSTEM STRESS TEST"/>
+                                    <TextBlock FontSize="26" FontWeight="Bold" Text="ADAPTIVE WORKSHOP STRESS TEST"/>
                                     <TextBlock Margin="0,5,0,0" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
-                                               Text="Переменная комбинированная нагрузка с непрерывной телеметрией. Первая версия: пороги аномалий намеренно консервативны и будут калиброваться по реальным роботам."/>
+                                               Text="Стендовое испытание: прогрев, переменная нагрузка, короткие пики и повторные проверки. Обычные замечания записываются без прерывания сессии. Аварийные защиты активны."/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                     <Button x:Name="StartStressButton" Content="▶  ЗАПУСТИТЬ" Background="{StaticResource AccentBrush}" Click="StartStressButton_Click"/>
@@ -3199,6 +3199,7 @@
                             </Grid>
                         </Border>
 
+                        <Expander Header="Сводные цифровые показатели" IsExpanded="False" Margin="0,0,0,8">
                         <UniformGrid Columns="6" Margin="0,0,0,8">
                             <Border Style="{StaticResource MetricCard}"><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="ВРЕМЯ"/><TextBlock x:Name="StressTimerText" Style="{StaticResource MetricValue}" Text="00:00 / 05:00"/></StackPanel></Border>
                             <Border Style="{StaticResource MetricCard}" ToolTip="UI-index нагрузки: wheel command + cutting command + lift activity + battery power. Не является физической величиной."><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="LIVE LOAD"/><TextBlock x:Name="StressLoadText" Style="{StaticResource MetricValue}" Text="0%"/></StackPanel></Border>
@@ -3207,23 +3208,30 @@
                             <Border Style="{StaticResource MetricCard}"><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="RESETS"/><TextBlock x:Name="StressResetText" Style="{StaticResource MetricValue}" Text="0"/></StackPanel></Border>
                             <Border Style="{StaticResource MetricCard}"><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="СОСТОЯНИЕ"/><TextBlock x:Name="StressStateText" Style="{StaticResource MetricValue}" Text="ГОТОВ"/></StackPanel></Border>
                         </UniformGrid>
+                        </Expander>
 
-                        <GroupBox Header="ЭТАПЫ ТЕСТА · общий прогресс" Margin="0,0,0,10">
+                        <GroupBox Header="СТЕНДОВЫЙ СЦЕНАРИЙ · 8 этапов" Margin="0,0,0,10">
                             <StackPanel Margin="4">
                                 <Grid Margin="0,0,0,5">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                     <TextBlock x:Name="StressStageNameText" FontSize="18" FontWeight="Bold" Text="PREPARE"/>
-                                    <TextBlock x:Name="StressStageCounterText" Grid.Column="1" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource MutedBrush}" Text="ЭТАП 1/7 · 0%"/>
+                                    <TextBlock x:Name="StressStageCounterText" Grid.Column="1" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource MutedBrush}" Text="ЭТАП 1/8 · 0%"/>
                                 </Grid>
                                 <controls:TelemetryProgressBar x:Name="StressStageProgressBar" Height="16" Minimum="0" Maximum="100" Value="0" Fill="{StaticResource AccentBrush}"/>
                                 <Grid Margin="0,6,0,0">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                    <TextBlock x:Name="StressStageLabelsText" FontSize="10.5" Foreground="{StaticResource MutedBrush}" Text="PREPARE  →  RAMP-UP  →  VARIABLE LOAD  →  COMBINED PEAKS  →  SUSTAINED LOAD  →  COOLDOWN  →  COMPLETE" TextWrapping="Wrap"/>
+                                    <TextBlock x:Name="StressStageLabelsText" FontSize="10.5" Foreground="{StaticResource MutedBrush}" Text="ПОДГОТОВКА  →  РАЗГОН  →  ПЕРЕМЕННАЯ  →  ПИКИ  →  ПРОГРЕВ  →  ПОВТОР  →  ОХЛАЖДЕНИЕ  →  РЕЗУЛЬТАТ" TextWrapping="Wrap"/>
                                     <TextBlock x:Name="StressNextStepText" Grid.Column="1" Margin="16,0,0,0" FontSize="12" Foreground="#8DC8FF" Text="NEXT: RAMP-UP"/>
                                 </Grid>
                             </StackPanel>
                         </GroupBox>
 
+                        <controls:BenchStressOverview x:Name="StressOverview" Margin="0,0,0,8"/>
+                        <Border Background="#17283A" BorderBrush="#38607D" BorderThickness="1" CornerRadius="7" Padding="9" Margin="0,0,0,10">
+                            <TextBlock x:Name="StressLatestNoticeText" Text="Замечаний пока нет · при аномалии здесь появится описание и отметка времени" Foreground="#9CB0C9" TextWrapping="Wrap"/>
+                        </Border>
+                        <Expander Header="⚙  Профиль нагрузки и защитные пределы" IsExpanded="False" Margin="0,0,0,10">
+                            <StackPanel>
                         <Grid Margin="0,0,0,10">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="1.05*"/><ColumnDefinition Width="1.05*"/><ColumnDefinition Width="0.9*"/></Grid.ColumnDefinitions>
                             <GroupBox Header="Профиль теста" Margin="0,0,6,0">
@@ -3274,7 +3282,7 @@
                             </GroupBox>
                         </Grid>
 
-                        <GroupBox Header="Safety fail-stop · аварийные сервисные пределы" Margin="0,0,0,10">
+                        <GroupBox Header="ЗАЩИТЫ · аппаратные пределы и аварийное снятие нагрузки" Margin="0,0,0,10">
                             <Grid Margin="4">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/><ColumnDefinition Width="85"/>
@@ -3288,13 +3296,16 @@
                                 <TextBlock Grid.Column="4" VerticalAlignment="Center" Text="Electronics °C max"/><TextBox x:Name="StressCriticalElectronicsTemperatureBox" Grid.Column="5" Margin="7,0,14,0" Text="85"/>
                                 <TextBlock Grid.Column="6" VerticalAlignment="Center" Text="Battery A max"/><TextBox x:Name="StressMaximumBatteryCurrentBox" Grid.Column="7" Margin="7,0,14,0" Text="0" ToolTip="0 = авто по ёмкости батареи"/>
                                 <StackPanel Grid.Column="8">
-                                    <CheckBox x:Name="StressAbortOnStallCheckBox" IsChecked="True" Content="Abort при подтверждённом motor stall"/>
+                                    <CheckBox x:Name="StressAbortOnStallCheckBox" IsChecked="True" Content="Изолировать группу при подтверждённом motor stall"/>
                                     <TextBlock Margin="0,3,0,0" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Text="Battery A = 0 использует консервативный авто-лимит по известной ёмкости батареи. Все пределы сохраняются в Stress Session."/>
                                 </StackPanel>
                             </Grid>
                         </GroupBox>
+                            </StackPanel>
+                        </Expander>
 
-                        <GroupBox Header="LIVE DASHBOARD · текущие значения + экстремумы текущей Stress Session" Margin="0,0,0,10">
+                        <Expander Header="Подробные значения всех подсистем" IsExpanded="False" Margin="0,0,0,10">
+                        <GroupBox Header="ДОПОЛНИТЕЛЬНЫЕ ЗНАЧЕНИЯ · текущие и экстремумы Stress Session" Margin="0,0,0,10">
                             <UniformGrid Columns="4" Margin="4">
                                 <Border Style="{StaticResource MetricCard}"><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="BATTERY / BMS"/><TextBlock x:Name="StressBatteryLiveText" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" Text="Profile —&#x0a;SOC —&#x0a;Voltage —&#x0a;Current —&#x0a;Temperature —"/></StackPanel></Border>
                                 <Border Style="{StaticResource MetricCard}"><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="POWER / SESSION"/><TextBlock x:Name="StressPowerLiveText" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" Text="Power —&#x0a;Min V —&#x0a;Max I —&#x0a;Max P —"/></StackPanel></Border>
@@ -3318,7 +3329,10 @@
                                 <Border Style="{StaticResource MetricCard}"><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="FIRMWARE PDT PROBE"/><TextBlock x:Name="StressFirmwareProbeText" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" Text="Последний firmware probe —"/></StackPanel></Border>
                             </UniformGrid>
                         </GroupBox>
+                        </Expander>
 
+                        <Expander Header="История: подробные графики и журнал замечаний" IsExpanded="False" Margin="0,0,0,10">
+                            <StackPanel>
                         <GroupBox x:Name="StressPowerGroup" Header="POWER · единая временная шкала">
                             <controls:RealtimeChart x:Name="StressPowerChart" Height="360"/>
                         </GroupBox>
@@ -3348,6 +3362,8 @@
                                          DisplayMemberPath="DisplayText" SelectionChanged="StressAnomaliesList_SelectionChanged"/>
                             </GroupBox>
                         </Grid>
+                            </StackPanel>
+                        </Expander>
                         <Border Background="{StaticResource PanelAltBrush}" BorderBrush="#2A4261" BorderThickness="1" CornerRadius="9" Padding="12">
                             <TextBlock x:Name="StressSummaryText" TextWrapping="Wrap" Text="После завершения здесь появится Stress Summary."/>
                         </Border>
