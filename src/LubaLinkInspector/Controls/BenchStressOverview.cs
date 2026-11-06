@@ -66,15 +66,15 @@ public sealed class BenchStressOverview : UserControl
 
     public BenchStressOverview()
     {
-        var root = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
+        var root = new StackPanel { Margin = new Thickness(0, 0, 0, 5) };
         var top = new Grid();
-        top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.95, GridUnitType.Star) });
-        top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.95, GridUnitType.Star) });
-        top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.13, GridUnitType.Star) });
+        top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.08, GridUnitType.Star) });
+        top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.8, GridUnitType.Star) });
+        top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.18, GridUnitType.Star) });
 
         var summary = new StackPanel();
-        summary.Children.Add(Text("СТАТУС СТЕНДОВОГО ТЕСТА", 15, Pale, FontWeights.SemiBold));
-        summary.Children.Add(Spacer(12));
+        summary.Children.Add(Text("СЕССИЯ / ТЕПЛОВОЙ КОНТРОЛЬ", 13, Muted, FontWeights.SemiBold));
+        summary.Children.Add(Spacer(5));
         summary.Children.Add(_stageText);
         summary.Children.Add(Spacer(4));
         summary.Children.Add(_progressText);
@@ -82,63 +82,69 @@ public sealed class BenchStressOverview : UserControl
         _progressBar.Margin = new Thickness(0, 7, 0, 12);
         summary.Children.Add(_progressBar);
         summary.Children.Add(_elapsedText);
-        summary.Children.Add(Spacer(11));
+        summary.Children.Add(Spacer(5));
         summary.Children.Add(_anomaliesText);
-        summary.Children.Add(Spacer(7));
+        summary.Children.Add(Spacer(3));
         summary.Children.Add(_loadText);
-        summary.Children.Add(Spacer(7));
+        summary.Children.Add(Spacer(3));
         summary.Children.Add(_groupText);
-        summary.Children.Add(Spacer(12));
-        summary.Children.Add(Text("ТЕМПЕРАТУРЫ ЭЛЕКТРОНИКИ", 13, Pale, FontWeights.SemiBold));
+        var temperatureStrip = new Grid { Margin = new Thickness(0, 5, 0, 0) };
+        foreach (var _ in Enumerable.Range(0, 5))
+            temperatureStrip.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var temperatureColumn = 0;
         foreach (var (key, title) in new[]
         {
             ("cpu", "CPU / SoC"), ("imu", "IMU"), ("emmc", "eMMC"),
             ("battery", "Батарея"), ("lidar", "LiDAR")
         })
         {
-            var row = new Grid { Margin = new Thickness(0, 5, 0, 2) };
+            var cell = new StackPanel();
+            var row = new Grid { Margin = new Thickness(0, 1, 0, 1) };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(65) });
-            row.Children.Add(Text(title, 12, Muted));
+            row.Children.Add(Text(title, 11, Muted, FontWeights.SemiBold));
             var value = Text("—", 12, Pale, FontWeights.SemiBold);
             value.HorizontalAlignment = System.Windows.HorizontalAlignment.Right;
             Grid.SetColumn(value, 1);
             row.Children.Add(value);
-            summary.Children.Add(row);
+            cell.Children.Add(row);
             var bar = Bar(Green);
-            bar.Height = 6;
-            summary.Children.Add(bar);
+            bar.Height = 4;
+            cell.Children.Add(bar);
+            var tile = Panel(cell);
+            tile.Padding = new Thickness(8, 5, 8, 5);
+            Grid.SetColumn(tile, temperatureColumn++);
+            temperatureStrip.Children.Add(tile);
             _temperatures[key] = value;
             _temperatureBars[key] = bar;
         }
         Put(top, Panel(summary), 0);
 
         var drive = new StackPanel();
-        drive.Children.Add(Text("КОЛЁСНЫЕ МОТОРЫ · СКОРОСТЬ / ФАЗА / °C",
-            15, Pale, FontWeights.SemiBold));
+        drive.Children.Add(Text("ПРИВОД · 4 КОЛЕСА", 15, Pale, FontWeights.SemiBold));
         drive.Children.Add(Spacer(5));
         var motorsGrid = new Grid();
         motorsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        motorsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.82, GridUnitType.Star) });
+        motorsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.42, GridUnitType.Star) });
         motorsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         motorsGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         motorsGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         var body = new Border
         {
-            CornerRadius = new CornerRadius(27),
+            CornerRadius = new CornerRadius(18),
             Background = new LinearGradientBrush(Clr("#213B50"), Clr("#A4BED1"), 110),
             BorderBrush = Green, BorderThickness = new Thickness(2),
-            Margin = new Thickness(8, 27, 8, 27), MinHeight = 155
+            Margin = new Thickness(3, 22, 3, 22), MinHeight = 100
         };
         var robotLabel = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         robotLabel.Children.Add(new TextBlock
         {
-            Text = "LUBA", FontSize = 24, FontWeight = FontWeights.Bold,
+            Text = "LUBA", FontSize = 15, FontWeight = FontWeights.Bold,
             Foreground = Brush("#0A2033"), HorizontalAlignment = System.Windows.HorizontalAlignment.Center
         });
         robotLabel.Children.Add(new TextBlock
         {
-            Text = "AWD", FontSize = 13, FontWeight = FontWeights.SemiBold,
+            Text = "AWD", FontSize = 10, FontWeight = FontWeights.SemiBold,
             Foreground = Brush("#193E54"), HorizontalAlignment = System.Windows.HorizontalAlignment.Center
         });
         body.Child = robotLabel;
@@ -151,23 +157,25 @@ public sealed class BenchStressOverview : UserControl
         Put(top, Panel(drive), 1);
 
         var right = new StackPanel();
-        right.Children.Add(Text("РЕЖУЩИЕ МОТОРЫ", 15, Pale, FontWeights.SemiBold));
-        var cuts = new Grid { Margin = new Thickness(0, 8, 0, 8) };
-        cuts.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        right.Children.Add(Text("НОЖЕВЫЕ МОТОРЫ · 2", 15, Pale, FontWeights.SemiBold));
+        var cuts = new Grid { Margin = new Thickness(0, 3, 0, 3) };
+        cuts.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        cuts.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         cuts.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         AddMotor(cuts, "l", "ЛЕВЫЙ НОЖ", 0, 0, true);
-        AddMotor(cuts, "r", "ПРАВЫЙ НОЖ", 0, 1, true);
+        AddMotor(cuts, "r", "ПРАВЫЙ НОЖ", 1, 0, true);
         right.Children.Add(cuts);
         right.Children.Add(Spacer(4));
         right.Children.Add(Text("ПОДЪЁМ ДЕКИ", 14, Pale, FontWeights.SemiBold));
         right.Children.Add(_liftText);
-        right.Children.Add(Spacer(10));
+        right.Children.Add(Spacer(3));
         right.Children.Add(Text("ЭЛЕКТРОПИТАНИЕ", 14, Pale, FontWeights.SemiBold));
         right.Children.Add(_powerText);
         Put(top, Panel(right), 2);
         root.Children.Add(top);
+        root.Children.Add(temperatureStrip);
 
-        var charts = new Grid { Margin = new Thickness(0, 8, 0, 0) };
+        var charts = new Grid { Margin = new Thickness(0, 6, 0, 0) };
         charts.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         charts.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         SetupChart(_currentChart, "RAW", new[]
@@ -195,7 +203,7 @@ public sealed class BenchStressOverview : UserControl
 
     private void AddMotor(Grid grid, string key, string title, int col, int row, bool cutter)
     {
-        var panel = new StackPanel { Margin = new Thickness(0, 3, 0, 2) };
+        var panel = new StackPanel { Margin = new Thickness(0, 1, 0, 1) };
         panel.Children.Add(Text(title, 12, Pale, FontWeights.SemiBold));
         var speed = Text(cutter ? "RPM —" : "Скорость —", 14, Pale);
         var speedBar = Bar(Green); speedBar.Height = 8;
@@ -206,7 +214,8 @@ public sealed class BenchStressOverview : UserControl
         var tempBar = Bar(Yellow); tempBar.Height = 7;
         panel.Children.Add(temp); panel.Children.Add(tempBar);
         var card = Panel(panel);
-        card.Margin = new Thickness(3, 3, 3, 3);
+        card.Padding = new Thickness(8, 6, 8, 6);
+        card.Margin = new Thickness(2, 2, 2, 2);
         Grid.SetColumn(card, col); Grid.SetRow(card, row); grid.Children.Add(card);
         (cutter ? _cutters : _wheels)[key] = new MotorDisplay
         { Speed = speed, Current = current, Temperature = temp,
@@ -217,8 +226,6 @@ public sealed class BenchStressOverview : UserControl
     {
         var stack = new StackPanel();
         stack.Children.Add(Text(title, 14, Pale, FontWeights.SemiBold));
-        stack.Children.Add(Text("Только реально полученные значения; разрыв линии при потере пакетов",
-            11, Muted));
         stack.Children.Add(chart);
         return Panel(stack);
     }
@@ -226,15 +233,16 @@ public sealed class BenchStressOverview : UserControl
     private static void SetupChart(RealtimeChart chart, string unit,
         RealtimeSeriesDefinition[] series)
     {
+        chart.PreferredStandardHeight = 100;
         chart.Unit = unit;
         chart.CompactMode = true;
         chart.ShowStatistics = false;
         chart.ShowLatestValueLabels = false;
         chart.ShowHiddenSeriesInLegend = false;
         chart.Configure(series);
-        chart.MinHeight = 135;
-        chart.Height = 150;
-        chart.Margin = new Thickness(0, 8, 0, 0);
+        chart.MinHeight = 100;
+        chart.Height = 112;
+        chart.Margin = new Thickness(0, 3, 0, 0);
     }
 
     private static Border Panel(UIElement child) => new()

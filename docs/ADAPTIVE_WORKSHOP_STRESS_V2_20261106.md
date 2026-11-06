@@ -27,6 +27,10 @@ The visible LIVE LOAD number is a command-based index, not physical wheel torque
 
 ## New WPF overview
 
+The 2A layout revision makes the session, four wheel cards, two independent cutting cards, electronics temperatures, power/deck readings, and two mini-plots the primary viewport. Firmware probe detail and the duplicate stage ribbon are collapsed into one detail expander. The chart control's preferred minimum height is set to the actual compact height so its internal measure cannot silently expand each mini-plot to 380 px. The two knives sit side by side, and available temperatures form a horizontal strip.
+
+Visual inspection of the local WPF build at 1536×816 showed all four wheels, both knives, the temperature strip, both mini-plots and latest notice without scrolling. This viewport is smaller than the requested 1649×928; that provides a conservative layout check, although hardware telemetry and DPI variants still require validation. No actuator was started for this inspection.
+
 Four wheel cards show speed (m/s), motor phase-current (RAW, NOT calibrated A), temperature. No wheel RPM.
 Two separate cutting cards show measured RPM, phase current RAW, temperature.
 Additional read-only data include deck position, battery SOC/current/voltage, temperatures CPU, IMU, eMMC, LiDAR and battery, when real confirmed telemetry exists. Missing readings are shown as a dash instead of an invented zero.
