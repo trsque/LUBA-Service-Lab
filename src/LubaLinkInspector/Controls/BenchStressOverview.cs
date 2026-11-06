@@ -101,7 +101,7 @@ public sealed class BenchStressOverview : UserControl
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(65) });
             row.Children.Add(Text(title, 12, Muted));
             var value = Text("—", 12, Pale, FontWeights.SemiBold);
-            value.HorizontalAlignment = HorizontalAlignment.Right;
+            value.HorizontalAlignment = System.Windows.HorizontalAlignment.Right;
             Grid.SetColumn(value, 1);
             row.Children.Add(value);
             summary.Children.Add(row);
@@ -134,12 +134,12 @@ public sealed class BenchStressOverview : UserControl
         robotLabel.Children.Add(new TextBlock
         {
             Text = "LUBA", FontSize = 24, FontWeight = FontWeights.Bold,
-            Foreground = Brush("#0A2033"), HorizontalAlignment = HorizontalAlignment.Center
+            Foreground = Brush("#0A2033"), HorizontalAlignment = System.Windows.HorizontalAlignment.Center
         });
         robotLabel.Children.Add(new TextBlock
         {
             Text = "AWD", FontSize = 13, FontWeight = FontWeights.SemiBold,
-            Foreground = Brush("#193E54"), HorizontalAlignment = HorizontalAlignment.Center
+            Foreground = Brush("#193E54"), HorizontalAlignment = System.Windows.HorizontalAlignment.Center
         });
         body.Child = robotLabel;
         Grid.SetColumn(body, 1); Grid.SetRowSpan(body, 2); motorsGrid.Children.Add(body);
@@ -255,7 +255,7 @@ public sealed class BenchStressOverview : UserControl
         Height = 7, Minimum = 0, Maximum = 100, Value = 0, Fill = fill,
         TrackBrush = Brush("#223B50")
     };
-    private static Color Clr(string s) => (Color)ColorConverter.ConvertFromString(s)!;
+    private static Color Clr(string s) => (Color)System.Windows.Media.ColorConverter.ConvertFromString(s)!;
     private static SolidColorBrush Brush(string s) => new(Clr(s));
     private static string Fmt(double? n, string pattern, string unit) =>
         n is { } v && double.IsFinite(v) ? v.ToString(pattern, CultureInfo.InvariantCulture) + unit : "—";
