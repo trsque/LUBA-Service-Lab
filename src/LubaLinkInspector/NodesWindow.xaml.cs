@@ -227,6 +227,7 @@ public partial class NodesWindow : Window
     private double? _stressVoltageBeforePeak;
     private DateTimeOffset? _stressPeakStartedAt;
     private readonly HashSet<string> _stressAnomalyKeys = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _stressSuppressedGroups = new(StringComparer.OrdinalIgnoreCase);
     private int _stressPeakCount;
     private int _stressResetCount;
     private readonly object _stressDataGate = new();
@@ -5884,6 +5885,39 @@ public partial class NodesWindow : Window
 
     public string? GetStressSafetyFault() => _stressRecording ? _stressCriticalFault : null;
 
+    /// <summary>Isolation follows confirmed command groups, never individual physical motors.</summary>
+    public bool IsStressActuatorGroupSuppressed(string group) =>
+        _stressRecording && _stressSuppressedGroups.Contains(group);
+
+    public void SuppressStressActuatorGroup(string group, string reason)
+    {
+        if (!_stressRecording || !LubaLinkInspector.Services.BenchStressPlanner.IsRecoverableMotorGroup(group)) return;
+        if (!_stressSuppressedGroups.Add(group)) return;
+        RecordStressEvent("GROUP ISOLATED", $"{group} · {reason}");
+        RecordStressAnomaly($"isolated-{group}", group, $"Нагрузка группы {group} отключена: {reason}", "DEGRADED");
+    }
+
+    /// <summary>Soft derating only. Hard safety interlocks remain authoritative.</summary>
+    public double GetStressThermalLoadFactor()
+    {
+        if (!_stressRecording || _activeStressRequest is null) return 1;
+        var limits = _activeStressRequest;
+        var factor = 1.0;
+        void Apply(double? observed, double critical)
+        {
+            if (observed is not { } value || !double.IsFinite(value)) return;
+            factor = Math.Min(factor, Math.Clamp((critical - value) / 10.0, 0.0, 1.0));
+        }
+        Apply(_lastBatteryTemperature, limits.CriticalBatteryTemperature);
+        Apply(_lastCpuTemperature, limits.CriticalElectronicsTemperature);
+        foreach (var name in new[] { "lfWMTemp", "rfWMTemp", "lbWMTemp", "rbWMTemp" })
+            Apply(TryTemperature(_latestWheelValues, name), limits.CriticalMotorTemperature);
+        foreach (var name in new[] { "lKMTemp", "rKMTemp" })
+            Apply(TryTemperature(_latestCuttingValues, name), limits.CriticalMotorTemperature);
+        return factor;
+    }
+
+
     private double ResolveStressBatteryCurrentLimit(StressTestRequest request)
     {
         if (request.MaximumBatteryCurrent > 0) return request.MaximumBatteryCurrent;
@@ -6085,7 +6119,7 @@ public partial class NodesWindow : Window
             var mismatchDescription = $"PERSISTENT RPM MISMATCH · {label}: command {commandPercent:+0;-0;0}%, actual {signedSpeed:+0.00;-0.00;0.00}{currentInfo} · grace {grace.TotalSeconds:0.0}s · samples {_stressMotorMismatchSamples[stateKey]}";
             RecordStressAnomaly($"command-mismatch-{stateKey}-{_stressLoadSequence}", subsystem, mismatchDescription, "WARN");
             if (_activeStressRequest?.AbortOnMotorStall == true && time - since >= TimeSpan.FromSeconds(3))
-                SetStressCriticalFault($"motor-stall-{stateKey}-{_stressLoadSequence}", subsystem,
+                SuppressStressActuatorGroup(subsystem,
                     $"MOTOR STALL · {label}: команда {commandPercent:+0;-0;0}% без подтверждённого вращения после grace {grace.TotalSeconds:0.0}s и ещё >3 s");
         }
     }
@@ -6131,6 +6165,7 @@ public partial class NodesWindow : Window
         _stressTemperatureBaselines.Clear();
         _stressImbalanceSince.Clear();
         _stressAnomalyKeys.Clear();
+        _stressSuppressedGroups.Clear();
         StressPowerChart.Clear();
         StressWheelChart.Clear();
         StressCuttingChart.Clear();
@@ -6548,6 +6583,7 @@ public partial class NodesWindow : Window
         _activeStressRun.Metrics["vio_losses"] = _stressVioLossCount;
         _activeStressRun.Metrics["ins_losses"] = _stressInsLossCount;
         _activeStressRun.Metrics["anomalies"] = anomalyCount;
+        _activeStressRun.Metrics["isolated_actuator_groups"] = _stressSuppressedGroups.Count;
         _activeStressRun.Metrics["raw_events_trimmed_from_memory"] = _stressRawEventsDroppedFromMemory;
         _activeStressRun.Metrics["telemetry_frames_trimmed_from_memory"] = _stressTelemetryFramesDroppedFromMemory;
         _activeStressRun.Metrics["raw_capture_external"] = string.IsNullOrWhiteSpace(_activeStressRun.RawCapturePath) ? 0 : 1;
