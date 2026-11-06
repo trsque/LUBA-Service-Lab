@@ -31,6 +31,8 @@ The 2A layout revision makes the session, four wheel cards, two independent cutt
 
 Visual inspection of the local WPF build at 1536×816 showed all four wheels, both knives, the temperature strip, both mini-plots and latest notice without scrolling. This viewport is smaller than the requested 1649×928; that provides a conservative layout check, although hardware telemetry and DPI variants still require validation. No actuator was started for this inspection.
 
+The owner approved the visual preview and requested a new test EXE. Version 0.61.21 is reserved for the revised 2A dashboard; physical bench validation is still pending.
+
 Four wheel cards show speed (m/s), motor phase-current (RAW, NOT calibrated A), temperature. No wheel RPM.
 Two separate cutting cards show measured RPM, phase current RAW, temperature.
 Additional read-only data include deck position, battery SOC/current/voltage, temperatures CPU, IMU, eMMC, LiDAR and battery, when real confirmed telemetry exists. Missing readings are shown as a dash instead of an invented zero.
