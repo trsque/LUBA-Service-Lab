@@ -1,0 +1,30 @@
+name: BMS RAW observational decoder check
+on:
+  push:
+    branches:
+      - feat/bms-raw-observational-decoder-20261109
+  pull_request:
+    branches:
+      - feat/adaptive-workshop-stress-v2-20261106
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-2022
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test BMS empirical decoder with charge, idle and discharge snapshots
+        run: dotnet run --configuration Release --project tools/BmsRawInterpretationRegression/BmsRawInterpretationRegression.csproj
+      - name: Verify protocol and UI read-only guardrails
+        run: |
+          python tools/verify_protocol.py
+          python tools/verify_ui_architecture.py
+      - name: Compile Windows x64 WPF
+        run: dotnet build src/LubaLinkInspector/LubaLinkInspector.csproj -c Release -p:Platform=x64 -p:EnableWindowsTargeting=true
