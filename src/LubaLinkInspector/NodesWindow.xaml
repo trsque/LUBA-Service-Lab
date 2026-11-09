@@ -2291,6 +2291,13 @@
                                 </StackPanel>
                             </Border>
                         </UniformGrid>
+                        <Expander Header="BMS RAW · битовая карта и проверка гипотез (только чтение)" IsExpanded="False" Margin="0,2,0,10">
+                            <Border Style="{StaticResource MetricCard}" Padding="12" Margin="0,6,0,0">
+                                <TextBlock x:Name="BatteryRawInterpretationText" FontFamily="Consolas" FontSize="13"
+                                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
+                                           Text="Сначала обновите подробный BMS. Значения без доказанного назначения останутся RAW."/>
+                            </Border>
+                        </Expander>
                         <GroupBox Header="LIVE · напряжение / ток / заряд · только реальные измерения" Margin="0,0,0,10" Visibility="Collapsed">
                             <controls:RealtimeChart x:Name="BatteryDiagnosticsChart" Height="340"/>
                         </GroupBox>
