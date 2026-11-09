@@ -24,7 +24,7 @@ Require(output.Contains("0x1802") && output.Contains("1, 11, 12"), "status bit m
 Require(output.Contains("0x0280") && output.Contains("7, 9"), "bms flag bit mapping");
 Require(output.Contains("6.57") && output.Contains("6.51") && output.Contains("0.06"), "AFE tentative factor");
 Require(output.Contains("charge_plug_flag=0"), "charge plug contradictory field");
-Require(output.Contains("не является SOH"), "remaining capacity must not be misrepresented");
+Require(output.Contains("НЕ является SOH", StringComparison.OrdinalIgnoreCase), "remaining capacity must not be misrepresented");
 Require(output.Contains("без масштаба") || output.Contains("непосредственно"), "max charge remains raw");
 Require(output.Contains("НЕ заводской enum"), "observed mapping explicitly provisional");
 Require(!output.Contains("КОРРЕЛЯЦИЯ · status_info: ранее наблюдался при отрицательном"), "wrong state");
