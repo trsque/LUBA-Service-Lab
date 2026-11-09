@@ -4050,6 +4050,7 @@ public partial class NodesWindow : Window
             $"{ChargerRaw("charger2ic_A", "charger_current")} A · IC→battery: " +
             $"{ChargerRaw("ic2battery_V", "ic_battery_voltage")} V / " +
             $"{ChargerRaw("ic2battery_A", "ic_battery_current")} A";
+        BatteryRawInterpretationText.Text = BmsRawInterpretation.Describe(raw, merged, _latestBmsProfile.DisplayName);
         var seconds = _lastPdt53ReceivedAt is { } detailed
             ? (time - detailed).TotalSeconds : double.PositiveInfinity;
         var detailedState = double.IsPositiveInfinity(seconds) ? "NO DATA" :
