@@ -132,7 +132,7 @@ public static class ErrorCatalog
         LoadManufacturerMetadata();
     public static int ManufacturerMetadataCount => _manufacturerMetadata.Count;
     public static MamoSuiteErrorMetadata? GetManufacturerMetadata(int code) =>
-        _manufacturerMetadata.TryGetValue(Math.Abs(code), out var record) ? record : null;
+        code > 0 && _manufacturerMetadata.TryGetValue(code, out var record) ? record : null;
 
     private static IReadOnlyDictionary<int, MamoSuiteErrorMetadata> LoadManufacturerMetadata()
     {
@@ -167,7 +167,12 @@ public static class ErrorCatalog
 
     public static ErrorDefinition Lookup(int code)
     {
-        code = Math.Abs(code);
+        // Signed internal log values and zero/ACK are NOT public error IDs.
+        // In particular RAW -125 must never be silently mapped to public +125.
+        if (code <= 0)
+            return new ErrorDefinition($"RAW internal/status code {code}",
+                "Do not map signed firmware values to public AP-COMM or MamoSuite codes without protocol evidence.",
+                "Другое");
         return Definitions.TryGetValue(code, out var definition)
             ? definition
             : new ErrorDefinition($"Unknown error {code}",
