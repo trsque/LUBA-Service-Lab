@@ -56,7 +56,7 @@ public partial class ErrorsWindow : Window
         HistoryGrid.ItemsSource = _view;
         ApplySort();
         HistoryCountText.Text = $"{_rows.Count} записей · {repeatCounts.Count} кодов · " +
-                                $"English DB: {ErrorCatalog.OfficialEntryCount}/741 · MamoSuite: {ErrorCatalog.ManufacturerMetadataCount}/726";
+                                $"English DB: {ErrorCatalog.OfficialEntryCount}/741 · MamoSuite: {ErrorCatalog.ManufacturerMetadataCount}/726 · AP-COMM: {ApCommErrorCatalog.Count}/582";
         HistoryStatusText.Text = _rows.Count == 0
             ? "Робот ответил, но история пуста или формат пока не распознан."
             : $"История прочитана из памяти робота · формат {snapshot.FormatVersion?.ToString() ?? "?"}" +
@@ -148,7 +148,9 @@ public partial class ErrorsWindow : Window
                row.Node.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
                row.Recommendation.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
                (ErrorCatalog.GetManufacturerMetadata(row.Code)?.ImplicationEn.Contains(
-                    query, StringComparison.CurrentCultureIgnoreCase) ?? false);
+                    query, StringComparison.CurrentCultureIgnoreCase) ?? false) ||
+               ApCommErrorCatalog.GetDiagnosticDetails(row.Code).Contains(
+                    query, StringComparison.CurrentCultureIgnoreCase);
     }
 
     private void ApplySort()
@@ -197,6 +199,10 @@ public partial class ErrorsWindow : Window
                 $"{scope}\n" +
                 $"Заводской совет: {solution}";
         }
+
+        var apCommDetails = ApCommErrorCatalog.GetDiagnosticDetails(row.Code);
+        if (!string.IsNullOrWhiteSpace(apCommDetails))
+            SelectedErrorRecommendationText.Text += "\n\n" + apCommDetails;
     }
 
     private void OnClosing(object? sender, CancelEventArgs e)
