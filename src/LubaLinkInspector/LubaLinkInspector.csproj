@@ -25,6 +25,14 @@
       <LogicalName>LubaLinkInspector.Assets.ErrorCatalog.en.jsonl</LogicalName>
       <WithCulture>false</WithCulture>
     </EmbeddedResource>
+    <EmbeddedResource Include="Assets\MammotionErrorCodes.V251021.json">
+      <LogicalName>LubaLinkInspector.Assets.MammotionErrorCodes.V251021.json</LogicalName>
+      <WithCulture>false</WithCulture>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Assets\MammotionWorkshopReferences.v2026.json">
+      <LogicalName>LubaLinkInspector.Assets.MammotionWorkshopReferences.v2026.json</LogicalName>
+      <WithCulture>false</WithCulture>
+    </EmbeddedResource>
     <EmbeddedResource Include="Assets\MamoSuite210ErrorMetadata.jsonl">
       <LogicalName>LubaLinkInspector.Assets.MamoSuite210ErrorMetadata.jsonl</LogicalName>
       <WithCulture>false</WithCulture>
