@@ -391,7 +391,7 @@ internal sealed class OpenAiDiagnosticsService
         var body = new JsonObject
         {
             ["model"] = Model,
-            ["instructions"] = AiDiagnosticPrompt.SystemInstructions,
+            ["instructions"] = AiDiagnosticPrompt.SystemInstructions + "\n\n" + WorkshopReferenceCatalog.AnalysisRules,
             ["input"] = input,
             ["reasoning"] = new JsonObject { ["effort"] = "high" },
             ["text"] = new JsonObject { ["verbosity"] = outputVerbosity },
