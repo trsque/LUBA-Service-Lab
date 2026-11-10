@@ -101,6 +101,12 @@ public partial class ErrorsWindow : Window
 
     public void AllowClose() => _allowClose = true;
 
+    private void WorkshopReferencesButton_Click(object sender, RoutedEventArgs e)
+    {
+        var viewer = new WorkshopReferencesWindow { Owner = this };
+        viewer.Show();
+    }
+
     private void RefreshHistoryButton_Click(object sender, RoutedEventArgs e)
     {
         SetLoading("Запрашиваю полную историю из памяти робота…");
@@ -203,6 +209,9 @@ public partial class ErrorsWindow : Window
         var apCommDetails = ApCommErrorCatalog.GetDiagnosticDetails(row.Code);
         if (!string.IsNullOrWhiteSpace(apCommDetails))
             SelectedErrorRecommendationText.Text += "\n\n" + apCommDetails;
+        var referenceContext = WorkshopReferenceCatalog.GetContextForPublicError(row.Code);
+        if (!string.IsNullOrWhiteSpace(referenceContext))
+            SelectedErrorRecommendationText.Text += "\n\n" + referenceContext;
     }
 
     private void OnClosing(object? sender, CancelEventArgs e)
