@@ -48,6 +48,8 @@ jobs:
       - name: Verify disconnected motor active-validation guardrails
         run: python tools/verify_motor_presence.py
 
+      - name: Verify offline Mammotion knowledge resources
+        run: python tools/verify_apcomm_knowledge.py
       - name: Verify MamoSuite 2.10 service integration
         run: python tools/verify_mamosuite_210.py
 
