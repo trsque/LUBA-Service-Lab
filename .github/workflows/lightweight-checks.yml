@@ -42,5 +42,7 @@ jobs:
         run: python3 tools/verify_live_capture.py
       - name: Verify motor safety guardrails
         run: python3 tools/verify_motor_presence.py
+      - name: Verify offline Mammotion knowledge resources
+        run: python3 tools/verify_apcomm_knowledge.py
       - name: Verify MamoSuite integration
         run: python3 tools/verify_mamosuite_210.py
