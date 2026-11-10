@@ -102,8 +102,10 @@
                 </StackPanel>
                 <StackPanel Grid.Column="1">
                     <TextBlock Foreground="{StaticResource MutedBrush}" Text="Что проверить" />
-                    <TextBlock x:Name="SelectedErrorRecommendationText" FontSize="16"
-                               Text="—" TextWrapping="Wrap" />
+                    <ScrollViewer MaxHeight="230" VerticalScrollBarVisibility="Auto">
+                        <TextBlock x:Name="SelectedErrorRecommendationText" FontSize="16"
+                                   Text="—" TextWrapping="Wrap" />
+                    </ScrollViewer>
                 </StackPanel>
             </Grid>
         </Border>
