@@ -17,12 +17,20 @@
     <RootNamespace>LubaLinkInspector</RootNamespace>
     <!-- Single source of truth: the .NET SDK derives AssemblyVersion and FileVersion
          from Version so the WPF header, EXE metadata and GitHub release agree. -->
-    <Version>0.61.21</Version>
+    <Version>0.61.22</Version>
   </PropertyGroup>
   <ItemGroup>
     <!-- `.en.` must not be interpreted as a satellite-culture suffix. -->
     <EmbeddedResource Include="Assets\ErrorCatalog.en.jsonl">
       <LogicalName>LubaLinkInspector.Assets.ErrorCatalog.en.jsonl</LogicalName>
+      <WithCulture>false</WithCulture>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Assets\MammotionErrorCodes.V251021.json">
+      <LogicalName>LubaLinkInspector.Assets.MammotionErrorCodes.V251021.json</LogicalName>
+      <WithCulture>false</WithCulture>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Assets\MammotionWorkshopReferences.v2026.json">
+      <LogicalName>LubaLinkInspector.Assets.MammotionWorkshopReferences.v2026.json</LogicalName>
       <WithCulture>false</WithCulture>
     </EmbeddedResource>
     <EmbeddedResource Include="Assets\MamoSuite210ErrorMetadata.jsonl">

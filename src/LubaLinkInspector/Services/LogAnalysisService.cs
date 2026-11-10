@@ -32,7 +32,7 @@ public sealed class LogAnalysisService
         @"(error|fault|alarm|failed|failure|exception|overload|jammed|triggered|код|ошиб)",
         RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex ErrorCodeRegex = new(
-        @"(?<!\d)(?<code>" + string.Join("|", ErrorCatalog.All.Keys
+        @"(?<![\d-])(?<code>" + string.Join("|", ErrorCatalog.All.Keys
             .OrderByDescending(code => code.ToString(CultureInfo.InvariantCulture).Length)
             .Select(code => Regex.Escape(code.ToString(CultureInfo.InvariantCulture)))) + @")(?!\d)",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
