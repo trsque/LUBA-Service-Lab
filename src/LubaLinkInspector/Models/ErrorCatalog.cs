@@ -215,8 +215,39 @@ public static class ErrorCatalog
         // The XLSX is the authoritative source. Do not overwrite its English
         // wording with older hand-written Russian descriptions.
         _officialEntryCount = result.Count;
+
+        // AP-COMM is a complementary service reference; the pre-existing
+        // official English catalog always wins when both sources have a code.
+        // Preserve the exact supplier wording; do not silently normalize
+        // conflicting/blank descriptions or signed internal log codes.
+        foreach (var numericCode in Enumerable.Range(1, 0)) { /* intentionally empty */ }
+        foreach (var candidate in ApCommErrorCatalogPublicDefinitions())
+        {
+            if (!result.ContainsKey(candidate.Key))
+                result[candidate.Key] = candidate.Value;
+        }
         return result;
     }
+
+
+    private static IReadOnlyDictionary<int, ErrorDefinition> ApCommErrorCatalogPublicDefinitions()
+    {
+        var output = new Dictionary<int, ErrorDefinition>();
+        foreach (var code in ApCommErrorCatalogCodes())
+        {
+            var entry = ApCommErrorCatalog.GetPublicError(code);
+            if (entry is null) continue;
+            var source = ApCommErrorCatalog.BestDescriptiveRow(entry);
+            if (source is null) continue;
+            var recommendation = !string.IsNullOrWhiteSpace(source.Troubleshooting)
+                ? source.Troubleshooting
+                : "Check the full AP-COMM V251021 service details and model applicability before diagnosing.";
+            output[code] = new ErrorDefinition(source.Description!, recommendation, InferNode(source.Description!));
+        }
+        return output;
+    }
+
+    private static IEnumerable<int> ApCommErrorCatalogCodes() => ApCommErrorCatalog.PublicCodes;
 
     private static string InferNode(string text)
     {
