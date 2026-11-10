@@ -17,6 +17,9 @@ public static class ApCommErrorCatalog
     private static readonly Lazy<IReadOnlyDictionary<string, ApCommErrorRecord>> Records = new(Load);
 
     public static int Count => Records.Value.Count;
+    public static IEnumerable<int> PublicCodes => Records.Value.Keys
+        .Select(key => int.Parse(key, System.Globalization.CultureInfo.InvariantCulture))
+        .Where(code => code > 0);
     public static bool IsLoaded => Count >= 582;
 
     // Only public, nonnegative error-code IDs may use this catalog.
