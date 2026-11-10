@@ -220,7 +220,6 @@ public static class ErrorCatalog
         // official English catalog always wins when both sources have a code.
         // Preserve the exact supplier wording; do not silently normalize
         // conflicting/blank descriptions or signed internal log codes.
-        foreach (var numericCode in Enumerable.Range(1, 0)) { /* intentionally empty */ }
         foreach (var candidate in ApCommErrorCatalogPublicDefinitions())
         {
             if (!result.ContainsKey(candidate.Key))
