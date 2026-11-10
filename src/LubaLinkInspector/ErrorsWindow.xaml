@@ -27,6 +27,8 @@
                     <Border Background="#0A1424" CornerRadius="16" Padding="14,8" Margin="0,0,12,10">
                         <TextBlock x:Name="HistoryCountText" FontWeight="SemiBold" Text="0 записей" />
                     </Border>
+                    <Button Content="Справочники (7 PDF)" Margin="0,0,12,0"
+                            Click="WorkshopReferencesButton_Click" />
                     <Button x:Name="RefreshHistoryButton" Content="Обновить из робота"
                             Click="RefreshHistoryButton_Click" />
                 </StackPanel>
