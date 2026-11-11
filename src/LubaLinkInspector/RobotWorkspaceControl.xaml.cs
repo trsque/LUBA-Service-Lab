@@ -113,6 +113,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private readonly BleRobotClient _robot = new();
     private readonly BleWorkloadController _bleWorkload = new();
     private int _parkingReturnPending;
+    private volatile bool _parkingScenarioPolling;
     private readonly CaptureStore _capture = new();
 
     private void CaptureUiMarker(string summary, string? details = null) =>
@@ -398,7 +399,11 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             }
         };
         _connectionHealthTimer.Start();
-        _telemetryUiTimer.Tick += (_, _) => FlushPendingTelemetryToUiSafely();
+        _telemetryUiTimer.Tick += (_, _) =>
+        {
+            FlushPendingTelemetryToUiSafely();
+            _nodesWindow.TickChargingUiClock(DateTimeOffset.Now);
+        };
         _telemetryUiTimer.Start();
         UpdateConnectionHealth();
         HighlightNavigation("monitor");
@@ -2314,6 +2319,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _complexScenarioCancellation = new CancellationTokenSource();
         var token = _complexScenarioCancellation.Token;
         _highSpeedTelemetry = true;
+        _parkingScenarioPolling = request.Kind == ComplexScenarioKind.ParkingCharge;
         UpdateHighSpeedTelemetryMode();
         var verdict = "PASS";
         var conclusion = "Автоматический алгоритм выполнен полностью; незавершённых этапов нет.";
@@ -2378,6 +2384,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             if (request.Kind == ComplexScenarioKind.PositionRecovery) _positioningTestSamples = null;
             _complexScenarioCancellation.Dispose();
             _complexScenarioCancellation = null;
+            _parkingScenarioPolling = false;
             UpdateHighSpeedTelemetryMode();
             await _nodesWindow.CompleteComplexScenarioAsync(verdict, conclusion);
         }
@@ -5083,6 +5090,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         var nextStationTemperaturePoll = DateTimeOffset.MinValue;
         var nextSnapshotPoll = DateTimeOffset.MinValue;
         BlePollingProfile? previousProfile = null;
+        var chargingMotorCycle = 0;
         // Full factory PDT module checks are available explicitly from Electronics.
         // They can block motor RX for an entire request timeout; never auto-chain
         // them inside the live graph acquisition loop.
@@ -5094,7 +5102,21 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 if (mode == BleWorkloadMode.Live &&
                     (WorkspaceBusy || _prioritySystemDiagnosticPending || _highSpeedTelemetry))
                     mode = BleWorkloadMode.Service;
-                var profile = BlePollingProfile.Create(mode, mini, _highSpeedTelemetry);
+                var nowCharging = DateTimeOffset.Now;
+                var chargingSessionLive = _chargingSessions.HasActiveSession ||
+                    (_lastBmsSampleAt is { } bmsAt &&
+                     nowCharging - bmsAt < TimeSpan.FromSeconds(5) &&
+                     _lastBmsCurrent is > 0.06) ||
+                    (_lastSystemStatusAt is { } stateAt &&
+                     nowCharging - stateAt < TimeSpan.FromSeconds(8) &&
+                     _lastRobotSystemStatus == 15);
+                // Active actuator tests retain motor priority. OEM parking gets fresh state/BMS.
+                var chargePriority = mode != BleWorkloadMode.Archive &&
+                    (_parkingScenarioPolling ||
+                     (!_highSpeedTelemetry && !WorkspaceBusy && chargingSessionLive));
+                var profile = chargePriority
+                    ? BlePollingProfile.CreateCharging(mini)
+                    : BlePollingProfile.Create(mode, mini, _highSpeedTelemetry);
                 if (previousProfile != profile)
                 {
                     var now = DateTimeOffset.Now;
@@ -5141,18 +5163,32 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 _nodesWindow.SetAutoPollStatus("Живая телеметрия выполняется…");
                 try
                 {
-                    // A motor sample is the first operation in every live poll cycle.
-                    await _robot.RequestFastTelemetryPollAsync(cancellationToken, profile.LightweightMotorCycle);
+                    if (chargePriority)
+                    {
+                        // BMS first during charging. One serialized loop prevents
+                        // overlapping TX; TX does not imply a real RX telemetry sample.
+                        if (DateTimeOffset.Now >= nextBmsPoll)
+                        {
+                            await _robot.RequestAutomaticBmsPollAsync(cancellationToken);
+                            nextBmsPoll = DateTimeOffset.Now + profile.BmsInterval;
+                        }
+                        if (++chargingMotorCycle % (_parkingScenarioPolling ? 2 : 5) == 0)
+                            await _robot.RequestFastTelemetryPollAsync(cancellationToken, true);
+                    }
+                    else
+                    {
+                        chargingMotorCycle = 0;
+                        await _robot.RequestFastTelemetryPollAsync(cancellationToken, profile.LightweightMotorCycle);
+                        if (DateTimeOffset.Now >= nextBmsPoll)
+                        {
+                            await _robot.RequestAutomaticBmsPollAsync(cancellationToken);
+                            nextBmsPoll = DateTimeOffset.Now + profile.BmsInterval;
+                        }
+                    }
                     if (DateTimeOffset.Now >= nextDetailedBmsPoll)
                     {
                         await _robot.RequestAutomaticDetailedBmsPollAsync(cancellationToken);
                         nextDetailedBmsPoll = DateTimeOffset.Now + profile.DetailedBmsInterval;
-                        nextBmsPoll = DateTimeOffset.Now + profile.BmsInterval;
-                    }
-                    else if (DateTimeOffset.Now >= nextBmsPoll)
-                    {
-                        await _robot.RequestAutomaticBmsPollAsync(cancellationToken);
-                        nextBmsPoll = DateTimeOffset.Now + profile.BmsInterval;
                     }
                     if (DateTimeOffset.Now >= nextSnapshotPoll)
                     {
