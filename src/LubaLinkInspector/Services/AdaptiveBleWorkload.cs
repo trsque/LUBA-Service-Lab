@@ -17,6 +17,20 @@ internal sealed record BlePollingProfile(
     bool LightweightMotorCycle,
     bool SuppressSlowPdt)
 {
+    /// <summary>
+    /// Charging-only read-only acquisition: lightweight 130/46 first, independently
+    /// throttled detailed PDT53. One serialized BLE loop prevents overlapping TX.
+    /// The UI stopwatch uses its own clock and does not fabricate BMS RX samples.
+    /// </summary>
+    public static BlePollingProfile CreateCharging(bool mini) => new(
+        BleWorkloadMode.Live,
+        TimeSpan.FromMilliseconds(mini ? 500 : 350),
+        TimeSpan.FromMilliseconds(mini ? 1200 : 850),
+        TimeSpan.FromSeconds(mini ? 10 : 8),
+        TimeSpan.FromSeconds(3),
+        TimeSpan.FromSeconds(20),
+        true, true);
+
     public static BlePollingProfile Create(BleWorkloadMode mode, bool mini, bool highSpeedTelemetry)
     {
         if (highSpeedTelemetry && mode != BleWorkloadMode.Archive)
