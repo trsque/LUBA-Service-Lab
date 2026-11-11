@@ -578,7 +578,7 @@ public sealed class BleRobotClient : IAsyncDisposable
         var now = DateTimeOffset.UtcNow;
         if (_serviceUndockCommandAt == DateTimeOffset.MinValue ||
             now < _serviceUndockCommandAt ||
-            now - _serviceUndockCommandAt > TimeSpan.FromSeconds(70))
+            now - _serviceUndockCommandAt > TimeSpan.FromMinutes(3))
             throw new InvalidOperationException(
                 "Нет подтверждённого недавнего сервисного выезда в этой BLE-сессии. PARK не отправлен.");
         // Consume before TX: a missing reply must not cause automatic duplicate
