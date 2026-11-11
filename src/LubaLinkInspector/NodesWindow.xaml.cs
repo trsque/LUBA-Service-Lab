@@ -9200,21 +9200,17 @@ public partial class NodesWindow : Window
             if (kind == ComplexScenarioKind.ParkingCharge)
             {
                 if (!int.TryParse(ParkingCyclesBox.Text, out var parkingCycles) || parkingCycles is < 1 or > 100 ||
-                    !int.TryParse(ParkingStabilitySecondsBox.Text, out var stabilitySeconds) || stabilitySeconds is < 5 or > 300 ||
-                    !double.TryParse(ParkingExitDistanceBox.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var exitDistance) || exitDistance is < 0.2 or > 5.0 ||
-                    !double.TryParse(ParkingExitSpeedBox.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var exitSpeed) || exitSpeed is < 0.2 or > 1.2)
+                    !int.TryParse(ParkingStabilitySecondsBox.Text, out var stabilitySeconds) || stabilitySeconds is < 5 or > 300)
                 {
                     MessageBox.Show(WpfApplication.Current.MainWindow ?? this,
-                        "Проверьте параметры парковки: циклы 1–100, стабильность 5–300 с, выезд 0.2–5.0 м, скорость 0.2–1.2.",
+                        "Проверьте параметры: циклы 1–100, стабильность дока 5–300 с. Дистанцией и скоростью OEM-выезда приложение не управляет.",
                         "Парковка и начало зарядки", MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
                 request = request with
                 {
                     ParkingCycles = parkingCycles,
-                    ParkingChargeStabilitySeconds = stabilitySeconds,
-                    ParkingExitDistanceMeters = exitDistance,
-                    ParkingExitSpeed = exitSpeed
+                    ParkingChargeStabilitySeconds = stabilitySeconds
                 };
             }
             if (kind == ComplexScenarioKind.LiftCycle)
@@ -9240,7 +9236,7 @@ public partial class NodesWindow : Window
                 ComplexScenarioKind.WheelDynamics =>
                     "Приложение автоматически запустит колёса вперёд, изменит скорость, остановит их и выполнит реверс.",
                 ComplexScenarioKind.ParkingCharge =>
-                    $"Робот выполнит {request.ParkingCycles} цикл(ов): возврат на станцию, подтверждение зарядки, затем сервисный выезд примерно на {request.ParkingExitDistanceMeters:0.0} м и повтор. Контролируйте свободную траекторию перед станцией.",
+                    $"Запрашивается {request.ParkingCycles} OEM-цикл(ов): подтверждённый док → автономный выезд → однократный PARK → подтверждённая зарядка. Траекторию, дистанцию и скорость выбирает робот. Нужны рабочее позиционирование и безопасная открытая зона перед станцией.",
                 ComplexScenarioKind.PowerStability =>
                     "Сценарий последовательно включит колёса и режущие моторы, затем создаст совместную нагрузку на питание.",
                 ComplexScenarioKind.LiftCycle =>
