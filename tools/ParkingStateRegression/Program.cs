@@ -19,8 +19,12 @@ Check(Dock(6, recent) is null, "legacy 6 is not charging state");
 Check(Dock(15, stale) is null, "old dock status must expire");
 Check(Dock(11, recent, 0, 0, recent) is null,
     "READY plus 0A is NOT proof of docking");
-Check(Dock(null, null, 1, 0, recent) is not null,
-    "fresh positive charge_state confirms charging");
+Check(Dock(null, null, 1, 0, recent) is null,
+    "positive charge_state without current is NOT proof of physical docking");
+Check(Dock(11, recent, 2, 0, recent) is null,
+    "cached charge_state=2 does NOT defeat fresh non-charging work state");
+Check(Dock(14, recent, 2, 0.22, recent) is null,
+    "fresh RETURNING state outranks positive BMS current");
 Check(Dock(null, null, 0, 0.22, recent) is not null,
     "fresh positive charging current is evidence");
 Check(Dock(null, null, 0, 0.22, stale) is null,
@@ -28,6 +32,12 @@ Check(Dock(null, null, 0, 0.22, stale) is null,
 Check(Dock(null, null) is null, "absent telemetry is not an asserted failure");
 
 var since = now.AddSeconds(-4);
+Check(ParkingDockEvidence.ObservedOffDockAfter(since, now,
+    11, recent, 2, 0, recent, null, null),
+    "fresh post-undock READY trumps cached charge_state=2");
+Check(!ParkingDockEvidence.ObservedOffDockAfter(since, now,
+    11, since.AddSeconds(-1), 2, 0, recent, null, null),
+    "pre-command work state cannot prove post-command undock");
 Check(ParkingDockEvidence.ObservedOffDockAfter(since, now,
     11, recent, 0, 0, recent, null, null),
     "new explicit READY after undock confirms loss of charging state");
