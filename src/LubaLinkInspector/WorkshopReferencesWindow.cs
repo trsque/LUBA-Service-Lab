@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using ListBox = System.Windows.Controls.ListBox;
 using TextBox = System.Windows.Controls.TextBox;
+using Orientation = System.Windows.Controls.Orientation;
 using System.Windows.Media;
 using LubaLinkInspector.Models;
 
