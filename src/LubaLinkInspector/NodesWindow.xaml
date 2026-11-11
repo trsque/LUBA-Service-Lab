@@ -1152,12 +1152,14 @@
                                     <TextBlock FontSize="19" FontWeight="Bold" Text="⌂  Парковка и начало зарядки" />
                                     <TextBlock Margin="0,6,0,10" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"
                                                Text="OEM-цикл: подтвердить док → автономный выезд → однократный PARK → возвращение → стабильная зарядка. Нужны свободная зона и исправное позиционирование." />
-                                    <UniformGrid Columns="2" Margin="0,0,0,8">
+                                    <UniformGrid Columns="4" Margin="0,0,0,8">
                                         <StackPanel Margin="0,0,6,0"><TextBlock Text="Циклы"/><TextBox x:Name="ParkingCyclesBox" Text="1"/></StackPanel>
-                                        <StackPanel Margin="0,0,6,0"><TextBlock Text="Стабильность дока, с"/><TextBox x:Name="ParkingStabilitySecondsBox" Text="20"/></StackPanel>
+                                        <StackPanel Margin="0,0,6,0"><TextBlock Text="Стабильность, с"/><TextBox x:Name="ParkingStabilitySecondsBox" Text="20"/></StackPanel>
+                                        <StackPanel Margin="0,0,6,0"><TextBlock Text="Контроль выезда, м"/><TextBox x:Name="ParkingExitDistanceBox" Text="1.0"/></StackPanel>
+                                        <StackPanel><TextBlock Text="Контроль скорости, м/с"/><TextBox x:Name="ParkingExitSpeedBox" Text="0.3"/></StackPanel>
                                     </UniformGrid>
                                     <TextBlock Margin="0,0,0,8" FontSize="11" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
-                                               Text="Дистанция и скорость автономного выезда выбираются роботом. BLE TX не подтверждает движение: проверяются новые RX. Отмена мониторинга не останавливает OEM-навигацию."/>
+                                               Text="Поля задают пороги проверки измеренного выезда. Скорость и дистанцию автономного манёвра выбирает сам робот; приложение не заменяет его навигацию сервисными командами колёс."/>
                                     <Button Tag="ParkingCharge" Content="Запустить циклический тест парковки" Click="StartComplexScenarioButton_Click" />
                                 </StackPanel>
                             </Border>

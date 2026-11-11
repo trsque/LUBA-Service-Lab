@@ -23,8 +23,8 @@ Check(Dock(null, null, 1, 0, recent) is null,
     "positive charge_state without current is NOT proof of physical docking");
 Check(Dock(11, recent, 2, 0, recent) is null,
     "cached charge_state=2 does NOT defeat fresh non-charging work state");
-Check(Dock(14, recent, 2, 0.22, recent) is null,
-    "fresh RETURNING state outranks positive BMS current");
+Check(Dock(14, recent, 2, 0.22, recent) is not null,
+    "measured positive current confirms electrical dock even if work state lags");
 Check(Dock(null, null, 0, 0.22, recent) is not null,
     "fresh positive charging current is evidence");
 Check(Dock(null, null, 0, 0.22, stale) is null,
@@ -32,15 +32,21 @@ Check(Dock(null, null, 0, 0.22, stale) is null,
 Check(Dock(null, null) is null, "absent telemetry is not an asserted failure");
 
 var since = now.AddSeconds(-4);
-Check(ParkingDockEvidence.ObservedOffDockAfter(since, now,
+Check(!ParkingDockEvidence.ObservedOffDockAfter(since, now,
     11, recent, 2, 0, recent, null, null),
-    "fresh post-undock READY trumps cached charge_state=2");
+    "READY without wheel motion is not physical undock proof");
+Check(ParkingDockEvidence.ObservedOffDockAfter(since, now,
+    11, recent, 2, 0, recent, 0.4, recent),
+    "READY plus fresh wheel motion trumps cached charge_state=2");
 Check(!ParkingDockEvidence.ObservedOffDockAfter(since, now,
     11, since.AddSeconds(-1), 2, 0, recent, null, null),
     "pre-command work state cannot prove post-command undock");
-Check(ParkingDockEvidence.ObservedOffDockAfter(since, now,
+Check(!ParkingDockEvidence.ObservedOffDockAfter(since, now,
     11, recent, 0, 0, recent, null, null),
-    "new explicit READY after undock confirms loss of charging state");
+    "new READY and zero current without motion remain inconclusive");
+Check(!ParkingDockEvidence.ObservedOffDockAfter(since, now,
+    11, recent, 0, 0.22, recent, 0.4, recent),
+    "new positive charging current prevents false undock even with wheel telemetry");
 Check(!ParkingDockEvidence.ObservedOffDockAfter(since, now,
     15, recent, 0, 0, recent, 0.5, recent),
     "explicit CHARGING blocks false undock confirmation");
@@ -65,5 +71,21 @@ Check(!ParkingDockEvidence.ObservedReturningAfter(since, now, 14, stale),
     "pre-command/stale RETURNING cannot confirm PARK");
 Check(!ParkingDockEvidence.ObservedReturningAfter(since, now, null, recent),
     "missing state cannot confirm PARK");
+Check(ParkingDockEvidence.ConfirmedAfter(since, now, 15, recent, null, null),
+    "post-command charging work state confirms redock");
+Check(!ParkingDockEvidence.ConfirmedAfter(since, now, 15, since.AddSeconds(-1), 0.3, since.AddSeconds(-1)),
+    "old dock and current cannot confirm a new docking event");
+
+var motion = new ParkingExitMotionTracker(since);
+motion.Observe(since.AddSeconds(-1), 0.3);
+Check(motion.Samples == 0, "pre-command wheel RX must not count");
+motion.Observe(since.AddSeconds(1), 0.3);
+motion.Observe(since.AddSeconds(2), 0.3);
+motion.Observe(since.AddSeconds(2), 0.8);
+Check(motion.Samples == 2 && Math.Abs(motion.EstimatedMeters - 0.3) < 0.001,
+    "only unique fresh linear-speed RX contributes to estimated distance");
+motion.Observe(since.AddSeconds(8), 0.3);
+Check(Math.Abs(motion.EstimatedMeters - 0.3) < 0.001,
+    "telemetry gaps cannot be extrapolated into robot travel");
 
 Console.WriteLine("Parking state regression passed.");

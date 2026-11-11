@@ -15,18 +15,17 @@ public static class ParkingDockEvidence
         DateTimeOffset now, int? systemStatus, DateTimeOffset? systemStatusAt,
         double? bmsChargeState, double? bmsCurrent, DateTimeOffset? bmsAt)
     {
+        // Measured incoming current is physical evidence even when a work-state
+        // report says STANDBY. A cached charge_state without current is not.
+        if (Fresh(now, bmsAt) && bmsCurrent is > 0.10)
+            return "BMS positive charging current";
         // Mammotion DeviceWorkState CHARGING=15 (legacy value 6 was incorrect).
         if (Fresh(now, systemStatusAt) && systemStatus is { } state)
         {
             if (state == 15) return "DeviceWorkState CHARGING (15)";
-            // An explicit fresh NON-CHARGING state outranks a cached BMS
-            // charge_state, which can remain 2 after the actual exit.
             return null;
         }
-        if (!Fresh(now, bmsAt)) return null;
-        // BMS charge_state alone is NOT physical dock evidence: it can persist
-        // through a zero-current pause and during station exit.
-        return bmsCurrent is > 0.10 ? "BMS positive charging current" : null;
+        return null;
     }
 
     public static bool ObservedOffDockAfter(
@@ -35,20 +34,29 @@ public static class ParkingDockEvidence
         double? bmsChargeState, double? bmsCurrent, DateTimeOffset? bmsAt,
         double? wheelSpeed, DateTimeOffset? wheelAt)
     {
-        // A new explicit state after our own OEM exit command beats a latched
-        // BMS charge_state=2. Never promote an old state to post-command proof.
-        if (Fresh(now, systemStatusAt) && systemStatusAt > since)
-            return systemStatus is >= 0 and not 15;
-        if (ConfirmedSource(now, systemStatus, systemStatusAt, bmsChargeState, bmsCurrent, bmsAt) is not null)
+        // Ignore pre-command BMS samples. A positive *new* current or a new
+        // CHARGING state prevents a false off-dock verdict.
+        if (Fresh(now, bmsAt) && bmsAt > since && bmsCurrent is > 0.10)
             return false;
-
-        // BMS-only fallback needs both new charging-state evidence and actual
-        // post-undock wheel motion. At full charge, zero amps alone is insufficient.
+        if (Fresh(now, systemStatusAt) && systemStatusAt > since && systemStatus == 15)
+            return false;
+        // A non-charging work state alone can also be reported while still on
+        // the contacts. Require measured post-command wheel motion.
+        var moved = Fresh(now, wheelAt) && wheelAt > since && wheelSpeed is > 0.02;
+        if (!moved) return false;
+        if (Fresh(now, systemStatusAt) && systemStatusAt > since &&
+            systemStatus is >= 0 and not 15)
+            return true;
         return Fresh(now, bmsAt) && bmsAt > since &&
-               bmsChargeState is <= 0 && bmsCurrent is <= 0.10 &&
-               Fresh(now, wheelAt) && wheelAt > since &&
-               wheelSpeed is > 0.02;
+               bmsChargeState is <= 0 && bmsCurrent is <= 0.10;
     }
+
+    public static bool ConfirmedAfter(
+        DateTimeOffset since, DateTimeOffset now,
+        int? systemStatus, DateTimeOffset? systemStatusAt,
+        double? bmsCurrent, DateTimeOffset? bmsAt) =>
+        (Fresh(now, systemStatusAt) && systemStatusAt > since && systemStatus == 15) ||
+        (Fresh(now, bmsAt) && bmsAt > since && bmsCurrent is > 0.10);
 
     public static bool ObservedReturningAfter(DateTimeOffset since, DateTimeOffset now,
         int? systemStatus, DateTimeOffset? systemStatusAt) =>

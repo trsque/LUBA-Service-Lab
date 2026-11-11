@@ -320,8 +320,9 @@ public partial class ComplexTestWindow : Window
                 PrimaryChart.Configure(power);
                 SecondaryGroup.Header = "Движение и повторные попытки наведения на станцию";
                 SecondaryChart.Configure(wheels);
-                StatusText.Text = "Наблюдательный автоматический алгоритм готов. Возврат запускается штатно: " +
-                                  "неподтверждённая команда движения в приложение не добавлена.";
+                StatusText.Text = $"OEM-выезд и PARK; контроль по новым RX: ≥{_request.ParkingExitDistanceMeters:0.0} м, " +
+                                  $"скорость ≤{_request.ParkingExitSpeed:0.0} м/с (+20% допуск). " +
+                                  "Расстояние оценивается по линейной скорости робота.";
                 break;
             default:
                 PrimaryChart.Configure(power);
