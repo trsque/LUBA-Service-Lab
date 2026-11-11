@@ -8808,6 +8808,11 @@ public partial class NodesWindow : Window
         ComplexScenarioConclusionText.Text = "Сценарий выполняется. Все полученные точки сохраняются в протокол независимо от частоты перерисовки.";
         ComplexScenarioProgress.Value = 0;
         StopComplexScenarioButton.IsEnabled = true;
+        StopComplexScenarioButton.Content = request.Kind == ComplexScenarioKind.ParkingCharge
+            ? "ОТМЕНИТЬ МОНИТОРИНГ" : "НЕМЕДЛЕННО ОСТАНОВИТЬ";
+        StopComplexScenarioButton.ToolTip = request.Kind == ComplexScenarioKind.ParkingCharge
+            ? "Отмена мониторинга не отменяет автономное OEM движение робота. Остановите робот штатно при необходимости."
+            : "Отмена сервисного сценария и остановка активных моторных команд.";
         SetComplexScenarioButtonsEnabled(false);
         _complexTestWindow?.Begin(_activeComplexRun.Steps);
     }
@@ -8938,6 +8943,8 @@ public partial class NodesWindow : Window
             verdict == "PASS" ? "AccentBrush" : verdict == "ОТМЕНЁН" ? "WarnBrush" : "ErrorBrush");
         ComplexScenarioConclusionText.Text = $"{_activeComplexRun.Conclusion}\n\nПротокол: {path}";
         StopComplexScenarioButton.IsEnabled = false;
+        StopComplexScenarioButton.Content = "НЕМЕДЛЕННО ОСТАНОВИТЬ";
+        StopComplexScenarioButton.ToolTip = null;
         SetComplexScenarioButtonsEnabled(true);
         ComplexScenarioStepsGrid.Items.Refresh();
         _complexTestWindow?.Complete(verdict, $"{_activeComplexRun.Conclusion}\n\nПротокол: {path}");
