@@ -2357,7 +2357,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         catch (OperationCanceledException)
         {
             verdict = "ОТМЕНЁН";
-            conclusion = "Сценарий остановлен оператором. Все запущенные исполнительные механизмы получили команду безопасной остановки.";
+            conclusion = request.Kind == ComplexScenarioKind.ParkingCharge
+                ? "Мониторинг PARK отменён. Штатное OEM-движение может продолжаться автономно: проверьте робот и остановите его штатными средствами при необходимости."
+                : "Сценарий остановлен оператором. Сервисные моторные команды остановлены.";
         }
         catch (ParkingPreflightException error)
         {
@@ -2604,7 +2606,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         CancellationToken token)
     {
         var started = DateTimeOffset.Now;
-        var deadline = started.AddSeconds(35);
+        var deadline = started.AddSeconds(45);
         var nextProbe = started;
         var details = $"Цикл {cycle}: проверка исходного дока/зарядки (DeviceWorkState 15 / BMS)";
         _nodesWindow.UpdateComplexScenarioStep(index, "ВЫПОЛНЯЕТСЯ", details, index * 100d / count);
@@ -2626,11 +2628,12 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             }
             if (DateTimeOffset.Now >= nextProbe)
             {
-                nextProbe = DateTimeOffset.Now.AddSeconds(10);
+                nextProbe = DateTimeOffset.Now.AddSeconds(3);
                 try
                 {
                     await _robot.RequestSystemSnapshotAsync();
-                    CaptureUiMarker("PARK · STATE POLL TX", $"cycle={cycle}");
+                    await _robot.RequestAutomaticBmsPollAsync(token);
+                    CaptureUiMarker("PARK · STATE + BMS POLL TX", $"cycle={cycle}");
                 }
                 catch (Exception error) when (error is not OperationCanceledException)
                 {
@@ -2645,7 +2648,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _nodesWindow.UpdateComplexScenarioStep(index, "INCONCLUSIVE",
             $"Не хватает подтверждения дока; {evidence}", index * 100d / count);
         throw new ParkingPreflightException(
-            $"нет свежего признака дока или зарядки за 35 с ({evidence}). " +
+            $"нет свежего признака дока или зарядки за 45 с ({evidence}). " +
             "Нулевой ток при полном заряде не считается отсутствием дока. " +
             "Проверьте физические контакты, отчет SystemStatus/BMS и журнал RX.");
     }
@@ -2680,7 +2683,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             var sawOffDock = false;
             try
             {
-                var deadline = DateTimeOffset.Now.AddSeconds(35);
+                var deadline = DateTimeOffset.Now.AddSeconds(75);
+                var nextStateProbe = DateTimeOffset.MinValue;
                 while (DateTimeOffset.Now < deadline)
                 {
                     token.ThrowIfCancellationRequested();
@@ -2695,16 +2699,31 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                         _lastBmsChargeState, _lastBmsCurrent, _lastBmsSampleAt,
                         _lastWheelSpeedAbs, _lastWheelSampleAt);
                     if (sawOffDock) break;
+                    if (now >= nextStateProbe)
+                    {
+                        nextStateProbe = now.AddSeconds(3);
+                        try { await _robot.RequestSystemSnapshotAsync(); }
+                        catch (Exception probeError) when (probeError is not OperationCanceledException)
+                        {
+                            CaptureUiMarker("PARK · UNDOCK PROBE ERROR", probeError.Message);
+                        }
+                    }
                     await Task.Delay(250, token);
                 }
                 if (!sawOffDock)
                     throw new InvalidOperationException(
-                        $"OEM выезд не подтверждён новыми данными за 35 с: state={_lastRobotSystemStatus}; " +
+                        $"OEM выезд не подтверждён новыми данными за 75 с: state={_lastRobotSystemStatus}; " +
                         $"statusRx={_lastSystemStatusAt:O}; BMS RX={_lastBmsSampleAt:O}; " +
                         $"wheelRX={_lastWheelSampleAt:O}. PARK НЕ ОТПРАВЛЯЛСЯ.");
                 CaptureUiMarker("PARK · UNDOCK OBSERVED",
                     $"cycle={cycle}; state={_lastRobotSystemStatus}; motion={sawWheelMotion}; " +
                     $"stateRX={_lastSystemStatusAt:O}; bmsRX={_lastBmsSampleAt:O}");
+                // Give the autonomous exit maneuver a short settling window. Commanding
+                // PARK immediately on the first status change could interrupt the exit.
+                await Task.Delay(TimeSpan.FromSeconds(4), token);
+                if (HasFreshDockEvidence())
+                    throw new InvalidOperationException(
+                        "Робот вновь подтверждён на станции после попытки выезда. PARK не отправлен.");
                 _nodesWindow.UpdateComplexScenarioStep(index, "PASS",
                     $"Цикл {cycle}: выезд подтверждён новыми RX" +
                     (sawWheelMotion ? " и движением" : " (без подтверждённой скорости колёс)"),
@@ -2746,7 +2765,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                         await _robot.ReturnToDockAfterServiceUndockAsync();
                         _nodesWindow.AddComplexScenarioEvent(
                             $"{parkRequestedAt:HH:mm:ss.fff} · цикл {cycle} · PARK TX подтверждён BLE; " +
-                            "ACK и реальный возврат проверяются отдельно");
+                            "BLE TX не является ACK; реальный возврат проверяется отдельно");
                     });
 
                 await WaitForComplexConditionAsync(index++, count,
@@ -2808,9 +2827,11 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private bool HasFreshDockEvidence() => FreshDockEvidenceSource() is not null;
 
-    private bool IsChargingConfirmed() => _lastRobotSystemStatus == 15 ||
-                                           _lastBmsChargeState is > 0 ||
-                                           _lastBmsCurrent is > 0.10;
+    private bool IsChargingConfirmed() =>
+        (_lastRobotSystemStatus == 15 && _lastSystemStatusAt is { } systemAt &&
+         DateTimeOffset.Now - systemAt < TimeSpan.FromSeconds(12)) ||
+        (_lastBmsCurrent is > 0.10 && _lastBmsSampleAt is { } bmsAt &&
+         DateTimeOffset.Now - bmsAt < TimeSpan.FromSeconds(12));
 
     private async Task<string> RunPositionComplexScenarioAsync(ComplexScenarioRequest request, int count,
         CancellationToken token)
