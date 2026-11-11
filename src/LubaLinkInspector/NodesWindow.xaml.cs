@@ -5336,7 +5336,8 @@ public partial class NodesWindow : Window
         var elapsed = now - active.StartedAt;
         if (elapsed < TimeSpan.Zero) elapsed = TimeSpan.Zero;
         ChargingDurationText.Text = elapsed.ToString(@"hh\:mm\:ss\.f", CultureInfo.InvariantCulture);
-        var lastRx = active.Samples.LastOrDefault()?.Time;
+        // Read only the dispatcher-owned live snapshot, not a background-mutated session List.
+        var lastRx = _liveChargingSamples.LastOrDefault()?.Time;
         var rxAge = lastRx is { } at ? Math.Max(0, (now - at).TotalSeconds) : double.NaN;
         var rxStatus = double.IsFinite(rxAge)
             ? rxAge <= 3 ? $"BMS RX {rxAge:0.0} с назад" : $"BMS RX устарел: {rxAge:0.0} с"
