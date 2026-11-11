@@ -5322,6 +5322,30 @@ public partial class NodesWindow : Window
         RefreshChargingSessionList();
     }
 
+    /// <summary>
+    /// Pure UI stopwatch, driven by the workspace 200-ms dispatcher timer.
+    /// Never adds chart samples or reuses old BMS data as if it were fresh RX.
+    /// </summary>
+    public void TickChargingUiClock(DateTimeOffset now)
+    {
+        if (_showingChargingHistory || string.IsNullOrEmpty(_displayedActiveChargingSessionId))
+            return;
+        var active = _chargingSessions.FirstOrDefault(item =>
+            item.Id == _displayedActiveChargingSessionId && item.IsActive);
+        if (active is null) return;
+        var elapsed = now - active.StartedAt;
+        if (elapsed < TimeSpan.Zero) elapsed = TimeSpan.Zero;
+        ChargingDurationText.Text = elapsed.ToString(@"hh\:mm\:ss\.f", CultureInfo.InvariantCulture);
+        var lastRx = active.Samples.LastOrDefault()?.Time;
+        var rxAge = lastRx is { } at ? Math.Max(0, (now - at).TotalSeconds) : double.NaN;
+        var rxStatus = double.IsFinite(rxAge)
+            ? rxAge <= 3 ? $"BMS RX {rxAge:0.0} с назад" : $"BMS RX устарел: {rxAge:0.0} с"
+            : "BMS RX пока не получен";
+        ChargingLiveStatusText.Text = (active.IsInterrupted ? "ПАУЗА ЗАРЯДКИ" : "ЗАРЯДКА") +
+            $"\nВремя: {ChargingDurationText.Text}\n{rxStatus}\n" +
+            "Карточки и графики обновляются только по новым пакетам RX";
+    }
+
     public void ApplyChargingSession(ChargingSessionRecord session)
     {
         var existing = _chargingSessions.FindIndex(item => item.Id == session.Id);
