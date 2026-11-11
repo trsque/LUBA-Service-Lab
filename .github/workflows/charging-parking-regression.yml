@@ -1,0 +1,34 @@
+name: Charging refresh and parking complex regression
+on:
+  push:
+    branches:
+      - fix/charging-refresh-parking-complex-20261111
+  pull_request:
+    branches:
+      - feat/bms-raw-observational-decoder-20261109
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Fast charging telemetry cadence policy regression
+        run: dotnet run -c Release --project tools/PollingProfileRegression/PollingProfileRegression.csproj
+      - name: Parking fresh OEM status outranks latched BMS
+        run: dotnet run -c Release --project tools/ParkingStateRegression/ParkingStateRegression.csproj
+      - name: Existing protocol and UI guardrails
+        run: |
+          python tools/verify_protocol.py
+          python tools/verify_ui_architecture.py
+          python tools/verify_live_capture.py
+      - name: Build WPF Windows x64
+        run: dotnet build src/LubaLinkInspector/LubaLinkInspector.csproj -c Release -p:Platform=x64 -p:EnableWindowsTargeting=true
