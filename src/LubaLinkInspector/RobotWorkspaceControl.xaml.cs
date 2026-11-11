@@ -2768,7 +2768,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                             "BLE TX не является ACK; реальный возврат проверяется отдельно");
                     });
 
-                await WaitForComplexConditionAsync(index++, count,
+                await WaitForParkingConditionAsync(index++, count,
                     $"Цикл {cycle}: ожидаю новый RETURNING (14) или подтверждённый док",
                     () =>
                     {
@@ -2787,12 +2787,12 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                         return returning || dockAfter;
                     }, TimeSpan.FromMinutes(2), token);
 
-                await WaitForComplexConditionAsync(index++, count,
+                await WaitForParkingConditionAsync(index++, count,
                     $"Цикл {cycle}: ожидаю свежий док / зарядный контакт",
                     HasFreshDockEvidence, TimeSpan.FromMinutes(3), token);
 
                 var stableSince = DateTimeOffset.MinValue;
-                await WaitForComplexConditionAsync(index++, count,
+                await WaitForParkingConditionAsync(index++, count,
                     $"Цикл {cycle}: стабильно подтверждённый док {request.ParkingChargeStabilitySeconds} с",
                     () =>
                     {
@@ -2951,6 +2951,64 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             _nodesWindow.UpdateComplexScenarioStep(index, token.IsCancellationRequested ? "ОТМЕНЁН" : "FAIL",
                 details, startProgress);
             throw;
+        }
+    }
+
+    /// <summary>
+    /// PARK must work with AutoPoll OFF as well as ON. A fresh work state and BMS
+    /// sample are explicitly requested every three seconds; requests are serialized
+    /// by BleRobotClient, never interpreted as physical motion just from BLE TX.
+    /// </summary>
+    private async Task WaitForParkingConditionAsync(int index, int count, string details,
+        Func<bool> condition, TimeSpan timeout, CancellationToken token)
+    {
+        var started = DateTimeOffset.Now;
+        var nextProbe = DateTimeOffset.MinValue;
+        _nodesWindow.UpdateComplexScenarioStep(index, "ВЫПОЛНЯЕТСЯ", details, index * 100d / count);
+        while (true)
+        {
+            token.ThrowIfCancellationRequested();
+            if (!_robot.IsConnected)
+                throw new InvalidOperationException("BLE отключён во время проверки парковки.");
+            if (condition())
+            {
+                _nodesWindow.UpdateComplexScenarioStep(index, "PASS", details,
+                    (index + 1d) * 100d / count);
+                CaptureUiMarker("PARK · STAGE RX CONFIRMED",
+                    $"details={details}; state={_lastRobotSystemStatus}; " +
+                    $"systemRx={_lastSystemStatusAt:O}; bmsRx={_lastBmsSampleAt:O}");
+                return;
+            }
+            var now = DateTimeOffset.Now;
+            if (now - started >= timeout)
+            {
+                var evidence = $"state={_lastRobotSystemStatus}; stateRx={_lastSystemStatusAt:O}; " +
+                               $"BMS_current={_lastBmsCurrent}; BMS_rx={_lastBmsSampleAt:O}";
+                _nodesWindow.UpdateComplexScenarioStep(index, "INCONCLUSIVE",
+                    $"{details}: нет подтверждённого RX за {FormatClock(timeout)} · {evidence}",
+                    index * 100d / count);
+                throw new TimeoutException($"{details}: RX не подтвердил этап за {FormatClock(timeout)}. {evidence}");
+            }
+            if (now >= nextProbe)
+            {
+                nextProbe = now.AddSeconds(3);
+                try
+                {
+                    await _robot.RequestSystemSnapshotAsync();
+                    await _robot.RequestAutomaticBmsPollAsync(token);
+                    CaptureUiMarker("PARK · RX PROBE TX", $"step={index+1}; state={_lastRobotSystemStatus}");
+                }
+                catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
+                catch (Exception error)
+                {
+                    CaptureUiMarker("PARK · RX PROBE ERROR", $"step={index+1}; {error.Message}");
+                }
+            }
+            var elapsed = now - started;
+            _nodesWindow.UpdateComplexScenarioStep(index, "ВЫПОЛНЯЕТСЯ",
+                $"{details} · прошло {FormatClock(elapsed)} · state={_lastRobotSystemStatus?.ToString() ?? "—"}",
+                (index + Math.Clamp(elapsed.TotalSeconds / timeout.TotalSeconds, 0, 1)) * 100d / count);
+            await Task.Delay(350, token);
         }
     }
 
