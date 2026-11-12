@@ -6,6 +6,7 @@ on:
       - codex/parking-controls-fix-20261111
     paths:
       - .github/workflows/publish-workshop-v06125-test.yml
+      - tools/verify_live_capture.py
   workflow_dispatch:
 
 permissions:
