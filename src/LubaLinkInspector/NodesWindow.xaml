@@ -1729,10 +1729,10 @@
                                         <TextBlock Margin="0,3,0,0" Foreground="{StaticResource MutedBrush}" Text="PDT_INFO 54 · снимок результатов по автоматическому опросу · неподдерживаемое оборудование серое" TextWrapping="Wrap"/>
                                     </StackPanel>
                                     <CheckBox x:Name="ConnectCheckingAutoPollCheckBox" Grid.Column="1" Margin="12,0,4,0"
-                                              VerticalAlignment="Center" Content="Автоматический опрос (60 с)"
+                                              VerticalAlignment="Center" Content="Автоматический опрос (15 с)"
                                               IsChecked="False" Checked="ConnectCheckingAutoPollCheckBox_Changed"
                                               Unchecked="ConnectCheckingAutoPollCheckBox_Changed"
-                                              ToolTip="По умолчанию выключено. При включении выполняет немедленный запрос и затем один раз в 60 секунд."/>
+                                              ToolTip="По умолчанию выключено. При включении выполняет немедленный запрос и повторяет его после завершения предыдущего, не чаще раза в 15 секунд."/>
                                 </Grid>
                                 <TextBlock x:Name="MamoSuiteConnectivityStatusText" Margin="0,0,0,8"
                                            Foreground="{StaticResource MutedBrush}" Text="Автоматический опрос выключен"/>

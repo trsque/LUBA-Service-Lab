@@ -21,8 +21,11 @@ Check(mini.DetailedBmsInterval >= TimeSpan.FromSeconds(8),
 Check(luba2.SnapshotInterval >= TimeSpan.FromSeconds(2), "system request throttled");
 Check(luba2.StationTemperatureInterval >= TimeSpan.FromSeconds(10),
     "station thermometer can't use motor rate");
-Check(luba2.LoopDelay >= TimeSpan.FromMilliseconds(300),
+Check(luba2.LoopDelay >= TimeSpan.FromMilliseconds(150),
     "tight unbounded BLE spin forbidden");
+Check(normal.LoopDelay <= TimeSpan.FromMilliseconds(350) &&
+      highSpeed.LoopDelay <= TimeSpan.FromMilliseconds(250),
+    "live and active-motor automatic polling should use the faster bounded cadence");
 Check(service.BmsInterval >= luba2.BmsInterval,
     "fast charging must be faster than old service cadence");
 Check(normal.BmsInterval >= luba2.BmsInterval,

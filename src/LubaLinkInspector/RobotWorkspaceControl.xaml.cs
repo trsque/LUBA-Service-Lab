@@ -5325,11 +5325,11 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                     // system and station reads, so graphs do not wait for a PDT timeout.
 
                     AutoPollStatusText.Text = _highSpeedTelemetry
-                        ? $"SERVICE: {DateTime.Now:HH:mm:ss} · моторы 2 раза/с · BMS {profile.BmsInterval.TotalSeconds:0} с"
+                        ? $"SERVICE: {DateTime.Now:HH:mm:ss} · моторы ускоренно · BMS {profile.BmsInterval.TotalSeconds:0} с"
                         : $"{profile.Mode.ToString().ToUpperInvariant()}: {DateTime.Now:HH:mm:ss} · моторы {(profile.LightweightMotorCycle ? "по очереди" : "пакетом")} · BMS {profile.BmsInterval.TotalSeconds:0} с · полный BMS {profile.DetailedBmsInterval.TotalSeconds:0} с";
                     _nodesWindow.SetAutoPollStatus(
                         _highSpeedTelemetry
-                            ? $"SERVICE · {DateTime.Now:HH:mm:ss} · моторы 2 раза/с, STOP остаётся критическим"
+                            ? $"SERVICE · {DateTime.Now:HH:mm:ss} · моторы ускоренно, STOP остаётся критическим"
                             : $"{profile.Mode.ToString().ToUpperInvariant()} · {DateTime.Now:HH:mm:ss} · " +
                               $"BMS {profile.BmsInterval.TotalSeconds:0} с · температуры {profile.DetailedBmsInterval.TotalSeconds:0} с");
                 }

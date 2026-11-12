@@ -28,11 +28,11 @@ public partial class NodesWindow : Window
     private string? _capturePath;
     private readonly System.Windows.Threading.DispatcherTimer _electronicsFastProbeTimer = new()
     {
-        Interval = TimeSpan.FromSeconds(2)
+        Interval = TimeSpan.FromMilliseconds(500)
     };
     private readonly System.Windows.Threading.DispatcherTimer _rainAutoPollTimer = new()
     {
-        Interval = TimeSpan.FromSeconds(10)
+        Interval = TimeSpan.FromSeconds(1)
     };
     private CancellationTokenSource? _rainAutoPollCancellation;
     private bool _rainAutoPollBusy;
@@ -41,7 +41,7 @@ public partial class NodesWindow : Window
     // No query is sent until the operator explicitly enables auto polling.
     private readonly System.Windows.Threading.DispatcherTimer _connectCheckingAutoTimer = new()
     {
-        Interval = TimeSpan.FromSeconds(60)
+        Interval = TimeSpan.FromSeconds(15)
     };
     private bool _connectCheckingBusy;
     private DateTimeOffset _connectCheckingCaptureStartedAt = DateTimeOffset.MinValue;

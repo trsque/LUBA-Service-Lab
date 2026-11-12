@@ -715,8 +715,8 @@ assert loop.index("await _robot.RequestFastTelemetryPollAsync") < loop.index(
 assert 'RequestFirmwarePdtProbeAsync("pdtinfo:7"' not in loop
 assert 'RequestFirmwarePdtProbeAsync("pdtinfo:60"' not in loop
 assert 'RequestFirmwarePdtProbeAsync("pdtinfo:4"' not in loop
-require(profile, r'TimeSpan.FromSeconds\(mini \? 3 : 2\)',
-        "conservative 3 s Mini / 2 s non-Mini live cadence must be preserved")
+require(profile, r'TimeSpan.FromMilliseconds\(mini \? 600 : 300\)',
+        "bounded faster Mini/non-Mini live cadence must be preserved")
 require(polling, r'var activelyMoving =\s*\(_lastCutterRpm is > 100',
         "background GNSS/IMU must not starve graphs during genuine motor motion")
 require(polling, r'_lastCutterSampleAt is \{ \} cutterAt',
