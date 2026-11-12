@@ -82,6 +82,8 @@ public partial class NodesWindow : Window
     private bool _directLiftCurrentAlwaysZero = true;
     private bool _cuttingControlRunning;
     private bool _wheelControlRunning;
+    private bool _wheelStartPending;
+    private CancellationTokenSource? _wheelSpeedChangeCancellation;
     private readonly Dictionary<string, double> _wheelSpeeds = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, double> _latestWheelRawValues = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, double> _latestWheelValues = new(StringComparer.OrdinalIgnoreCase);
@@ -325,6 +327,7 @@ public partial class NodesWindow : Window
     public event Func<Task>? StopCuttersRequested;
     public event Func<double, Task>? WheelForwardRequested;
     public event Func<double, Task>? WheelBackwardRequested;
+    public event Func<double, Task>? WheelCommandChanged;
     public event Func<Task>? StopWheelsRequested;
     public event Func<Task>? ErrorHistoryRequested;
     public event Func<Task>? LidarModelRequested;
@@ -8822,13 +8825,16 @@ public partial class NodesWindow : Window
     {
         _wheelControlRunning = running;
         if (!running) _wheelCommandDirection = "Остановлены";
-        WheelForwardButton.IsEnabled = !running;
-        WheelBackwardButton.IsEnabled = !running;
-        WheelStopButton.IsEnabled = running;
+        WheelForwardButton.IsEnabled = !_wheelStartPending;
+        WheelBackwardButton.IsEnabled = !_wheelStartPending;
+        WheelStopButton.IsEnabled = running || _wheelStartPending;
         WheelRunStatusText.Text = text;
         WheelRunStatusText.Foreground = (MediaBrush)FindResource(error ? "ErrorBrush" :
             running ? "WarnBrush" : "AccentBrush");
     }
+
+    public void SetWheelCommandDirection(double signedSpeed) =>
+        _wheelCommandDirection = signedSpeed > 0 ? "Вперёд" : "Назад";
 
     public void SetLiftCycleState(bool running, string text, bool error = false)
     {
@@ -9769,8 +9775,16 @@ public partial class NodesWindow : Window
 
     private async void WheelForwardButton_Click(object sender, RoutedEventArgs e)
     {
-        if (!ConfirmWheelStand()) return;
+        if (_wheelStartPending) return;
+        if (!_wheelControlRunning && !ConfirmWheelStand()) return;
+        _wheelSpeedChangeCancellation?.Cancel();
         _wheelCommandDirection = "Вперёд";
+        if (_wheelControlRunning)
+        {
+            if (WheelCommandChanged is not null)
+                await WheelCommandChanged.Invoke(WheelSpeedSlider.Value);
+            return;
+        }
         if (WheelForwardRequested is null)
         {
             SetWheelRunState(false, "ОШИБКА UI · обработчик запуска колёс не подключён", true);
@@ -9779,13 +9793,30 @@ public partial class NodesWindow : Window
                 "Тест колёс", MessageBoxButton.OK, MessageBoxImage.Error);
             return;
         }
-        await WheelForwardRequested.Invoke(WheelSpeedSlider.Value);
+        _wheelStartPending = true;
+        WheelForwardButton.IsEnabled = WheelBackwardButton.IsEnabled = false;
+        WheelStopButton.IsEnabled = true;
+        try { await WheelForwardRequested.Invoke(WheelSpeedSlider.Value); }
+        finally
+        {
+            _wheelStartPending = false;
+            WheelForwardButton.IsEnabled = WheelBackwardButton.IsEnabled = true;
+            WheelStopButton.IsEnabled = _wheelControlRunning;
+        }
     }
 
     private async void WheelBackwardButton_Click(object sender, RoutedEventArgs e)
     {
-        if (!ConfirmWheelStand()) return;
+        if (_wheelStartPending) return;
+        if (!_wheelControlRunning && !ConfirmWheelStand()) return;
+        _wheelSpeedChangeCancellation?.Cancel();
         _wheelCommandDirection = "Назад";
+        if (_wheelControlRunning)
+        {
+            if (WheelCommandChanged is not null)
+                await WheelCommandChanged.Invoke(-WheelSpeedSlider.Value);
+            return;
+        }
         if (WheelBackwardRequested is null)
         {
             SetWheelRunState(false, "ОШИБКА UI · обработчик запуска колёс не подключён", true);
@@ -9794,13 +9825,40 @@ public partial class NodesWindow : Window
                 "Тест колёс", MessageBoxButton.OK, MessageBoxImage.Error);
             return;
         }
-        await WheelBackwardRequested.Invoke(WheelSpeedSlider.Value);
+        _wheelStartPending = true;
+        WheelForwardButton.IsEnabled = WheelBackwardButton.IsEnabled = false;
+        WheelStopButton.IsEnabled = true;
+        try { await WheelBackwardRequested.Invoke(WheelSpeedSlider.Value); }
+        finally
+        {
+            _wheelStartPending = false;
+            WheelForwardButton.IsEnabled = WheelBackwardButton.IsEnabled = true;
+            WheelStopButton.IsEnabled = _wheelControlRunning;
+        }
     }
 
     private async void WheelStopButton_Click(object sender, RoutedEventArgs e)
     {
+        _wheelSpeedChangeCancellation?.Cancel();
         _wheelCommandDirection = "Остановлены";
         await InvokeAsync(StopWheelsRequested);
+    }
+
+    private async void WheelSpeedSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!IsInitialized || !_wheelControlRunning || WheelCommandChanged is null) return;
+        _wheelSpeedChangeCancellation?.Cancel();
+        _wheelSpeedChangeCancellation?.Dispose();
+        var cancellation = new CancellationTokenSource();
+        _wheelSpeedChangeCancellation = cancellation;
+        try
+        {
+            await Task.Delay(250, cancellation.Token);
+            if (!_wheelControlRunning || cancellation.IsCancellationRequested) return;
+            var signedSpeed = _wheelCommandDirection == "Назад" ? -WheelSpeedSlider.Value : WheelSpeedSlider.Value;
+            await WheelCommandChanged.Invoke(signedSpeed);
+        }
+        catch (OperationCanceledException) { }
     }
 
     private bool ConfirmWheelStand()

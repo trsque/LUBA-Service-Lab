@@ -2053,11 +2053,12 @@ public sealed class BleRobotClient : IAsyncDisposable
         _cuttingTestActive = false;
     }
 
-    public Task StartWheelMotorTestAsync(double signedSpeed) => RunSerializedAsync(async () =>
+    public Task StartWheelMotorTestAsync(double signedSpeed, CancellationToken cancellationToken = default) => RunSerializedAsync(async () =>
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (Math.Abs(signedSpeed) is < 0.2 or > 1.2)
             throw new ArgumentOutOfRangeException(nameof(signedSpeed));
-        await EnsurePdtModeCoreAsync(CancellationToken.None);
+        await EnsurePdtModeCoreAsync(cancellationToken);
         lock (_wheelTelemetryLock)
         {
             _lastWheelSpeed = 0;
@@ -2067,15 +2068,16 @@ public sealed class BleRobotClient : IAsyncDisposable
         _wheelTestActive = true;
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
             await SendPayloadAsync(LubaProtocol.CreateWheelMotorTestRequest(signedSpeed, NextSequence()),
                 signedSpeed > 0 ? "Запуск колёсных моторов вперёд внутри PDT" :
-                "Запуск колёсных моторов назад внутри PDT");
+                "Запуск колёсных моторов назад внутри PDT", cancellationToken: cancellationToken);
 
             var deadline = DateTimeOffset.UtcNow.AddSeconds(8);
             while (DateTimeOffset.UtcNow < deadline)
             {
-                await Task.Delay(300);
-                if (await ConfirmWheelMotorsRunningAsync(CancellationToken.None)) return;
+                await Task.Delay(300, cancellationToken);
+                if (await ConfirmWheelMotorsRunningAsync(cancellationToken)) return;
             }
             var missing = _lastWheelValidation?.MissingText;
             throw new InvalidOperationException(

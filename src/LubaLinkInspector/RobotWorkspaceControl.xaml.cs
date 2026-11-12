@@ -323,6 +323,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _nodesWindow.StopCuttersRequested += StopCuttingTestAsync;
         _nodesWindow.WheelForwardRequested += speed => StartWheelTestAsync(speed);
         _nodesWindow.WheelBackwardRequested += speed => StartWheelTestAsync(-speed);
+        _nodesWindow.WheelCommandChanged += UpdateWheelTestCommandAsync;
         _nodesWindow.StopWheelsRequested += StopWheelTestAsync;
         _nodesWindow.ErrorHistoryRequested += OpenErrorHistoryAsync;
         _nodesWindow.LidarModelRequested += () => RunUiActionAsync(_robot.RequestLidarModelAsync);
@@ -1780,22 +1781,29 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         }
 
         var direction = signedSpeed > 0 ? "вперёд" : "назад";
+        var commandGeneration = Volatile.Read(ref _wheelTestCommandGeneration);
         // NodesWindow already showed the actuator safety confirmation. Do not ask twice.
         _nodesWindow.SetWheelRunState(false, "Команда запуска принята UI · отправляю wheelSet…");
         try
         {
             CaptureUiMarker("ACTUATOR DISPATCH · WHEELS",
                 $"calling StartWheelMotorTestAsync / wheelSet {signedSpeed:0.0} 0");
-            await _robot.StartWheelMotorTestAsync(signedSpeed);
+            using var startCancellation = new CancellationTokenSource();
+            _wheelStartCancellation = startCancellation;
+            try { await _robot.StartWheelMotorTestAsync(signedSpeed, startCancellation.Token); }
+            finally { _wheelStartCancellation = null; }
             _wheelsStartedByApp = true;
+            _currentWheelTestSpeed = signedSpeed;
             _highSpeedTelemetry = true;
             _nodesWindow.SetWheelRunState(true,
                 $"КОЛЁСА ЗАПУЩЕНЫ {direction.ToUpperInvariant()} · скорость {Math.Abs(signedSpeed):0.0}");
+            _nodesWindow.SetWheelCommandDirection(signedSpeed);
         }
         catch (Exception error)
         {
             _wheelsStartedByApp = false;
             UpdateHighSpeedTelemetryMode();
+            if (commandGeneration != Volatile.Read(ref _wheelTestCommandGeneration)) return;
             _nodesWindow.SetWheelRunState(false, "ЗАПУСК НЕ ПОДТВЕРЖДЁН — колёса остановлены", true);
             MessageBox.Show(OwnerWindow, error.Message, "Не удалось запустить колёса", MessageBoxButton.OK,
                 MessageBoxImage.Error);
@@ -1804,7 +1812,10 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private async Task StopWheelTestAsync()
     {
-        if (_wheelsStartedByApp && _robot.IsConnected)
+        Interlocked.Increment(ref _wheelTestCommandGeneration);
+        _wheelTransitionCancellation?.Cancel();
+        _wheelStartCancellation?.Cancel();
+        if ((_wheelsStartedByApp || _wheelTransitionCancellation is not null || _wheelStartCancellation is not null) && _robot.IsConnected)
         {
             try
             {
@@ -1818,8 +1829,72 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             }
         }
         _wheelsStartedByApp = false;
+        _currentWheelTestSpeed = 0;
         UpdateHighSpeedTelemetryMode();
         _nodesWindow.SetWheelRunState(false, "Колёсные моторы остановлены");
+    }
+
+    private double _currentWheelTestSpeed;
+    private int _wheelTestCommandGeneration;
+    private readonly SemaphoreSlim _wheelTestCommandGate = new(1, 1);
+    private CancellationTokenSource? _wheelTransitionCancellation;
+    private CancellationTokenSource? _wheelStartCancellation;
+
+    private async Task UpdateWheelTestCommandAsync(double signedSpeed)
+    {
+        var generation = Volatile.Read(ref _wheelTestCommandGeneration);
+        await _wheelTestCommandGate.WaitAsync();
+        try
+        {
+            if (generation != Volatile.Read(ref _wheelTestCommandGeneration) || !_wheelsStartedByApp)
+                return;
+            if (IsChargingConfirmed() || _cuttersStartedByApp || _lastCutterRpm is > 100)
+            {
+                await StopWheelTestAsync();
+                _nodesWindow.SetWheelRunState(false, "Колёса остановлены: зарядка или ножевые моторы активны", true);
+                return;
+            }
+            if (Math.Sign(signedSpeed) != Math.Sign(_currentWheelTestSpeed))
+            {
+                // Reversing under load would jerk the chassis. Stop first, then
+                // start the verified four-wheel test in the other direction.
+                await _robot.StopWheelMotorsImmediatelyAsync();
+                _wheelsStartedByApp = false;
+                _currentWheelTestSpeed = 0;
+                var transition = new CancellationTokenSource();
+                _wheelTransitionCancellation = transition;
+                await Task.Delay(350, transition.Token);
+                if (generation != Volatile.Read(ref _wheelTestCommandGeneration)) return;
+                await _robot.StartWheelMotorTestAsync(signedSpeed, transition.Token);
+                if (generation != Volatile.Read(ref _wheelTestCommandGeneration))
+                {
+                    await _robot.StopWheelMotorsImmediatelyAsync();
+                    return;
+                }
+                _wheelsStartedByApp = true;
+            }
+            else
+            {
+                await _robot.UpdateWheelMotorTestSpeedAsync(signedSpeed);
+            }
+            _currentWheelTestSpeed = signedSpeed;
+            _nodesWindow.SetWheelRunState(true,
+                $"КОЛЁСА ЗАПУЩЕНЫ {(signedSpeed > 0 ? "ВПЕРЁД" : "НАЗАД")} · скорость {Math.Abs(signedSpeed):0.0}");
+            _nodesWindow.SetWheelCommandDirection(signedSpeed);
+        }
+        catch (Exception error)
+        {
+            try { await _robot.StopWheelMotorsImmediatelyAsync(); } catch { }
+            _wheelsStartedByApp = false;
+            _currentWheelTestSpeed = 0;
+            _nodesWindow.SetWheelRunState(false, $"Изменение движения не выполнено: {error.Message}", true);
+        }
+        finally
+        {
+            _wheelTransitionCancellation?.Dispose();
+            _wheelTransitionCancellation = null;
+            _wheelTestCommandGate.Release();
+        }
     }
 
     private async Task StartDischargeLoadAsync(DischargeLoadOptions options)
