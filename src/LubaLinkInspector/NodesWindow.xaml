@@ -1510,14 +1510,9 @@
                                     </Border>
                                 </UniformGrid>
                                 <WrapPanel Margin="4,8,4,0">
-                                    <Button x:Name="UltrasonicRefreshButton" Content="Повторить опрос"
-                                            Click="UltrasonicRefreshButton_Click" Margin="0,0,12,0"/>
                                     <CheckBox x:Name="UltrasonicAutoPollCheckBox" Content="Автоматический быстрый опрос"
                                               VerticalAlignment="Center" Checked="ElectronicsFastPollCheckBox_Changed"
                                               Unchecked="ElectronicsFastPollCheckBox_Changed" Margin="0,0,18,0"/>
-                                    <Button Tag="ultra_left" Content="MamoSuite LEFT" Click="MamoSuiteQuickTestButton_Click" Margin="0,0,6,0"/>
-                                    <Button Tag="ultra_mid" Content="MID" Click="MamoSuiteQuickTestButton_Click" Margin="0,0,6,0"/>
-                                    <Button Tag="ultra_right" Content="RIGHT" Click="MamoSuiteQuickTestButton_Click" Margin="0,0,6,0"/>
                                     <!-- Factory ultra_1000 moves wheels: not safe in quick sensor diagnostics. -->
                                 </WrapPanel>
                                 <TextBlock x:Name="UltrasonicSensorsStatusText" Margin="4,6,4,0" Foreground="{StaticResource MutedBrush}" Text="NO DATA · ожидается ответ"/>
@@ -1560,18 +1555,13 @@
                                     </StackPanel>
                                 </Border>
                                 <WrapPanel Margin="4,8,4,0">
-                                    <Button x:Name="FrontBumperRefreshButton" Content="Повторить опрос"
-                                            Click="FrontBumperRefreshButton_Click" Margin="0,0,12,0"/>
                                     <CheckBox x:Name="FrontBumperAutoPollCheckBox" Content="Автоматический быстрый опрос"
                                               VerticalAlignment="Center" Checked="ElectronicsFastPollCheckBox_Changed"
                                               Unchecked="ElectronicsFastPollCheckBox_Changed" Margin="0,0,18,0"/>
-                                    <Button Tag="bumper_left" Content="MamoSuite LEFT" Click="MamoSuiteQuickTestButton_Click" Margin="0,0,6,0"/>
-                                    <Button Tag="bumper_center" Content="CENTER" Click="MamoSuiteQuickTestButton_Click" Margin="0,0,6,0"/>
-                                    <Button Tag="bumper_right" Content="RIGHT" Click="MamoSuiteQuickTestButton_Click"/>
                                 </WrapPanel>
                                 <TextBlock x:Name="FrontBumperStatusText" Margin="4,6,4,0"
                                            Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
-                                           Text="NO DATA · нажмите «Повторить опрос» или включите автоопрос"/>
+                                           Text="NO DATA · включите автоопрос"/>
                             </StackPanel>
                         </Border>
                         <UniformGrid Columns="2" Margin="0,0,0,10">
@@ -1587,9 +1577,11 @@
                                         </Canvas>
                                     </Grid>
                                     <TextBlock x:Name="RainVisualStatusText" Text="NO DATA · ждём ответ датчика" TextWrapping="Wrap" Foreground="#9CB6D0" Margin="2,0,2,8"/>
+                                    <TextBlock x:Name="RainSensorValueText" Text="—" FontSize="28" FontWeight="Bold" Foreground="#8CD9FF" Margin="2,0,2,2"/>
+                                    <TextBlock x:Name="RainSensorChangeText" Text="Изменение: —" Foreground="#9CB6D0" Margin="2,0,2,8"/>
                                     <WrapPanel>
-                                        <Button Tag="rain" Content="MamoSuite · Проверка дождя" Click="MamoSuiteQuickTestButton_Click" Margin="0,0,7,4"/>
-                                        <Button Tag="rain" Content="RAW 47" Click="FirmwarePdtProbeButton_Click" Margin="0,0,7,4"/>
+                                        <CheckBox x:Name="RainAutoPollCheckBox" Content="Автоматический опрос дождя"
+                                                  Checked="RainAutoPollCheckBox_Changed" Unchecked="RainAutoPollCheckBox_Changed"/>
                                     </WrapPanel>
                                     <TextBlock Text="Вода/сухо оцениваются по фактическим изменениям RAW, без придуманного порога." TextWrapping="Wrap" FontSize="11" Foreground="#8EABCA"/>
                                 </StackPanel>
@@ -1731,23 +1723,19 @@
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0" VerticalAlignment="Center">
                                         <TextBlock FontSize="18" FontWeight="Bold" Text="MamoSuite · Connect Checking"/>
-                                        <TextBlock Margin="0,3,0,0" Foreground="{StaticResource MutedBrush}" Text="PDT_INFO 54 · снимок результатов, по умолчанию только по кнопке · неподдерживаемое оборудование серое" TextWrapping="Wrap"/>
+                                        <TextBlock Margin="0,3,0,0" Foreground="{StaticResource MutedBrush}" Text="PDT_INFO 54 · снимок результатов по автоматическому опросу · неподдерживаемое оборудование серое" TextWrapping="Wrap"/>
                                     </StackPanel>
                                     <CheckBox x:Name="ConnectCheckingAutoPollCheckBox" Grid.Column="1" Margin="12,0,4,0"
                                               VerticalAlignment="Center" Content="Автоматический опрос (60 с)"
                                               IsChecked="False" Checked="ConnectCheckingAutoPollCheckBox_Changed"
                                               Unchecked="ConnectCheckingAutoPollCheckBox_Changed"
-                                              ToolTip="По умолчанию выключено. При включении выполняет немедленный запрос и затем один раз в 60 секунд. Кнопка работает независимо от галочки."/>
-                                    <Button x:Name="RunConnectCheckingButton" Grid.Column="2" Margin="12,0,0,0" Padding="16,8"
-                                            Content="Обновить Connect Checking" Click="RunConnectCheckingButton_Click"
-                                            ToolTip="Ручная read-only проверка PDT_INFO 54. Обычная фоновая телеметрия не изменяет снимок таблицы."/>
+                                              ToolTip="По умолчанию выключено. При включении выполняет немедленный запрос и затем один раз в 60 секунд."/>
                                 </Grid>
                                 <TextBlock x:Name="MamoSuiteConnectivityStatusText" Margin="0,0,0,8"
-                                           Foreground="{StaticResource MutedBrush}" Text="РУЧНОЙ РЕЖИМ · нажмите «Обновить Connect Checking»"/>
+                                           Foreground="{StaticResource MutedBrush}" Text="Автоматический опрос выключен"/>
                                 <TextBlock x:Name="ConnectionChecksSummaryText" Margin="0,0,0,7" Foreground="#AEC3DC" Text="" TextWrapping="Wrap"/>
                                 <ItemsControl x:Name="MamoSuiteConnectivityCards" Visibility="Collapsed">
                                     <ItemsControl.ItemsPanel>

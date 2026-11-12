@@ -28,10 +28,17 @@ public partial class NodesWindow : Window
     private string? _capturePath;
     private readonly System.Windows.Threading.DispatcherTimer _electronicsFastProbeTimer = new()
     {
-        Interval = TimeSpan.FromMilliseconds(450)
+        Interval = TimeSpan.FromSeconds(2)
     };
+    private readonly System.Windows.Threading.DispatcherTimer _rainAutoPollTimer = new()
+    {
+        Interval = TimeSpan.FromSeconds(10)
+    };
+    private CancellationTokenSource? _rainAutoPollCancellation;
+    private bool _rainAutoPollBusy;
+    private double? _rainPreviousValue;
     // The Connect Checking grid is a diagnostic SNAPSHOT, never a passive live surface.
-    // No query is sent until the operator presses Refresh or explicitly enables auto.
+    // No query is sent until the operator explicitly enables auto polling.
     private readonly System.Windows.Threading.DispatcherTimer _connectCheckingAutoTimer = new()
     {
         Interval = TimeSpan.FromSeconds(60)
@@ -384,12 +391,19 @@ public partial class NodesWindow : Window
         UpdateConnectionChecksSummary(force: true);
         _autoMapTimer.Tick += (_, _) => UpdateAutoMapTimer();
         _electronicsFastProbeTimer.Tick += async (_, _) => await RunElectronicsFastProbeTickAsync();
+        _rainAutoPollTimer.Tick += async (_, _) => await RunRainAutoPollAsync();
         _connectCheckingAutoTimer.Tick += async (_, _) =>
         {
             if (ConnectCheckingAutoPollCheckBox.IsChecked == true)
                 await RunConnectCheckingAsync(automatic: true);
         };
-        Closed += (_, _) => _connectCheckingAutoTimer.Stop();
+        Closed += (_, _) =>
+        {
+            _connectCheckingAutoTimer.Stop();
+            _electronicsFastProbeTimer.Stop();
+            _rainAutoPollTimer.Stop();
+            _rainAutoPollCancellation?.Cancel();
+        };
         BuildLiftRuler();
         UpdateLiftRulerVisual(LiftHeightSlider.Value, null);
         // The old overview remains only as a compatibility container for bound fields;
@@ -1283,14 +1297,14 @@ public partial class NodesWindow : Window
 
     private async Task RunConnectCheckingAsync(bool automatic)
     {
-        // Timer, checkbox, and button all share the same single-flight operation.
+        // Timer and checkbox share the same single-flight operation.
         // A second request must never overlap the first or reset its evidence window.
         if (ConnectCheckingRequested is null || _connectCheckingBusy) return;
         _connectCheckingBusy = true;
         _connectCheckingCaptureStartedAt = DateTimeOffset.Now;
         // A new explicit check replaces the prior verdict snapshot. A former
         // PASS must not be silently retained when the fresh polling times out.
-        // The only time these row values reset is a button/opt-in auto poll.
+        // The only time these row values reset is an opt-in auto poll.
         _lastMamoSuiteConnectivityAt = null;
         _lastMamoSuiteConnectivityType = null;
         foreach (var row in _mamoSuiteConnectivityRows)
@@ -1301,7 +1315,6 @@ public partial class NodesWindow : Window
             row.Source = "Connect Checking · новый опрос";
         }
         UpdateConnectionChecksSummary(force: true);
-        RunConnectCheckingButton.IsEnabled = false;
         MamoSuiteConnectivityStatusText.Text =
             $"{(automatic ? "AUTO" : "MANUAL")} Connect Checking · read-only PDT_INFO 54 · запрос…";
         MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
@@ -1349,7 +1362,6 @@ public partial class NodesWindow : Window
             UpdateConnectionChecksSummary(force: true);
             MamoSuiteConnectivityGrid.Items.Refresh();
             _connectCheckingBusy = false;
-            RunConnectCheckingButton.IsEnabled = true;
         }
     }
 
@@ -1429,6 +1441,15 @@ public partial class NodesWindow : Window
             return;
         }
         RainVisualStatusText.Text = $"RAIN RX {time:HH:mm:ss} · RAW {fields}";
+        var measured = values.FirstOrDefault(x => x.Key.Equals("rain", StringComparison.OrdinalIgnoreCase));
+        if (measured.Key is not null)
+        {
+            RainSensorValueText.Text = $"{measured.Value:0.######} RAW";
+            RainSensorChangeText.Text = _rainPreviousValue is { } prior
+                ? $"Изменение: {measured.Value - prior:+0.######;-0.######;0}"
+                : "Изменение: первый отсчёт";
+            _rainPreviousValue = measured.Value;
+        }
         var directTrigger = values.FirstOrDefault(x =>
             x.Key.Equals("rain", StringComparison.OrdinalIgnoreCase) ||
             x.Key.Equals("rain_trigger", StringComparison.OrdinalIgnoreCase));
@@ -1567,12 +1588,6 @@ public partial class NodesWindow : Window
         }
     }
 
-    private async void UltrasonicRefreshButton_Click(object sender, RoutedEventArgs e) =>
-        await RunElectronicsProbeAsync("pdtinfo:4", automatic: false);
-
-    private async void FrontBumperRefreshButton_Click(object sender, RoutedEventArgs e) =>
-        await RunElectronicsProbeAsync("pdtinfo:5", automatic: false);
-
     private void ElectronicsFastPollCheckBox_Changed(object sender, RoutedEventArgs e)
     {
         if (!IsInitialized) return;
@@ -1618,8 +1633,6 @@ public partial class NodesWindow : Window
         if (_electronicsFastProbeBusy || FirmwarePdtProbeRequested is null) return;
         _electronicsFastProbeBusy = true;
         var isBumper = key.Equals("pdtinfo:5", StringComparison.OrdinalIgnoreCase);
-        var button = isBumper ? FrontBumperRefreshButton : UltrasonicRefreshButton;
-        if (!automatic) button.IsEnabled = false;
         var status = isBumper ? FrontBumperStatusText : UltrasonicSensorsStatusText;
         status.Text = automatic ? "АВТООПРОС ВКЛ · ожидание свежего ответа…" : "Ручной опрос · ожидание свежего ответа…";
         status.Foreground = (MediaBrush)FindResource("WarnBrush");
@@ -1635,8 +1648,53 @@ public partial class NodesWindow : Window
         }
         finally
         {
-            if (!automatic) button.IsEnabled = true;
             _electronicsFastProbeBusy = false;
+        }
+    }
+
+    private void RainAutoPollCheckBox_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!IsInitialized) return;
+        if (RainAutoPollCheckBox.IsChecked == true)
+        {
+            _rainAutoPollTimer.Start();
+            _ = RunRainAutoPollAsync();
+        }
+        else
+        {
+            _rainAutoPollTimer.Stop();
+            _rainAutoPollCancellation?.Cancel();
+        }
+    }
+
+    private async Task RunRainAutoPollAsync()
+    {
+        if (_rainAutoPollBusy || RainAutoPollCheckBox.IsChecked != true || MamoSuiteTestRequested is null)
+            return;
+        _rainAutoPollBusy = true;
+        _rainAutoPollCancellation?.Dispose();
+        _rainAutoPollCancellation = new CancellationTokenSource();
+        RainVisualStatusText.Text = "Опрос дождя · ожидается значение RX…";
+        try
+        {
+            // The OEM rain test is stateful. Its runner always sends rainSet 0
+            // in cleanup, including when the checkbox is switched off.
+            var result = await MamoSuiteTestRequested.Invoke("rain", _rainAutoPollCancellation.Token);
+            if (RainAutoPollCheckBox.IsChecked != true) return;
+            if (result.Values.TryGetValue("rain", out var raw) &&
+                double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
+                SetRainObservation(new Dictionary<string, double> { ["rain"] = value }, result.Time);
+            else
+                RainVisualStatusText.Text = $"NO DATA · {result.Time:HH:mm:ss} · числовой rain не получен";
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception error)
+        {
+            RainVisualStatusText.Text = $"NO DATA · опрос дождя: {error.Message}";
+        }
+        finally
+        {
+            _rainAutoPollBusy = false;
         }
     }
 
@@ -1972,7 +2030,7 @@ public partial class NodesWindow : Window
         ConnectCheckingAutoPollCheckBox.IsChecked = false;
         _connectCheckingBusy = false;
         _connectCheckingCaptureStartedAt = DateTimeOffset.MinValue;
-        MamoSuiteConnectivityStatusText.Text = "РУЧНОЙ РЕЖИМ · нажмите «Обновить Connect Checking»";
+        MamoSuiteConnectivityStatusText.Text = "Автоматический опрос выключен";
         MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource("MutedBrush");
         UpdateConnectionChecksSummary(force: true);
     }
@@ -8003,9 +8061,12 @@ public partial class NodesWindow : Window
         _lastPdt53ReceivedAt = null;
         _lastBumperProbeAt = null;
         _electronicsFastProbeTimer.Stop();
+        _rainAutoPollTimer.Stop();
+        _rainAutoPollCancellation?.Cancel();
         _electronicsFastProbeBusy = false;
         UltrasonicAutoPollCheckBox.IsChecked = false;
         FrontBumperAutoPollCheckBox.IsChecked = false;
+        RainAutoPollCheckBox.IsChecked = false;
         UltrasonicFrontLeftText.Text = UltrasonicFrontRightText.Text =
             UltrasonicLeftText.Text = UltrasonicRightText.Text = "—";
         UltrasonicSensorsStatusText.Text = "NO DATA · ожидается ответ";
@@ -8013,9 +8074,12 @@ public partial class NodesWindow : Window
         _lastUltrasonicIllustrationRaw = null;
         _lastBumperLeftRaw = _lastBumperRightRaw = null;
         _lastRainIllustrationRaw = null;
+        _rainPreviousValue = null;
         BumperLeftValueText.Text = BumperCenterValueText.Text = BumperRightValueText.Text = "—";
         RainDropBodyVisual.Opacity = 0.25;
         RainVisualStatusText.Text = "NO DATA · ждём ответ датчика";
+        RainSensorValueText.Text = "—";
+        RainSensorChangeText.Text = "Изменение: —";
         ButtonsVisualStatusText.Text = "NO DATA · нажмите заводской тест";
         foreach (var shape in new System.Windows.UIElement[]
         {
