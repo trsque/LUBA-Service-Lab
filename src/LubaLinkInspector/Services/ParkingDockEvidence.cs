@@ -16,9 +16,13 @@ public static class ParkingDockEvidence
         double? bmsChargeState, double? bmsCurrent, DateTimeOffset? bmsAt)
     {
         // Measured incoming current is physical evidence even when a work-state
-        // report says STANDBY. A cached charge_state without current is not.
+        // report says STANDBY. At full charge, zero current is valid only when
+        // the same fresh BMS sample still reports a charging state. A negative
+        // current is discharge and never proves contact by itself.
         if (Fresh(now, bmsAt) && bmsCurrent is > 0.10)
             return "BMS positive charging current";
+        if (Fresh(now, bmsAt) && bmsChargeState is > 0 && bmsCurrent is >= 0 and <= 0.10)
+            return "BMS charging state with non-negative current";
         // Mammotion DeviceWorkState CHARGING=15 (legacy value 6 was incorrect).
         if (Fresh(now, systemStatusAt) && systemStatus is { } state)
         {

@@ -2655,7 +2655,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             $"Не хватает подтверждения дока; {evidence}", index * 100d / count);
         throw new ParkingPreflightException(
             $"нет свежего признака дока или зарядки за 45 с ({evidence}). " +
-            "Нулевой ток при полном заряде не считается отсутствием дока. " +
+            "Для нулевого тока нужен свежий BMS charge_state зарядки. " +
             "Проверьте физические контакты, отчет SystemStatus/BMS и журнал RX.");
     }
 

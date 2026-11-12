@@ -19,10 +19,16 @@ Check(Dock(6, recent) is null, "legacy 6 is not charging state");
 Check(Dock(15, stale) is null, "old dock status must expire");
 Check(Dock(11, recent, 0, 0, recent) is null,
     "READY plus 0A is NOT proof of docking");
-Check(Dock(null, null, 1, 0, recent) is null,
-    "positive charge_state without current is NOT proof of physical docking");
-Check(Dock(11, recent, 2, 0, recent) is null,
-    "cached charge_state=2 does NOT defeat fresh non-charging work state");
+Check(Dock(null, null, 1, 0, recent) is not null,
+    "fresh charging BMS state with 0A confirms a fully charged dock");
+Check(Dock(11, recent, 2, 0, recent) is not null,
+    "fresh charge_state=2 and 0A confirms dock while work state is READY");
+Check(Dock(11, recent, 2, -0.01, recent) is null,
+    "negative current is not dock evidence even with charging state");
+Check(Dock(11, recent, 0, 0, recent) is null,
+    "zero current without charging state is inconclusive");
+Check(Dock(11, recent, 2, 0, stale) is null,
+    "stale BMS charging state and 0A cannot confirm dock");
 Check(Dock(14, recent, 2, 0.22, recent) is not null,
     "measured positive current confirms electrical dock even if work state lags");
 Check(Dock(null, null, 0, 0.22, recent) is not null,
