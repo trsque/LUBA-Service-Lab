@@ -1499,12 +1499,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             CaptureUiMarker("ACTUATOR BLOCKED · LIFT", "BLE disconnected");
             throw new InvalidOperationException("Сначала подключитесь к роботу.");
         }
-        if (IsChargingConfirmed())
-        {
-            CaptureUiMarker("ACTUATOR BLOCKED · LIFT", "charging confirmed");
-            throw new InvalidOperationException("Робот сейчас заряжается. Снимите его со станции перед тестом подъёма.");
-        }
-        if (_lastRobotSystemStatus is 3 or 4 or 5 or 7 or 8 || _lastWheelSpeedAbs is > 0.05 || _lastCutterRpm is > 100)
+        if (_lastRobotSystemStatus is 3 or 4 or 5 or 7 or 8)
         {
             CaptureUiMarker("ACTUATOR BLOCKED · LIFT",
                 $"work/motion state · status={_lastRobotSystemStatus}; wheel={_lastWheelSpeedAbs:0.000}; cutter={_lastCutterRpm:0}");
@@ -1513,7 +1508,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         if (_robot.ReadOnlyFieldMode)
         {
             CaptureUiMarker("ACTUATOR MODE RELEASE · LIFT",
-                "read-only was inferred but live safety checks show stationary service conditions");
+                "operator requested service actuator control");
             _robot.SetReadOnlyFieldMode(false);
             ServiceModeHeaderText.Text = "SERVICE · ACTUATOR";
         }
@@ -1528,25 +1523,18 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             MessageBox.Show(OwnerWindow, "Сначала подключитесь к роботу.", "Тест подъёма");
             return;
         }
-        if (_cuttersStartedByApp || _wheelsStartedByApp)
-        {
-            MessageBox.Show(OwnerWindow, "Сначала остановите режущие и колёсные моторы.", "Тест подъёма",
-                MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
-        }
-        if (IsChargingConfirmed() || _lastRobotSystemStatus is 3 or 4 or 5 or 7 or 8 ||
-            _lastWheelSpeedAbs is > 0.05 || _lastCutterRpm is > 100)
+        if (_lastRobotSystemStatus is 3 or 4 or 5 or 7 or 8)
         {
             CaptureUiMarker("ACTUATOR BLOCKED · LIFT CYCLE",
                 $"charging/work/motion · status={_lastRobotSystemStatus}; wheel={_lastWheelSpeedAbs:0.000}; cutter={_lastCutterRpm:0}");
-            MessageBox.Show(OwnerWindow, "Тест подъёма доступен только на неподвижном роботе вне зарядной станции.",
+            MessageBox.Show(OwnerWindow, "Тест подъёма недоступен во время штатного задания робота.",
                 "Тест подъёма", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
         if (_robot.ReadOnlyFieldMode)
         {
             CaptureUiMarker("ACTUATOR MODE RELEASE · LIFT CYCLE",
-                "read-only was inferred but live safety checks show stationary service conditions");
+                "operator requested service actuator control");
             _robot.SetReadOnlyFieldMode(false);
             ServiceModeHeaderText.Text = "SERVICE · ACTUATOR";
         }
@@ -1625,23 +1613,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             MessageBox.Show(OwnerWindow, "Сначала подключитесь к роботу.", "LUBA Service Lab");
             return;
         }
-        if (_wheelsStartedByApp)
-        {
-            CaptureUiMarker("ACTUATOR BLOCKED · CUTTING", "wheel test already active");
-            MessageBox.Show(OwnerWindow, "Сначала остановите колёсные моторы.", "Запуск заблокирован",
-                MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
-        }
         // v0.41.2: do not block actuator TX on UI snapshot age. Read-only polling can lag
         // behind the BLE stream even while the robot is answering wheelShow/knifeShow normally.
         // Physical confirmation happens AFTER the command from matching PDT telemetry.
-        if (IsChargingConfirmed())
-        {
-            CaptureUiMarker("ACTUATOR BLOCKED · CUTTING", "charging confirmed");
-            MessageBox.Show(OwnerWindow, "Робот сейчас заряжается. Снимите его со станции и установите на сервисный стенд.",
-                "Запуск заблокирован", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
-        }
         if (_lastBmsLevel is < 20)
         {
             CaptureUiMarker("ACTUATOR BLOCKED · CUTTING", "SOC below 20%");
@@ -1649,7 +1623,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 "Недостаточный заряд", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
-        if (_lastWheelSpeedAbs is > 0.05 || _lastRobotSystemStatus is 3 or 4 or 5 or 7 or 8)
+        if (_lastRobotSystemStatus is 3 or 4 or 5 or 7 or 8)
         {
             CaptureUiMarker("ACTUATOR BLOCKED · CUTTING",
                 $"movement/work state · status={_lastRobotSystemStatus}; wheelSpeed={_lastWheelSpeedAbs:0.000}");
@@ -1660,7 +1634,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         if (_robot.ReadOnlyFieldMode)
         {
             CaptureUiMarker("ACTUATOR MODE RELEASE · CUTTING",
-                "read-only was inferred but live safety checks show stationary service conditions");
+                "operator requested service actuator control");
             _robot.SetReadOnlyFieldMode(false);
             ServiceModeHeaderText.Text = "SERVICE · ACTUATOR";
         }
@@ -1734,22 +1708,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             MessageBox.Show(OwnerWindow, "Сначала подключитесь к роботу.", "LUBA Service Lab");
             return;
         }
-        if (_cuttersStartedByApp)
-        {
-            CaptureUiMarker("ACTUATOR BLOCKED · WHEELS", "cutting test already active");
-            MessageBox.Show(OwnerWindow, "Сначала остановите режущие моторы.", "Запуск заблокирован",
-                MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
-        }
         // v0.41.2: stale UI timestamps are not a safety interlock. The command is followed
         // by direct wheelShow confirmation, so a delayed dispatcher snapshot must not suppress TX.
-        if (IsChargingConfirmed())
-        {
-            CaptureUiMarker("ACTUATOR BLOCKED · WHEELS", "charging confirmed");
-            MessageBox.Show(OwnerWindow, "Снимите робот с зарядной станции и установите на сервисный стенд.",
-                "Запуск заблокирован", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
-        }
         if (_lastBmsLevel is < 20)
         {
             CaptureUiMarker("ACTUATOR BLOCKED · WHEELS", "SOC below 20%");
@@ -1765,17 +1725,10 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 "Запуск заблокирован", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
-        if (_lastCutterRpm is > 100)
-        {
-            CaptureUiMarker("ACTUATOR BLOCKED · WHEELS", $"cutters already rotating · rpm={_lastCutterRpm:0}");
-            MessageBox.Show(OwnerWindow, "Режущие моторы уже вращаются. Сначала остановите ножи.",
-                "Запуск заблокирован", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
-        }
         if (_robot.ReadOnlyFieldMode)
         {
             CaptureUiMarker("ACTUATOR MODE RELEASE · WHEELS",
-                "read-only was inferred but live safety checks show stationary service conditions");
+                "operator requested service actuator control");
             _robot.SetReadOnlyFieldMode(false);
             ServiceModeHeaderText.Text = "SERVICE · ACTUATOR";
         }
@@ -1848,12 +1801,6 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         {
             if (generation != Volatile.Read(ref _wheelTestCommandGeneration) || !_wheelsStartedByApp)
                 return;
-            if (IsChargingConfirmed() || _cuttersStartedByApp || _lastCutterRpm is > 100)
-            {
-                await StopWheelTestAsync();
-                _nodesWindow.SetWheelRunState(false, "Колёса остановлены: зарядка или ножевые моторы активны", true);
-                return;
-            }
             if (Math.Sign(signedSpeed) != Math.Sign(_currentWheelTestSpeed))
             {
                 // Reversing under load would jerk the chassis. Stop first, then
@@ -1994,25 +1941,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             throw new InvalidOperationException("Нет свежей BMS-телеметрии. Дождитесь обновления батареи перед запуском.");
         if (_lastBmsLevel is < 20)
             throw new InvalidOperationException("SOC ниже 20%. Stress Test заблокирован до зарядки батареи.");
-        if (IsChargingConfirmed())
-            throw new InvalidOperationException("Снимите робот с зарядной станции перед Stress Test.");
         if (_lastRobotSystemStatus is 3 or 4 or 5 or 7 or 8)
             throw new InvalidOperationException("Робот находится в рабочем/возвратном режиме. Сначала остановите штатную работу.");
-
-        var selected = string.Join(", ", new[]
-        {
-            request.Wheels ? "колёса" : null,
-            request.CuttingMotors ? "ножи" : null,
-            request.Lift ? "подъём" : null
-        }.Where(value => value is not null));
-        var confirmation = MessageBox.Show(OwnerWindow,
-            $"Будет запущен Full System Stress Test на {DurationTextFormatter.Format(request.Duration)}.\n" +
-            $"Активная нагрузка: {selected}.\n\n" +
-            "Робот должен быть надёжно установлен на сервисном стенде с полностью свободными колёсами и ножами. " +
-            "Кнопка ОСТАНОВИТЬ ТЕСТ немедленно снимает активные команды. Продолжить?",
-            "Запустить Stress Test?", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
-        if (confirmation != MessageBoxResult.Yes)
-            throw new InvalidOperationException("Запуск Stress Test отменён пользователем.");
 
         await StopDischargeLoadAsync();
         _stressTestCancellation = new CancellationTokenSource();
@@ -2381,8 +2311,6 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 await Task.Delay(650);
                 if (_lastBmsLevel is < 20)
                     throw new InvalidOperationException("Заряд батареи ниже 20%; моторный комплексный тест заблокирован.");
-                if (IsChargingConfirmed())
-                    throw new InvalidOperationException("Робот заряжается. Для моторного теста снимите его со станции.");
             }
             catch
             {

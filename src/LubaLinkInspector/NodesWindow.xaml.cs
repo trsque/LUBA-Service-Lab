@@ -737,17 +737,7 @@ public partial class NodesWindow : Window
             return;
         }
 
-        if (test.Risk == MamoSuiteTestRisk.MotionHazard)
-        {
-            var confirmation = new TestConfirmationDialog(test.Label,
-                test.UserInstruction ??
-                "MamoSuite помечает этот сценарий как тест с движением исполнительных механизмов.", true)
-            {
-                Owner = WpfApplication.Current.MainWindow ?? this
-            };
-            if (confirmation.ShowDialog() != true) return;
-        }
-        else if (test.Risk == MamoSuiteTestRisk.ManualInteraction &&
+        if (test.Risk == MamoSuiteTestRisk.ManualInteraction &&
                  !string.IsNullOrWhiteSpace(test.UserInstruction))
         {
             var proceed = MessageBox.Show(WpfApplication.Current.MainWindow ?? this,
@@ -6908,15 +6898,6 @@ public partial class NodesWindow : Window
             return;
         }
 
-        var confirmation = new TestConfirmationDialog(
-            "Тест разрядки",
-            $"Будут автоматически включены: {DescribeDischargeOptions(options)}. Настройки скорости применяются сразу после изменения ползунка.",
-            true)
-        {
-            Owner = WpfApplication.Current.MainWindow ?? this
-        };
-        if (confirmation.ShowDialog() != true) return;
-
         ApplyDischargeSeriesVisibility(options);
 
         StartDischargeButton.IsEnabled = false;
@@ -9330,11 +9311,14 @@ public partial class NodesWindow : Window
                 _ =>
                     "Начнётся высокочастотная проверка контроллеров, ответов и пропусков телеметрии."
             };
-            var confirmation = new TestConfirmationDialog(title, warning, usesMotors)
+            if (!usesMotors)
             {
-                Owner = WpfApplication.Current.MainWindow ?? this
-            };
-            if (confirmation.ShowDialog() != true) return;
+                var confirmation = new TestConfirmationDialog(title, warning, false)
+                {
+                    Owner = WpfApplication.Current.MainWindow ?? this
+                };
+                if (confirmation.ShowDialog() != true) return;
+            }
 
             if (!TryOpenComplexTestWindow(request)) return;
             if (StartComplexScenarioRequested is null)
@@ -9740,12 +9724,7 @@ public partial class NodesWindow : Window
                 MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
-        var confirm = MessageBox.Show(WpfApplication.Current.MainWindow ?? this,
-            $"Подъёмный механизм выполнит {cycles} циклов {_liftMinimum} → {_liftMaximum} → {_liftMinimum} мм с шагом {stepMillimeters} мм. " +
-            "Убедитесь, что механизм чист и ничем не заблокирован.",
-            "Запустить циклический тест?", MessageBoxButton.YesNo, MessageBoxImage.Warning,
-            MessageBoxResult.No);
-        if (confirm != MessageBoxResult.Yes || LiftCycleRequested is null) return;
+        if (LiftCycleRequested is null) return;
         await LiftCycleRequested(cycles, pauseSeconds, stepMillimeters);
     }
 
@@ -9754,11 +9733,6 @@ public partial class NodesWindow : Window
 
     private async void StartCuttersButton_Click(object sender, RoutedEventArgs e)
     {
-        var confirmation = new TestConfirmationDialog(
-            "Тест ножей",
-            "Будут запущены оба режущих диска. Остановка выполняется отдельной аварийной кнопкой.",
-            true) { Owner = WpfApplication.Current.MainWindow ?? this };
-        if (confirmation.ShowDialog() != true) return;
         if (StartCuttersRequested is null)
         {
             SetCuttingRunState(false, "ОШИБКА UI · обработчик запуска ножей не подключён", true);
@@ -9776,7 +9750,6 @@ public partial class NodesWindow : Window
     private async void WheelForwardButton_Click(object sender, RoutedEventArgs e)
     {
         if (_wheelStartPending) return;
-        if (!_wheelControlRunning && !ConfirmWheelStand()) return;
         _wheelSpeedChangeCancellation?.Cancel();
         _wheelCommandDirection = "Вперёд";
         if (_wheelControlRunning)
@@ -9808,7 +9781,6 @@ public partial class NodesWindow : Window
     private async void WheelBackwardButton_Click(object sender, RoutedEventArgs e)
     {
         if (_wheelStartPending) return;
-        if (!_wheelControlRunning && !ConfirmWheelStand()) return;
         _wheelSpeedChangeCancellation?.Cancel();
         _wheelCommandDirection = "Назад";
         if (_wheelControlRunning)
@@ -9859,15 +9831,6 @@ public partial class NodesWindow : Window
             await WheelCommandChanged.Invoke(signedSpeed);
         }
         catch (OperationCanceledException) { }
-    }
-
-    private bool ConfirmWheelStand()
-    {
-        var confirmation = new TestConfirmationDialog(
-            "Тест колёс",
-            $"Все четыре колеса начнут движение со скоростью {WheelSpeedSlider.Value:0.0}. Контролируйте стенд и будьте готовы немедленно остановить тест.",
-            true) { Owner = WpfApplication.Current.MainWindow ?? this };
-        return confirmation.ShowDialog() == true;
     }
 
     private void AutoPollCheckBox_Click(object sender, RoutedEventArgs e) =>

@@ -402,16 +402,13 @@ def check_project() -> None:
         and 'x:Name="UltrasonicFrontRightText"' in nodes_xaml_source \
         and 'x:Name="UltrasonicLeftText"' in nodes_xaml_source \
         and 'x:Name="UltrasonicRightText"' in nodes_xaml_source \
-        and 'x:Name="UltrasonicRefreshButton"' in nodes_xaml_source \
         and 'x:Name="UltrasonicAutoPollCheckBox"' in nodes_xaml_source \
-        and "UltrasonicRefreshButton_Click" in nodes_source \
         and "RunElectronicsFastProbeTickAsync" in nodes_source \
         and "UltrasonicSensorsStatusText" in nodes_source, \
         "Dedicated ultrasonic sensor service check / fast polling is missing"
     assert 'x:Name="FrontBumperRawText"' in nodes_xaml_source \
-        and 'x:Name="FrontBumperRefreshButton"' in nodes_xaml_source \
         and 'x:Name="FrontBumperAutoPollCheckBox"' in nodes_xaml_source \
-        and "FrontBumperRefreshButton_Click" in nodes_source \
+        and "RunElectronicsFastProbeTickAsync" in nodes_source \
         and 'case 5:' in nodes_source, \
         "Front bumper service check / fast polling is missing"
     for hidden_ui in (
