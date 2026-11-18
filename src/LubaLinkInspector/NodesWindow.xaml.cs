@@ -4375,7 +4375,7 @@ public partial class NodesWindow : Window
                             double.IsPositiveInfinity(seconds);
         BatterySourceText.Text = luba3Fallback
             ? $"Быстрый BMS: обновлено {time:HH:mm:ss}; LUBA 3 / BmsBwCd6S5P. " +
-              "130/46 LIVE, но PDT_INFO 53 на этом firmware подтверждает запрос без pdt_data. " +
+              "130/46 LIVE, но PDT_INFO 53 на этом firmware не дал подтверждённого подробного RX. " +
               "Service Lab использует реальные 130/46 + 130/9 и однократно пробует read-only PDT_INFO 2 как fallback; " +
               "ячейки/температуры/SOH не подставляются без реального ответа."
             : $"Быстрый BMS: обновлено {time:HH:mm:ss}; подробный BMS: {detailedState}" +

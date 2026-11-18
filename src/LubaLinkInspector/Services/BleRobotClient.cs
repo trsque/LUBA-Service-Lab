@@ -1336,8 +1336,8 @@ public sealed class BleRobotClient : IAsyncDisposable
     public async Task RequestAutomaticDetailedBmsPollAsync(CancellationToken cancellationToken)
     {
         if (_parkingNavigationActive) return;
-        // Live VA32XZEJ (LUBA 3, 2026-10-08) ACKs type-53 but does not return pdt_data.
-        // Once that transport is proven unavailable, stop spamming it from the background loop.
+        // Live VA captures contain type-53 TX but no authoritative detailed BMS RX.
+        // Once that transport is unavailable, stop repeating it in the background.
         if (_detailedBmsTransportUnavailable) return;
         await _operationGate.WaitAsync(cancellationToken);
         try
@@ -2276,8 +2276,8 @@ public sealed class BleRobotClient : IAsyncDisposable
                 return;
             }
 
-            // LUBA 3 VA32XZEJ accepts PDT_MOD_BATTERY / 53 but replies only with the
-            // request/session echo.  Try the legacy enum spelling Battrey/type 2 once:
+            // LUBA 3 VA captures show no authoritative type-53 detailed BMS RX.
+            // Try the legacy enum spelling Battrey/type 2 once:
             // it is the only other read-only battery PDT_INFO id present in MamoSuite.
             if (_profile.Generation >= 3)
             {
@@ -2292,7 +2292,7 @@ public sealed class BleRobotClient : IAsyncDisposable
 
                 _detailedBmsTransportUnavailable = true;
                 StateChanged?.Invoke(
-                    "LUBA 3: PDT_INFO 53 подтверждает запрос, но не отдаёт pdt_data; " +
+                    "LUBA 3: PDT_INFO 53 отправлен, но подробный RX не получен; " +
                     "PDT_INFO 2 также не дал подробных полей. Фоновый detailed-BMS отключён для этой BLE-сессии; " +
                     "используются реальные 130/46 + Charging Info 130/9.");
                 return;

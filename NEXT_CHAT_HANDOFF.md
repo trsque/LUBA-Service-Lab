@@ -302,3 +302,7 @@ VFPM98 capture `Luba-VSVFPM98_20261113_094555.jsonl`: в 09:48:33 PDT status=`no
 
 Локальный архив `C:\Users\user\AppData\Roaming\MammotionKit\.cloud_pkg\Luba-VA_2_3_35_12.zip` проверен без запуска OTA: `firmwares.json` указывает `device_version=2.3.35.12`, 22 файла. Для VAU9JKUY релевантен BMS `BmsBwCd6S5P` v5.17 (по `bat_fw_identfy` в 130/46). Другие BMS в архиве — 6S4P v4.17 и 6S4P_9600 v6.3. OTA не раскрывает текстовую схему подробного BMS; искать команду в APK/протоколе и подтверждать живым RX. Код/EXE этим шагом не менялись.
 
+# v0.61.43 · VA подробный BMS
+
+Исправлено фактическое описание: в двух локальных захватах VAU9JKUY было 4 TX type 53, 3 TX fallback type 2 и 0 RX type 252. Ранее утверждение «ACK type53 без pdt_data» было слишком сильным; generic type248 рядом не является подробным BMS RX. Код UI/StateChanged теперь пишет «нет подтверждённого подробного RX». Исследование прошивки: BMS 6S5P v5.17 побайтно неизменен между тремя пакетами; MCU имеет BMS UART/PDT строки, но не установлен BLE маршрут подробного ответа. Подробности `research/LUBA3_VA_2.3.35.12_ANALYSIS.md`. EXE не выпущен.
+
