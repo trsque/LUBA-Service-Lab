@@ -534,10 +534,15 @@ def check_project() -> None:
         "Detailed BMS method/helper block cannot be located"
     field_bms = ble_client[field_bms_start:field_bms_end]
     assert "if (!_readOnlyFieldMode)" in field_bms \
-        and "CreateSafeDiagnosticRequest" in field_bms \
+        and "CreateBmsRequest(NextSequence(), requestedAt)" in field_bms \
         and "TryLegacyBatteryPdtInfoAsync" in field_bms \
         and "_detailedBmsTransportUnavailable" in field_bms, \
         "LUBA 3 detailed-BMS fallback/suppression path is incomplete"
+    assert "if (forceDetailedProbe && _profile.Generation >= 3)" in field_bms \
+        and "CreateBmsRequest(1, kitTimestamp)" in field_bms \
+        and "_detailedBmsExpectedSessionId" in field_bms \
+        and "decodedBms.SessionId.Equals(Volatile.Read(ref _detailedBmsExpectedSessionId)" in ble_client, \
+        "Manual Kit BMS retry must use seqs=1 and exact session correlation"
     assert 'Find("pdtinfo:2")' in field_bms and "NormalizePdtInfoBattery" in field_bms, \
         "Read-only LUBA 3 PDT_INFO 2 battery fallback is missing"
     assert 'key.Equals("detailed_bms"' in ble_client, \

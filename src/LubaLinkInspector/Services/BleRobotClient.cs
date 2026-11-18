@@ -36,6 +36,7 @@ public sealed class BleRobotClient : IAsyncDisposable
     private readonly SemaphoreSlim _connectivityGate = new(1, 1);
     private long _connectionGeneration;
     private TaskCompletionSource<BmsSnapshot>? _detailedBmsWaiter;
+    private string? _detailedBmsExpectedSessionId;
     private bool _detailedBmsTransportUnavailable;
     private readonly SemaphoreSlim _agcGate = new(1, 1);
     private readonly Channel<IncomingPayload> _incomingPayloads = Channel.CreateUnbounded<IncomingPayload>(new UnboundedChannelOptions
@@ -213,6 +214,7 @@ public sealed class BleRobotClient : IAsyncDisposable
                 _autoMapRunVariant = null;
                 _serviceUndockCommandAt = DateTimeOffset.MinValue;
                 _detailedBmsTransportUnavailable = false;
+                Volatile.Write(ref _detailedBmsExpectedSessionId, null);
                 Interlocked.Exchange(ref _detailedBmsWaiter, null)?.TrySetCanceled();
                 StateChanged?.Invoke($"Подключено: {_device.Name} · FF02 активен");
                 Interlocked.Increment(ref _connectionGeneration);
@@ -463,6 +465,7 @@ public sealed class BleRobotClient : IAsyncDisposable
         foreach (var waiter in _pdtInfoWaiters.Values) waiter.TrySetCanceled();
         _pdtInfoWaiters.Clear();
         Interlocked.Exchange(ref _detailedBmsWaiter, null)?.TrySetCanceled();
+        Volatile.Write(ref _detailedBmsExpectedSessionId, null);
         _detailedBmsTransportUnavailable = false;
         foreach (var waiter in _messageBusWaiters.Values)
             waiter.TrySetCanceled();
@@ -2256,8 +2259,10 @@ public sealed class BleRobotClient : IAsyncDisposable
 
         try
         {
+            var requestedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            Volatile.Write(ref _detailedBmsExpectedSessionId, $"bat_req_{requestedAt}");
             await SendPayloadAsync(
-                LubaProtocol.CreateSafeDiagnosticRequest(SafeDiagnosticCommand.Battery, NextSequence()),
+                LubaProtocol.CreateBmsRequest(NextSequence(), requestedAt),
                 _readOnlyFieldMode
                     ? "Полевое чтение подробного BMS без включения PDT"
                     : "Запрос батареи / BMS внутри PDT",
@@ -2276,6 +2281,31 @@ public sealed class BleRobotClient : IAsyncDisposable
                 return;
             }
 
+            // Manual refresh only: compare against the installed Mammotion Kit
+            // request, which fixes outer LubaMsg.seqs to 1. Keep the unique
+            // sessionId and accept only the response for this exact retry.
+            if (forceDetailedProbe && _profile.Generation >= 3)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var kitTimestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                Volatile.Write(ref _detailedBmsExpectedSessionId, $"bat_req_{kitTimestamp}");
+                await SendPayloadAsync(LubaProtocol.CreateBmsRequest(1, kitTimestamp),
+                    "LUBA 3 · ручной read-only BMS probe · Kit seqs=1 · PDT type 53",
+                    priority: BleTxPriority.Service, cancellationToken: cancellationToken);
+                var kitCompleted = await Task.WhenAny(waiter.Task,
+                    Task.Delay(TimeSpan.FromSeconds(2.5), cancellationToken));
+                if (kitCompleted == waiter.Task)
+                {
+                    var detailed = await waiter.Task;
+                    _detailedBmsTransportUnavailable = false;
+                    StateChanged?.Invoke($"LUBA 3 BMS LIVE · Kit seqs=1 · " +
+                        $"{detailed.Values.Count} полей · {detailed.SessionId}");
+                    return;
+                }
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            Volatile.Write(ref _detailedBmsExpectedSessionId, null);
+
             // LUBA 3 VA captures show no authoritative type-53 detailed BMS RX.
             // Try the legacy enum spelling Battrey/type 2 once:
             // it is the only other read-only battery PDT_INFO id present in MamoSuite.
@@ -2293,6 +2323,7 @@ public sealed class BleRobotClient : IAsyncDisposable
                 _detailedBmsTransportUnavailable = true;
                 StateChanged?.Invoke(
                     "LUBA 3: PDT_INFO 53 отправлен, но подробный RX не получен; " +
+                    (forceDetailedProbe ? "ручной повтор с Kit seqs=1 также без ответа; " : "") +
                     "PDT_INFO 2 также не дал подробных полей. Фоновый detailed-BMS отключён для этой BLE-сессии; " +
                     "используются реальные 130/46 + Charging Info 130/9.");
                 return;
@@ -2303,6 +2334,7 @@ public sealed class BleRobotClient : IAsyncDisposable
         }
         finally
         {
+            Volatile.Write(ref _detailedBmsExpectedSessionId, null);
             Interlocked.CompareExchange(ref _detailedBmsWaiter, null, waiter);
         }
 
@@ -2952,7 +2984,8 @@ public sealed class BleRobotClient : IAsyncDisposable
             }
         }
         if (decoded.Bms is { } decodedBms &&
-            decodedBms.SessionId.StartsWith("bat_req_", StringComparison.OrdinalIgnoreCase))
+            decodedBms.SessionId.Equals(Volatile.Read(ref _detailedBmsExpectedSessionId),
+                StringComparison.OrdinalIgnoreCase))
             Volatile.Read(ref _detailedBmsWaiter)?.TrySetResult(decodedBms);
 
         var item = new DiagnosticEvent(DateTimeOffset.Now, "RX", decoded.Summary,
