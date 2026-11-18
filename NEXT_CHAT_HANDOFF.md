@@ -298,5 +298,7 @@ VFPM98 capture `Luba-VSVFPM98_20261113_094555.jsonl`: в 09:48:33 PDT status=`no
 
 # LUBA 3 · последний предоставленный VA firmware
 
+Первичный статический анализ см. `research/LUBA3_VA_2.3.35.12_ANALYSIS.md`. Важное: BMS 6S5P OTA имеет одинаковый SHA-256 во всех трёх локальных пакетах VA; диагностические строки MCU (`bms_ctrl_info_data`, `pdt bat_uart_test`) существуют, но не дают точный BLE запрос. MamoSuite 2.13.1 `libapp.so` содержит модель `getBmsInfo`/`getRealTimeBmsData` и поля `cellvoltage_`, `protect_info`. Следующий шаг — связать вызов сервиса с транспортной командой и живым RX, не гадать по строкам.
+
 Локальный архив `C:\Users\user\AppData\Roaming\MammotionKit\.cloud_pkg\Luba-VA_2_3_35_12.zip` проверен без запуска OTA: `firmwares.json` указывает `device_version=2.3.35.12`, 22 файла. Для VAU9JKUY релевантен BMS `BmsBwCd6S5P` v5.17 (по `bat_fw_identfy` в 130/46). Другие BMS в архиве — 6S4P v4.17 и 6S4P_9600 v6.3. OTA не раскрывает текстовую схему подробного BMS; искать команду в APK/протоколе и подтверждать живым RX. Код/EXE этим шагом не менялись.
 
