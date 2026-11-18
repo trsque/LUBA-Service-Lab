@@ -15,6 +15,7 @@
     <Compile Include="../../src/LubaLinkInspector/Services/ForensicSessionRecorder.cs" Link="ForensicSessionRecorder.cs" />
     <Compile Include="../../src/LubaLinkInspector/Services/PositioningConnectChecking.cs" Link="PositioningConnectChecking.cs" />
     <Compile Include="../../src/LubaLinkInspector/Models/ErrorCatalog.cs" Link="ErrorCatalog.cs" />
+    <Compile Include="../../src/LubaLinkInspector/Models/ApCommErrorCatalog.cs" Link="ApCommErrorCatalog.cs" />
     <EmbeddedResource Include="../../src/LubaLinkInspector/Assets/ErrorCatalog.en.jsonl">
       <LogicalName>LubaLinkInspector.Assets.ErrorCatalog.en.jsonl</LogicalName>
       <WithCulture>false</WithCulture>
