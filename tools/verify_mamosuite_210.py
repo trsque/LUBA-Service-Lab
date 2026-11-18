@@ -58,9 +58,12 @@ require(nodes_cs, 'MamoSuiteTestRequested.Invoke(test.Key', "OEM UI must use cat
 # LUBA 3 2026-10-29: missing PDT_INFO54 must not block independent OEM
 # MessageBus read-only GETs. Verify that the actual route and evidence rules
 # cannot regress to a mandatory legacy PDT handshake or ACK-only false RX.
-require(ble, 'var directReadOnly = _profile.IsLuba3 &&', "LUBA3 direct OEM read-only route missing")
-require(ble, 'if (!directReadOnly)', "LUBA3 read-only must not require PDT 83 status/enable")
-require(ble, 'test.Set is null && test.Done is null', "direct OEM route must exclude state changes")
+require(ble, 'var directVaOem = _profile.IsLuba3 &&', "LUBA3 direct OEM route missing")
+require(ble, 'if (!directVaOem)', "LUBA3 direct OEM route must bypass legacy PDT handshake")
+require(ble, 'test.Set is null && test.Done is null', "read-only OEM route must exclude state changes")
+require(ble, 'test.Key is "rain" or "all_key" or "safe_key"', "VA stateful OEM allowlist missing")
+require(ble, 'test.Risk != MamoSuiteTestRisk.MotionHazard', "VA ultrasonic OEM must exclude motion tests")
+require(ble, 'test.Key.StartsWith("bumper_"', "VA bumper OEM route missing")
 require(ble, 'IsMamoSuiteBareAck', "OEM ACK-only responses can still report sensor data")
 require(ble, 'test.Rules.Count > 0 &&', "empty-rule OEM checks still finish on initial ACK")
 require(ble, 'OEM RX ROUTE MISMATCH', "target/receiver mismatch is silently discarded")

@@ -1525,13 +1525,19 @@ public sealed class BleRobotClient : IAsyncDisposable
             // not acknowledge legacy PDT mode 83/1-2 even while returning live
             // 130/24-25-43 telemetry. Requiring PDT here previously prevented
             // these OEM probes from even being sent.
-            var directReadOnly = _profile.IsLuba3 &&
-                                 test.Risk == MamoSuiteTestRisk.ReadOnly &&
-                                 test.Set is null && test.Done is null;
-            if (!directReadOnly)
+            // VA firmware does not acknowledge the legacy PDT-mode handshake.
+            // These exact non-motion OEM routes use MessageBus directly; the
+            // runner still sends DONE for stateful rain/key checks in finally.
+            var directVaOem = _profile.IsLuba3 &&
+                ((test.Risk == MamoSuiteTestRisk.ReadOnly && test.Set is null && test.Done is null) ||
+                 test.Key is "rain" or "all_key" or "safe_key" ||
+                 test.Key.StartsWith("ultra_", StringComparison.OrdinalIgnoreCase) &&
+                 test.Risk != MamoSuiteTestRisk.MotionHazard ||
+                 test.Key.StartsWith("bumper_", StringComparison.OrdinalIgnoreCase));
+            if (!directVaOem)
                 await EnsurePdtModeCoreAsync(cancellationToken, allowFieldObservation: true);
             else
-                StateChanged?.Invoke($"OEM DIRECT READ ONLY · bypass legacy PDT handshake · " +
+                StateChanged?.Invoke($"OEM DIRECT · bypass legacy PDT handshake · " +
                     $"GET {test.Get.Command}/{test.Get.SubCommand} target={test.Get.Receiver} · " +
                     $"profile={_profile.HardwareCode}");
             var raw = new List<string>();

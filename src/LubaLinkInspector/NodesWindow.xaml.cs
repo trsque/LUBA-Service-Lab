@@ -36,6 +36,7 @@ public partial class NodesWindow : Window
     };
     private CancellationTokenSource? _rainAutoPollCancellation;
     private bool _rainAutoPollBusy;
+    private int _vaUltrasonicProbeIndex;
     private double? _rainPreviousValue;
     // The Connect Checking grid is a diagnostic SNAPSHOT, never a passive live surface.
     // No query is sent until the operator explicitly enables auto polling.
@@ -1818,6 +1819,14 @@ public partial class NodesWindow : Window
             return;
         }
 
+        if (_robotProfile.IsLuba3 && MamoSuiteTestRequested is not null)
+        {
+            // PDT_INFO 4/5 is not confirmed on VA firmware. Use the non-motion
+            // OEM MessageBus test routes; bumper state also arrives as live RX.
+            await RunVaElectronicsProbeAsync(ultrasonic, bumper);
+            return;
+        }
+
         string key;
         if (ultrasonic && bumper)
         {
@@ -1829,6 +1838,35 @@ public partial class NodesWindow : Window
             key = bumper ? "pdtinfo:5" : "pdtinfo:4";
         }
         await RunElectronicsProbeAsync(key, automatic: true);
+    }
+
+    private async Task RunVaElectronicsProbeAsync(bool ultrasonic, bool bumper)
+    {
+        if (_electronicsFastProbeBusy || MamoSuiteTestRequested is null) return;
+        _electronicsFastProbeBusy = true;
+        try
+        {
+            var key = ultrasonic && (!bumper || !_electronicsFastProbeBumperTurn)
+                ? new[] { "ultra_left", "ultra_mid", "ultra_right" }[_vaUltrasonicProbeIndex++ % 3]
+                : "bumper_left";
+            _electronicsFastProbeBumperTurn = !_electronicsFastProbeBumperTurn;
+            var result = await MamoSuiteTestRequested.Invoke(key, CancellationToken.None);
+            var status = key.StartsWith("ultra_", StringComparison.OrdinalIgnoreCase)
+                ? UltrasonicSensorsStatusText : FrontBumperStatusText;
+            status.Text = $"OEM {key} · {result.StatusText} · RX {result.Time:HH:mm:ss}";
+            status.Foreground = (MediaBrush)FindResource(
+                result.Passed is true ? "AccentBrush" : result.Passed is false ? "ErrorBrush" : "WarnBrush");
+        }
+        catch (Exception error)
+        {
+            var status = ultrasonic ? UltrasonicSensorsStatusText : FrontBumperStatusText;
+            status.Text = $"NO DATA · OEM опрос: {error.Message}";
+            status.Foreground = (MediaBrush)FindResource("MutedBrush");
+        }
+        finally
+        {
+            _electronicsFastProbeBusy = false;
+        }
     }
 
     private async Task RunElectronicsProbeAsync(string key, bool automatic)
