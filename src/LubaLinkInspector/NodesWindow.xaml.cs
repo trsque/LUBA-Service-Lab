@@ -1707,14 +1707,23 @@ public partial class NodesWindow : Window
         Copy(UltrasonicLeftText, ElectronicsUltrasonicLeft);
         Copy(UltrasonicRightText, ElectronicsUltrasonicRight);
         Copy(UltrasonicSensorsStatusText, ElectronicsUltrasonicStatus);
+        if (_lastPdt4At is null && UltrasonicAutoPollCheckBox.IsChecked != true)
+            ElectronicsUltrasonicStatus.Text = "Авто выключен · данных датчика пока нет";
         Copy(BumperLeftValueText, ElectronicsBumperLeft);
         Copy(BumperCenterValueText, ElectronicsBumperCenter);
         Copy(BumperRightValueText, ElectronicsBumperRight);
         Copy(FrontBumperStatusText, ElectronicsBumperStatus);
+        if (_lastBumperProbeAt is null && FrontBumperAutoPollCheckBox.IsChecked != true &&
+            FrontBumperRawText.Text is "—" or "")
+            ElectronicsBumperStatus.Text = "Авто выключен · данных датчика пока нет";
         Copy(RainSensorValueText, ElectronicsRainValue);
         Copy(RainSensorChangeText, ElectronicsRainChange);
         Copy(RainVisualStatusText, ElectronicsRainStatus);
+        if (_rainPreviousValue is null && RainAutoPollCheckBox.IsChecked != true)
+            ElectronicsRainStatus.Text = "Авто выключен · данных датчика пока нет";
         Copy(ButtonsVisualStatusText, ElectronicsButtonsStatus);
+        if (ElectronicsButtonsStatus.Text.StartsWith("NO DATA", StringComparison.OrdinalIgnoreCase))
+            ElectronicsButtonsStatus.Text = "Нажмите «Проверить кнопки» для заводского теста";
     }
 
     private void ApplyElectronicsModelEligibility()
@@ -1828,8 +1837,13 @@ public partial class NodesWindow : Window
         _electronicsFastProbeBusy = true;
         var isBumper = key.Equals("pdtinfo:5", StringComparison.OrdinalIgnoreCase);
         var status = isBumper ? FrontBumperStatusText : UltrasonicSensorsStatusText;
-        status.Text = automatic ? "АВТООПРОС ВКЛ · ожидание свежего ответа…" : "Ручной опрос · ожидание свежего ответа…";
-        status.Foreground = (MediaBrush)FindResource("WarnBrush");
+        // Keep the last real sensor value on screen while the next request is in flight.
+        // Replacing it on every timer tick made the cards appear to disconnect.
+        if (isBumper ? _lastBumperProbeAt is null : _lastPdt4At is null)
+        {
+            status.Text = automatic ? "АВТООПРОС ВКЛ · ожидание первого ответа…" : "Ручной опрос · ожидание ответа…";
+            status.Foreground = (MediaBrush)FindResource("WarnBrush");
+        }
         try
         {
             await FirmwarePdtProbeRequested.Invoke(key);
@@ -1869,7 +1883,8 @@ public partial class NodesWindow : Window
         _rainAutoPollBusy = true;
         _rainAutoPollCancellation?.Dispose();
         _rainAutoPollCancellation = new CancellationTokenSource();
-        RainVisualStatusText.Text = "Опрос дождя · ожидается значение RX…";
+        if (_rainPreviousValue is null)
+            RainVisualStatusText.Text = "Опрос дождя · ожидается первое значение RX…";
         try
         {
             // The OEM rain test is stateful. Its runner always sends rainSet 0
