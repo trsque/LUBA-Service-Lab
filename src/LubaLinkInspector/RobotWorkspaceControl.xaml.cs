@@ -146,7 +146,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private string _lastTelemetryFlushSlowSegments = "";
     private readonly System.Windows.Threading.DispatcherTimer _telemetryUiTimer = new()
     {
-        Interval = TimeSpan.FromMilliseconds(200)
+        Interval = TimeSpan.FromMilliseconds(100)
     };
     private readonly NodesWindow _nodesWindow;
     private readonly ObservableCollection<BleDeviceItem> _visibleDevices = [];
@@ -2396,6 +2396,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             _complexScenarioCancellation.Dispose();
             _complexScenarioCancellation = null;
             _parkingScenarioPolling = false;
+            if (request.Kind == ComplexScenarioKind.ParkingCharge)
+                _robot.FinishParkingNavigation();
             UpdateHighSpeedTelemetryMode();
             await _nodesWindow.CompleteComplexScenarioAsync(verdict, conclusion);
         }
@@ -2673,80 +2675,69 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             if (!_robot.IsConnected)
                 throw new InvalidOperationException("Нет BLE-связи перед выездом со станции.");
 
-            // ONE-TOUCH LEAVE DOCK is OEM autonomous navigation, not wheelSet.
+            // Workshop exit: continuous wheel command, stopped by integrated fresh WLine RX.
             var undockRequestedAt = DateTimeOffset.MinValue;
             await RunComplexStageAsync(index++, count,
-                $"Цикл {cycle}: OEM ONE-TOUCH LEAVE DOCK · однократный выезд", 1, token,
-                async () =>
+                $"Цикл {cycle}: выезд колёсами до {request.ParkingExitDistanceMeters:0.0} м", 1, token,
+                () =>
                 {
                     undockRequestedAt = DateTimeOffset.Now;
-                    CaptureUiMarker("PARK · UNDOCK TX REQUEST", $"cycle={cycle}; state={_lastRobotSystemStatus}; readOnly={_robot.ReadOnlyFieldMode}");
-                    await _robot.LeaveDockAsync();
+                    CaptureUiMarker("PARK · WHEEL EXIT START", $"cycle={cycle}; target={request.ParkingExitDistanceMeters:0.00}m; speed={request.ParkingExitSpeed:0.00}; nominal_seconds={request.ParkingExitDistanceMeters / request.ParkingExitSpeed:0.00}");
                     _nodesWindow.AddComplexScenarioEvent(
-                        $"{undockRequestedAt:HH:mm:ss.fff} · цикл {cycle} · OEM выезд TX; ожидаю новое состояние робота");
+                        $"{undockRequestedAt:HH:mm:ss.fff} · цикл {cycle} · расчёт {request.ParkingExitDistanceMeters / request.ParkingExitSpeed:0.0} с по заданной скорости; контролирую реальный WLine");
+                    return Task.CompletedTask;
                 });
 
             _nodesWindow.UpdateComplexScenarioStep(index, "ВЫПОЛНЯЕТСЯ",
                 $"Цикл {cycle}: наблюдаю подтверждённый выезд, новые SystemStatus/BMS/Wheel RX",
                 index * 100d / count);
-            var sawWheelMotion = false;
             var sawOffDock = false;
             var exitMotion = new ParkingExitMotionTracker(undockRequestedAt);
             try
             {
-                var deadline = DateTimeOffset.Now.AddSeconds(75);
-                var nextStateProbe = DateTimeOffset.MinValue;
-                while (DateTimeOffset.Now < deadline)
-                {
-                    token.ThrowIfCancellationRequested();
-                    if (!_robot.IsConnected)
-                        throw new InvalidOperationException("BLE LOST при сервисном выезде.");
-                    var now = DateTimeOffset.Now;
-                    exitMotion.Observe(_lastWheelSampleAt, _lastWheelLinearSpeedAbs);
-                    sawWheelMotion |= _lastWheelSampleAt > undockRequestedAt &&
-                                      _lastWheelSpeedAbs is > 0.02;
-                    sawOffDock = ParkingDockEvidence.ObservedOffDockAfter(
-                        undockRequestedAt, now,
-                        _lastRobotSystemStatus, _lastSystemStatusAt,
-                        _lastBmsChargeState, _lastBmsCurrent, _lastBmsSampleAt,
-                        _lastWheelSpeedAbs, _lastWheelSampleAt);
-                    if (sawOffDock) break;
-                    if (now >= nextStateProbe)
+                var lastProgressAt = DateTimeOffset.UtcNow;
+                var driveElapsed = TimeSpan.Zero;
+                _wheelsStartedByApp = true;
+                await _robot.DriveParkingExitWheelsAsync(request.ParkingExitSpeed,
+                    request.ParkingExitDistanceMeters, (driveStartedAt, elapsed) =>
                     {
-                        nextStateProbe = now.AddSeconds(3);
-                        try
-                        {
-                            await _robot.RequestSystemSnapshotAsync();
-                            await _robot.RequestAutomaticBmsPollAsync(token);
-                        }
-                        catch (Exception probeError) when (probeError is not OperationCanceledException)
-                        {
-                            CaptureUiMarker("PARK · UNDOCK PROBE ERROR", probeError.Message);
-                        }
-                    }
-                    await Task.Delay(250, token);
-                }
-                if (!sawOffDock)
+                        driveElapsed = elapsed;
+                        exitMotion.Observe(_lastWheelSampleAt, _lastWheelLinearSpeedAbs);
+                        if (exitMotion.Samples > 0 && _lastWheelSampleAt is { } sampleAt &&
+                            sampleAt > lastProgressAt && _lastWheelLinearSpeedAbs is > 0.01)
+                            lastProgressAt = sampleAt;
+                        CaptureUiMarker("PARK · DRIVE METRIC",
+                            $"cycle={cycle}; elapsed_ms={elapsed.TotalMilliseconds:0}; " +
+                            $"nominal_ms={request.ParkingExitDistanceMeters / request.ParkingExitSpeed * 1000:0}; " +
+                            $"wheel_rx={_lastWheelSampleAt:O}; WLine={_lastWheelLinearSpeedAbs:0.000}; " +
+                            $"samples={exitMotion.Samples}; total_m={exitMotion.EstimatedMeters:0.0000}");
+                        _nodesWindow.UpdateComplexScenarioStep(index, "ВЫПОЛНЯЕТСЯ",
+                            $"Цикл {cycle}: {exitMotion.EstimatedMeters:0.00}/{request.ParkingExitDistanceMeters:0.00} м · " +
+                            $"{elapsed.TotalSeconds:0.0} с, WLine {_lastWheelLinearSpeedAbs:0.00} м/с",
+                            index * 100d / count);
+                        if (elapsed.TotalSeconds > 2.5 &&
+                            (exitMotion.Samples < 2 || DateTimeOffset.UtcNow - lastProgressAt > TimeSpan.FromSeconds(2)))
+                            throw new InvalidOperationException("Нет свежего подтверждения движения колёс; выезд остановлен.");
+                        return exitMotion.EstimatedMeters >= request.ParkingExitDistanceMeters;
+                    }, token);
+                _wheelsStartedByApp = false;
+                await _robot.ExitPdtAfterParkingExitAsync();
+                if (exitMotion.EstimatedMeters < request.ParkingExitDistanceMeters)
                     throw new InvalidOperationException(
-                        $"OEM выезд не подтверждён новыми данными за 75 с: state={_lastRobotSystemStatus}; " +
-                        $"statusRx={_lastSystemStatusAt:O}; BMS RX={_lastBmsSampleAt:O}; " +
-                        $"wheelRX={_lastWheelSampleAt:O}. PARK НЕ ОТПРАВЛЯЛСЯ.");
+                        $"Измеренный путь {exitMotion.EstimatedMeters:0.00} м меньше цели {request.ParkingExitDistanceMeters:0.00} м. PARK НЕ ОТПРАВЛЯЛСЯ.");
+                await _robot.RequestSystemSnapshotAsync();
+                await _robot.RequestAutomaticBmsPollAsync(token);
+                await Task.Delay(350, token);
+                sawOffDock = exitMotion.EstimatedMeters >= request.ParkingExitDistanceMeters &&
+                             _lastBmsSampleAt > undockRequestedAt &&
+                             _lastBmsChargeState is <= 0 &&
+                             _lastBmsCurrent is <= 0.10 &&
+                             !HasDockEvidenceAfter(undockRequestedAt);
+                if (!sawOffDock)
+                    throw new InvalidOperationException("Пройденный путь есть, но сход с зарядных контактов не подтверждён. PARK НЕ ОТПРАВЛЯЛСЯ.");
                 CaptureUiMarker("PARK · UNDOCK OBSERVED",
-                    $"cycle={cycle}; state={_lastRobotSystemStatus}; motion={sawWheelMotion}; " +
+                    $"cycle={cycle}; state={_lastRobotSystemStatus}; drive_seconds={driveElapsed.TotalSeconds:0.0}; " +
                     $"stateRX={_lastSystemStatusAt:O}; bmsRX={_lastBmsSampleAt:O}");
-                // Observe real linear-speed RX before PARK. The OEM undock command
-                // has no distance/speed parameters; these inputs are diagnostic
-                // targets, never an invented navigation command.
-                var observeUntil = DateTimeOffset.Now.AddSeconds(Math.Clamp(
-                    request.ParkingExitDistanceMeters / request.ParkingExitSpeed, 4, 15));
-                while (DateTimeOffset.Now < observeUntil &&
-                       exitMotion.EstimatedMeters < request.ParkingExitDistanceMeters)
-                {
-                    token.ThrowIfCancellationRequested();
-                    if (!_robot.IsConnected) throw new InvalidOperationException("BLE LOST при наблюдении выезда.");
-                    exitMotion.Observe(_lastWheelSampleAt, _lastWheelLinearSpeedAbs);
-                    await Task.Delay(250, token);
-                }
                 if (HasDockEvidenceAfter(undockRequestedAt))
                     throw new InvalidOperationException(
                         "После выезда получен новый признак зарядки/дока. PARK не отправлен.");
@@ -2765,9 +2756,10 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             }
             catch
             {
-                // Do not send wheelSet STOP to an OEM autonomous undock request:
-                // it can itself derail docking. An inconclusive physical state
-                // requires technician observation / the hardware emergency stop.
+                try { await _robot.StopWheelMotorsImmediatelyAsync(); }
+                catch (Exception stopError) { CaptureUiMarker("PARK · WHEEL STOP ERROR", stopError.Message); }
+                try { await _robot.ExitPdtAfterParkingExitAsync(); }
+                catch (Exception exitError) { CaptureUiMarker("PARK · PDT EXIT ERROR", exitError.Message); }
                 _nodesWindow.UpdateComplexScenarioStep(index,
                     token.IsCancellationRequested ? "ОТМЕНЁН" : "INCONCLUSIVE",
                     $"Цикл {cycle}: выезд не подтверждён; PARK НЕ ОТПРАВЛЯЛСЯ. Осмотрите робот.",
@@ -2777,7 +2769,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             }
             index++;
 
-            // One-shot action=5 is allowed after this BLE client sent OEM undock,
+            // One-shot OEM recharge-test action=10 follows the supervised exit,
             // even if the robot's autonomous movement temporarily set READ ONLY.
             // Never disable the READ ONLY mode for motor test operations.
             var parkRequestedAt = DateTimeOffset.MinValue;
@@ -2785,7 +2777,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             try
             {
                 await RunComplexStageAsync(index++, count,
-                    $"Цикл {cycle}: отправляю OEM PARK NavTaskCtrl action=5", 1, token,
+                    $"Цикл {cycle}: отправляю OEM recharge test NavTaskCtrl action=10", 1, token,
                     async () =>
                     {
                         token.ThrowIfCancellationRequested();
@@ -2795,15 +2787,17 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                         parkRequestedAt = DateTimeOffset.Now;
                         CaptureUiMarker("PARK · TX REQUEST",
                             $"cycle={cycle}; readOnly={_robot.ReadOnlyFieldMode}; " +
-                            $"status={_lastRobotSystemStatus}; receiver={(_robot.Profile.IsLuba3 ? "NAV" : "MAIN")}; action=5");
+                            $"status={_lastRobotSystemStatus}; pdt={_robot.IsPdtModeActive}; " +
+                            $"receiver={(_robot.Profile.IsLuba3 ? "NAV" : "MAIN")}; action=10");
                         await _robot.ReturnToDockAfterServiceUndockAsync();
                         _nodesWindow.AddComplexScenarioEvent(
                             $"{parkRequestedAt:HH:mm:ss.fff} · цикл {cycle} · PARK TX подтверждён BLE; " +
                             "BLE TX не является ACK; реальный возврат проверяется отдельно");
                     });
 
+                var sawReturnWheelMotion = false;
                 await WaitForParkingConditionAsync(index++, count,
-                    $"Цикл {cycle}: ожидаю новый RETURNING (14) или подтверждённый док",
+                    $"Цикл {cycle}: ожидаю движение колёс при RETURNING (14) или док",
                     () =>
                     {
                         if (!_robot.IsConnected) return false;
@@ -2811,10 +2805,19 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                         var returning = ParkingDockEvidence.ObservedReturningAfter(
                             parkRequestedAt, now, _lastRobotSystemStatus, _lastSystemStatusAt);
                         var dockAfter = HasDockEvidenceAfter(parkRequestedAt);
-                        if (returning || dockAfter)
+                        sawReturnWheelMotion |= _lastWheelSampleAt > parkRequestedAt &&
+                                                _lastWheelLinearSpeedAbs is > 0.03;
+                        if (!dockAfter && !sawReturnWheelMotion &&
+                            now - parkRequestedAt > TimeSpan.FromSeconds(20))
+                            throw new InvalidOperationException(
+                                $"После команды возврата колёса не начали поступательное движение за 20 с " +
+                                $"(state={_lastRobotSystemStatus}, PDT={_robot.IsPdtModeActive}). " +
+                                "Проверьте позиционирование и ИК станции; возврат не подтверждён.");
+                        if ((returning && sawReturnWheelMotion) || dockAfter)
                             CaptureUiMarker("PARK · RETURN OBSERVED",
-                                $"cycle={cycle}; status={_lastRobotSystemStatus}; mode14={returning}; dock={dockAfter}");
-                        return returning || dockAfter;
+                                $"cycle={cycle}; status={_lastRobotSystemStatus}; mode14={returning}; " +
+                                $"wheelMotion={sawReturnWheelMotion}; dock={dockAfter}");
+                        return (returning && sawReturnWheelMotion) || dockAfter;
                     }, TimeSpan.FromMinutes(2), token);
 
                 await WaitForParkingConditionAsync(index++, count,
@@ -2844,6 +2847,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             finally
             {
                 Volatile.Write(ref _parkingReturnPending, 0);
+                _robot.FinishParkingNavigation();
             }
         }
         return allTargetsMet;
@@ -3579,6 +3583,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _ = _capture.AppendAsync(item);
         if (item.Kind.StartsWith("RX", StringComparison.OrdinalIgnoreCase))
             _lastPacketReceivedAt = item.Time;
+        if (item.Kind.StartsWith("RX", StringComparison.OrdinalIgnoreCase) &&
+            item.PayloadText?.Contains("bumper_", StringComparison.OrdinalIgnoreCase) == true)
+            _ = Dispatcher.BeginInvoke(new Action(() => _nodesWindow.ObserveBumperMessageBus(item)));
         lock (_pendingUiTelemetryGate)
         {
             _pendingUiPacket = item;
@@ -5141,10 +5148,10 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         var initialAgcOk = await Run(GuidedDiagnosticKind.GnssAgc);
 
         var now = DateTimeOffset.Now;
-        var nextCommunication = now.AddSeconds(3);
-        var nextImu = now.AddSeconds(6);
-        var nextAgc = now.AddSeconds(10);
-        if (initialAgcOk) nextAgc = now.AddMinutes(1);
+        var nextCommunication = now.AddSeconds(2);
+        var nextImu = now.AddSeconds(3);
+        var nextAgc = now.AddSeconds(5);
+        if (initialAgcOk) nextAgc = now.AddSeconds(20);
         while (!cancellationToken.IsCancellationRequested && _robot.IsConnected)
         {
             now = DateTimeOffset.Now;
@@ -5158,7 +5165,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                  _lastWheelSampleAt is { } wheelAt && now - wheelAt < TimeSpan.FromSeconds(5));
             if (_highSpeedTelemetry || activelyMoving)
             {
-                await Task.Delay(1000, cancellationToken);
+                await Task.Delay(500, cancellationToken);
                 continue;
             }
             GuidedDiagnosticKind? due = now >= nextCommunication ? GuidedDiagnosticKind.Communication
@@ -5166,7 +5173,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 : now >= nextAgc ? GuidedDiagnosticKind.GnssAgc : null;
             if (due is null)
             {
-                await Task.Delay(250, cancellationToken);
+                await Task.Delay(150, cancellationToken);
                 continue;
             }
             var succeeded = await Run(due.Value);
@@ -5174,13 +5181,13 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             switch (due.Value)
             {
                 case GuidedDiagnosticKind.Communication:
-                    nextCommunication = now.AddSeconds(_robot.Profile.IsMini ? 120 : 60); break;
+                    nextCommunication = now.AddSeconds(_robot.Profile.IsMini ? 45 : 25); break;
                 case GuidedDiagnosticKind.Imu:
-                    nextImu = now.AddSeconds(_robot.Profile.IsMini ? 45 : 15); break;
+                    nextImu = now.AddSeconds(_robot.Profile.IsMini ? 15 : 8); break;
                 case GuidedDiagnosticKind.GnssAgc:
                     // Successful samples are refreshed every minute. If the short service
                     // window was missed, retry quickly until a complete L1/L2/L5 arrives.
-                    nextAgc = succeeded ? now.AddMinutes(1) : now.AddSeconds(10); break;
+                    nextAgc = succeeded ? now.AddSeconds(20) : now.AddSeconds(5); break;
             }
         }
     }
@@ -5209,7 +5216,6 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         var nextStationTemperaturePoll = DateTimeOffset.MinValue;
         var nextSnapshotPoll = DateTimeOffset.MinValue;
         BlePollingProfile? previousProfile = null;
-        var chargingMotorCycle = 0;
         // Full factory PDT module checks are available explicitly from Electronics.
         // They can block motor RX for an entire request timeout; never auto-chain
         // them inside the live graph acquisition loop.
@@ -5291,12 +5297,10 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                             await _robot.RequestAutomaticBmsPollAsync(cancellationToken);
                             nextBmsPoll = DateTimeOffset.Now + profile.BmsInterval;
                         }
-                        if (++chargingMotorCycle % (_parkingScenarioPolling ? 2 : 5) == 0)
-                            await _robot.RequestFastTelemetryPollAsync(cancellationToken, true);
+                        await _robot.RequestFastTelemetryPollAsync(cancellationToken, true);
                     }
                     else
                     {
-                        chargingMotorCycle = 0;
                         await _robot.RequestFastTelemetryPollAsync(cancellationToken, profile.LightweightMotorCycle);
                         if (DateTimeOffset.Now >= nextBmsPoll)
                         {

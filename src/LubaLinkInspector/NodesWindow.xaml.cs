@@ -28,11 +28,11 @@ public partial class NodesWindow : Window
     private string? _capturePath;
     private readonly System.Windows.Threading.DispatcherTimer _electronicsFastProbeTimer = new()
     {
-        Interval = TimeSpan.FromMilliseconds(500)
+        Interval = TimeSpan.FromMilliseconds(250)
     };
     private readonly System.Windows.Threading.DispatcherTimer _rainAutoPollTimer = new()
     {
-        Interval = TimeSpan.FromSeconds(1)
+        Interval = TimeSpan.FromMilliseconds(500)
     };
     private CancellationTokenSource? _rainAutoPollCancellation;
     private bool _rainAutoPollBusy;
@@ -41,7 +41,15 @@ public partial class NodesWindow : Window
     // No query is sent until the operator explicitly enables auto polling.
     private readonly System.Windows.Threading.DispatcherTimer _connectCheckingAutoTimer = new()
     {
-        Interval = TimeSpan.FromSeconds(15)
+        Interval = TimeSpan.FromSeconds(5)
+    };
+    private readonly System.Windows.Threading.DispatcherTimer _electronicsCardFreshnessTimer = new()
+    {
+        Interval = TimeSpan.FromSeconds(5)
+    };
+    private readonly System.Windows.Threading.DispatcherTimer _electronicsLiveMirrorTimer = new()
+    {
+        Interval = TimeSpan.FromMilliseconds(250)
     };
     private bool _connectCheckingBusy;
     private DateTimeOffset _connectCheckingCaptureStartedAt = DateTimeOffset.MinValue;
@@ -151,6 +159,12 @@ public partial class NodesWindow : Window
     private DateTimeOffset? _dischargeStartedAt;
     private readonly List<string> _dischargeEvents = [];
     private DischargeLoadOptions? _activeDischargeOptions;
+    private readonly System.Windows.Threading.DispatcherTimer _dischargeLimitTimer = new()
+    {
+        Interval = TimeSpan.FromMilliseconds(250)
+    };
+    private readonly Stopwatch _dischargeLimitClock = new();
+    private bool _dischargeStopInProgress;
     private double? _lastStationTemperature;
     private double? _lastBatteryTemperature;
     private DateTimeOffset? _lastBatteryTemperatureAt;
@@ -378,6 +392,7 @@ public partial class NodesWindow : Window
             row => row.Key, StringComparer.OrdinalIgnoreCase);
         MamoSuiteConnectivityGrid.ItemsSource = _mamoSuiteConnectivityRows;
         MamoSuiteConnectivityCards.ItemsSource = _mamoSuiteConnectivityRows;
+        RefreshElectronicsModuleCards();
         // Dashboard mirrors the SAME retained, explicitly requested Connect
         // Checking rows. Never spawn an extra BLE poll for the home screen.
         var homeSystemKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -400,9 +415,17 @@ public partial class NodesWindow : Window
             if (ConnectCheckingAutoPollCheckBox.IsChecked == true)
                 await RunConnectCheckingAsync(automatic: true);
         };
+        _electronicsCardFreshnessTimer.Tick += (_, _) => RefreshElectronicsModuleCards();
+        _electronicsCardFreshnessTimer.Start();
+        _electronicsLiveMirrorTimer.Tick += (_, _) => RefreshElectronicsLiveSummary();
+        _electronicsLiveMirrorTimer.Start();
+        _dischargeLimitTimer.Tick += (_, _) => CheckDischargeLimits();
         Closed += (_, _) =>
         {
+            _dischargeLimitTimer.Stop();
             _connectCheckingAutoTimer.Stop();
+            _electronicsCardFreshnessTimer.Stop();
+            _electronicsLiveMirrorTimer.Stop();
             _electronicsFastProbeTimer.Stop();
             _rainAutoPollTimer.Stop();
             _rainAutoPollCancellation?.Cancel();
@@ -1182,6 +1205,7 @@ public partial class NodesWindow : Window
     private void ConnectCheckingAutoPollCheckBox_Changed(object sender, RoutedEventArgs e)
     {
         if (!IsInitialized) return;
+        ElectronicsModuleAutoPollCheckBox.IsChecked = ConnectCheckingAutoPollCheckBox.IsChecked;
         if (ConnectCheckingAutoPollCheckBox.IsChecked == true)
         {
             _connectCheckingAutoTimer.Start();
@@ -1191,6 +1215,15 @@ public partial class NodesWindow : Window
         {
             _connectCheckingAutoTimer.Stop();
         }
+    }
+
+    private void ElectronicsAutoPollCheckBox_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!IsInitialized) return;
+        ConnectCheckingAutoPollCheckBox.IsChecked = ElectronicsModuleAutoPollCheckBox.IsChecked;
+        UltrasonicAutoPollCheckBox.IsChecked = ElectronicsUltrasonicAutoPollCheckBox.IsChecked;
+        FrontBumperAutoPollCheckBox.IsChecked = ElectronicsBumperAutoPollCheckBox.IsChecked;
+        RainAutoPollCheckBox.IsChecked = ElectronicsRainAutoPollCheckBox.IsChecked;
     }
 
     // The removed Kit 4.12 panel's READ-ONLY checks now live in Connect Checking.
@@ -1295,19 +1328,8 @@ public partial class NodesWindow : Window
         if (ConnectCheckingRequested is null || _connectCheckingBusy) return;
         _connectCheckingBusy = true;
         _connectCheckingCaptureStartedAt = DateTimeOffset.Now;
-        // A new explicit check replaces the prior verdict snapshot. A former
-        // PASS must not be silently retained when the fresh polling times out.
-        // The only time these row values reset is an opt-in auto poll.
-        _lastMamoSuiteConnectivityAt = null;
-        _lastMamoSuiteConnectivityType = null;
-        foreach (var row in _mamoSuiteConnectivityRows)
-        {
-            row.HardwareStatus = "NO DATA";
-            row.HardwareRaw = "Новая проверка · результат ожидается";
-            row.HardwareUpdatedAt = null;
-            row.Source = "Connect Checking · новый опрос";
-        }
-        UpdateConnectionChecksSummary(force: true);
+        // Keep the last timestamped snapshot visible while a new request is in
+        // flight. The card filter expires stale LIVE data independently.
         MamoSuiteConnectivityStatusText.Text =
             $"{(automatic ? "AUTO" : "MANUAL")} Connect Checking · read-only PDT_INFO 54 · запрос…";
         MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
@@ -1411,18 +1433,45 @@ public partial class NodesWindow : Window
             fields.FirstOrDefault(v => v.Key.Equals(key, StringComparison.OrdinalIgnoreCase)).Value;
         var left = Find(raw, "bumper_FL") ?? Find(raw, "bumper_fl");
         var right = Find(raw, "bumper_FR") ?? Find(raw, "bumper_fr");
+        left ??= BumperLeftValueText.Text == "—" ? null : BumperLeftValueText.Text;
+        right ??= BumperRightValueText.Text == "—" ? null : BumperRightValueText.Text;
         BumperLeftValueText.Text = left ?? "—";
         BumperRightValueText.Text = right ?? "—";
         var center = Find(raw, "bumper_center");
+        var centerReported = center is not null;
+        center ??= BumperCenterValueText.Text == "—" ? null : BumperCenterValueText.Text;
         BumperCenterValueText.Text = center ?? "—";
         bool leftChanged = left is not null && _lastBumperLeftRaw is not null && left != _lastBumperLeftRaw;
         bool rightChanged = right is not null && _lastBumperRightRaw is not null && right != _lastBumperRightRaw;
         if (leftChanged) PulseSensorVisual(BumperLeftVisual);
         if (rightChanged) PulseSensorVisual(BumperRightVisual);
-        if (center is not null) PulseSensorVisual(BumperCenterVisual);
+        if (centerReported) PulseSensorVisual(BumperCenterVisual);
         else if (leftChanged && rightChanged) PulseSensorVisual(BumperCenterVisual);
         _lastBumperLeftRaw = left;
         _lastBumperRightRaw = right;
+    }
+
+    public void ObserveBumperMessageBus(DiagnosticEvent item)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            _ = Dispatcher.BeginInvoke(new Action(() => ObserveBumperMessageBus(item)));
+            return;
+        }
+        if (!item.Kind.StartsWith("RX", StringComparison.OrdinalIgnoreCase)) return;
+        var raw = item.PayloadText ?? string.Empty;
+        var matches = System.Text.RegularExpressions.Regex.Matches(raw,
+            @"\b(bumper_(?:FL|FR|center))\s*:\s*([01])\b",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        if (matches.Count == 0) return;
+        var fields = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (System.Text.RegularExpressions.Match match in matches)
+            fields[match.Groups[1].Value] = match.Groups[2].Value;
+        UpdateBumperIllustration(fields);
+        FrontBumperRawText.Text = string.Join(" · ", fields.Select(field => $"{field.Key}:{field.Value}"));
+        FrontBumperStatusText.Text = $"LIVE MessageBus RX · {item.Time.ToLocalTime():HH:mm:ss} · RAW 0/1";
+        FrontBumperStatusText.Foreground = (MediaBrush)FindResource("AccentBrush");
+        RefreshElectronicsLiveSummary();
     }
 
     private void SetRainObservation(IReadOnlyDictionary<string, double> values, DateTimeOffset time)
@@ -1516,6 +1565,47 @@ public partial class NodesWindow : Window
         view.SortDescriptions.Add(new System.ComponentModel.SortDescription(
             nameof(MamoSuiteConnectivityRow.SortPriority), System.ComponentModel.ListSortDirection.Ascending));
         view.Refresh();
+        RefreshElectronicsModuleCards();
+    }
+
+    private void RefreshElectronicsModuleCards()
+    {
+        if (ElectronicsModuleCards is null) return;
+        var now = DateTimeOffset.Now;
+        var rows = _mamoSuiteConnectivityRows.Where(row => !row.UnsupportedByModel &&
+            (row.HardwareStatus.Equals("FAIL", StringComparison.OrdinalIgnoreCase) ||
+             (row.HardwareUpdatedAt is { } at && now - at <= TimeSpan.FromSeconds(30) &&
+              row.HardwareStatus is not ("NO DATA" or "NONE" or "N/A"))))
+            .OrderBy(row => row.Group).ThenBy(row => row.Name).ToArray();
+        ElectronicsModuleCards.ItemsSource = rows;
+        ElectronicsModuleEmptyText.Visibility = rows.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void RefreshElectronicsLiveSummary()
+    {
+        static void Copy(System.Windows.Controls.TextBlock source, System.Windows.Controls.TextBlock target)
+        {
+            if (target.Text != source.Text) target.Text = source.Text;
+        }
+        Copy(SystemBluetoothText, ElectronicsBluetoothValue);
+        Copy(SystemWifiText, ElectronicsWifiValue);
+        Copy(SystemCellularText, ElectronicsCellularValue);
+        ElectronicsBluetoothCard.Visibility = SystemBluetoothText.Text is "RSSI —" or "" ? Visibility.Collapsed : Visibility.Visible;
+        ElectronicsWifiCard.Visibility = SystemWifiText.Text is "RSSI —" or "" ? Visibility.Collapsed : Visibility.Visible;
+        ElectronicsCellularCard.Visibility = SystemCellularText.Text is "RSSI —" or "" ? Visibility.Collapsed : Visibility.Visible;
+        Copy(UltrasonicFrontLeftText, ElectronicsUltrasonicFrontLeft);
+        Copy(UltrasonicFrontRightText, ElectronicsUltrasonicFrontRight);
+        Copy(UltrasonicLeftText, ElectronicsUltrasonicLeft);
+        Copy(UltrasonicRightText, ElectronicsUltrasonicRight);
+        Copy(UltrasonicSensorsStatusText, ElectronicsUltrasonicStatus);
+        Copy(BumperLeftValueText, ElectronicsBumperLeft);
+        Copy(BumperCenterValueText, ElectronicsBumperCenter);
+        Copy(BumperRightValueText, ElectronicsBumperRight);
+        Copy(FrontBumperStatusText, ElectronicsBumperStatus);
+        Copy(RainSensorValueText, ElectronicsRainValue);
+        Copy(RainSensorChangeText, ElectronicsRainChange);
+        Copy(RainVisualStatusText, ElectronicsRainStatus);
+        Copy(ButtonsVisualStatusText, ElectronicsButtonsStatus);
     }
 
     private void ApplyElectronicsModelEligibility()
@@ -1584,6 +1674,8 @@ public partial class NodesWindow : Window
     private void ElectronicsFastPollCheckBox_Changed(object sender, RoutedEventArgs e)
     {
         if (!IsInitialized) return;
+        ElectronicsUltrasonicAutoPollCheckBox.IsChecked = UltrasonicAutoPollCheckBox.IsChecked;
+        ElectronicsBumperAutoPollCheckBox.IsChecked = FrontBumperAutoPollCheckBox.IsChecked;
         var enabled = UltrasonicAutoPollCheckBox.IsChecked == true ||
                       FrontBumperAutoPollCheckBox.IsChecked == true;
         if (enabled)
@@ -1648,6 +1740,7 @@ public partial class NodesWindow : Window
     private void RainAutoPollCheckBox_Changed(object sender, RoutedEventArgs e)
     {
         if (!IsInitialized) return;
+        ElectronicsRainAutoPollCheckBox.IsChecked = RainAutoPollCheckBox.IsChecked;
         if (RainAutoPollCheckBox.IsChecked == true)
         {
             _rainAutoPollTimer.Start();
@@ -2070,6 +2163,7 @@ public partial class NodesWindow : Window
         var noData = eligible.Count(row => row.HardwareStatus == "NO DATA");
         ConnectionChecksSummaryText.Text =
             $"CONNECT CHECK · PASS {pass} · FAIL {fail} · НЕ ПОДТВЕРЖДЕНО {unverified} · NO DATA {noData}";
+        RefreshElectronicsModuleCards();
     }
 
     /// <summary>
@@ -6885,11 +6979,36 @@ public partial class NodesWindow : Window
 
     private async void StartDischargeButton_Click(object sender, RoutedEventArgs e)
     {
+        TimeSpan? maximumDuration = null;
+        double? minimumSoc = null;
+        if (DischargeTimeLimitCheckBox.IsChecked == true)
+        {
+            if (!int.TryParse(DischargeTimeLimitMinutesBox.Text, NumberStyles.Integer,
+                    CultureInfo.CurrentCulture, out var minutes) || minutes is < 1 or > 1440)
+            {
+                MessageBox.Show(this, "Укажите время от 1 до 1440 минут.",
+                    "Предел разрядки", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            maximumDuration = TimeSpan.FromMinutes(minutes);
+        }
+        if (DischargeSocLimitCheckBox.IsChecked == true)
+        {
+            if (!double.TryParse(DischargeSocLimitBox.Text, NumberStyles.Float,
+                    CultureInfo.CurrentCulture, out var percent) || !double.IsFinite(percent) ||
+                percent is < 1 or > 99)
+            {
+                MessageBox.Show(this, "Укажите порог заряда от 1 до 99%.",
+                    "Предел разрядки", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            minimumSoc = percent;
+        }
         var options = new DischargeLoadOptions(
             DischargeWheelsCheckBox.IsChecked == true,
             DischargeCuttersCheckBox.IsChecked == true,
             DischargeIncludeLiftCheckBox.IsChecked == true,
-            DischargeWheelSpeedSlider.Value);
+            DischargeWheelSpeedSlider.Value, maximumDuration, minimumSoc);
         if (!options.Wheels && !options.CuttingMotors && !options.LiftMechanism)
         {
             MessageBox.Show(WpfApplication.Current.MainWindow ?? this,
@@ -6906,11 +7025,15 @@ public partial class NodesWindow : Window
         _lastDischargeVisualUpdate = DateTimeOffset.MinValue;
         _showingDischargeHistory = false;
         _activeDischargeOptions = options;
+        _dischargeStopInProgress = false;
+        _dischargeLimitClock.Restart();
         _dischargeStartedAt = DateTimeOffset.Now;
         _dischargeRecording = true;
         SetDischargeActivity(true, string.Empty);
         _dischargeEvents.Add($"{_dischargeStartedAt:O} · запись начата · колёса={options.Wheels} " +
-                             $"скорость={options.WheelSpeed:0.0} · ножи={options.CuttingMotors} · подъём={options.LiftMechanism}");
+                             $"скорость={options.WheelSpeed:0.0} · ножи={options.CuttingMotors} · подъём={options.LiftMechanism} · " +
+                             $"предел времени={maximumDuration?.TotalMinutes.ToString("0", CultureInfo.InvariantCulture) ?? "выкл"} мин · " +
+                             $"минимум SOC={minimumSoc?.ToString("0.#", CultureInfo.InvariantCulture) ?? "выкл"}%");
         DischargePowerChart.Clear();
         DischargeStateChart.Clear();
         DischargeMotorCurrentChart.Clear();
@@ -6929,6 +7052,8 @@ public partial class NodesWindow : Window
         }
         catch (Exception error)
         {
+            _dischargeLimitTimer.Stop();
+            _dischargeLimitClock.Stop();
             _dischargeRecording = false;
             SetDischargeActivity(false, "Тест не запущен");
             _activeDischargeOptions = null;
@@ -6941,6 +7066,7 @@ public partial class NodesWindow : Window
         }
 
         _dischargeEvents.Add($"{DateTimeOffset.Now:O} · нагрузки подтверждены");
+        _dischargeLimitTimer.Start();
         StopDischargeButton.IsEnabled = true;
         DischargeVerdictText.Text = "Тест выполняется";
         DischargeStatusText.Foreground = (MediaBrush)FindResource("AccentBrush");
@@ -7044,16 +7170,54 @@ public partial class NodesWindow : Window
             DischargeTemperatureChart.SetSeriesVisible(key, options.LiftMechanism);
     }
 
-    private async void StopDischargeButton_Click(object sender, RoutedEventArgs e)
+    private void CheckDischargeLimits()
     {
+        if (!_dischargeRecording || _dischargeStopInProgress ||
+            _activeDischargeOptions is not { } options || _dischargeStartedAt is not { } started) return;
+        var now = DateTimeOffset.Now;
+        if (options.MinimumSocPercent is { } minimumSoc)
+        {
+            if (_dischargeSamples.Count > 0 &&
+                _dischargeSamples[^1] is { } latest &&
+                now - latest.Time <= TimeSpan.FromSeconds(12) &&
+                latest.StateOfCharge <= minimumSoc)
+            {
+                _ = StopDischargeCoreAsync($"Достигнут предел заряда: {latest.StateOfCharge:0.0}% ≤ {minimumSoc:0.0}%");
+                return;
+            }
+            if (now - started > TimeSpan.FromSeconds(12) &&
+                (_dischargeSamples.Count == 0 ||
+                 now - _dischargeSamples[^1].Time > TimeSpan.FromSeconds(12)))
+            {
+                _ = StopDischargeCoreAsync("Нет свежих данных BMS для контроля предела заряда более 12 с");
+                return;
+            }
+        }
+        if (options.MaximumDuration is { } duration && _dischargeLimitClock.Elapsed >= duration)
+            _ = StopDischargeCoreAsync($"Достигнут предел времени: {duration.TotalMinutes:0.#} мин");
+    }
+
+    private async void StopDischargeButton_Click(object sender, RoutedEventArgs e) =>
+        await StopDischargeCoreAsync("Остановлено оператором");
+
+    private async Task StopDischargeCoreAsync(string reason)
+    {
+        if (!_dischargeRecording || _dischargeStopInProgress) return;
+        _dischargeStopInProgress = true;
+        _dischargeLimitTimer.Stop();
+        _dischargeLimitClock.Stop();
+        _dischargeEvents.Add($"{DateTimeOffset.Now:O} · {reason}");
         _dischargeRecording = false;
         SetDischargeActivity(false, "Тест завершён");
-        DischargeStatusText.Text = "Останавливаю все исполнительные механизмы…";
+        DischargeStatusText.Text = $"{reason}. Останавливаю все исполнительные механизмы…";
+        var stopConfirmed = true;
         if (StopDischargeLoadRequested is not null)
         {
             try { await StopDischargeLoadRequested(); }
             catch (Exception error)
             {
+                stopConfirmed = false;
+                _dischargeEvents.Add($"{DateTimeOffset.Now:O} · остановка НЕ подтверждена: {error.Message}");
                 DischargeStatusText.Text = $"Остановка не подтверждена: {error.Message}";
                 DischargeStatusText.Foreground = (MediaBrush)FindResource("ErrorBrush");
             }
@@ -7078,11 +7242,12 @@ public partial class NodesWindow : Window
             .Select(sample => sample.BatteryTemperature!.Value).DefaultIfEmpty(double.NaN).Max();
         var failed = minimumVoltage < 18.0 || sag > 2.5 || maximumTemperature > 50;
         var warning = !failed && (minimumVoltage < 19.0 || sag > 1.5 || maximumTemperature > 45);
-        var verdict = failed ? "FAIL" : warning ? "ВНИМАНИЕ" : "PASS";
+        var verdict = !stopConfirmed ? "INCONCLUSIVE" : failed ? "FAIL" : warning ? "ВНИМАНИЕ" : "PASS";
         var conclusion = $"{verdict}. Минимум {minimumVoltage:0.0} V; просадка {sag:0.0} V; " +
                          $"максимальный ток разряда {maximumDischarge:0.0} A; расход SOC {socDrop:0.0}%; " +
                          $"максимальная температура {(double.IsNaN(maximumTemperature) ? "нет данных" : $"{maximumTemperature:0.0} °C")}. " +
-                         (failed ? "Проверьте батарею под нагрузкой, разброс ячеек и силовые соединения." :
+                         (!stopConfirmed ? "Остановка нагрузок не подтверждена; проверьте робот и остановите его штатными средствами." :
+                          failed ? "Проверьте батарею под нагрузкой, разброс ячеек и силовые соединения." :
                              warning ? "Есть пограничные значения — сравните с заведомо исправной батареей." :
                              "Критических отклонений в записанном интервале не обнаружено.") +
                          "\n\nСОБЫТИЯ НАГРУЗКИ\n" + string.Join("\n", _dischargeEvents);
@@ -7105,8 +7270,8 @@ public partial class NodesWindow : Window
         ApplyDischargeSession(run);
         DischargeVerdictText.Text = verdict;
         DischargeConclusionText.Text = conclusion + $"\n\nПротокол сохранён: {path}";
-        DischargeConclusionBorder.BorderBrush = (MediaBrush)FindResource(failed ? "ErrorBrush" : warning ? "WarnBrush" : "AccentBrush");
-        DischargeStatusText.Text = $"Тест завершён · {run.DurationText}";
+        DischargeConclusionBorder.BorderBrush = (MediaBrush)FindResource(!stopConfirmed || failed ? "ErrorBrush" : warning ? "WarnBrush" : "AccentBrush");
+        if (stopConfirmed) DischargeStatusText.Text = $"{reason} · {run.DurationText}";
         DischargeLoadStatusText.Text = "Все выбранные нагрузки остановлены";
         _activeDischargeOptions = null;
     }
@@ -8120,6 +8285,8 @@ public partial class NodesWindow : Window
         _chargingOperationSequence = 0;
         _monitorRecording = false;
         _monitorStartedAt = null;
+        _dischargeLimitTimer.Stop();
+        _dischargeLimitClock.Stop();
         _dischargeRecording = false;
         _dischargeStartedAt = null;
         _activeDischargeOptions = null;
@@ -9261,10 +9428,10 @@ public partial class NodesWindow : Window
                 if (!int.TryParse(ParkingCyclesBox.Text, out var parkingCycles) || parkingCycles is < 1 or > 100 ||
                     !int.TryParse(ParkingStabilitySecondsBox.Text, out var stabilitySeconds) || stabilitySeconds is < 5 or > 300 ||
                     !double.TryParse(ParkingExitDistanceBox.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var exitDistance) || exitDistance is < 0.2 or > 5.0 ||
-                    !double.TryParse(ParkingExitSpeedBox.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var exitSpeed) || exitSpeed is < 0.2 or > 1.2)
+                    !double.TryParse(ParkingExitSpeedBox.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var exitSpeed) || exitSpeed is < 0.2 or > 0.5)
                 {
                     MessageBox.Show(WpfApplication.Current.MainWindow ?? this,
-                        "Проверьте параметры: циклы 1–100, стабильность 5–300 с, контроль выезда 0.2–5.0 м, контроль скорости 0.2–1.2 м/с.",
+                        "Проверьте параметры: циклы 1–100, стабильность 5–300 с, выезд 0.2–5.0 м, скорость 0.2–0.5 м/с.",
                         "Парковка и начало зарядки", MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
@@ -9299,7 +9466,7 @@ public partial class NodesWindow : Window
                 ComplexScenarioKind.WheelDynamics =>
                     "Приложение автоматически запустит колёса вперёд, изменит скорость, остановит их и выполнит реверс.",
                 ComplexScenarioKind.ParkingCharge =>
-                    $"Запрашивается {request.ParkingCycles} OEM-цикл(ов): док → автономный выезд → PARK → зарядка. Контроль по RX: не менее {request.ParkingExitDistanceMeters:0.0} м, пик скорости не выше {request.ParkingExitSpeed:0.0} м/с (+20% допуск). Это пороги проверки: траекторию и скорость задаёт робот. Нужны рабочее позиционирование и свободная зона перед станцией.",
+                    $"Запрашивается {request.ParkingCycles} стендовый цикл(ов): док → плавный выезд колёсами до {request.ParkingExitDistanceMeters:0.0} м → остановка → PARK → зарядка. Расчётное время {request.ParkingExitDistanceMeters / request.ParkingExitSpeed:0.0} с; остановка по измеренному WLine. Нужна свободная зона перед станцией.",
                 ComplexScenarioKind.PowerStability =>
                     "Сценарий последовательно включит колёса и режущие моторы, затем создаст совместную нагрузку на питание.",
                 ComplexScenarioKind.LiftCycle =>

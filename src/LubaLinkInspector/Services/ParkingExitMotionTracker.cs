@@ -31,4 +31,21 @@ public sealed class ParkingExitMotionTracker(DateTimeOffset commandAt)
         PeakMetersPerSecond = Math.Max(PeakMetersPerSecond, speed);
         Samples++;
     }
+
+    /// <summary>Estimate only the powered part of a bounded wheel pulse.</summary>
+    public void ObservePulse(DateTimeOffset? receivedAt, double? linearSpeed, TimeSpan pulseDuration)
+    {
+        if (receivedAt is not { } at || at <= commandAt ||
+            _lastAt is { } prior && at <= prior ||
+            linearSpeed is not { } rawSpeed || !double.IsFinite(rawSpeed) ||
+            pulseDuration <= TimeSpan.Zero) return;
+        var speed = Math.Abs(rawSpeed);
+        // A single velocity sample cannot describe acceleration or wheel slip.
+        // Use a conservative powered-window estimate; do not count stopped gaps.
+        EstimatedMeters += speed * Math.Min(pulseDuration.TotalSeconds, 0.3) * 0.75;
+        PeakMetersPerSecond = Math.Max(PeakMetersPerSecond, speed);
+        _lastAt = at;
+        _lastSpeed = speed;
+        Samples++;
+    }
 }

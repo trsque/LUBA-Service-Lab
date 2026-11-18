@@ -294,9 +294,13 @@ def check_project() -> None:
     assert "RequestBmsDiagnosticCoreAsync" in ble_client and "EnsurePdtModeCoreAsync" in ble_client \
         and "Контрольная проверка режима PDT" in ble_client, \
         "BMS and actuator diagnostics do not verify persistent PDT mode"
-    assert ble_client.count("CreatePdtModeRequest(false") == 1 \
-        and ble_client.index("CreatePdtModeRequest(false") < ble_client.index("public Task SendSyncAsync"), \
-        "PDT must be closed only by the disconnect lifecycle"
+    assert ble_client.count("CreatePdtModeRequest(false") == 2 \
+        and ble_client.index("CreatePdtModeRequest(false") < ble_client.index("public Task SendSyncAsync") \
+        and "public Task ExitPdtAfterParkingExitAsync" in ble_client, \
+        "PDT exit must be limited to disconnect and supervised parking"
+    assert "CreateReturnToDockRequest(NextSequence(), directNavigationReceiver: true)" in ble_client \
+        and "CreateReturnToDockServiceTestRequest(NextSequence(), directNavigationReceiver: true)" in ble_client, \
+        "Both return-to-dock commands must target navigation receiver 17"
     assert "SemaphoreSlim _operationGate" in ble_client and "RequestFastTelemetryPollAsync" in ble_client \
         and "RequestAutomaticBmsPollAsync" in ble_client, \
         "Serialized automatic polling is missing"
@@ -685,9 +689,10 @@ def check_project() -> None:
     assert "LB2P" in decoder and "raw[0] != 2" in decoder \
         and "get_errorcode ACK" in decoder and "ErrorHistoryAck" in decoder, \
         "LB2P identity or type-1 false-history protection missing"
-    assert "CreateOneTouchLeaveDockRequest" in protocol and ".Varint(26, 1)" in protocol \
-        and "await _robot.LeaveDockAsync()" in workspace, \
-        "Parking complex test must use OEM one-touch dock departure"
+    assert "DriveParkingExitWheelsAsync" in workspace \
+        and "ParkingExitMotionTracker" in workspace \
+        and "ExitPdtAfterParkingExitAsync" in workspace, \
+        "Parking complex test must measure wheel-driven dock departure and exit PDT before PARK"
     assert "QuickMotorLinkCheckButton" in nodes_xaml and "IsEnabled=\"False\" Content=\"FWD / REV + CUTTERS" in nodes_xaml, \
         "Unverified motor impulse must remain visibly disabled, read-only quick check available"
     assert all(name in nodes_xaml for name in (

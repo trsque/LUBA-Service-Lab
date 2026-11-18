@@ -143,7 +143,7 @@ require(main_cs, r'_activeAiArchiveProgress', "archive download progress bridge 
 require(nodes_xaml, r'controls:TelemetryProgressBar x:Name="AgcL1Bar"', "reliable AGCL progress bar missing")
 require(nodes_xaml, r'controls:TelemetryProgressBar x:Name="MonitorSchemeAgcL1Bar"', "Field Monitor reliable AGCL bar missing")
 require(nodes_xaml, r'Content="↻"', "round manual AGCL refresh button missing")
-require(main_cs, r'nextAgc = now\.AddMinutes\(1\)', "one-minute AGCL burst interval missing")
+require(main_cs, r'nextAgc = now\.AddSeconds\(20\)', "responsive AGCL burst interval missing")
 require(ble, r'const int attempts = 32[\s\S]*?Task\.Delay\(120, cancellationToken\)',
         "high-frequency AGCL burst is missing")
 if not (re.search(r'(?s)CreateAgcRequest.*?agc_req_.*?MessageTypePdtInfoRequest', protocol) and
@@ -227,7 +227,9 @@ require(main_cs, r"SafeStopComplexActuatorsAsync", "complex scenario safe stop m
 require(main_cs, r"_robot\.ReturnToDockAfterServiceUndockAsync",
         "parking must send one-shot OEM RETURN after its own undock, even when service READ ONLY is latched")
 require(ble, r"_serviceUndockCommandAt", "parking return must be restricted to the same recent BLE undock")
-require(main_cs, r"ParkingDockEvidence\.ObservedOffDockAfter", "first-cycle undock must be confirmed by fresh RX")
+require(main_cs, r"exitMotion\.EstimatedMeters < request\.ParkingExitDistanceMeters", "parking exit must reach its measured distance")
+require(main_cs, r"_lastBmsSampleAt > undockRequestedAt", "first-cycle undock must be confirmed by fresh BMS RX")
+require(main_cs, r"!HasDockEvidenceAfter\(undockRequestedAt\)", "parking return must reject fresh dock evidence after exit")
 require(main_cs, r"ParkingDockEvidence\.ObservedReturningAfter", "PARK return must use verified fresh status 14")
 require(main_cs, r"AttemptAutomaticReconnectAsync", "automatic BLE reconnect missing")
 require(main_cs, r"Нет входящих пакетов", "official-app silent BLE takeover watchdog missing")
@@ -715,7 +717,7 @@ assert loop.index("await _robot.RequestFastTelemetryPollAsync") < loop.index(
 assert 'RequestFirmwarePdtProbeAsync("pdtinfo:7"' not in loop
 assert 'RequestFirmwarePdtProbeAsync("pdtinfo:60"' not in loop
 assert 'RequestFirmwarePdtProbeAsync("pdtinfo:4"' not in loop
-require(profile, r'TimeSpan.FromMilliseconds\(mini \? 600 : 300\)',
+require(profile, r'TimeSpan.FromMilliseconds\(mini \? 250 : 150\)',
         "bounded faster Mini/non-Mini live cadence must be preserved")
 require(polling, r'var activelyMoving =\s*\(_lastCutterRpm is > 100',
         "background GNSS/IMU must not starve graphs during genuine motor motion")

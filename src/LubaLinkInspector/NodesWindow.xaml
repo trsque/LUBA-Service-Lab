@@ -245,7 +245,7 @@
                 </ControlTemplate>
             </TabControl.Template>
             <TabItem Header="Главная">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="8">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="8">
                     <StackPanel>
                         <UniformGrid Columns="4" Margin="0,0,0,4">
                             <Border Style="{StaticResource MetricCard}">
@@ -361,7 +361,7 @@
                         <Border x:Name="MonitorRobotStateBorder" Visibility="Collapsed" Height="0"
                                 Background="#172333" BorderBrush="#8294AA" BorderThickness="1"
                                 CornerRadius="9" Padding="0" Margin="0">
-                            <DockPanel>
+                            <DockPanel LastChildFill="False">
                                 <TextBlock DockPanel.Dock="Left" FontSize="15" FontWeight="Bold" Text="●  СОСТОЯНИЕ РОБОТА" Margin="0,0,18,0"/>
                                 <TextBlock x:Name="MonitorRobotStateText" FontSize="17" FontWeight="Bold" Text="Нет телеметрии" TextWrapping="Wrap"/>
                             </DockPanel>
@@ -1151,15 +1151,15 @@
                                 <StackPanel>
                                     <TextBlock FontSize="19" FontWeight="Bold" Text="⌂  Парковка и начало зарядки" />
                                     <TextBlock Margin="0,6,0,10" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"
-                                               Text="OEM-цикл: подтвердить док → автономный выезд → однократный PARK → возвращение → стабильная зарядка. Нужны свободная зона и исправное позиционирование." />
+                                               Text="Стендовый цикл: подтвердить док → плавный выезд колёсами до заданного пути → остановка → PARK → зарядка. Перед станцией нужна свободная зона." />
                                     <UniformGrid Columns="4" Margin="0,0,0,8">
                                         <StackPanel Margin="0,0,6,0"><TextBlock Text="Циклы"/><TextBox x:Name="ParkingCyclesBox" Text="1"/></StackPanel>
                                         <StackPanel Margin="0,0,6,0"><TextBlock Text="Стабильность, с"/><TextBox x:Name="ParkingStabilitySecondsBox" Text="20"/></StackPanel>
-                                        <StackPanel Margin="0,0,6,0"><TextBlock Text="Контроль выезда, м"/><TextBox x:Name="ParkingExitDistanceBox" Text="1.0"/></StackPanel>
-                                        <StackPanel><TextBlock Text="Контроль скорости, м/с"/><TextBox x:Name="ParkingExitSpeedBox" Text="0.3"/></StackPanel>
+                                        <StackPanel Margin="0,0,6,0"><TextBlock Text="Цель выезда, м"/><TextBox x:Name="ParkingExitDistanceBox" Text="1.0"/></StackPanel>
+                                        <StackPanel><TextBlock Text="Скорость колёс, м/с"/><TextBox x:Name="ParkingExitSpeedBox" Text="0.3"/></StackPanel>
                                     </UniformGrid>
                                     <TextBlock Margin="0,0,0,8" FontSize="11" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
-                                               Text="Поля задают пороги проверки измеренного выезда. Скорость и дистанцию автономного манёвра выбирает сам робот; приложение не заменяет его навигацию сервисными командами колёс."/>
+                                               Text="Время планируется как дистанция / заданная скорость. Остановка — по измеренному WLine колёс; путь остаётся оценочным."/>
                                     <Button Tag="ParkingCharge" Content="Запустить циклический тест парковки" Click="StartComplexScenarioButton_Click" />
                                 </StackPanel>
                             </Border>
@@ -1443,15 +1443,58 @@
             <TabItem x:Name="SystemMonitorTab" Header="Электроника">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="8">
                     <StackPanel>
-                        <Border Background="#10273A" BorderBrush="{StaticResource AccentBrush}" BorderThickness="1" CornerRadius="10" Padding="16" Margin="0,0,0,12">
+                        <Border Style="{StaticResource MetricCard}" Margin="0,0,0,6" Padding="8">
                             <StackPanel>
-                                <TextBlock FontSize="22" FontWeight="Bold" Text="ЭЛЕКТРОНИКА · Диагностика датчиков"/>
-                                <TextBlock Margin="0,6,0,0" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
-                                           Text="Заводские проверки MamoSuite и анимация только по реальным RX. Отсутствие показаний не означает неисправность; параметры MCU и IMU находятся в Connect Checking."/>
+                                <DockPanel LastChildFill="False" Margin="0,0,0,7">
+                                    <CheckBox x:Name="ElectronicsModuleAutoPollCheckBox" DockPanel.Dock="Right" Content="Автоопрос" Foreground="#B5D5E8" Checked="ElectronicsAutoPollCheckBox_Changed" Unchecked="ElectronicsAutoPollCheckBox_Changed" ToolTip="Запускает подтверждённые проверки Connect Checking"/>
+                                    <TextBlock Style="{StaticResource MetricTitle}" FontWeight="Bold" Foreground="#77D5ED" Text="◉  СВЯЗЬ И МОДУЛИ"/>
+                                </DockPanel>
+                                <UniformGrid Columns="3" Margin="0,0,0,7">
+                                    <Border x:Name="ElectronicsBluetoothCard" Background="#102C40" BorderBrush="#2B6875" BorderThickness="1" CornerRadius="7" Padding="7,4" Margin="2" Visibility="Collapsed"><StackPanel><TextBlock Text="ᛒ  BLUETOOTH" FontWeight="Bold" Foreground="#80DDE9"/><TextBlock x:Name="ElectronicsBluetoothValue" Text="—" Foreground="#E7F7FC"/></StackPanel></Border>
+                                    <Border x:Name="ElectronicsWifiCard" Background="#102C40" BorderBrush="#2B6875" BorderThickness="1" CornerRadius="7" Padding="7,4" Margin="2" Visibility="Collapsed"><StackPanel><TextBlock Text="◉  WI-FI" FontWeight="Bold" Foreground="#80DDE9"/><TextBlock x:Name="ElectronicsWifiValue" Text="—" Foreground="#E7F7FC"/></StackPanel></Border>
+                                    <Border x:Name="ElectronicsCellularCard" Background="#102C40" BorderBrush="#2B6875" BorderThickness="1" CornerRadius="7" Padding="7,4" Margin="2" Visibility="Collapsed"><StackPanel><TextBlock Text="▥  4G / IOT" FontWeight="Bold" Foreground="#80DDE9"/><TextBlock x:Name="ElectronicsCellularValue" Text="—" Foreground="#E7F7FC"/></StackPanel></Border>
+                                </UniformGrid>
+                                <TextBlock x:Name="ElectronicsModuleEmptyText" Text="Нет свежих ответов. Включите автоопрос модулей." Foreground="{StaticResource MutedBrush}" Margin="4,5"/>
+                                <ItemsControl x:Name="ElectronicsModuleCards">
+                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Background="#102B3F" BorderBrush="{Binding HardwareBrush}" BorderThickness="1" CornerRadius="7" Width="175" Padding="7,5" Margin="2" ToolTip="{Binding HardwareTooltip}">
+                                                <StackPanel>
+                                                    <DockPanel LastChildFill="False"><TextBlock DockPanel.Dock="Right" Text="{Binding ElectronicsCardStatus}" Foreground="{Binding HardwareBrush}" FontSize="11" FontWeight="Bold"/><TextBlock DockPanel.Dock="Left" Text="{Binding ElectronicsCardIcon}" Foreground="{Binding HardwareBrush}" FontSize="15" Margin="0,0,5,0"/><TextBlock DockPanel.Dock="Left" Text="{Binding Name}" FontWeight="Bold" FontSize="12" TextTrimming="CharacterEllipsis" MaxWidth="91"/></DockPanel>
+                                                    <TextBlock Text="{Binding ElectronicsCardDetail}" Foreground="#A9C4D8" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Text="{Binding HardwareTimeText}" Foreground="#829FB5" FontSize="10"/>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
                             </StackPanel>
                         </Border>
+                        <UniformGrid Columns="4" Margin="0,0,0,6">
+                            <Border Style="{StaticResource MetricCard}" Margin="0,0,5,0" Padding="9" BorderBrush="#326D86" BorderThickness="2,1,1,1">
+                                <StackPanel><DockPanel LastChildFill="False"><CheckBox x:Name="ElectronicsUltrasonicAutoPollCheckBox" DockPanel.Dock="Right" Content="Авто" Foreground="#B5D5E8" Checked="ElectronicsAutoPollCheckBox_Changed" Unchecked="ElectronicsAutoPollCheckBox_Changed"/><TextBlock Style="{StaticResource MetricTitle}" FontWeight="Bold" Foreground="#72D8F4" Text="◌  УЛЬТРАЗВУК"/></DockPanel>
+                                    <Border Background="#0B2638" CornerRadius="5" Padding="6,5" Margin="0,8,0,5"><UniformGrid Columns="4">
+                                        <StackPanel><TextBlock Text="ПЕР. Л" FontSize="10" Foreground="#9DB9CF"/><TextBlock x:Name="ElectronicsUltrasonicFrontLeft" Text="—" FontSize="19" FontWeight="Bold" Foreground="#8FE3FF"/></StackPanel>
+                                        <StackPanel><TextBlock Text="ПЕР. П" FontSize="10" Foreground="#9DB9CF"/><TextBlock x:Name="ElectronicsUltrasonicFrontRight" Text="—" FontSize="19" FontWeight="Bold" Foreground="#8FE3FF"/></StackPanel>
+                                        <StackPanel><TextBlock Text="БОК. Л" FontSize="10" Foreground="#9DB9CF"/><TextBlock x:Name="ElectronicsUltrasonicLeft" Text="—" FontSize="19" FontWeight="Bold" Foreground="#8FE3FF"/></StackPanel>
+                                        <StackPanel><TextBlock Text="БОК. П" FontSize="10" Foreground="#9DB9CF"/><TextBlock x:Name="ElectronicsUltrasonicRight" Text="—" FontSize="19" FontWeight="Bold" Foreground="#8FE3FF"/></StackPanel>
+                                    </UniformGrid></Border><TextBlock x:Name="ElectronicsUltrasonicStatus" Text="NO DATA" Foreground="#9DB9CF" FontSize="11" TextTrimming="CharacterEllipsis"/></StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource MetricCard}" Margin="0,0,5,0" Padding="9" BorderBrush="#8F6948" BorderThickness="2,1,1,1">
+                                <StackPanel><DockPanel LastChildFill="False"><CheckBox x:Name="ElectronicsBumperAutoPollCheckBox" DockPanel.Dock="Right" Content="Авто" Foreground="#B5D5E8" Checked="ElectronicsAutoPollCheckBox_Changed" Unchecked="ElectronicsAutoPollCheckBox_Changed"/><TextBlock Style="{StaticResource MetricTitle}" FontWeight="Bold" Foreground="#F1C278" Text="▰  ПЕРЕДНИЙ БАМПЕР"/></DockPanel>
+                                    <Border Background="#302719" CornerRadius="5" Padding="6,5" Margin="0,8,0,5"><UniformGrid Columns="3"><StackPanel><TextBlock Text="ЛЕВЫЙ" FontSize="10" Foreground="#B9B2A7"/><TextBlock x:Name="ElectronicsBumperLeft" Text="—" FontSize="19" FontWeight="Bold" Foreground="#FFD694"/></StackPanel><StackPanel><TextBlock Text="ЦЕНТР" FontSize="10" Foreground="#B9B2A7"/><TextBlock x:Name="ElectronicsBumperCenter" Text="—" FontSize="19" FontWeight="Bold" Foreground="#FFD694"/></StackPanel><StackPanel><TextBlock Text="ПРАВЫЙ" FontSize="10" Foreground="#B9B2A7"/><TextBlock x:Name="ElectronicsBumperRight" Text="—" FontSize="19" FontWeight="Bold" Foreground="#FFD694"/></StackPanel></UniformGrid></Border>
+                                    <TextBlock x:Name="ElectronicsBumperStatus" Text="NO DATA" Foreground="#9DB9CF" FontSize="11" TextTrimming="CharacterEllipsis"/></StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource MetricCard}" Margin="0,0,5,0" Padding="9" BorderBrush="#386E9C" BorderThickness="2,1,1,1">
+                                <StackPanel><DockPanel LastChildFill="False"><CheckBox x:Name="ElectronicsRainAutoPollCheckBox" DockPanel.Dock="Right" Content="Авто" Foreground="#B5D5E8" Checked="ElectronicsAutoPollCheckBox_Changed" Unchecked="ElectronicsAutoPollCheckBox_Changed"/><TextBlock Style="{StaticResource MetricTitle}" FontWeight="Bold" Foreground="#80C9FF" Text="◈  ДОЖДЬ"/></DockPanel><TextBlock x:Name="ElectronicsRainValue" Text="—" FontSize="24" FontWeight="Bold" Foreground="#8CD9FF" Margin="0,6,0,0"/><TextBlock x:Name="ElectronicsRainChange" Text="Изменение: —" FontSize="11" Foreground="#B6D2E5"/><TextBlock x:Name="ElectronicsRainStatus" Text="NO DATA" FontSize="11" Foreground="#9DB9CF" TextTrimming="CharacterEllipsis"/></StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource MetricCard}" Margin="0" Padding="9" BorderBrush="#65558F" BorderThickness="2,1,1,1">
+                                <StackPanel><TextBlock Style="{StaticResource MetricTitle}" FontWeight="Bold" Foreground="#B8A8FA" Text="◆  КНОПКИ И SAFETY KEY"/><TextBlock Text="STOP    HOME    UNLOCK    START    KEY" Margin="0,8,0,3" FontWeight="Bold" Foreground="#E6E0FF"/><TextBlock x:Name="ElectronicsButtonsStatus" Text="NO DATA" Foreground="#9DB9CF" FontSize="11" TextTrimming="CharacterEllipsis"/><WrapPanel Margin="0,4,0,0"><Button Tag="all_key" Content="Проверить кнопки" Click="MamoSuiteQuickTestButton_Click" Padding="6,2" Margin="0,0,5,0"/><Button Tag="safe_key" Content="Safety Key" Click="MamoSuiteQuickTestButton_Click" Padding="6,2"/></WrapPanel></StackPanel>
+                            </Border>
+                        </UniformGrid>
                         <Expander Header="ПРОШИВКИ МОДУЛЕЙ · LUBA 3 / HM442 · LIVE RX vs VA 2.3.31.69"
-                                  Margin="0,0,0,12" IsExpanded="False">
+                                  Margin="0,0,0,12" IsExpanded="False" Visibility="Collapsed">
                             <Border Style="{StaticResource MetricCard}" Padding="12">
                                 <StackPanel>
                                     <TextBlock x:Name="Luba3FirmwareInfoText" Text="NO DATA · ожидается отчёт firmware робота"
@@ -1472,7 +1515,7 @@
                                 </StackPanel>
                             </Border>
                         </Expander>
-                        <Border Style="{StaticResource MetricCard}" Margin="0,0,0,10">
+                        <Border Style="{StaticResource MetricCard}" Margin="0,0,0,10" Visibility="Collapsed">
                             <StackPanel>
                                 <DockPanel Margin="0,0,0,8">
                                     <TextBlock Style="{StaticResource MetricTitle}" Text="ULTRASONIC SENSORS"/>
@@ -1518,7 +1561,7 @@
                                 <TextBlock x:Name="UltrasonicSensorsStatusText" Margin="4,6,4,0" Foreground="{StaticResource MutedBrush}" Text="NO DATA · ожидается ответ"/>
                             </StackPanel>
                         </Border>
-                        <Border Style="{StaticResource MetricCard}" Margin="0,0,0,10">
+                        <Border Style="{StaticResource MetricCard}" Margin="0,0,0,10" Visibility="Collapsed">
                             <StackPanel>
                                 <DockPanel Margin="0,0,0,8">
                                     <TextBlock Style="{StaticResource MetricTitle}" Text="FRONT BUMPER · SERVICE CHECK"/>
@@ -1564,7 +1607,7 @@
                                            Text="NO DATA · включите автоопрос"/>
                             </StackPanel>
                         </Border>
-                        <UniformGrid Columns="2" Margin="0,0,0,10">
+                        <UniformGrid Columns="2" Margin="0,0,0,10" Visibility="Collapsed">
                             <Border Style="{StaticResource MetricCard}" Margin="0,0,6,0">
                                 <StackPanel>
                                     <TextBlock Style="{StaticResource MetricTitle}" Text="RAIN SENSOR · FACTORY CHECK"/>
@@ -1717,9 +1760,10 @@
                                 <TextBlock x:Name="SystemPerformanceText" Text="Пакеты/с — · UI/с — · очередь — · обработка —" TextWrapping="Wrap"/>
                             </StackPanel>
                         </Border>
-                        <Border Style="{StaticResource MetricCard}" Margin="0,0,0,10">
+                        <Expander Header="ПОДРОБНОСТИ ПРОВЕРКИ МОДУЛЕЙ · PDT_INFO 54" IsExpanded="False" Margin="0,0,0,10">
+                          <Border Style="{StaticResource MetricCard}" Padding="10">
                             <StackPanel>
-                                <Grid Margin="0,0,0,10">
+                                <Grid Margin="0,0,0,10" Visibility="Collapsed">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
@@ -1852,7 +1896,8 @@
                                     </DataGrid.Columns>
                                 </DataGrid>
                             </StackPanel>
-                        </Border>
+                          </Border>
+                        </Expander>
                         <Border Visibility="Collapsed">
                             <StackPanel>
                                 <TextBlock x:Name="MotorSelfCheckSummaryText" Visibility="Collapsed" Margin="4,0,4,8" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Text="Legacy live connectivity compatibility state."/>
@@ -2012,7 +2057,7 @@
                                 </UniformGrid>
                             </StackPanel>
                         </Border>
-                        <Border Style="{StaticResource MetricCard}" Margin="0,0,0,10">
+                        <Border Style="{StaticResource MetricCard}" Margin="0,0,0,10" Visibility="Collapsed">
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                                 <StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="BLUETOOTH"/><TextBlock x:Name="SystemBluetoothText" Text="RSSI —"/></StackPanel>
@@ -2026,7 +2071,7 @@
                         <GroupBox Header="CPU, RAM и eMMC · %" Margin="0,0,0,10" Visibility="Collapsed"><controls:RealtimeChart x:Name="SystemComputeChart" Height="260"/></GroupBox>
                         <GroupBox Header="IMU · ускорения и гироскоп" Margin="0,0,0,10" Visibility="Collapsed"><controls:RealtimeChart x:Name="SystemImuChart" Height="280"/></GroupBox>
                         <GroupBox Header="Связь · Bluetooth, Wi‑Fi и 4G RSSI" Visibility="Collapsed"><controls:RealtimeChart x:Name="SystemNetworkChart" Height="260"/></GroupBox>
-                        <Border Style="{StaticResource MetricCard}" Margin="0,12,0,10"
+                        <Border Style="{StaticResource MetricCard}" Margin="0,12,0,10" Visibility="Collapsed"
                                 BorderBrush="#397795" BorderThickness="1.4">
                             <StackPanel>
                                 <TextBlock Text="MOTOR HEALTH · QUICK CHECK" FontWeight="Bold" FontSize="19"/>
@@ -2045,10 +2090,9 @@
                                            FontSize="12" Foreground="#89A6BF" TextWrapping="Wrap" Margin="0,7,0,0"/>
                             </StackPanel>
                         </Border>
-                        <Border Style="{StaticResource MetricCard}" Margin="0,14,0,12"
-                                BorderBrush="#A9754C" BorderThickness="1.4">
+                        <Expander Header="END TASK · сервисная проверка" IsExpanded="False" Margin="0,8,0,12">
+                          <Border Style="{StaticResource MetricCard}" BorderBrush="#A9754C" BorderThickness="1.4">
                             <StackPanel>
-                                <TextBlock FontSize="17" FontWeight="Bold" Text="END TASK · сервисная проверка"/>
                                 <TextBlock Margin="0,5,0,10" Foreground="{StaticResource MutedBrush}"
                                            TextWrapping="Wrap"
                                            Text="Завершить текущее задание: штатный NavTaskCtrl END TASK; для подтверждённой паузы Auto Map — MamoSuite Reset (PDT action=0). После отправки проверяются новые статусы робота. Это не аварийный STOP; прогресс задания может быть потерян."/>
@@ -2059,7 +2103,8 @@
                                            Foreground="{StaticResource MutedBrush}" Margin="0,10,0,0"
                                            TextWrapping="Wrap"/>
                             </StackPanel>
-                        </Border>
+                          </Border>
+                        </Expander>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -2557,6 +2602,14 @@
                                     <TextBlock Grid.Column="3" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"
                                                Text="автоматически" />
                                 </Grid>
+                                <WrapPanel Margin="0,8,0,0" VerticalAlignment="Center">
+                                    <CheckBox x:Name="DischargeTimeLimitCheckBox" Content="Остановить через" IsChecked="True" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <TextBox x:Name="DischargeTimeLimitMinutesBox" Text="60" Width="48" MaxLength="4" VerticalContentAlignment="Center"/>
+                                    <TextBlock Text="мин" VerticalAlignment="Center" Margin="5,0,18,0"/>
+                                    <CheckBox x:Name="DischargeSocLimitCheckBox" Content="Остановить при SOC ≤" IsChecked="True" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <TextBox x:Name="DischargeSocLimitBox" Text="20" Width="48" MaxLength="3" VerticalContentAlignment="Center"/>
+                                    <TextBlock Text="%" VerticalAlignment="Center" Margin="5,0,0,0"/>
+                                </WrapPanel>
                                 <TextBlock x:Name="DischargeLoadStatusText" Margin="0" Visibility="Collapsed"
                                            Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
                                            Text="Колёса: ожидание · ножи: ожидание · подъём: выключен" />

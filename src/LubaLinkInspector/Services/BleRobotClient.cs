@@ -63,6 +63,7 @@ public sealed class BleRobotClient : IAsyncDisposable
     private byte _outerSequence;
     private int _protobufSequence = 1;
     private bool _pdtModeActive;
+    private volatile bool _parkingNavigationActive;
     private bool _cuttingTestActive;
     private bool _wheelTestActive;
     private bool _autoMapRunActive;
@@ -560,19 +561,21 @@ public sealed class BleRobotClient : IAsyncDisposable
         if (!IsConnected)
             throw new InvalidOperationException("Робот не подключён.");
         await SendPayloadAsync(
-            LubaProtocol.CreateReturnToDockRequest(NextSequence(), _profile.IsLuba3),
+            LubaProtocol.CreateReturnToDockRequest(NextSequence(), directNavigationReceiver: true),
             "Автоматическая команда возврата на зарядную станцию");
     });
 
     /// <summary>
     /// For the supervised multi-cycle dock test only, after this BLE session
-    /// itself sent an OEM one-touch undock. A READ ONLY latch may be triggered
+    /// itself performed a bounded service wheel exit. A READ ONLY latch may be triggered
     /// transiently by autonomous undock motion; do not globally clear it.
-    /// This exception sends only the existing NavTaskCtrl RETURN action=5.
+    /// This exception sends only the OEM NavTaskCtrl recharge-test action=10.
     /// </summary>
     public Task ReturnToDockAfterServiceUndockAsync() => RunSerializedAsync(async () =>
     {
         if (!IsConnected) throw new InvalidOperationException("Робот не подключён.");
+        if (_pdtModeActive)
+            throw new InvalidOperationException("PARK не отправлен: сервисный режим PDT остаётся активным.");
         if (_wheelTestActive || _cuttingTestActive || _autoMapRunActive)
             throw new InvalidOperationException("PARK запрещён при активных сервисных испытаниях.");
         var now = DateTimeOffset.UtcNow;
@@ -584,8 +587,8 @@ public sealed class BleRobotClient : IAsyncDisposable
         // Consume before TX: a missing reply must not cause automatic duplicate
         // navigation commands; the technician must inspect the robot first.
         _serviceUndockCommandAt = DateTimeOffset.MinValue;
-        await SendPayloadAsync(LubaProtocol.CreateReturnToDockRequest(NextSequence(), _profile.IsLuba3),
-            "Комплексная парковка · one-shot NavTaskCtrl type=1/action=5 после OEM undock");
+        await SendPayloadAsync(LubaProtocol.CreateReturnToDockServiceTestRequest(NextSequence(), directNavigationReceiver: true),
+            "Комплексная парковка · OEM recharge test NavTaskCtrl type=1/action=10");
     });
 
     public async Task<RobotWifiNetworkInfo?> GetRobotNetworkInfoAsync(CancellationToken cancellationToken = default)
@@ -1289,13 +1292,10 @@ public sealed class BleRobotClient : IAsyncDisposable
             {
                 await SendDiagnosticCoreAsync(SafeDiagnosticCommand.WheelMotors,
                     BleTxPriority.Background, "poll:motor:wheel", cancellationToken);
-                await Task.Delay(45, cancellationToken);
                 await SendDiagnosticCoreAsync(SafeDiagnosticCommand.CuttingMotors,
                     BleTxPriority.Background, "poll:motor:cutting", cancellationToken);
-                await Task.Delay(45, cancellationToken);
                 await SendDiagnosticCoreAsync(SafeDiagnosticCommand.LiftMechanism,
                     BleTxPriority.Background, "poll:motor:lift", cancellationToken);
-                await Task.Delay(45, cancellationToken);
             }
             // Live VS 1.30.29.26 validation (2026-09-11): MessageBus 134/4 was polled
             // repeatedly but never produced the expected extended motor report. Keep the decoder
@@ -1306,7 +1306,6 @@ public sealed class BleRobotClient : IAsyncDisposable
             // the main cause of long-running graphs freezing. Keep it live, but low priority.
             if (_profile.Capabilities.Lidar && cycle % 8 == 0)
             {
-                await Task.Delay(45, cancellationToken);
                 await SendBackgroundPayloadAsync(LubaProtocol.CreateLidarHealthRequest(NextSequence()),
                     "Запрос состояния LiDAR", "poll:lidar:health", cancellationToken);
             }
@@ -1336,12 +1335,14 @@ public sealed class BleRobotClient : IAsyncDisposable
 
     public async Task RequestAutomaticDetailedBmsPollAsync(CancellationToken cancellationToken)
     {
+        if (_parkingNavigationActive) return;
         // Live VA32XZEJ (LUBA 3, 2026-10-08) ACKs type-53 but does not return pdt_data.
         // Once that transport is proven unavailable, stop spamming it from the background loop.
         if (_detailedBmsTransportUnavailable) return;
         await _operationGate.WaitAsync(cancellationToken);
         try
         {
+            if (_parkingNavigationActive) return;
             await RequestBmsDiagnosticCoreAsync(cancellationToken, forceDetailedProbe: false,
                 priority: BleTxPriority.Background);
         }
@@ -1359,6 +1360,7 @@ public sealed class BleRobotClient : IAsyncDisposable
     public Task RequestStationTemperatureAsync(CancellationToken cancellationToken) =>
         RunSerializedAsync(async () =>
         {
+            if (_parkingNavigationActive) return;
             // H723 firmware 1.30.29.26 confirms typeCommand 68 for station temperature.
             // Keep 69 only as a compatibility fallback for older LUBA 3 service routes.
             await SendBackgroundPayloadAsync(LubaProtocol.CreateStationTemperatureRequest(NextSequence()),
@@ -2108,6 +2110,76 @@ public sealed class BleRobotClient : IAsyncDisposable
             "НЕМЕДЛЕННАЯ остановка колёсных моторов");
         _wheelTestActive = false;
     }
+
+    public Task DriveParkingExitWheelsAsync(double speed, double targetMeters,
+        Func<DateTimeOffset, TimeSpan, bool> observeProgress,
+        CancellationToken cancellationToken) => RunSerializedAsync(async () =>
+    {
+        if (speed is < 0.2 or > 0.5 || targetMeters is < 0.2 or > 5.0)
+            throw new ArgumentOutOfRangeException(nameof(speed));
+        if (!IsConnected || _readOnlyFieldMode || _wheelTestActive || _cuttingTestActive || _autoMapRunActive)
+            throw new InvalidOperationException("Выезд колёсами недоступен в текущем состоянии робота.");
+        await EnsurePdtModeCoreAsync(cancellationToken);
+        _wheelTestActive = true;
+        try
+        {
+            var driveStartedAt = DateTimeOffset.UtcNow;
+            await SendPayloadAsync(LubaProtocol.CreateWheelMotorTestRequest(speed, NextSequence()),
+                "Парковка · плавный выезд колёсами вперёд", cancellationToken: cancellationToken);
+            var driveClock = System.Diagnostics.Stopwatch.StartNew();
+            var maxSeconds = Math.Clamp(targetMeters / speed * 4 + 2, 4, 30);
+            while (driveClock.Elapsed.TotalSeconds < maxSeconds)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!IsConnected)
+                    throw new InvalidOperationException("BLE LOST при выезде колёсами.");
+                await SendDiagnosticCoreAsync(SafeDiagnosticCommand.WheelMotors);
+                await Task.Delay(120, cancellationToken);
+                if (observeProgress(driveStartedAt, driveClock.Elapsed)) break;
+            }
+        }
+        finally
+        {
+            try
+            {
+                await SendCriticalPayloadAsync(LubaProtocol.CreateWheelMotorTestRequest(0, NextSequence()),
+                    "Парковка · обязательная остановка колёс после выезда");
+            }
+            finally { _wheelTestActive = false; }
+        }
+        _serviceUndockCommandAt = DateTimeOffset.UtcNow;
+    });
+
+    public Task ExitPdtAfterParkingExitAsync() => RunSerializedAsync(async () =>
+    {
+        if (_wheelTestActive || _cuttingTestActive || _autoMapRunActive)
+            throw new InvalidOperationException("Нельзя выйти из PDT при активных моторах.");
+        _parkingNavigationActive = true;
+        if (_pdtModeActive)
+        {
+            await SendPayloadAsync(LubaProtocol.CreatePdtModeRequest(false, NextSequence()),
+                "Парковка · выход из PDT перед навигационным PARK");
+            _pdtModeActive = false;
+        }
+        string? mode = null;
+        try
+        {
+            mode = await SendMessageBusAndWaitAsync(
+                LubaProtocol.CreatePdtModeStatusRequest(NextSequence()),
+                "Парковка · проверка PDT после выхода", 83, 2, CancellationToken.None);
+        }
+        catch (InvalidOperationException error)
+        {
+            StateChanged?.Invoke($"Парковка · PDT status не ответил после выхода: {error.Message}");
+        }
+        if (string.Equals(mode?.Trim(), "pdt", StringComparison.OrdinalIgnoreCase))
+        {
+            _pdtModeActive = true;
+            throw new InvalidOperationException("Робот остаётся в PDT после команды выхода. PARK не отправлен.");
+        }
+    });
+
+    public void FinishParkingNavigation() => _parkingNavigationActive = false;
 
     public Task UpdateWheelMotorTestSpeedAsync(double signedSpeed) => RunSerializedAsync(async () =>
     {

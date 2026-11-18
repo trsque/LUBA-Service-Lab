@@ -61,6 +61,18 @@ public sealed class MamoSuiteConnectivityRow : INotifyPropertyChanged
          HardwareStatus.Equals("ERROR", StringComparison.OrdinalIgnoreCase));
     public double RowOpacity => UnsupportedByModel ? 0.40 : 1;
     public string DisplayHardwareStatus => UnsupportedByModel ? "NOT SUPPORTED" : HardwareStatus;
+    public string ElectronicsCardStatus => HardwareStatus.Equals("FAIL", StringComparison.OrdinalIgnoreCase)
+        ? "FAIL" : "LIVE";
+    public string ElectronicsCardIcon => Key.ToUpperInvariant() switch
+    {
+        var key when key.Contains("WIFI") || key.Contains("4G") || key.Contains("LORA") => "◉",
+        var key when key.Contains("CAMERA") || key.Contains("IR") => "◎",
+        var key when key.Contains("MOTOR") || key.Contains("ENCODER") => "⚙",
+        var key when key.Contains("BMS") => "ϟ",
+        var key when key.Contains("IMU") || key.Contains("RTK") => "⌖",
+        _ => "▣"
+    };
+    public string ElectronicsCardDetail => HardwareRaw is "PASS" or "FAIL" ? Group : HardwareRaw;
     public int SortPriority => UnsupportedByModel ? 9 : HardwareStatus.ToUpperInvariant() switch
     {
         "PASS" => 0, "FAIL" => 1, "NONE" => 2, "NO DATA" => 3, _ => 4
@@ -92,7 +104,7 @@ public sealed class MamoSuiteConnectivityRow : INotifyPropertyChanged
     public string HardwareRaw
     {
         get => _hardwareRaw;
-        set { if (_hardwareRaw == value) return; _hardwareRaw = value; OnPropertyChanged(); NotifyCombined(); }
+        set { if (_hardwareRaw == value) return; _hardwareRaw = value; OnPropertyChanged(); OnPropertyChanged(nameof(ElectronicsCardDetail)); NotifyCombined(); }
     }
 
     public string LiveStatus

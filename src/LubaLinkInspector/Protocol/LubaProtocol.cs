@@ -52,6 +52,18 @@ public static class LubaProtocol
             unchecked((ulong)DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
     }
 
+    public static byte[] CreateReturnToDockServiceTestRequest(uint sequence, bool directNavigationReceiver)
+    {
+        // OEM recharge-test path: NavTaskCtrl { type=1, action=10, result=0 }.
+        // Distinct from action=5 used by the normal Return to Dock button.
+        var taskControl = new ProtoWriter().Varint(1, 1).Varint(2, 10).ToArray();
+        var navigation = new ProtoWriter().Bytes(37, taskControl).ToArray();
+        return CreateLubaMessage(MessageTypeNavigation,
+            directNavigationReceiver ? NavigationController : MainController,
+            sequence, 3691, 11, navigation,
+            unchecked((ulong)DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
+    }
+
     public static byte[] CreateEndTaskRequest(uint sequence, bool directNavigationReceiver)
     {
         // Verified by OEM MamoSuite sendEndTask action=4 and NavTaskCtrl schema.

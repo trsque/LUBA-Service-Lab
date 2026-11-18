@@ -320,9 +320,9 @@ public partial class ComplexTestWindow : Window
                 PrimaryChart.Configure(power);
                 SecondaryGroup.Header = "Движение и повторные попытки наведения на станцию";
                 SecondaryChart.Configure(wheels);
-                StatusText.Text = $"OEM-выезд и PARK; контроль по новым RX: ≥{_request.ParkingExitDistanceMeters:0.0} м, " +
-                                  $"скорость ≤{_request.ParkingExitSpeed:0.0} м/с (+20% допуск). " +
-                                  "Расстояние оценивается по линейной скорости робота.";
+                StatusText.Text = $"Плавный выезд колёсами до ≥{_request.ParkingExitDistanceMeters:0.0} м, затем PARK; " +
+                                  $"заданная скорость {_request.ParkingExitSpeed:0.0} м/с (ограничена 0.2–0.5). " +
+                                  "Путь оценивается по телеметрии колёс.";
                 break;
             default:
                 PrimaryChart.Configure(power);
