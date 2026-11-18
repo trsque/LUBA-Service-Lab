@@ -296,19 +296,19 @@ public partial class NodesWindow : Window
 
     private static List<MamoSuiteConnectivityRow> CreateMamoSuiteConnectivityRows() =>
     [
-        new("Связь", "PDT_4G", "4G"),
+        new("Связь", "PDT_4G", "4G Module"),
         new("Связь", "PDT_4G_HUB", "4G Hub"),
         new("Связь", "PDT_WIFI", "Wi-Fi"),
         new("Связь", "PDT_LORA", "LoRa"),
-        new("Позиционирование", "PDT_DEVICE_RTK", "RTK / GNSS"),
+        new("Позиционирование", "PDT_DEVICE_RTK", "RTK"),
         new("Зрение", "PDT_CAMERA", "Camera"),
-        new("Зрение", "PDT_IR", "IR"),
+        new("Зрение", "PDT_IR", "IR Sensor"),
         new("Зрение", "PDT_LIDAR", "LiDAR"),
         new("Зрение", "PDT_LIDAR_FUNC", "LiDAR Function"),
         new("Контроллеры", "PDT_MCU", "MCU"),
         new("Контроллеры", "PDT_IMU", "IMU"),
-        new("Контроллеры", "PDT_BMS", "BMS"),
-        new("Контроллеры", "PDT_CHARGE_IC", "Charge IC"),
+        new("Контроллеры", "PDT_BMS", "Battery"),
+        new("Контроллеры", "PDT_CHARGE_IC", "Charger IC"),
         // Factory READ-ONLY Kit 4.12 checks moved from the removed panel.
         // They need a validated OEM verdict; a temperature value alone is NOT PASS.
         new("Колёса", "PDT_WHEEL_MOTOR_TEMP", "Wheel motor temperature"),
@@ -323,8 +323,8 @@ public partial class NodesWindow : Window
         new("Приводы", "PDT_CUTTER_MOTOR", "Cutter Motor"),
         new("Приводы", "PDT_LIFT_MOTOR", "Lift Motor"),
         new("Датчики", "PDT_FRONT_BUMPER", "Front Bumper"),
-        new("Датчики", "PDT_LEFT_PROTECT_KEY", "Left Protect Key"),
-        new("Датчики", "PDT_RIGHT_PROTECT_KEY", "Right Protect Key"),
+        new("Датчики", "PDT_LEFT_PROTECT_KEY", "Left Side Bumper"),
+        new("Датчики", "PDT_RIGHT_PROTECT_KEY", "Right Side Bumper"),
         // Older generations returned PDT_ENCODER while VA32XZEJ's 2026-10-08
         // extended type-54 set did not. Keep both so rows remain generation-safe.
         new("Датчики", "PDT_ENCODER", "Encoder")
@@ -1641,10 +1641,11 @@ public partial class NodesWindow : Window
     {
         var view = System.Windows.Data.CollectionViewSource.GetDefaultView(MamoSuiteConnectivityCards.ItemsSource);
         if (view is null) return;
-        view.Filter = item => item is MamoSuiteConnectivityRow row && !row.UnsupportedByModel;
+        view.Filter = item => item is MamoSuiteConnectivityRow row && !row.UnsupportedByModel &&
+            (!_robotProfile.IsLuba3 || row.NodeNumber != "—" || row.HardwareUpdatedAt is not null);
         view.SortDescriptions.Clear();
         view.SortDescriptions.Add(new System.ComponentModel.SortDescription(
-            nameof(MamoSuiteConnectivityRow.SortPriority), System.ComponentModel.ListSortDirection.Ascending));
+            nameof(MamoSuiteConnectivityRow.NodeNumber), System.ComponentModel.ListSortDirection.Ascending));
         view.Refresh();
         RefreshElectronicsModuleCards();
     }
@@ -2330,7 +2331,8 @@ public partial class NodesWindow : Window
     {
         if (!_connectCheckingBusy && !force) return;
         // A verdict-only summary; never mix passive telemetry/transport RX with PASS.
-        var eligible = _mamoSuiteConnectivityRows.Where(row => !row.UnsupportedByModel).ToArray();
+        var eligible = _mamoSuiteConnectivityRows.Where(row => !row.UnsupportedByModel &&
+            (!_robotProfile.IsLuba3 || row.NodeNumber != "—" || row.HardwareUpdatedAt is not null)).ToArray();
         var pass = eligible.Count(row => row.HardwareStatus == "PASS");
         var fail = eligible.Count(row => row.HardwareStatus == "FAIL");
         var unverified = eligible.Count(row => row.HardwareStatus == "UNVERIFIED");

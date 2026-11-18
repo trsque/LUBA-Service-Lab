@@ -1450,7 +1450,7 @@
                                     <TextBlock Style="{StaticResource MetricTitle}" FontWeight="Bold" Foreground="#77D5ED" Text="◉  СВЯЗЬ И МОДУЛИ"/>
                                 </DockPanel>
                                 <TextBlock x:Name="ElectronicsModuleSummaryText" Text="Ожидание свежих ответов узлов" Foreground="#9DB9CF" FontSize="11" Margin="2,0,0,4"/>
-                                <UniformGrid Columns="3" Margin="0,0,0,7">
+                                <UniformGrid Columns="3" Margin="0,0,0,7" Visibility="Collapsed">
                                     <Border x:Name="ElectronicsBluetoothCard" Background="#102C40" BorderBrush="#2B6875" BorderThickness="1" CornerRadius="7" Padding="7,4" Margin="2" Visibility="Collapsed"><StackPanel><TextBlock Text="ᛒ  BLUETOOTH" FontWeight="Bold" Foreground="#80DDE9"/><TextBlock x:Name="ElectronicsBluetoothValue" Text="—" Foreground="#E7F7FC"/></StackPanel></Border>
                                     <Border x:Name="ElectronicsWifiCard" Background="#102C40" BorderBrush="#2B6875" BorderThickness="1" CornerRadius="7" Padding="7,4" Margin="2" Visibility="Collapsed"><StackPanel><TextBlock Text="◉  WI-FI" FontWeight="Bold" Foreground="#80DDE9"/><TextBlock x:Name="ElectronicsWifiValue" Text="—" Foreground="#E7F7FC"/></StackPanel></Border>
                                     <Border x:Name="ElectronicsCellularCard" Background="#102C40" BorderBrush="#2B6875" BorderThickness="1" CornerRadius="7" Padding="7,4" Margin="2" Visibility="Collapsed"><StackPanel><TextBlock Text="▥  4G / IOT" FontWeight="Bold" Foreground="#80DDE9"/><TextBlock x:Name="ElectronicsCellularValue" Text="—" Foreground="#E7F7FC"/></StackPanel></Border>
@@ -1790,7 +1790,7 @@
                                 <TextBlock x:Name="SystemPerformanceText" Text="Пакеты/с — · UI/с — · очередь — · обработка —" TextWrapping="Wrap"/>
                             </StackPanel>
                         </Border>
-                        <Expander Header="ПОДРОБНОСТИ ПРОВЕРКИ МОДУЛЕЙ · PDT_INFO 54" IsExpanded="False" Margin="0,0,0,10">
+                        <Expander Header="COMMUNICATION CHECK · 19 УЗЛОВ · PDT_INFO 54" IsExpanded="True" Margin="0,0,0,10">
                           <Border Style="{StaticResource MetricCard}" Padding="10">
                             <StackPanel>
                                 <Grid Margin="0,0,0,10" Visibility="Collapsed">
@@ -1810,6 +1810,9 @@
                                 </Grid>
                                 <TextBlock x:Name="MamoSuiteConnectivityStatusText" Margin="0,0,0,8"
                                            Foreground="{StaticResource MutedBrush}" Text="Автоматический опрос выключен"/>
+                                <Button Content="↻  Проверить связь всех узлов" Click="RunConnectCheckingButton_Click"
+                                        HorizontalAlignment="Left" Padding="10,5" Margin="0,0,0,8"
+                                        ToolTip="Запросить заводской PDT_INFO 54 и подтверждённые безопасные OEM-проверки"/>
                                 <TextBlock x:Name="ConnectionChecksSummaryText" Margin="0,0,0,7" Foreground="#AEC3DC" Text="" TextWrapping="Wrap"/>
                                 <ItemsControl x:Name="MamoSuiteConnectivityCards" Visibility="Collapsed">
                                     <ItemsControl.ItemsPanel>
