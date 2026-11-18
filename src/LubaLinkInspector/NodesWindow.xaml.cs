@@ -329,6 +329,14 @@ public partial class NodesWindow : Window
         new("Датчики", "PDT_ENCODER", "Encoder")
     ];
 
+    private static readonly HashSet<string> ElectronicsModuleKeys = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "PDT_4G", "PDT_WIFI", "PDT_LORA", "PDT_DEVICE_RTK", "PDT_CAMERA", "PDT_IR",
+        "PDT_LIDAR", "PDT_LIDAR_FUNC", "PDT_MCU", "PDT_IMU", "PDT_BMS",
+        "PDT_LEFT_MOTOR", "PDT_RIGHT_MOTOR", "PDT_CUTTER_MOTOR", "PDT_LIFT_MOTOR",
+        "PDT_FRONT_BUMPER"
+    };
+
     public event Func<Task>? SyncRequested;
     public event Func<Task>? SnapshotRequested;
     public event Func<Task>? BatteryRequested;
@@ -585,6 +593,11 @@ public partial class NodesWindow : Window
 
         if (lidar)
         {
+            if (payload.Contains("sync_status:", StringComparison.OrdinalIgnoreCase))
+                MarkElectronicsModuleLive("PDT_LIDAR_FUNC", "130/110 · sync_status RAW RX", result.Time);
+            else if (payload.Contains("gap_angle:", StringComparison.OrdinalIgnoreCase) ||
+                     payload.Contains("temp:", StringComparison.OrdinalIgnoreCase))
+                MarkElectronicsModuleLive("PDT_LIDAR", "130/110 · LiDAR named RAW RX", result.Time);
             LidarStatusText.Text = namedLidarField
                 ? "OEM LiDAR: именованные данные RX · заводской критерий и реальная работа проверяются отдельно"
                 : payload.Length > 0
@@ -1533,6 +1546,7 @@ public partial class NodesWindow : Window
         var fields = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (System.Text.RegularExpressions.Match match in matches)
             fields[match.Groups[1].Value] = match.Groups[2].Value;
+        MarkElectronicsModuleLive("PDT_FRONT_BUMPER", "MessageBus · бампер RAW 0/1", item.Time);
         UpdateBumperIllustration(fields);
         FrontBumperRawText.Text = string.Join(" · ", fields.Select(field => $"{field.Key}:{field.Value}"));
         FrontBumperStatusText.Text = $"LIVE MessageBus RX · {item.Time.ToLocalTime():HH:mm:ss} · RAW 0/1";
@@ -1638,13 +1652,42 @@ public partial class NodesWindow : Window
     {
         if (ElectronicsModuleCards is null) return;
         var now = DateTimeOffset.Now;
+        foreach (var row in _mamoSuiteConnectivityRows)
+            if (row.LiveStatus == "LIVE RX" && row.LiveUpdatedAt is { } receivedAt &&
+                now - receivedAt > TimeSpan.FromSeconds(30))
+                row.LiveStatus = "STALE RX";
         var rows = _mamoSuiteConnectivityRows.Where(row => !row.UnsupportedByModel &&
             (row.HardwareStatus.Equals("FAIL", StringComparison.OrdinalIgnoreCase) ||
+             (row.LiveStatus == "LIVE RX" && row.LiveUpdatedAt is { } liveAt &&
+              now - liveAt <= TimeSpan.FromSeconds(30)) ||
              (row.HardwareUpdatedAt is { } at && now - at <= TimeSpan.FromSeconds(30) &&
-              row.HardwareStatus is not ("NO DATA" or "NONE" or "N/A"))))
+              row.HardwareStatus.Equals("PASS", StringComparison.OrdinalIgnoreCase))))
             .OrderBy(row => row.Group).ThenBy(row => row.Name).ToArray();
         ElectronicsModuleCards.ItemsSource = rows;
         ElectronicsModuleEmptyText.Visibility = rows.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        var eligible = _mamoSuiteConnectivityRows.Count(row => !row.UnsupportedByModel &&
+            ElectronicsModuleKeys.Contains(row.Key));
+        var observed = rows.Count(row => ElectronicsModuleKeys.Contains(row.Key));
+        var failed = rows.Count(row => ElectronicsModuleKeys.Contains(row.Key) &&
+            row.HardwareStatus.Equals("FAIL", StringComparison.OrdinalIgnoreCase));
+        var live = rows.Count(row => ElectronicsModuleKeys.Contains(row.Key) &&
+            !row.HardwareStatus.Equals("FAIL", StringComparison.OrdinalIgnoreCase) &&
+            row.LiveStatus == "LIVE RX");
+        var factoryPass = observed - live - failed;
+        ElectronicsModuleSummaryText.Text =
+            $"LIVE RX {live} · заводской PASS {factoryPass} · FAIL {failed} · без свежего ответа {Math.Max(0, eligible - observed)}";
+    }
+
+    private void MarkElectronicsModuleLive(string key, string detail, DateTimeOffset time)
+    {
+        if (!_mamoSuiteConnectivityByKey.TryGetValue(key, out var row) || row.UnsupportedByModel) return;
+        if (row.LiveStatus == "LIVE RX" && row.LiveUpdatedAt is { } last &&
+            time - last < TimeSpan.FromSeconds(1)) return;
+        var newlyVisible = row.LiveStatus != "LIVE RX";
+        row.LiveDetails = detail;
+        row.LiveStatus = "LIVE RX";
+        row.LiveUpdatedAt = time;
+        if (newlyVisible) RefreshElectronicsModuleCards();
     }
 
     private void RefreshElectronicsLiveSummary()
@@ -3408,6 +3451,15 @@ public partial class NodesWindow : Window
     public void ApplySnapshot(RobotSnapshot snapshot)
     {
         var now = DateTimeOffset.Now;
+        if (snapshot.WifiRssi is not null)
+            MarkElectronicsModuleLive("PDT_WIFI", $"Wi-Fi RSSI {snapshot.WifiRssi} dBm", now);
+        if (snapshot.CellularRssi is not null)
+            MarkElectronicsModuleLive("PDT_4G", $"4G RSSI {snapshot.CellularRssi} dBm", now);
+        if (!string.IsNullOrWhiteSpace(snapshot.LoraNumber))
+            MarkElectronicsModuleLive("PDT_LORA", "LoRa · номер получен", now);
+        if (snapshot.GnssR is not null || snapshot.GpsStars is not null ||
+            snapshot.RtkRobotSignal is not null)
+            MarkElectronicsModuleLive("PDT_DEVICE_RTK", "GNSS / RTK · телеметрия RX", now);
         ApplyFirmwareModuleSnapshot(snapshot);
         snapshot = MergePositioningSnapshot(snapshot, now);
         // PDT_INFO 7 supplies verified rover, base and co-view satellite counts
@@ -4297,6 +4349,9 @@ public partial class NodesWindow : Window
 
     public void ApplyBmsSnapshot(BmsSnapshot snapshot, DateTimeOffset time)
     {
+        if (snapshot.Values.Keys.Any(key => key is "bat_level" or "bat_voltage" or "bat_current" or
+            "level" or "voltage" or "current"))
+            MarkElectronicsModuleLive("PDT_BMS", "BMS · напряжение / заряд / ток RX", time);
         _lastBmsTelemetryAt = time;
         var currentBmsFields = ToNumeric(snapshot.Values);
         foreach (var field in new[] { "voltage", "current", "level", "bq_temperature", "mos_temperature" })
@@ -4475,6 +4530,35 @@ public partial class NodesWindow : Window
                 key.Equals("reply_received", StringComparison.OrdinalIgnoreCase) ||
                 key.EndsWith("_reply", StringComparison.OrdinalIgnoreCase)))
             return;
+
+        bool HasFiniteField(params string[] fields) => snapshot.Values.Any(pair =>
+            double.IsFinite(pair.Value) && fields.Any(field =>
+                pair.Key.Equals(field, StringComparison.OrdinalIgnoreCase)));
+        switch (snapshot.Node)
+        {
+            case "wheel":
+                if (HasFiniteField("lfWMSpe", "lbWMSpe", "lfWMTemp", "lbWMTemp"))
+                    MarkElectronicsModuleLive("PDT_LEFT_MOTOR", "130/24 · колёса LF/LB · RAW RX", time);
+                if (HasFiniteField("rfWMSpe", "rbWMSpe", "rfWMTemp", "rbWMTemp"))
+                    MarkElectronicsModuleLive("PDT_RIGHT_MOTOR", "130/24 · колёса RF/RB · RAW RX", time);
+                break;
+            case "cutting" when HasFiniteField("lKMSpe", "rKMSpe", "lKMTemp", "rKMTemp"):
+                MarkElectronicsModuleLive("PDT_CUTTER_MOTOR", "130/25 · ножевые моторы · RAW RX", time);
+                break;
+            case "lift" when HasFiniteField("height", "current"):
+                MarkElectronicsModuleLive("PDT_LIFT_MOTOR", "130/43 · подъём · RAW RX", time);
+                break;
+            case "imu" when HasFiniteField("accel_x", "accel_y", "accel_z", "gyro_x", "gyro_y", "gyro_z"):
+                MarkElectronicsModuleLive("PDT_IMU", "128/4 · IMU · RAW RX", time);
+                break;
+            case "rtk_pdt" or "rtk_agc" when snapshot.Values.Any(pair =>
+                double.IsFinite(pair.Value) && pair.Key != "reply_received"):
+                MarkElectronicsModuleLive("PDT_DEVICE_RTK", "RTK / GNSS · RAW RX", time);
+                break;
+            case "lidar" when HasFiniteField("pps", "sync_status", "temp", "gap_angle"):
+                MarkElectronicsModuleLive("PDT_LIDAR", "LiDAR · именованная телеметрия RX", time);
+                break;
+        }
 
         RecordStressTelemetryFrame(time, snapshot.Node, snapshot.Values);
         // Clear only freshness markers for the stream actually refreshed.

@@ -52,6 +52,7 @@ public sealed class MamoSuiteConnectivityRow : INotifyPropertyChanged
             OnPropertyChanged(nameof(DisplayHardwareStatus));
             OnPropertyChanged(nameof(HardwareTooltip));
             OnPropertyChanged(nameof(IsFailure));
+            NotifyElectronicsCard();
             NotifyCombined();
         }
     }
@@ -62,7 +63,7 @@ public sealed class MamoSuiteConnectivityRow : INotifyPropertyChanged
     public double RowOpacity => UnsupportedByModel ? 0.40 : 1;
     public string DisplayHardwareStatus => UnsupportedByModel ? "NOT SUPPORTED" : HardwareStatus;
     public string ElectronicsCardStatus => HardwareStatus.Equals("FAIL", StringComparison.OrdinalIgnoreCase)
-        ? "FAIL" : "LIVE";
+        ? "FAIL" : LiveUpdatedAt is not null && LiveStatus == "LIVE RX" ? "LIVE RX" : "LIVE";
     public string ElectronicsCardIcon => Key.ToUpperInvariant() switch
     {
         var key when key.Contains("WIFI") || key.Contains("4G") || key.Contains("LORA") => "◉",
@@ -72,7 +73,18 @@ public sealed class MamoSuiteConnectivityRow : INotifyPropertyChanged
         var key when key.Contains("IMU") || key.Contains("RTK") => "⌖",
         _ => "▣"
     };
-    public string ElectronicsCardDetail => HardwareRaw is "PASS" or "FAIL" ? Group : HardwareRaw;
+    public string ElectronicsCardDetail => HardwareStatus.Equals("FAIL", StringComparison.OrdinalIgnoreCase)
+        ? HardwareRaw : LiveUpdatedAt is not null && LiveStatus == "LIVE RX"
+            ? LiveDetails : HardwareRaw is "PASS" or "FAIL" ? Group : HardwareRaw;
+    public string ElectronicsCardTimeText => HardwareStatus.Equals("FAIL", StringComparison.OrdinalIgnoreCase)
+        ? HardwareTimeText : LiveUpdatedAt is not null && LiveStatus == "LIVE RX"
+            ? LiveTimeText : HardwareTimeText;
+    public MediaBrush ElectronicsCardBrush => HardwareStatus.Equals("FAIL", StringComparison.OrdinalIgnoreCase)
+        ? HardwareBrush : LiveUpdatedAt is not null && LiveStatus == "LIVE RX" ? LiveBrush : HardwareBrush;
+    public string ElectronicsCardTooltip => HardwareStatus.Equals("FAIL", StringComparison.OrdinalIgnoreCase)
+        ? HardwareTooltip : LiveUpdatedAt is not null && LiveStatus == "LIVE RX"
+            ? $"LIVE RX · {LiveDetails} · {LiveTimeText}. Телеметрия получена; это не заводской PASS."
+            : HardwareTooltip;
     public int SortPriority => UnsupportedByModel ? 9 : HardwareStatus.ToUpperInvariant() switch
     {
         "PASS" => 0, "FAIL" => 1, "NONE" => 2, "NO DATA" => 3, _ => 4
@@ -97,6 +109,7 @@ public sealed class MamoSuiteConnectivityRow : INotifyPropertyChanged
             OnPropertyChanged(nameof(DisplayHardwareStatus));
             OnPropertyChanged(nameof(SortPriority));
             OnPropertyChanged(nameof(IsFailure));
+            NotifyElectronicsCard();
             NotifyCombined();
         }
     }
@@ -104,19 +117,19 @@ public sealed class MamoSuiteConnectivityRow : INotifyPropertyChanged
     public string HardwareRaw
     {
         get => _hardwareRaw;
-        set { if (_hardwareRaw == value) return; _hardwareRaw = value; OnPropertyChanged(); OnPropertyChanged(nameof(ElectronicsCardDetail)); NotifyCombined(); }
+        set { if (_hardwareRaw == value) return; _hardwareRaw = value; OnPropertyChanged(); NotifyElectronicsCard(); NotifyCombined(); }
     }
 
     public string LiveStatus
     {
         get => _liveStatus;
-        set { if (_liveStatus == value) return; _liveStatus = value; OnPropertyChanged(); OnPropertyChanged(nameof(LiveBrush)); OnPropertyChanged(nameof(IsFailure)); NotifyCombined(); }
+        set { if (_liveStatus == value) return; _liveStatus = value; OnPropertyChanged(); OnPropertyChanged(nameof(LiveBrush)); OnPropertyChanged(nameof(IsFailure)); NotifyElectronicsCard(); NotifyCombined(); }
     }
 
     public string LiveDetails
     {
         get => _liveDetails;
-        set { if (_liveDetails == value) return; _liveDetails = value; OnPropertyChanged(); NotifyCombined(); }
+        set { if (_liveDetails == value) return; _liveDetails = value; OnPropertyChanged(); NotifyElectronicsCard(); NotifyCombined(); }
     }
 
     public string Source
@@ -128,13 +141,13 @@ public sealed class MamoSuiteConnectivityRow : INotifyPropertyChanged
     public DateTimeOffset? HardwareUpdatedAt
     {
         get => _hardwareUpdatedAt;
-        set { if (_hardwareUpdatedAt == value) return; _hardwareUpdatedAt = value; OnPropertyChanged(); OnPropertyChanged(nameof(HardwareTimeText)); NotifyCombined(); }
+        set { if (_hardwareUpdatedAt == value) return; _hardwareUpdatedAt = value; OnPropertyChanged(); OnPropertyChanged(nameof(HardwareTimeText)); NotifyElectronicsCard(); NotifyCombined(); }
     }
 
     public DateTimeOffset? LiveUpdatedAt
     {
         get => _liveUpdatedAt;
-        set { if (_liveUpdatedAt == value) return; _liveUpdatedAt = value; OnPropertyChanged(); OnPropertyChanged(nameof(LiveTimeText)); NotifyCombined(); }
+        set { if (_liveUpdatedAt == value) return; _liveUpdatedAt = value; OnPropertyChanged(); OnPropertyChanged(nameof(LiveTimeText)); NotifyElectronicsCard(); NotifyCombined(); }
     }
 
     public string HardwareTimeText => HardwareUpdatedAt?.ToLocalTime().ToString("HH:mm:ss") ?? "—";
@@ -179,6 +192,14 @@ public sealed class MamoSuiteConnectivityRow : INotifyPropertyChanged
         : $"{HardwareStatus} · {HardwareRaw}" +
           (HardwareUpdatedAt is { } at ? $" · проверено {at:HH:mm:ss}" : "");
     public MediaBrush CombinedBrush => HardwareBrush;
+    private void NotifyElectronicsCard()
+    {
+        OnPropertyChanged(nameof(ElectronicsCardStatus));
+        OnPropertyChanged(nameof(ElectronicsCardDetail));
+        OnPropertyChanged(nameof(ElectronicsCardTimeText));
+        OnPropertyChanged(nameof(ElectronicsCardBrush));
+        OnPropertyChanged(nameof(ElectronicsCardTooltip));
+    }
     private void NotifyCombined()
     {
         OnPropertyChanged(nameof(DisplayCombinedStatus));

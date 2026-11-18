@@ -1449,6 +1449,7 @@
                                     <CheckBox x:Name="ElectronicsModuleAutoPollCheckBox" DockPanel.Dock="Right" Content="Автоопрос" Foreground="#B5D5E8" Checked="ElectronicsAutoPollCheckBox_Changed" Unchecked="ElectronicsAutoPollCheckBox_Changed" ToolTip="Запускает подтверждённые проверки Connect Checking"/>
                                     <TextBlock Style="{StaticResource MetricTitle}" FontWeight="Bold" Foreground="#77D5ED" Text="◉  СВЯЗЬ И МОДУЛИ"/>
                                 </DockPanel>
+                                <TextBlock x:Name="ElectronicsModuleSummaryText" Text="Ожидание свежих ответов узлов" Foreground="#9DB9CF" FontSize="11" Margin="2,0,0,4"/>
                                 <UniformGrid Columns="3" Margin="0,0,0,7">
                                     <Border x:Name="ElectronicsBluetoothCard" Background="#102C40" BorderBrush="#2B6875" BorderThickness="1" CornerRadius="7" Padding="7,4" Margin="2" Visibility="Collapsed"><StackPanel><TextBlock Text="ᛒ  BLUETOOTH" FontWeight="Bold" Foreground="#80DDE9"/><TextBlock x:Name="ElectronicsBluetoothValue" Text="—" Foreground="#E7F7FC"/></StackPanel></Border>
                                     <Border x:Name="ElectronicsWifiCard" Background="#102C40" BorderBrush="#2B6875" BorderThickness="1" CornerRadius="7" Padding="7,4" Margin="2" Visibility="Collapsed"><StackPanel><TextBlock Text="◉  WI-FI" FontWeight="Bold" Foreground="#80DDE9"/><TextBlock x:Name="ElectronicsWifiValue" Text="—" Foreground="#E7F7FC"/></StackPanel></Border>
@@ -1459,11 +1460,11 @@
                                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Border Background="#102B3F" BorderBrush="{Binding HardwareBrush}" BorderThickness="1" CornerRadius="7" Width="175" Padding="7,5" Margin="2" ToolTip="{Binding HardwareTooltip}">
+                                            <Border Background="#102B3F" BorderBrush="{Binding ElectronicsCardBrush}" BorderThickness="1" CornerRadius="7" Width="175" Padding="7,5" Margin="2" ToolTip="{Binding ElectronicsCardTooltip}">
                                                 <StackPanel>
-                                                    <DockPanel LastChildFill="False"><TextBlock DockPanel.Dock="Right" Text="{Binding ElectronicsCardStatus}" Foreground="{Binding HardwareBrush}" FontSize="11" FontWeight="Bold"/><TextBlock DockPanel.Dock="Left" Text="{Binding ElectronicsCardIcon}" Foreground="{Binding HardwareBrush}" FontSize="15" Margin="0,0,5,0"/><TextBlock DockPanel.Dock="Left" Text="{Binding Name}" FontWeight="Bold" FontSize="12" TextTrimming="CharacterEllipsis" MaxWidth="91"/></DockPanel>
+                                                    <DockPanel LastChildFill="False"><TextBlock DockPanel.Dock="Right" Text="{Binding ElectronicsCardStatus}" Foreground="{Binding ElectronicsCardBrush}" FontSize="10" FontWeight="Bold"/><TextBlock DockPanel.Dock="Left" Text="{Binding ElectronicsCardIcon}" Foreground="{Binding ElectronicsCardBrush}" FontSize="15" Margin="0,0,5,0"/><TextBlock DockPanel.Dock="Left" Text="{Binding Name}" FontWeight="Bold" FontSize="12" TextTrimming="CharacterEllipsis" MaxWidth="82"/></DockPanel>
                                                     <TextBlock Text="{Binding ElectronicsCardDetail}" Foreground="#A9C4D8" FontSize="11" TextTrimming="CharacterEllipsis"/>
-                                                    <TextBlock Text="{Binding HardwareTimeText}" Foreground="#829FB5" FontSize="10"/>
+                                                    <TextBlock Text="{Binding ElectronicsCardTimeText}" Foreground="#829FB5" FontSize="10"/>
                                                 </StackPanel>
                                             </Border>
                                         </DataTemplate>
