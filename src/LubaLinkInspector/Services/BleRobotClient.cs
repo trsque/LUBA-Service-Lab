@@ -1612,8 +1612,7 @@ public sealed class BleRobotClient : IAsyncDisposable
             // An isolated generic "ok" is an ACK, not an IMU/LiDAR measurement.
             // Preserve "ok" as meaningful only for older OEM tests whose factory
             // rule explicitly expects it (UART etc.).
-            var hasGetEvidence = MamoSuiteEvidenceParts(raw).Any(part =>
-                test.Rules.Count > 0 || !IsMamoSuiteBareAck(part));
+            var hasGetEvidence = MamoSuiteEvidenceParts(raw).Any(part => !IsMamoSuiteBareAck(part));
             // The 4.12.6 IMU observation has no vendor PASS rule yet. An actual
             // status:OK + accelerometer/gyro payload is RX, not INCONCLUSIVE.
             // LiDAR scalar "0" without the expected named field is NOT evidence
@@ -1764,10 +1763,11 @@ public sealed class BleRobotClient : IAsyncDisposable
                     missing = true;
                     continue;
                 }
-                if (evidenceParts.Any(part => string.Equals(part.Trim(), rule.Text.Trim(),
+                var measuredParts = evidenceParts.Where(part => !IsMamoSuiteBareAck(part)).ToArray();
+                if (measuredParts.Any(part => string.Equals(part.Trim(), rule.Text.Trim(),
                         StringComparison.OrdinalIgnoreCase)))
                     continue;
-                if (evidenceParts.Length == 0)
+                if (measuredParts.Length == 0)
                 {
                     missing = true;
                     continue;

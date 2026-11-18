@@ -174,6 +174,7 @@ public partial class NodesWindow : Window
     private double? _lastImuTemperature;
     private string[]? _lastUltrasonicIllustrationRaw;
     private string? _lastBumperLeftRaw, _lastBumperRightRaw;
+    private bool? _lidarFactoryPpsPassed, _lidarFactorySleepPassed;
     private string? _lastRainIllustrationRaw;
     private DateTimeOffset? _lastImuTelemetryAt;
     private string _robotName = "LUBA";
@@ -772,6 +773,15 @@ public partial class NodesWindow : Window
         _mamoSuiteCancellation?.Cancel();
         _mamoSuiteCancellation?.Dispose();
         _mamoSuiteCancellation = new CancellationTokenSource();
+        if (test.Key is "lidar442_pps" or "lidar442_sleep")
+        {
+            var target = test.Key == "lidar442_pps" ? LidarFactoryPpsResultText : LidarFactorySleepResultText;
+            target.Text = "Опрос… · ожидается ответ робота";
+            target.Foreground = (MediaBrush)FindResource("WarnBrush");
+            if (test.Key == "lidar442_pps") _lidarFactoryPpsPassed = null;
+            else _lidarFactorySleepPassed = null;
+            RefreshLidarFactorySummary();
+        }
         SetMamoSuiteBusy(true, $"MamoSuite · {test.Label}…");
         try
         {
@@ -782,12 +792,14 @@ public partial class NodesWindow : Window
         {
             MamoSuiteRunStatusText.Text = "MamoSuite тест отменён.";
             MamoSuiteRunStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
+            SetLidarFactoryNoData(test.Key, "ОТМЕНЕНО · нового результата нет");
         }
         catch (Exception error)
         {
             MamoSuiteRunStatusText.Text = $"MamoSuite ERROR · {error.Message}";
             MamoSuiteRunStatusText.Foreground = (MediaBrush)FindResource("ErrorBrush");
             MamoSuiteResultText.Text = error.ToString();
+            SetLidarFactoryNoData(test.Key, $"NO DATA · {error.Message}");
         }
         finally
         {
@@ -795,8 +807,62 @@ public partial class NodesWindow : Window
         }
     }
 
+    private void SetLidarFactoryNoData(string key, string message)
+    {
+        var target = key switch
+        {
+            "lidar442_pps" => LidarFactoryPpsResultText,
+            "lidar442_sleep" => LidarFactorySleepResultText,
+            _ => null
+        };
+        if (target is null) return;
+        target.Text = message;
+        target.Foreground = (MediaBrush)FindResource("WarnBrush");
+        RefreshLidarFactorySummary();
+    }
+
+    private void RefreshLidarFactorySummary()
+    {
+        var completed = (_lidarFactoryPpsPassed.HasValue ? 1 : 0) +
+                        (_lidarFactorySleepPassed.HasValue ? 1 : 0);
+        var passed = (_lidarFactoryPpsPassed == true ? 1 : 0) +
+                     (_lidarFactorySleepPassed == true ? 1 : 0);
+        var failed = completed - passed;
+        LidarFactorySummaryText.Text = $"{completed}/2 · PASS {passed} · FAIL {failed}";
+        LidarFactorySummaryText.Foreground = (MediaBrush)FindResource(failed > 0 ? "ErrorBrush" :
+            completed == 2 ? "AccentBrush" : "MutedBrush");
+    }
+
+    private async void LidarFactoryTestButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.Button { Tag: string key } ||
+            key is not ("lidar442_pps" or "lidar442_sleep")) return;
+        if (MamoSuite210Catalog.Find(key) is { } test)
+            await RunMamoSuiteUiTestAsync(test);
+    }
+
     private void ShowMamoSuiteResult(MamoSuiteServiceTestResult result)
     {
+        if (result.Key is "lidar442_pps" or "lidar442_sleep")
+        {
+            if (result.Key == "lidar442_pps") _lidarFactoryPpsPassed = result.Passed;
+            else _lidarFactorySleepPassed = result.Passed;
+            RefreshLidarFactorySummary();
+            var target = result.Key == "lidar442_pps"
+                ? LidarFactoryPpsResultText : LidarFactorySleepResultText;
+            var expected = result.Key == "lidar442_pps" ? "1" : "0";
+            var measured = result.Key == "lidar442_pps"
+                ? result.Values.TryGetValue("sync_status", out var value) ? value : "—"
+                : result.Raw.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .FirstOrDefault(part => part is "0" or "1") ?? "—";
+            target.Text = $"{result.StatusText} · ожидалось {expected} · RX {measured} · {result.Time:HH:mm:ss}";
+            target.Foreground = (MediaBrush)FindResource(result.Passed switch
+            {
+                true => "AccentBrush",
+                false => "ErrorBrush",
+                null => "WarnBrush"
+            });
+        }
         MamoSuiteRunStatusText.Text =
             $"{result.StatusText} · {result.Label} · {result.Time:HH:mm:ss}";
         MamoSuiteRunStatusText.Foreground = (MediaBrush)FindResource(result.Passed switch
@@ -8113,6 +8179,9 @@ public partial class NodesWindow : Window
 
         if (!string.Equals(_robotIdentity.StableKey, identity.StableKey, StringComparison.OrdinalIgnoreCase))
         {
+            _lidarFactoryPpsPassed = _lidarFactorySleepPassed = null;
+            LidarFactoryPpsResultText.Text = LidarFactorySleepResultText.Text = "NO DATA · ещё не запускался";
+            RefreshLidarFactorySummary();
             ResetNodeCentricHistory();
             ResetRtkStability();
             _liveChargingSamples.Clear();
@@ -8140,6 +8209,9 @@ public partial class NodesWindow : Window
         MonitorLoraText.Text = "НОМЕР НЕ ПОЛУЧЕН";
         SetSignalDot(MonitorLoraDot, "MutedBrush");
         var lidarVisibility = profile.Capabilities.Lidar ? Visibility.Visible : Visibility.Collapsed;
+        LidarFactoryCheckExpander.Visibility = profile.Capabilities.Lidar &&
+            MamoSuite210Catalog.Find("lidar442_pps")?.AppliesTo(profile) == true
+            ? Visibility.Visible : Visibility.Collapsed;
         PositioningLidarCard.Visibility = lidarVisibility;
         PositioningLidarChartGroup.Visibility = lidarVisibility;
         MonitorSchemeLidarBorder.Visibility = lidarVisibility;

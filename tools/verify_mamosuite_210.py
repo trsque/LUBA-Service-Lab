@@ -137,9 +137,14 @@ require(nodes_cs, 'if (!_connectCheckingBusy) return;', "live updates must not r
 require(nodes_cs, 'if (info.PdtType != 54 || !_connectCheckingBusy ||', "unsolicited PDT54 can still update the frozen table")
 assert '_oemFreshnessTimer.Start();' not in nodes_cs, "5-second OEM timer still rewrites manual snapshot"
 require(nodes_cs, 'ConnectCheckingAutoPollCheckBox_Changed', "Connect Checking auto checkbox event missing")
-require(nodes_cs, 'Interval = TimeSpan.FromSeconds(60)', "Connect Checking automatic cadence must be conservative")
+require(nodes_cs, 'Interval = TimeSpan.FromSeconds(5)', "Connect Checking automatic cadence must remain bounded")
+require(nodes_cs, 'if (ConnectCheckingRequested is null || _connectCheckingBusy) return;',
+        "Connect Checking automatic requests must remain single-flight")
+require(nodes_xaml, 'x:Name="LidarFactoryCheckExpander"', "HM442 LiDAR function check must be visible")
+require(nodes_xaml, 'Tag="lidar442_pps"', "HM442 PPS check must be separately runnable")
+require(nodes_xaml, 'Tag="lidar442_sleep"', "HM442 sleep/wake check must be separately runnable")
 require(nodes_xaml, 'x:Name="ConnectCheckingAutoPollCheckBox"', "manual Connect Checking checkbox UI missing")
-require(nodes_xaml, 'Content="Обновить Connect Checking"', "explicit manual Connect Checking button missing")
+require(nodes_xaml, 'Click="RunConnectCheckingButton_Click"', "explicit manual Connect Checking button missing")
 require(nodes_cs, 'await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Background);',
         "Connect Checking snapshot must process queued WPF RX before it freezes")
 startup = workspace_cs.split('private async Task InitializeServiceCapabilitiesAsync()', 1)[-1].split('private async Task ', 1)[0]
@@ -183,7 +188,8 @@ require(nodes_xaml, 'x:Name="MamoSuiteLabTab" Header="MamoSuite 2.10" Visibility
         "Legacy MamoSuite page must be hidden while tests are integrated")
 if '(NavMamoSuiteButton, "⌬", "MamoSuite 2.10")' in workspace_cs:
     raise SystemExit("FAIL: Hidden MamoSuite page must not remain in visible navigation")
-for token in ('Tag="all_key"', 'Tag="rain"', 'Tag="bumper_left"', 'Tag="ultra_left"'):
+for token in ('Tag="all_key"', 'Tag="rain"', 'x:Name="ElectronicsBumperAutoPollCheckBox"',
+              'x:Name="ElectronicsUltrasonicAutoPollCheckBox"'):
     require(nodes_xaml, token, "Integrated Electronics factory test missing")
 require(nodes_cs, '"mamosuite" or "factory" => MamoSuiteLabTab', "MamoSuite route missing")
 for token in (
@@ -238,7 +244,9 @@ for token in (
 require(catalog, 'MamoSuiteTestRisk.MotionHazard', "motion hazard classification missing")
 require(catalog, 'RepeatUntilSatisfied: true', "active factory tests do not wait for physical evidence")
 require(ble, 'await Task.Delay(350, cancellationToken)', "motion settle interval missing")
-require(nodes_cs, 'new TestConfirmationDialog(test.Label', "motion test confirmation missing")
+require(nodes_cs, 'test.Risk == MamoSuiteTestRisk.ManualInteraction',
+        "manual LiDAR interaction confirmation missing")
+require(nodes_cs, 'MessageBoxButton.OKCancel', "manual LiDAR interaction confirmation missing")
 if '"ultra_1000"' in nodes_cs[nodes_cs.find("RunElectronicsFastProbeTickAsync"):
                                 nodes_cs.find("RunElectronicsProbeAsync")]:
     raise SystemExit("FAIL: ultrasonic 1000-cycle motion test entered automatic electronics polling")

@@ -1493,6 +1493,35 @@
                                 <StackPanel><TextBlock Style="{StaticResource MetricTitle}" FontWeight="Bold" Foreground="#B8A8FA" Text="◆  КНОПКИ И SAFETY KEY"/><TextBlock Text="STOP    HOME    UNLOCK    START    KEY" Margin="0,8,0,3" FontWeight="Bold" Foreground="#E6E0FF"/><TextBlock x:Name="ElectronicsButtonsStatus" Text="NO DATA" Foreground="#9DB9CF" FontSize="11" TextTrimming="CharacterEllipsis"/><WrapPanel Margin="0,4,0,0"><Button Tag="all_key" Content="Проверить кнопки" Click="MamoSuiteQuickTestButton_Click" Padding="6,2" Margin="0,0,5,0"/><Button Tag="safe_key" Content="Safety Key" Click="MamoSuiteQuickTestButton_Click" Padding="6,2"/></WrapPanel></StackPanel>
                             </Border>
                         </UniformGrid>
+                        <Expander x:Name="LidarFactoryCheckExpander" Header="◉  LiDAR · функциональная проверка PPS / Sleep-Wake"
+                                  IsExpanded="False" Visibility="Collapsed" Margin="0,0,0,8">
+                            <Border Style="{StaticResource MetricCard}" Padding="10" Margin="0,4,0,0">
+                                <StackPanel>
+                                    <TextBlock Foreground="#A8C1D9" FontSize="11" Text="HM442 / LUBA 3 · результаты команд показываются раздельно; отсутствие RX не считается FAIL"/>
+                                    <TextBlock x:Name="LidarFactorySummaryText" Text="0/2 · проверка ещё не запускалась" Foreground="#9DB9CF" FontWeight="Bold" Margin="0,5,0,0"/>
+                                    <UniformGrid Columns="2" Margin="0,8,0,0">
+                                        <Border Background="#102B3F" BorderBrush="#35627C" BorderThickness="1" CornerRadius="7" Padding="9" Margin="0,0,4,0">
+                                            <StackPanel>
+                                                <TextBlock Text="⌁  PPS SYNCHRONIZATION" Foreground="#79D7F1" FontWeight="Bold"/>
+                                                <TextBlock Text="Критерий MamoSuite: sync_status = 1" Foreground="#A9C4D8" FontSize="11" Margin="0,4,0,4"/>
+                                                <TextBlock x:Name="LidarFactoryPpsResultText" Text="NO DATA · ещё не запускался" TextWrapping="Wrap" Foreground="#9DB9CF"/>
+                                                <Button Tag="lidar442_pps" Content="Проверить PPS" Click="LidarFactoryTestButton_Click" HorizontalAlignment="Left" Padding="8,3" Margin="0,7,0,0"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <Border Background="#102B3F" BorderBrush="#705A92" BorderThickness="1" CornerRadius="7" Padding="9" Margin="4,0,0,0">
+                                            <StackPanel>
+                                                <TextBlock Text="☾  SLEEP / WAKE" Foreground="#C5B3FA" FontWeight="Bold"/>
+                                                <TextBlock Text="Критерий MamoSuite: результат = 0" Foreground="#A9C4D8" FontSize="11" Margin="0,4,0,4"/>
+                                                <TextBlock x:Name="LidarFactorySleepResultText" Text="NO DATA · ещё не запускался" TextWrapping="Wrap" Foreground="#9DB9CF"/>
+                                                <Button Tag="lidar442_sleep" Content="Проверить Sleep/Wake" Click="LidarFactoryTestButton_Click" HorizontalAlignment="Left" Padding="8,3" Margin="0,7,0,0"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </UniformGrid>
+                                    <TextBlock Foreground="#8FAABD" FontSize="11" Margin="0,7,0,0" TextWrapping="Wrap"
+                                               Text="Sleep/Wake запускается только вручную на неподвижном роботе. PASS подтверждает заводской критерий этого теста, а не исправность всех функций LiDAR."/>
+                                </StackPanel>
+                            </Border>
+                        </Expander>
                         <Expander Header="ПРОШИВКИ МОДУЛЕЙ · LUBA 3 / HM442 · LIVE RX vs VA 2.3.31.69"
                                   Margin="0,0,0,12" IsExpanded="False" Visibility="Collapsed">
                             <Border Style="{StaticResource MetricCard}" Padding="12">
