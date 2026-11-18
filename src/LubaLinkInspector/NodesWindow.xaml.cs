@@ -1526,7 +1526,6 @@ public partial class NodesWindow : Window
         if (leftChanged) PulseSensorVisual(BumperLeftVisual);
         if (rightChanged) PulseSensorVisual(BumperRightVisual);
         if (centerReported) PulseSensorVisual(BumperCenterVisual);
-        else if (leftChanged && rightChanged) PulseSensorVisual(BumperCenterVisual);
         _lastBumperLeftRaw = left;
         _lastBumperRightRaw = right;
     }
@@ -1550,7 +1549,8 @@ public partial class NodesWindow : Window
         MarkElectronicsModuleLive("PDT_FRONT_BUMPER", "MessageBus · бампер RAW 0/1", item.Time);
         UpdateBumperIllustration(fields);
         FrontBumperRawText.Text = string.Join(" · ", fields.Select(field => $"{field.Key}:{field.Value}"));
-        FrontBumperStatusText.Text = $"LIVE MessageBus RX · {item.Time.ToLocalTime():HH:mm:ss} · RAW 0/1";
+        FrontBumperStatusText.Text = $"LIVE RX · {item.Time.ToLocalTime():HH:mm:ss} · " +
+            (fields.ContainsKey("bumper_center") ? "3 канала RAW 0/1" : "FL/FR RAW 0/1 · центр без RX");
         FrontBumperStatusText.Foreground = (MediaBrush)FindResource("AccentBrush");
         RefreshElectronicsLiveSummary();
     }
@@ -1933,11 +1933,19 @@ public partial class NodesWindow : Window
                 double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
                 SetRainObservation(new Dictionary<string, double> { ["rain"] = value }, result.Time);
             else
+            {
+                RainSensorValueText.Text = "—";
+                RainSensorChangeText.Text = "Изменение: нет нового отсчёта";
+                _rainPreviousValue = null;
                 RainVisualStatusText.Text = $"NO DATA · {result.Time:HH:mm:ss} · числовой rain не получен";
+            }
         }
         catch (OperationCanceledException) { }
         catch (Exception error)
         {
+            RainSensorValueText.Text = "—";
+            RainSensorChangeText.Text = "Изменение: нет нового отсчёта";
+            _rainPreviousValue = null;
             RainVisualStatusText.Text = $"NO DATA · опрос дождя: {error.Message}";
         }
         finally
@@ -1951,19 +1959,23 @@ public partial class NodesWindow : Window
         if (sender is not WpfButton button || button.Tag is not string key || FirmwarePdtProbeRequested is null) return;
         var descriptor = PdtFirmwareRegistry.Find(key);
         var infoDescriptor = PdtInfoProbeCatalog.Find(key);
-        if (descriptor is null && infoDescriptor is null) return;
+        var isDetailedBms = key.Equals("detailed_bms", StringComparison.OrdinalIgnoreCase);
+        if (descriptor is null && infoDescriptor is null && !isDetailedBms) return;
         var id = descriptor?.TypeCommand?.ToString(CultureInfo.InvariantCulture) ??
-                 infoDescriptor?.PdtType.ToString(CultureInfo.InvariantCulture) ?? "?";
-        var name = descriptor?.DisplayName ?? infoDescriptor?.DisplayName ?? key;
-        var family = infoDescriptor is null ? "PDT 130" : "PDT_INFO 252";
+                 infoDescriptor?.PdtType.ToString(CultureInfo.InvariantCulture) ?? (isDetailedBms ? "53" : "?");
+        var name = descriptor?.DisplayName ?? infoDescriptor?.DisplayName ??
+                   (isDetailedBms ? "Подробный BMS" : key);
+        var family = infoDescriptor is not null || isDetailedBms ? "PDT_INFO 252" : "PDT 130";
         button.IsEnabled = false;
         FirmwareProbeStatusText.Text = $"{family} · {id} · {name} · ожидание ответа…";
         FirmwareProbeStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
         try
         {
             await FirmwarePdtProbeRequested.Invoke(key);
-            FirmwareProbeStatusText.Text = $"Ответ получен: {family} · {id} · {name}. Значения показаны в live-поле и RAW-пакетах.";
-            FirmwareProbeStatusText.Foreground = (MediaBrush)FindResource("AccentBrush");
+            FirmwareProbeStatusText.Text = isDetailedBms
+                ? "Ручной BMS-запрос завершён. Проверьте источник и время подробного RX; NO DATA означает отсутствие ответа."
+                : $"Запрос завершён: {family} · {id} · {name}. Проверьте live-поля и RAW-пакеты.";
+            FirmwareProbeStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
         }
         catch (Exception error)
         {
@@ -8336,6 +8348,13 @@ public partial class NodesWindow : Window
         }
         _robotIdentity = identity;
         _robotProfile = profile;
+        ElectronicsUltrasonicCard.Visibility = profile.IsLuba3 ? Visibility.Collapsed : Visibility.Visible;
+        ElectronicsSensorCards.Columns = profile.IsLuba3 ? 3 : 4;
+        if (profile.IsLuba3)
+        {
+            UltrasonicAutoPollCheckBox.IsChecked = false;
+            ElectronicsUltrasonicAutoPollCheckBox.IsChecked = false;
+        }
         ApplyElectronicsModelEligibility();
         RefreshConnectCheckingDetails();
         RefreshMamoSuiteCatalog();

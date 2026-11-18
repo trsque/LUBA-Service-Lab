@@ -1472,8 +1472,8 @@
                                 </ItemsControl>
                             </StackPanel>
                         </Border>
-                        <UniformGrid Columns="4" Margin="0,0,0,6">
-                            <Border Style="{StaticResource MetricCard}" Margin="0,0,5,0" Padding="9" BorderBrush="#326D86" BorderThickness="2,1,1,1">
+                        <UniformGrid x:Name="ElectronicsSensorCards" Columns="4" Margin="0,0,0,6">
+                            <Border x:Name="ElectronicsUltrasonicCard" Style="{StaticResource MetricCard}" Margin="0,0,5,0" Padding="9" BorderBrush="#326D86" BorderThickness="2,1,1,1">
                                 <StackPanel><DockPanel LastChildFill="False"><CheckBox x:Name="ElectronicsUltrasonicAutoPollCheckBox" DockPanel.Dock="Right" Content="Авто" Foreground="#B5D5E8" Checked="ElectronicsAutoPollCheckBox_Changed" Unchecked="ElectronicsAutoPollCheckBox_Changed"/><TextBlock Style="{StaticResource MetricTitle}" FontWeight="Bold" Foreground="#72D8F4" Text="◌  УЛЬТРАЗВУК"/></DockPanel>
                                     <Border Background="#0B2638" CornerRadius="5" Padding="6,5" Margin="0,8,0,5"><UniformGrid Columns="4">
                                         <StackPanel><TextBlock Text="ПЕР. Л" FontSize="10" Foreground="#9DB9CF"/><TextBlock x:Name="ElectronicsUltrasonicFrontLeft" Text="—" FontSize="19" FontWeight="Bold" Foreground="#8FE3FF"/></StackPanel>
