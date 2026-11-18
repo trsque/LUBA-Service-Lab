@@ -2693,6 +2693,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 index * 100d / count);
             var sawOffDock = false;
             var exitMotion = new ParkingExitMotionTracker(undockRequestedAt);
+            var exitPhaseClock = System.Diagnostics.Stopwatch.StartNew();
             try
             {
                 var lastProgressAt = DateTimeOffset.UtcNow;
@@ -2721,13 +2722,24 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                         return exitMotion.EstimatedMeters >= request.ParkingExitDistanceMeters;
                     }, token);
                 _wheelsStartedByApp = false;
+                _nodesWindow.AddComplexScenarioEvent(
+                    $"{DateTimeOffset.Now:HH:mm:ss.fff} · цикл {cycle} · колёса остановлены; " +
+                    $"с начала выезда {exitPhaseClock.Elapsed.TotalSeconds:0.0} с; " +
+                    $"движение {driveElapsed.TotalSeconds:0.0} с; WLine RX {exitMotion.Samples}");
                 await _robot.ExitPdtAfterParkingExitAsync();
+                _nodesWindow.AddComplexScenarioEvent(
+                    $"{DateTimeOffset.Now:HH:mm:ss.fff} · цикл {cycle} · выход из PDT проверен; " +
+                    $"с начала выезда {exitPhaseClock.Elapsed.TotalSeconds:0.0} с");
                 if (exitMotion.EstimatedMeters < request.ParkingExitDistanceMeters)
                     throw new InvalidOperationException(
                         $"Измеренный путь {exitMotion.EstimatedMeters:0.00} м меньше цели {request.ParkingExitDistanceMeters:0.00} м. PARK НЕ ОТПРАВЛЯЛСЯ.");
                 await _robot.RequestSystemSnapshotAsync();
                 await _robot.RequestAutomaticBmsPollAsync(token);
                 await Task.Delay(350, token);
+                _nodesWindow.AddComplexScenarioEvent(
+                    $"{DateTimeOffset.Now:HH:mm:ss.fff} · цикл {cycle} · проверка схода с контактов; " +
+                    $"с начала выезда {exitPhaseClock.Elapsed.TotalSeconds:0.0} с; " +
+                    $"BMS RX {_lastBmsSampleAt:HH:mm:ss.fff}");
                 sawOffDock = exitMotion.EstimatedMeters >= request.ParkingExitDistanceMeters &&
                              _lastBmsSampleAt > undockRequestedAt &&
                              _lastBmsChargeState is <= 0 &&
