@@ -5629,7 +5629,8 @@ public partial class NodesWindow : Window
         if (!_chargingHasStarted) return;
         var sample = new ChargingSample(time, voltage, current, soc, phase,
             batteryTemperature, _lastStationTemperature, rawCurrent, bqTemperature, mosTemperature,
-            stateOfHealth, cycleCount, ResolveStateOfHealthSource(values, cycleCount));
+            stateOfHealth, cycleCount, ResolveStateOfHealthSource(values, cycleCount),
+            ResolveBmsCapacityMah(values, "design_cap"), ResolveBmsCapacityMah(values, "capacity"));
         _liveChargingSamples.Add(sample);
         UpdateChargingCards(_liveChargingSamples, isActive: true);
         var stage = _chargingWasActive ? "ЗАРЯДКА" : _chargingHasStarted ? "ПРЕРЫВАНИЕ / ОЖИДАНИЕ" :
@@ -5891,7 +5892,7 @@ public partial class NodesWindow : Window
             ChargingCurrentDetailText.Text = "сред. —\nмаксимум —";
             ChargingVoltageDetailText.Text = "сред. —\nминимум —";
             ChargingDesignCapacityText.Text = "Design capacity — mAh";
-            ChargingMeasuredCapacityText.Text = "Measured capacity — mAh";
+            ChargingMeasuredCapacityText.Text = "Measured / remaining — mAh";
             ChargingEnergyDetailText.Text = "расчёт — Wh\nполучено — Wh\nноминал —";
             ChargingNominalAhBarText.Text = "Номинал —";
             ChargingEstimatedAhBarText.Text = "Расчётный факт —";
@@ -5931,13 +5932,12 @@ public partial class NodesWindow : Window
         ChargingSocGauge.Value = last.StateOfCharge;
         ChargingSocGauge.DisplayText = $"{last.StateOfCharge:0.0}%";
         ChargingSocCardText.Foreground = new SolidColorBrush(ChargingSocGauge.DisplayColor);
-        var capacityValues = isActive ? _latestBmsValues : null;
-        ChargingDesignCapacityText.Text = capacityValues is not null &&
-            capacityValues.TryGetValue("design_cap", out var designCapacity)
+        var chargingCapacity = samples.LastOrDefault(item =>
+            item.DesignCapacityMah is not null || item.MeasuredRemainingCapacityMah is not null);
+        ChargingDesignCapacityText.Text = chargingCapacity?.DesignCapacityMah is { } designCapacity
             ? $"Design capacity {designCapacity:0} mAh" : "Design capacity — mAh";
-        ChargingMeasuredCapacityText.Text = capacityValues is not null &&
-            capacityValues.TryGetValue("full_charge_capacity", out var measuredCapacity)
-            ? $"Measured capacity {measuredCapacity:0} mAh" : "Measured capacity — mAh";
+        ChargingMeasuredCapacityText.Text = chargingCapacity?.MeasuredRemainingCapacityMah is { } measuredCapacity
+            ? $"Measured / remaining {measuredCapacity:0} mAh" : "Measured / remaining — mAh";
         ChargingMeasuredCapacityText.Foreground = new SolidColorBrush(ChargingSocGauge.DisplayColor);
         var signedChargingCurrent = Math.Max(0, last.Current);
         var signedChargingSamples = samples.Select(item => Math.Max(0, item.Current)).ToArray();
@@ -6141,7 +6141,8 @@ public partial class NodesWindow : Window
         var motorTemperatures = BuildDischargeMotorTemperatures();
         var sample = new DiagnosticPowerSample(time, voltage, current, soc,
             batteryTemperature, null, motorCurrents, motorTemperatures, motorSpeeds,
-            bqTemperature, mosTemperature, ResolveStateOfHealth(values), ResolveCycleCount(values));
+            bqTemperature, mosTemperature, ResolveStateOfHealth(values), ResolveCycleCount(values),
+            ResolveBmsCapacityMah(values, "design_cap"), ResolveBmsCapacityMah(values, "capacity"));
         if (!_dischargeRecording)
         {
             // Cards are live telemetry, not merely a summary of an already-started test.
@@ -7671,10 +7672,11 @@ public partial class NodesWindow : Window
             DischargeTimeDetailText.Text = "начало —\nконец —\nразряд — %/ч";
             DischargeCurrentCardText.Text = "—";
             DischargeCurrentDetailText.Text = "сред. —\nмаксимум —";
-            DischargeSagText.Text = DischargeSocDropText.Text = "—";
+            DischargeSagText.Text = "—";
             DischargePowerCardText.Text = "—";
             DischargePowerDetailText.Text = "сред. —\nмаксимум —";
-            SetBatteryWearReadout(DischargeSocDropText, "SOC —", null, null, null);
+            DischargeDesignCapacityText.Text = "Design capacity — mAh";
+            DischargeMeasuredCapacityText.Text = "Measured / remaining — mAh";
             SetTemperatureReadout(DischargeBatteryTemperatureText, "Батарея", null);
             SetTemperatureReadout(DischargeBqTemperatureText, "BQ", null);
             SetTemperatureReadout(DischargeMosTemperatureText, "MOS", null);
@@ -7718,11 +7720,13 @@ public partial class NodesWindow : Window
         DischargeSocGauge.Value = last.StateOfCharge;
         DischargeSocGauge.DisplayText = $"{last.StateOfCharge:0.0}%";
         DischargeSocCardText.Foreground = new SolidColorBrush(DischargeSocGauge.DisplayColor);
-        var dischargeHealth = samples.LastOrDefault(item =>
-            item.StateOfHealth is not null || item.CycleCount is not null);
-        SetBatteryWearReadout(DischargeSocDropText,
-            $"SOC {samples[0].StateOfCharge:0.0}% → {last.StateOfCharge:0.0}%",
-            dischargeHealth?.StateOfHealth, null, dischargeHealth?.CycleCount);
+        var dischargeCapacity = samples.LastOrDefault(item =>
+            item.DesignCapacityMah is not null || item.MeasuredRemainingCapacityMah is not null);
+        DischargeDesignCapacityText.Text = dischargeCapacity?.DesignCapacityMah is { } designCapacity
+            ? $"Design capacity {designCapacity:0} mAh" : "Design capacity — mAh";
+        DischargeMeasuredCapacityText.Text = dischargeCapacity?.MeasuredRemainingCapacityMah is { } measuredCapacity
+            ? $"Measured / remaining {measuredCapacity:0} mAh" : "Measured / remaining — mAh";
+        DischargeMeasuredCapacityText.Foreground = new SolidColorBrush(DischargeSocGauge.DisplayColor);
         DischargeTemperatureCardText.Text =
             $"Батарея {TemperatureText(last.BatteryTemperature)}\n" +
             $"BQ {TemperatureText(last.BqTemperature)}\n" +
@@ -10773,6 +10777,15 @@ public partial class NodesWindow : Window
         // Temperature indicators are static in normal operation. Only warning/critical
         // values get a soft pulse; no-data explicitly stops animation.
         SetPulsing(target, value is >= 40, value is >= 50 ? 0.60 : 1.05);
+    }
+
+    private double? ResolveBmsCapacityMah(IReadOnlyDictionary<string, double> values, string key)
+    {
+        // Electronics battery details use these same raw BMS fields. A value
+        // below 100 cannot be safely labelled mAh without a confirmed unit.
+        if (!values.TryGetValue(key, out var capacity) &&
+            !_latestBmsValues.TryGetValue(key, out capacity)) return null;
+        return double.IsFinite(capacity) && capacity is > 100 and < 30000 ? capacity : null;
     }
 
     private double? ResolveStateOfHealth(IReadOnlyDictionary<string, double> values)

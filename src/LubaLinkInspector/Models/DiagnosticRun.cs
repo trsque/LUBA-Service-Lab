@@ -15,7 +15,9 @@ public sealed record DiagnosticPowerSample(
     double? BqTemperature = null,
     double? MosTemperature = null,
     double? StateOfHealth = null,
-    int? CycleCount = null);
+    int? CycleCount = null,
+    double? DesignCapacityMah = null,
+    double? MeasuredRemainingCapacityMah = null);
 
 public enum ComplexScenarioKind
 {

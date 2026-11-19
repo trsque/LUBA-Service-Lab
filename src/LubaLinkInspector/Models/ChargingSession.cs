@@ -16,7 +16,9 @@ public sealed record ChargingSample(
     double? MosTemperature = null,
     double? StateOfHealth = null,
     int? CycleCount = null,
-    string? StateOfHealthSource = null)
+    string? StateOfHealthSource = null,
+    double? DesignCapacityMah = null,
+    double? MeasuredRemainingCapacityMah = null)
 {
     public string LocalTimeText => Time.ToLocalTime().ToString("HH:mm:ss");
 }

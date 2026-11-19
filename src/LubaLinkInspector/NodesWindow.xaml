@@ -2367,7 +2367,7 @@
                                         <ProgressBar x:Name="ChargingSocProgress" Height="10" Minimum="0" Maximum="100"
                                                      Value="0" Margin="0" Visibility="Collapsed" />
                                         <TextBlock x:Name="ChargingDesignCapacityText" Foreground="{StaticResource MutedBrush}" Text="Design capacity — mAh"/>
-                                        <TextBlock x:Name="ChargingMeasuredCapacityText" Foreground="{StaticResource MutedBrush}" Text="Measured capacity — mAh"/>
+                                        <TextBlock x:Name="ChargingMeasuredCapacityText" Foreground="{StaticResource MutedBrush}" Text="Measured / remaining — mAh"/>
                                     </StackPanel>
                                 </Border>
                                 <Border Style="{StaticResource MetricCard}">
@@ -2595,7 +2595,7 @@
                                 <Grid Grid.Column="1" Width="70" Height="36" VerticalAlignment="Center" Visibility="Collapsed"><Border Width="62" Height="30" HorizontalAlignment="Left" BorderBrush="#DCE9F8" BorderThickness="2" CornerRadius="4" Padding="3"><Grid ClipToBounds="True"><Rectangle Fill="#5CA9FF" RenderTransformOrigin="0,0.5"><Rectangle.RenderTransform><ScaleTransform x:Name="DischargeVoltageFillTransform" ScaleX="0"/></Rectangle.RenderTransform></Rectangle></Grid></Border><Border Width="6" Height="15" HorizontalAlignment="Right" Background="#DCE9F8" CornerRadius="0,2,2,0"/></Grid>
                             </Grid>
                         </Border>
-                        <Border Style="{StaticResource MetricCard}"><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="Батарея"/><TextBlock x:Name="DischargeSocCardText" Style="{StaticResource MetricValue}" Text="—"/><controls:TelemetryGauge x:Name="DischargeSocGauge" Kind="Battery" Height="54" Minimum="0" Maximum="100"/><ProgressBar x:Name="DischargeSocProgress" Height="0" Minimum="0" Maximum="100" Value="0" Visibility="Collapsed"/><TextBlock x:Name="DischargeSocDropText" Foreground="{StaticResource MutedBrush}" Text="SOC —&#x0a;SOH —&#x0a;циклы —" TextWrapping="Wrap"/></StackPanel></Border>
+                        <Border Style="{StaticResource MetricCard}"><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="Батарея"/><TextBlock x:Name="DischargeSocCardText" Style="{StaticResource MetricValue}" Text="—"/><controls:TelemetryGauge x:Name="DischargeSocGauge" Kind="Battery" Height="54" Minimum="0" Maximum="100"/><ProgressBar x:Name="DischargeSocProgress" Height="0" Minimum="0" Maximum="100" Value="0" Visibility="Collapsed"/><TextBlock x:Name="DischargeDesignCapacityText" Foreground="{StaticResource MutedBrush}" Text="Design capacity — mAh"/><TextBlock x:Name="DischargeMeasuredCapacityText" Foreground="{StaticResource MutedBrush}" Text="Measured / remaining — mAh"/></StackPanel></Border>
                         <Border Style="{StaticResource MetricCard}">
                             <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="36"/></Grid.ColumnDefinitions>
                                 <StackPanel>
