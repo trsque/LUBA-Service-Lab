@@ -217,6 +217,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private bool _robotNotificationToastShowing;
     private bool _robotNotificationToastClosing;
     private CancellationTokenSource? _reconnectCancellation;
+    private Task? _reconnectTask;
     private bool _reconnectInProgress;
     private long _connectedRobotGeneration;
     private string? _loadedLocalErrorHistoryKey;
@@ -946,7 +947,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private async void ConnectButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_robot.IsConnected)
+        // A lost BLE link still owns this workspace while automatic reconnect
+        // is running. Let the operator release it without closing the tab.
+        if (_robot.IsConnected || _connectedDevice is not null || _reconnectInProgress)
         {
             await DisconnectRobotAsync();
             return;
@@ -1240,6 +1243,17 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         try
         {
         _reconnectCancellation?.Cancel();
+        Interlocked.Increment(ref _connectedRobotGeneration);
+        if (_reconnectTask is { } reconnectTask)
+        {
+            try { await reconnectTask; }
+            catch (OperationCanceledException) { }
+            catch (Exception error)
+            {
+                StatusText.Text = $"Ожидание BLE остановлено: {error.Message}";
+            }
+            _reconnectTask = null;
+        }
         _preferredWifiCheckCancellation?.Cancel();
         _complexScenarioCancellation?.Cancel();
         await StopLiftCycleAsync();
@@ -3523,7 +3537,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _reconnectCancellation?.Cancel();
         _reconnectCancellation?.Dispose();
         _reconnectCancellation = new CancellationTokenSource();
-        _ = AttemptAutomaticReconnectAsync(_reconnectCancellation.Token, forceTransportReset, reason);
+        _reconnectTask = AttemptAutomaticReconnectAsync(_reconnectCancellation.Token, forceTransportReset, reason);
+        UpdateConnectionHealth();
     }
 
     private async Task AttemptAutomaticReconnectAsync(CancellationToken cancellationToken,
@@ -3550,10 +3565,12 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                         await _robot.ForceReconnectAsync(cancellationToken);
                     else
                         await _robot.ReconnectAsync();
+                    cancellationToken.ThrowIfCancellationRequested();
                     await _robot.SendSyncAsync();
                     await Task.Delay(180, cancellationToken);
                     await _robot.RequestSystemSnapshotAsync();
                     await Task.Delay(1200, cancellationToken);
+                    cancellationToken.ThrowIfCancellationRequested();
                     if (_lastPacketReceivedAt <= packetBeforeReconnect)
                         throw new InvalidOperationException(
                             "Windows открыл GATT, но робот не вернул ни одного пакета телеметрии");
@@ -3573,6 +3590,10 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                         ServiceModeHeaderText.Text = _robot.ReadOnlyFieldMode ? "READ ONLY · LIVE ON" : "LIVE ON";
                     });
                     return;
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
                 }
                 catch (Exception error)
                 {
@@ -3817,12 +3838,12 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         LastPacketHeaderText.Text = age is null ? "Телеметрия: —" :
             age.Value.TotalSeconds < 1 ? "Телеметрия: сейчас" :
             $"Последний пакет: {Math.Max(1, (int)age.Value.TotalSeconds)} с назад";
-        ConnectButton.Content = connected ? "Отключить" : "Подключить";
-        ConnectButton.Background = connected
+        ConnectButton.Content = workspaceHasAssignedRobot ? "Отключить" : "Подключить";
+        ConnectButton.Background = workspaceHasAssignedRobot
             ? (System.Windows.Media.Brush)FindResource("ErrorBrush")
             : (System.Windows.Media.Brush)FindResource("AccentBrush");
-        ConnectButton.ToolTip = connected
-            ? "Отключить текущего робота"
+        ConnectButton.ToolTip = workspaceHasAssignedRobot
+            ? connected ? "Отключить текущего робота" : "Прекратить ожидание прежнего робота и выбрать другого"
             : "Подключить выбранного робота";
         UpdateMainRobotStateUi();
         // One tab update per health tick, not two per packet flush.
