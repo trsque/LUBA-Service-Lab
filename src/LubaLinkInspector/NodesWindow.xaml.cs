@@ -4422,24 +4422,22 @@ public partial class NodesWindow : Window
         var soc = Num("level", "bat_level");
         var watts = v is { } volts && a is { } amps ? volts * amps : (double?)null;
         BatteryOverviewText.Text =
-            $"Напряжение  {Format(v, "0.00")} V\n" +
-            $"Ток         {Format(a, "+0.00;-0.00;0.00")} A\n" +
-            $"Мощность    {Format(watts, "+0.0;-0.0;0.0")} W (V × A)\n" +
-            $"SOC         {Format(soc, "0.0")} %";
+            $"SOC {Format(soc, "0.0")}% · {Format(v, "0.00")} V\n" +
+            $"Ток {Format(a, "+0.00;-0.00;0.00")} A · P {Format(watts, "+0.0;-0.0;0.0")} W";
         BatteryStatusRawText.Text = $"Статус BMS RAW: {Raw("status_info", "bat_charge_state")}";
         var cellVals = new List<double>();
         var cellRows = new List<string>();
         for (var i = 0; i < 6; i++)
         {
             var cell = Num($"cellvoltage_{i}", $"CellVol{i}", $"cell_{i + 1}_voltage");
-            cellRows.Add($"C{i + 1}: {Format(cell, "0.000")} V");
+            cellRows.Add($"C{i + 1} {Format(cell, "0.000")} V");
             if (cell is > 1 and < 5) cellVals.Add(cell.Value);
         }
         var spread = cellVals.Count >= 2
             ? (cellVals.Max() - cellVals.Min()) * 1000 : (double?)null;
-        BatteryCellsText.Text = string.Join("\n", cellRows) +
-            $"\nРазница ΔV: {Format(spread, "0")} мВ " +
-            $"({cellVals.Count}/6 подтверждённых ячеек)";
+        BatteryCellsText.Text = string.Join("\n", Enumerable.Range(0, 3)
+            .Select(index => $"{cellRows[index]} · {cellRows[index + 3]}")) +
+            $"\nΔV {Format(spread, "0")} мВ · {cellVals.Count}/6 ячеек";
         BatteryProtectionText.Text =
             $"Пакет: {Raw("temperature")} °C · BQ: {Raw("bq_temperature")} °C\n" +
             $"MOS: {Raw("mos_temperature")} °C\n" +
@@ -4451,7 +4449,6 @@ public partial class NodesWindow : Window
             $"{Raw("protectInfo_1")}/{Raw("protectInfo_2")}";
         var cycles = ResolveCycleCount(merged);
         SetBatteryWearReadout(BatterySohText,
-            $"SOC {Format(soc, "0.0")}%",
             ResolveStateOfHealth(merged), ResolveStateOfHealthSource(merged, cycles), cycles);
         BatteryCapacityText.Text =
             $"Расчётная ёмкость: {Raw("design_cap", "design_capacity")} RAW\n" +
@@ -4460,20 +4457,19 @@ public partial class NodesWindow : Window
         BatteryIdentityText.Text =
             $"Profile: {_latestBmsProfile.DisplayName}\n" +
             $"FW/HW: {Raw("softwareVer", "softwarever")}/{Raw("hardwareVer", "hardwarever")}\n" +
-            $"ChemID: {Raw("chem_id", "ChemID", "chemid")} · SocBQ: {Raw("soc_bq", "SocBQ", "socbq")}\n" +
-            $"Battery FW ID: {Raw("firmware_identify", "bat_fw_identfy", "bat_fw_identify")}";
+            $"ChemID: {Raw("chem_id", "ChemID", "chemid")} · Battery FW ID: {Raw("firmware_identify", "bat_fw_identfy", "bat_fw_identify")}";
 
         BatteryChargeStateText.Text =
             $"Charge state: {Raw("charge_state", "bat_charge_state")} RAW\n" +
             $"CFET/DFET: {Raw("CFET", "cfet")}/{Raw("DFET", "dfet")} RAW\n" +
             $"Max charge/discharge: {Raw("maxChargeCurrent")}/{Raw("maxDisChargeCurrent")} RAW\n" +
-            $"Charge V: {Raw("charge_voltage")} RAW · flags {Raw("charge_plug_flag")}/{Raw("charge_int_flag")}\n" +
-            $"AFE V/I: {Raw("afe_voltage", "AFE_Volt", "afe_volt")}/{Raw("afe_current", "AFE_Cur", "afe_cur")} RAW\n" +
+            $"AFE V/I: {Raw("afe_voltage", "AFE_Volt", "afe_volt")}/{Raw("afe_current", "AFE_Cur", "afe_cur")} RAW";
+        BatteryRawInterpretationText.Text = BmsRawInterpretation.Describe(raw, merged, _latestBmsProfile.DisplayName) +
+            $"\nCharge V: {Raw("charge_voltage")} RAW · flags {Raw("charge_plug_flag")}/{Raw("charge_int_flag")}\n" +
             $"130/9 charger→IC: {ChargerRaw("charger2ic_V", "charger_voltage")} V / " +
             $"{ChargerRaw("charger2ic_A", "charger_current")} A · IC→battery: " +
             $"{ChargerRaw("ic2battery_V", "ic_battery_voltage")} V / " +
             $"{ChargerRaw("ic2battery_A", "ic_battery_current")} A";
-        BatteryRawInterpretationText.Text = BmsRawInterpretation.Describe(raw, merged, _latestBmsProfile.DisplayName);
         var seconds = _lastPdt53ReceivedAt is { } detailed
             ? (time - detailed).TotalSeconds : double.PositiveInfinity;
         var detailedState = double.IsPositiveInfinity(seconds) ? "NO DATA" :
@@ -8639,7 +8635,7 @@ public partial class NodesWindow : Window
         ElectronicsMotorPdt50Text.Text = "PDT_INFO 50: NO DATA; comparison with PDT 130/24 is required.";
         BatterySourceText.Text = "NO DATA · подключите робота";
         BatteryStatusRawText.Text = BatteryProtectionRawText.Text = "";
-        SetBatteryWearReadout(BatterySohText, "SOC —", null, null, null);
+        SetBatteryWearReadout(BatterySohText, null, null, null);
         BatteryOverviewText.Text = "Нет актуальных данных";
         BatteryCellsText.Text = "Нет актуальных данных";
         BatteryProtectionText.Text = "Нет актуальных данных";
@@ -11086,13 +11082,10 @@ public partial class NodesWindow : Window
         _ => (MediaBrush)FindResource("AccentBrush")
     };
 
-    private void SetBatteryWearReadout(System.Windows.Controls.TextBlock target, string socText,
+    private void SetBatteryWearReadout(System.Windows.Controls.TextBlock target,
         double? stateOfHealth, string? stateOfHealthSource, int? cycles)
     {
         target.Inlines.Clear();
-        target.Inlines.Add(new System.Windows.Documents.Run(socText)
-            { Foreground = (MediaBrush)FindResource("TextBrush") });
-        target.Inlines.Add(new System.Windows.Documents.LineBreak());
         var healthText = stateOfHealth is null
             ? "SOH —"
             : $"SOH {stateOfHealth:0.0}%" +
