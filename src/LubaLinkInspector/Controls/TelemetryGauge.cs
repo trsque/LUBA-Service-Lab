@@ -160,7 +160,7 @@ public sealed class TelemetryGauge : FrameworkElement
         var inner = new Rect(body.Left + 4, body.Top + 4, Math.Max(1, (body.Width - 8) * Ratio), body.Height - 8);
         dc.DrawRoundedRectangle(new SolidColorBrush(GaugeColor()), null, inner, 4, 4);
         DrawCenteredText(dc, string.IsNullOrWhiteSpace(DisplayText) ?
-            (double.IsFinite(Value) ? $"{Value:0.0}%" : "—") : DisplayText, bounds, 12);
+            (double.IsFinite(Value) ? $"{Value:0.0}%" : "—") : DisplayText, bounds, 13, emphasize: true);
     }
 
     private void DrawBolt(DrawingContext dc, Rect bounds)
@@ -299,11 +299,17 @@ public sealed class TelemetryGauge : FrameworkElement
         }
     }
 
-    private void DrawCenteredText(DrawingContext dc, string text, Rect bounds, double size)
+    private void DrawCenteredText(DrawingContext dc, string text, Rect bounds, double size, bool emphasize = false)
     {
         var formatted = new FormattedText(text, CultureInfo.CurrentUICulture, WpfFlowDirection.LeftToRight,
             _typeface, size, MediaBrushes.White, VisualTreeHelper.GetDpi(this).PixelsPerDip);
-        dc.DrawText(formatted, new WpfPoint(bounds.Left + (bounds.Width - formatted.Width) / 2,
-            bounds.Top + (bounds.Height - formatted.Height) / 2));
+        if (emphasize)
+            formatted.SetFontWeight(FontWeights.Bold);
+        var left = bounds.Left + (bounds.Width - formatted.Width) / 2;
+        var top = bounds.Top + (bounds.Height - formatted.Height) / 2;
+        if (emphasize)
+            dc.DrawRoundedRectangle(new SolidColorBrush(MediaColor.FromArgb(155, 8, 20, 35)), null,
+                new Rect(left - 6, top - 2, formatted.Width + 12, formatted.Height + 4), 4, 4);
+        dc.DrawText(formatted, new WpfPoint(left, top));
     }
 }

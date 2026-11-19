@@ -7791,7 +7791,7 @@ public partial class NodesWindow : Window
         return points[^1].RawX;
     }
 
-    private static double? EstimateCapacityLossMah(IReadOnlyList<DiagnosticPowerSample> samples)
+    private static double? EstimateCapacityDischargeRateMahPerHour(IReadOnlyList<DiagnosticPowerSample> samples)
     {
         // Fit the measured remaining capacity over the test timeline so a single
         // noisy BMS step does not masquerade as consumed capacity.
@@ -7809,7 +7809,7 @@ public partial class NodesWindow : Window
             Math.Pow((reading.Time - origin).TotalHours - meanTime, 2));
         if (timeVariance <= 0) return null;
         var slopeMahPerHour = covariance / timeVariance;
-        return Math.Max(0, -slopeMahPerHour * (readings[^1].Time - readings[0].Time).TotalHours);
+        return Math.Max(0, -slopeMahPerHour);
     }
 
     private void UpdateDischargeCards(IReadOnlyList<DiagnosticPowerSample> samples)
@@ -7827,7 +7827,7 @@ public partial class NodesWindow : Window
             DischargePowerCardText.Text = "—";
             DischargePowerDetailText.Text = "сред. —\nмаксимум —";
             DischargeRateText.Text = "Разряд — %/ч";
-            DischargeCapacityLossText.Text = "Разряд — mAh";
+            DischargeCapacityLossText.Text = "Средний разряд — mAh/ч";
             SetTemperatureReadout(DischargeBatteryTemperatureText, "Батарея", null);
             SetTemperatureReadout(DischargeBqTemperatureText, "BQ", null);
             SetTemperatureReadout(DischargeMosTemperatureText, "MOS", null);
@@ -7879,8 +7879,8 @@ public partial class NodesWindow : Window
         DischargeSocGauge.DisplayText = $"{design} / {remaining} mAh";
         DischargeRateText.Text = run.DischargeRateText == "—"
             ? "Разряд — %/ч" : $"Разряд {run.DischargeRateText}";
-        DischargeCapacityLossText.Text = EstimateCapacityLossMah(samples) is { } loss
-            ? $"Разряд {loss:0} mAh" : "Разряд — mAh";
+        DischargeCapacityLossText.Text = EstimateCapacityDischargeRateMahPerHour(samples) is { } rate
+            ? $"Средний разряд {rate:0} mAh/ч" : "Средний разряд — mAh/ч";
         DischargeTemperatureCardText.Text =
             $"Батарея {TemperatureText(last.BatteryTemperature)}\n" +
             $"BQ {TemperatureText(last.BqTemperature)}\n" +
