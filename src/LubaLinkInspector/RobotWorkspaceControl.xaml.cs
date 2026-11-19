@@ -1900,7 +1900,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 _liftCycleCancellation = new CancellationTokenSource();
                 _dischargeLiftTask = RunDischargeLiftLoadAsync(_liftCycleCancellation.Token);
                 _nodesWindow.SetLiftCycleState(true,
-                    $"Подъём циклически создаёт нагрузку {_liftMinimum} ↔ {_liftMaximum} мм");
+                    $"Подъём непрерывно меняет направление {_liftMinimum} ↔ {_liftMaximum} мм");
             }
         }
         catch
@@ -1923,13 +1923,15 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     {
         try
         {
+            var target = _lastLiftHeightMm is { } height &&
+                Math.Abs(height - _liftMinimum) < Math.Abs(height - _liftMaximum)
+                ? _liftMaximum : _liftMinimum;
             while (true)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                await _robot.SetLiftHeightAsync(_liftMinimum);
-                await Task.Delay(800, cancellationToken);
-                await _robot.SetLiftHeightAsync(_liftMaximum);
-                await Task.Delay(800, cancellationToken);
+                await _robot.SetLiftHeightAsync(target);
+                await WaitForDischargeLiftTargetAsync(target, cancellationToken);
+                target = target == _liftMinimum ? _liftMaximum : _liftMinimum;
             }
         }
         catch (OperationCanceledException)
@@ -1940,6 +1942,32 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             await Dispatcher.InvokeAsync(new Action(() =>
                 _nodesWindow.SetLiftCycleState(false, $"Подъём исключён из нагрузки: {error.Message}", true)));
         }
+        finally
+        {
+            // Hold the observed position when stopping or losing telemetry.
+            if (_robot.IsConnected && _lastLiftHeightMm is { } height &&
+                _lastLiftHeightAt is { } at && DateTimeOffset.Now - at < TimeSpan.FromSeconds(3))
+            {
+                try { await _robot.SetLiftHeightAsync((int)Math.Round(height)); } catch { }
+            }
+        }
+    }
+
+    private async Task WaitForDischargeLiftTargetAsync(int target, CancellationToken cancellationToken)
+    {
+        var deadline = DateTimeOffset.Now.AddSeconds(15);
+        while (DateTimeOffset.Now < deadline)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!_robot.IsConnected)
+                throw new InvalidOperationException("связь с роботом потеряна");
+            if (_lastLiftHeightMm is { } height && _lastLiftHeightAt is { } at &&
+                DateTimeOffset.Now - at < TimeSpan.FromSeconds(2) &&
+                Math.Abs(height - target) <= 3)
+                return;
+            await Task.Delay(100, cancellationToken);
+        }
+        throw new InvalidOperationException($"нет подтверждения положения {target} мм за 15 с");
     }
 
     private async Task StopDischargeLoadAsync()

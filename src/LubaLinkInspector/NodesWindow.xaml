@@ -2478,8 +2478,8 @@
                                               Content="Колёсные моторы" Checked="DischargeLoadOption_Changed" Unchecked="DischargeLoadOption_Changed" />
                                     <CheckBox x:Name="DischargeCuttersCheckBox" IsChecked="True" Margin="0,0,18,0"
                                               Content="Режущие моторы" Checked="DischargeLoadOption_Changed" Unchecked="DischargeLoadOption_Changed" />
-                                    <CheckBox x:Name="DischargeIncludeLiftCheckBox"
-                                              Content="Подъём 25 → 70 → 25 мм в цикле" Checked="DischargeLoadOption_Changed" Unchecked="DischargeLoadOption_Changed" />
+                                    <CheckBox x:Name="DischargeIncludeLiftCheckBox" IsChecked="True"
+                                              Content="Подъём 25 ↔ 70 мм без пауз" Checked="DischargeLoadOption_Changed" Unchecked="DischargeLoadOption_Changed" />
                                 </WrapPanel>
                                 <Grid Width="430" HorizontalAlignment="Left">
                                     <Grid.ColumnDefinitions>
@@ -2490,7 +2490,7 @@
                                     </Grid.ColumnDefinitions>
                                     <TextBlock VerticalAlignment="Center" Text="Скорость колёс" />
                                     <Slider x:Name="DischargeWheelSpeedSlider" Grid.Column="1" Margin="10,0"
-                                            Minimum="0.2" Maximum="1.2" Value="0.4" TickFrequency="0.1"
+                                            Minimum="0.2" Maximum="1.2" Value="1.2" TickFrequency="0.1"
                                             IsSnapToTickEnabled="True" ValueChanged="DischargeWheelSpeedSlider_ValueChanged" />
                                     <TextBlock Grid.Column="2" VerticalAlignment="Center"
                                                Text="{Binding ElementName=DischargeWheelSpeedSlider, Path=Value, StringFormat={}{0:0.0}}" />
@@ -2498,11 +2498,11 @@
                                                Text="автоматически" />
                                 </Grid>
                                 <WrapPanel Margin="0,8,0,0" VerticalAlignment="Center">
-                                    <CheckBox x:Name="DischargeTimeLimitCheckBox" Content="Остановить через" IsChecked="True" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                    <TextBox x:Name="DischargeTimeLimitMinutesBox" Text="60" Width="48" MaxLength="4" VerticalContentAlignment="Center"/>
+                                    <CheckBox x:Name="DischargeTimeLimitCheckBox" Content="Остановить через" IsChecked="False" Checked="DischargeLimitOption_Changed" Unchecked="DischargeLimitOption_Changed" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <TextBox x:Name="DischargeTimeLimitMinutesBox" Text="60" Width="72" MaxLength="4" IsEnabled="False" VerticalContentAlignment="Center"/>
                                     <TextBlock Text="мин" VerticalAlignment="Center" Margin="5,0,18,0"/>
-                                    <CheckBox x:Name="DischargeSocLimitCheckBox" Content="Остановить при SOC ≤" IsChecked="True" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                    <TextBox x:Name="DischargeSocLimitBox" Text="20" Width="48" MaxLength="3" VerticalContentAlignment="Center"/>
+                                    <CheckBox x:Name="DischargeSocLimitCheckBox" Content="Остановить при SOC ≤" IsChecked="False" Checked="DischargeLimitOption_Changed" Unchecked="DischargeLimitOption_Changed" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <TextBox x:Name="DischargeSocLimitBox" Text="20" Width="48" MaxLength="3" IsEnabled="False" VerticalContentAlignment="Center"/>
                                     <TextBlock Text="%" VerticalAlignment="Center" Margin="5,0,0,0"/>
                                 </WrapPanel>
                                 <TextBlock x:Name="DischargeLoadStatusText" Margin="0" Visibility="Collapsed"

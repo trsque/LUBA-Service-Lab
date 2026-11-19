@@ -166,6 +166,7 @@ public partial class NodesWindow : Window
         Interval = TimeSpan.FromMilliseconds(250)
     };
     private readonly Stopwatch _dischargeLimitClock = new();
+    private string? _dischargeTimeLimitInputMinutes;
     private bool _dischargeStopInProgress;
     private double? _lastStationTemperature;
     private double? _lastBatteryTemperature;
@@ -7309,10 +7310,13 @@ public partial class NodesWindow : Window
         _showingDischargeHistory = false;
         _activeDischargeOptions = options;
         _dischargeStopInProgress = false;
+        _dischargeTimeLimitInputMinutes = DischargeTimeLimitMinutesBox.Text;
         _dischargeLimitClock.Restart();
         _dischargeStartedAt = DateTimeOffset.Now;
         DischargePowerChart.TimeAxisOrigin = _dischargeStartedAt;
         _dischargeRecording = true;
+        UpdateDischargeLimitInputs();
+        UpdateDischargeCountdown(options);
         SetDischargeActivity(true, string.Empty);
         _dischargeEvents.Add($"{_dischargeStartedAt:O} · запись начата · колёса={options.Wheels} " +
                              $"скорость={options.WheelSpeed:0.0} · ножи={options.CuttingMotors} · подъём={options.LiftMechanism} · " +
@@ -7339,6 +7343,8 @@ public partial class NodesWindow : Window
             _dischargeLimitTimer.Stop();
             _dischargeLimitClock.Stop();
             _dischargeRecording = false;
+            RestoreDischargeTimeInput();
+            UpdateDischargeLimitInputs();
             SetDischargeActivity(false, "Тест не запущен");
             _activeDischargeOptions = null;
             StartDischargeButton.IsEnabled = true;
@@ -7432,6 +7438,44 @@ public partial class NodesWindow : Window
             DischargeWheelSpeedSlider.Value));
     }
 
+    private void DischargeLimitOption_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!IsInitialized) return;
+        UpdateDischargeLimitInputs();
+    }
+
+    private void UpdateDischargeLimitInputs()
+    {
+        DischargeTimeLimitCheckBox.IsEnabled = !_dischargeRecording;
+        DischargeSocLimitCheckBox.IsEnabled = !_dischargeRecording;
+        DischargeTimeLimitMinutesBox.IsEnabled = !_dischargeRecording &&
+            DischargeTimeLimitCheckBox.IsChecked == true;
+        DischargeSocLimitBox.IsEnabled = !_dischargeRecording &&
+            DischargeSocLimitCheckBox.IsChecked == true;
+        var priorityHint = DischargeTimeLimitCheckBox.IsChecked == true &&
+            DischargeSocLimitCheckBox.IsChecked == true
+            ? "При включённых двух пределах тест завершается по SOC; время служит отсчётом."
+            : null;
+        DischargeTimeLimitCheckBox.ToolTip = priorityHint;
+        DischargeTimeLimitMinutesBox.ToolTip = priorityHint;
+    }
+
+    private void UpdateDischargeCountdown(DischargeLoadOptions options)
+    {
+        if (options.MaximumDuration is not { } duration) return;
+        var seconds = Math.Max(0, (int)Math.Ceiling((duration - _dischargeLimitClock.Elapsed).TotalSeconds));
+        var text = $"{seconds / 60:00}:{seconds % 60:00}";
+        if (DischargeTimeLimitMinutesBox.Text != text)
+            DischargeTimeLimitMinutesBox.Text = text;
+    }
+
+    private void RestoreDischargeTimeInput()
+    {
+        if (_dischargeTimeLimitInputMinutes is not { } minutes) return;
+        DischargeTimeLimitMinutesBox.Text = minutes;
+        _dischargeTimeLimitInputMinutes = null;
+    }
+
     private void ApplyDischargeSeriesVisibility(DischargeLoadOptions options)
     {
         DischargeWheelCurrentSeriesCheckBox.IsChecked = options.Wheels;
@@ -7459,6 +7503,7 @@ public partial class NodesWindow : Window
         if (!_dischargeRecording || _dischargeStopInProgress ||
             _activeDischargeOptions is not { } options || _dischargeStartedAt is not { } started) return;
         var now = DateTimeOffset.Now;
+        UpdateDischargeCountdown(options);
         if (options.MinimumSocPercent is { } minimumSoc)
         {
             if (_dischargeSamples.Count > 0 &&
@@ -7477,7 +7522,10 @@ public partial class NodesWindow : Window
                 return;
             }
         }
-        if (options.MaximumDuration is { } duration && _dischargeLimitClock.Elapsed >= duration)
+        // When both limits are selected, SOC is the requested completion target.
+        // A stale BMS response still trips the independent telemetry safeguard above.
+        if (options.MinimumSocPercent is null && options.MaximumDuration is { } duration &&
+            _dischargeLimitClock.Elapsed >= duration)
             _ = StopDischargeCoreAsync($"Достигнут предел времени: {duration.TotalMinutes:0.#} мин");
     }
 
@@ -7492,6 +7540,8 @@ public partial class NodesWindow : Window
         _dischargeLimitClock.Stop();
         _dischargeEvents.Add($"{DateTimeOffset.Now:O} · {reason}");
         _dischargeRecording = false;
+        RestoreDischargeTimeInput();
+        UpdateDischargeLimitInputs();
         SetDischargeActivity(false, "Тест завершён");
         DischargeStatusText.Text = $"{reason}. Останавливаю все исполнительные механизмы…";
         var stopConfirmed = true;
@@ -8584,7 +8634,7 @@ public partial class NodesWindow : Window
         ComplexLiftMinimumBox.Text = _liftMinimum.ToString(CultureInfo.InvariantCulture);
         ComplexLiftMaximumBox.Text = _liftMaximum.ToString(CultureInfo.InvariantCulture);
         DischargeIncludeLiftCheckBox.Content =
-            $"Подъём {_liftMinimum} → {_liftMaximum} → {_liftMinimum} мм в цикле";
+            $"Подъём {_liftMinimum} ↔ {_liftMaximum} мм без пауз";
         ConnectedRobotText.ToolTip = string.IsNullOrWhiteSpace(productModelName)
             ? "Модель не определена; используется стандартный профиль LUBA."
             : $"Профиль: {productModelName} · подъём {_liftMinimum}–{_liftMaximum} мм";
@@ -8701,6 +8751,8 @@ public partial class NodesWindow : Window
         _dischargeLimitClock.Stop();
         _dischargeRecording = false;
         _dischargeStartedAt = null;
+        RestoreDischargeTimeInput();
+        UpdateDischargeLimitInputs();
         _activeDischargeOptions = null;
         _cuttersRunning = false;
         _cutterStarts = 0;
