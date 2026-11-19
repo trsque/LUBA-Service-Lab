@@ -466,9 +466,9 @@ public partial class NodesWindow : Window
                 $"{profile.InternalModel} · {profile.Product} · lift {profile.LiftMinMm}–{profile.LiftMaxMm} mm · " +
                 $"work/cut max {profile.WorkSpeedMax:0.0}/{profile.CuttingSpeedMax:0.0} m/s · path {profile.PathSpaceMin}–{profile.PathSpaceMax}"));
         MamoSuiteBatteryCurvesText.Text = string.Join(Environment.NewLine,
-            MamoSuite210Catalog.BatteryCurves.Select(curve =>
-                $"{curve.Name} · {curve.PointCount} points · RAW X {curve.RawXMin:0}…{curve.RawXMax:0} · " +
-                $"RAW Y {curve.RawYMin:0}…{curve.RawYMax:0}"));
+            BatteryReferenceCurveCatalog.Curves.Select(curve =>
+                $"{curve.Name} · {curve.Points.Count} точек · X {curve.Points[0].RawX}…{curve.Points[^1].RawX} " +
+                $"(вероятно секунды) · SOC {curve.Points[^1].SocPercent}…{curve.Points[0].SocPercent}%"));
         RefreshMamoSuiteCatalog();
     }
 

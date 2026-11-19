@@ -2232,7 +2232,7 @@
                                     <TextBlock Style="{StaticResource MetricTitle}" Text="BATTERY CURVE PROFILES"/>
                                     <TextBlock x:Name="MamoSuiteBatteryCurvesText" FontFamily="Consolas" TextWrapping="Wrap"/>
                                     <TextBlock Margin="0,6,0,0" Foreground="{StaticResource WarnBrush}" TextWrapping="Wrap"
-                                               Text="Кривые сохранены как reference knowledge. Ось X не превращается в физическую величину, пока её семантика не подтверждена."/>
+                                               Text="13 справочных кривых по 100 точек извлечены из APK. X, вероятно, время в секундах; Y — SOC %. Без подтверждения режима нагрузки и подписи X эти кривые не служат диагнозом батареи."/>
                                 </StackPanel>
                             </Border>
                         </UniformGrid>

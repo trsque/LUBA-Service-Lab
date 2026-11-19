@@ -348,3 +348,7 @@ VFPM98 capture `Luba-VSVFPM98_20261113_094555.jsonl`: в 09:48:33 PDT status=`no
 
 В `NodesWindow.xaml` бывший `BatteryDiagnosticsTab` физически перенесён в конец `SystemMonitorTab` как `ElectronicsBatteryCard`; удалены отдельный TabItem и `NavBatteryButton`. Все существующие BMS TextBlock/кнопки/график сохранены, `battery`/`bms` маршруты открывают Electronics и прокручивают к BMS. Основные измерения отделены от RAW. `BatterySohText` заполняется тем же `SetBatteryWearReadout` и `ResolveStateOfHealth`, что тесты зарядки/разрядки; `cycle_estimate` маркируется как оценка. Статические проверки пройдены, Windows сборка по пожеланию пользователя только перед EXE. Важно проверить живую LUBA 2/3: показ BMS и SOH, переход по быстрой кнопке, сброс при отключении. EXE не выпускался.
 
+## v0.61.54 · OEM battery sample curves
+
+Пользователь попросил извлечь точки и смысл осей. Добавлен ресурс `Assets/MamoSuiteBatteryCurves.json` с 13 × 100 точками из APK MamoSuite 2.13.1.0, контрольными SHA-256, загрузчик `BatteryReferenceCurveCatalog` и верификатор `tools/verify_battery_reference_curves.py`. Для 12 профилей sample-пары точно входят в полные файлы, HM442-9.4AH в APK имеет только sample. Y вероятно SOC %, X вероятно время в секундах, но метаданных осей/нагрузки в JSON нет; см. `research/MAMOSUITE_BATTERY_CURVES_2.13.1.0.md`. Не строить автоматический вердикт по кривой без подтверждения режима нагрузки и единиц. Запустить верификатор с пользовательским APK, статические проверки; Windows сборка только перед EXE по прежнему пожеланию. EXE не выпускался.
+
