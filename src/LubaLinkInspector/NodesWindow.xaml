@@ -2664,11 +2664,11 @@
                                     <controls:RealtimeChart x:Name="DischargePowerChart" Height="330" />
                                 </StackPanel>
                             </GroupBox>
-                            <GroupBox Header="Кривая разряда · справочная и фактическая">
+                            <GroupBox Header="Кривая разряда · эталон и факт">
                                 <StackPanel Margin="8">
                                     <TextBlock x:Name="DischargeCurveSourceText" Foreground="#A9C4D8" TextWrapping="Wrap" Margin="0,0,0,6"
                                                Text="Профиль батареи ожидается. Справочная кривая не является критерием неисправности."/>
-                                    <controls:BatteryDischargeComparison x:Name="DischargeCurveComparison" Height="270"/>
+                                    <controls:RealtimeChart x:Name="DischargeCurveComparison" Height="300"/>
                                 </StackPanel>
                             </GroupBox>
                             <GroupBox Header="Колёсные моторы — расчётные токи и фактические скорости" Visibility="Collapsed">

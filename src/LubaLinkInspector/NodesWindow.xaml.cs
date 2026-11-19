@@ -149,6 +149,9 @@ public partial class NodesWindow : Window
     private int _chargingOperationSequence;
     private string? _displayedActiveChargingSessionId;
     private readonly List<DiagnosticPowerSample> _dischargeSamples = [];
+    private BatteryReferenceCurve? _shownDischargeReference;
+    private DateTimeOffset? _shownDischargeStart;
+    private int _shownDischargeSampleCount;
     private readonly List<DiagnosticRunRecord> _dischargeSessions = [];
     private bool _showingDischargeHistory;
     private readonly HashSet<string> _monitorAlertKeys = new(StringComparer.OrdinalIgnoreCase);
@@ -3360,6 +3363,18 @@ public partial class NodesWindow : Window
         DischargePowerChart.FixedMinimum = null;
         DischargePowerChart.TickCount = 8;
         DischargePowerChart.RightTickCount = 8;
+        DischargeCurveComparison.PreferredStandardHeight = 300;
+        DischargeCurveComparison.Unit = "%";
+        DischargeCurveComparison.FixedMinimum = 0;
+        DischargeCurveComparison.FixedMaximum = 100;
+        DischargeCurveComparison.TickCount = 10;
+        DischargeCurveComparison.MinorTickStep = 5;
+        DischargeCurveComparison.ShowStatistics = false;
+        DischargeCurveComparison.BreakLineAfterSeconds = 20_000;
+        DischargeCurveComparison.CursorGroup = "discharge-reference";
+        DischargeCurveComparison.Configure(
+            Series("reference_soc", "Эталон SOC", "#5CA9FF", "%"),
+            Series("actual_soc", "Факт SOC", "#45D49D", "%"));
         DischargeStateChart.Unit = string.Empty;
         DischargeStateChart.Configure(
             Series("soc", "SOC, %", "#FFB648"),
@@ -7598,7 +7613,7 @@ public partial class NodesWindow : Window
         // select a smaller reference curve or silently cross hardware families.
         var selected = candidates.FirstOrDefault(item => item.Capacity >= observedCapacity - 0.05);
         var curve = selected.Curve;
-        DischargeCurveComparison.SetData(curve, samples);
+        UpdateDischargeComparisonSeries(curve, samples);
         DischargeCurveSourceText.Text = curve is null
             ? $"Нет кривой для семейства {prefix ?? code} с ёмкостью не меньше {observedCapacity:0.##} Ah. Факт разряда показывается отдельно."
             : $"{curve.Name} · BMS {observedCapacity:0.##} Ah → ближайший больший справочный номинал {selected.Capacity:0.##} Ah" +
@@ -7613,6 +7628,36 @@ public partial class NodesWindow : Window
         if (suffix is null || !suffix.EndsWith("Ah", StringComparison.OrdinalIgnoreCase)) return null;
         return double.TryParse(suffix[..^2], NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
             ? value : null;
+    }
+
+    private void UpdateDischargeComparisonSeries(BatteryReferenceCurve? reference,
+        IReadOnlyList<DiagnosticPowerSample> samples)
+    {
+        var start = samples.Count > 0 ? samples[0].Time : (DateTimeOffset?)null;
+        var rebuild = !ReferenceEquals(_shownDischargeReference, reference) ||
+            _shownDischargeStart != start || samples.Count < _shownDischargeSampleCount;
+        if (rebuild)
+        {
+            DischargeCurveComparison.Clear();
+            _shownDischargeReference = reference;
+            _shownDischargeStart = start;
+            _shownDischargeSampleCount = 0;
+            if (reference is not null)
+            {
+                var origin = start ?? DateTimeOffset.Now;
+                foreach (var point in reference.Points)
+                    DischargeCurveComparison.AddSample(origin.AddSeconds(point.RawX),
+                        new Dictionary<string, double> { ["reference_soc"] = point.SocPercent });
+            }
+        }
+        for (var index = _shownDischargeSampleCount; index < samples.Count; index++)
+        {
+            var sample = samples[index];
+            if (double.IsFinite(sample.StateOfCharge) && sample.StateOfCharge is >= 0 and <= 100)
+                DischargeCurveComparison.AddSample(sample.Time,
+                    new Dictionary<string, double> { ["actual_soc"] = sample.StateOfCharge });
+        }
+        _shownDischargeSampleCount = samples.Count;
     }
 
     private void UpdateDischargeCards(IReadOnlyList<DiagnosticPowerSample> samples)
