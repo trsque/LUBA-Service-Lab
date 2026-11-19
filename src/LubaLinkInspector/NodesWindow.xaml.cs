@@ -3458,7 +3458,7 @@ public partial class NodesWindow : Window
             "lidar" => PositioningTestTab,
             "systems" or "electronics" => SystemMonitorTab,
             "mamosuite" or "factory" => MamoSuiteLabTab,
-            "battery" or "bms" => BatteryDiagnosticsTab,
+            "battery" or "bms" => SystemMonitorTab,
             "ai" or "logs" => AiDiagnosticsTab,
             "forensic" => ForensicLabTab,
             "analyzer" => LogAnalysisTab,
@@ -3466,6 +3466,9 @@ public partial class NodesWindow : Window
             _ => NodeTabs.SelectedItem
         };
         if (mode == "complex") ComplexTestsTab.BringIntoView();
+        if (mode is "battery" or "bms")
+            Dispatcher.InvokeAsync(() => ElectronicsBatteryCard.BringIntoView(),
+                System.Windows.Threading.DispatcherPriority.Loaded);
         NavigationChanged?.Invoke(mode);
         owner.Activate();
     }
@@ -4309,9 +4312,8 @@ public partial class NodesWindow : Window
             $"Напряжение  {Format(v, "0.00")} V\n" +
             $"Ток         {Format(a, "+0.00;-0.00;0.00")} A\n" +
             $"Мощность    {Format(watts, "+0.0;-0.0;0.0")} W (V × A)\n" +
-            $"SOC         {Format(soc, "0.0")} %\n" +
-            $"Циклы       {Raw("cycle_times", "cycles", "cycleCount")}\n" +
-            $"Статус      {Raw("status_info", "bat_charge_state")} RAW";
+            $"SOC         {Format(soc, "0.0")} %";
+        BatteryStatusRawText.Text = $"Статус BMS RAW: {Raw("status_info", "bat_charge_state")}";
         var cellVals = new List<double>();
         var cellRows = new List<string>();
         for (var i = 0; i < 6; i++)
@@ -4328,17 +4330,19 @@ public partial class NodesWindow : Window
         BatteryProtectionText.Text =
             $"Пакет: {Raw("temperature")} °C · BQ: {Raw("bq_temperature")} °C\n" +
             $"MOS: {Raw("mos_temperature")} °C\n" +
-            $"Cell T1/T2: {Raw("celltemperature_0")}/{Raw("celltemperature_1")} °C\n" +
+            $"Cell T1/T2: {Raw("celltemperature_0")}/{Raw("celltemperature_1")} °C";
+        BatteryProtectionRawText.Text =
             $"Protection RAW: {Raw("protect_info")}\n" +
             $"Self Check RAW: {Raw("self_check")}\n" +
             $"protectInfo[0..2]: {Raw("protectInfo_0")}/" +
             $"{Raw("protectInfo_1")}/{Raw("protectInfo_2")}";
-        var soh = Num("soh", "SOH");
+        var cycles = ResolveCycleCount(merged);
+        SetBatteryWearReadout(BatterySohText,
+            $"SOC {Format(soc, "0.0")}%",
+            ResolveStateOfHealth(merged), ResolveStateOfHealthSource(merged, cycles), cycles);
         BatteryCapacityText.Text =
-            $"Циклы: {Raw("cycle_times", "cycles", "cycleCount")}\n" +
-            $"Design capacity: {Raw("design_cap", "design_capacity")} RAW\n" +
-            $"Measured / remain: {Raw("capacity", "remain_cap")} RAW\n" +
-            $"SOH: {(soh is >= 0 and <= 100 ? Format(soh, "0.0") + " % · прибор" : "— · native SOH не подтверждён")}";
+            $"Расчётная ёмкость: {Raw("design_cap", "design_capacity")} RAW\n" +
+            $"Измеренная / остаток: {Raw("capacity", "remain_cap")} RAW";
 
         BatteryIdentityText.Text =
             $"Profile: {_latestBmsProfile.DisplayName}\n" +
@@ -4364,14 +4368,9 @@ public partial class NodesWindow : Window
         var luba3Fallback = _latestBmsProfile.Family == BmsFirmwareFamily.Bw6S5PLuba3 &&
                             double.IsPositiveInfinity(seconds);
         BatterySourceText.Text = luba3Fallback
-            ? $"Быстрый BMS: обновлено {time:HH:mm:ss}; LUBA 3 / BmsBwCd6S5P. " +
-              "130/46 LIVE, но PDT_INFO 53 на этом firmware не дал подтверждённого подробного RX. " +
-              "Service Lab использует реальные 130/46 + 130/9 и однократно пробует read-only PDT_INFO 2 как fallback; " +
-              "ячейки/температуры/SOH не подставляются без реального ответа."
-            : $"Быстрый BMS: обновлено {time:HH:mm:ss}; подробный BMS: {detailedState}" +
-              (_lastPdt53ReceivedAt is { } last ? $" · {last:HH:mm:ss}" : "") +
-              ". Полезные подтверждённые параметры подробного ответа распределены по карточкам выше; " +
-              "неподтверждённые RAW поля остаются только во внутреннем capture.";
+            ? $"BMS RX {time:HH:mm:ss} · LUBA 3: подробный ответ пока не получен"
+            : $"BMS RX {time:HH:mm:ss} · подробный ответ {detailedState}" +
+              (_lastPdt53ReceivedAt is { } last ? $" · {last:HH:mm:ss}" : "");
 
         // Chart only the values in the current actual RX packet. Never append a cached
         // value as if it were freshly sampled.
@@ -8455,6 +8454,8 @@ public partial class NodesWindow : Window
         ElectronicsPdtInfoText.Text = "Network / IMU / Camera: NO DATA";
         ElectronicsMotorPdt50Text.Text = "PDT_INFO 50: NO DATA; comparison with PDT 130/24 is required.";
         BatterySourceText.Text = "NO DATA · подключите робота";
+        BatteryStatusRawText.Text = BatteryProtectionRawText.Text = "";
+        SetBatteryWearReadout(BatterySohText, "SOC —", null, null, null);
         BatteryOverviewText.Text = "Нет актуальных данных";
         BatteryCellsText.Text = "Нет актуальных данных";
         BatteryProtectionText.Text = "Нет актуальных данных";
@@ -9570,12 +9571,15 @@ public partial class NodesWindow : Window
             "lift" => LiftTestTab,
             "positioning" or "rtk" => PositioningTestTab,
             "electronics" => SystemMonitorTab,
-            "battery" => BatteryDiagnosticsTab,
+            "battery" => SystemMonitorTab,
             "history" or "errors" => ErrorHistoryTab,
             "ai" => AiDiagnosticsTab,
             "forensic" => ForensicLabTab,
             _ => NodeTabs.SelectedItem
         };
+        if (mode == "battery")
+            Dispatcher.InvokeAsync(() => ElectronicsBatteryCard.BringIntoView(),
+                System.Windows.Threading.DispatcherPriority.Loaded);
         if (!string.IsNullOrWhiteSpace(mode)) NavigationChanged?.Invoke(mode);
     }
 

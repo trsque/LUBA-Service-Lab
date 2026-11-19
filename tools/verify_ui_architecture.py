@@ -36,6 +36,14 @@ main_xaml = (SRC / "RobotWorkspaceControl.xaml").read_text(encoding="utf-8")
 main_cs = (SRC / "RobotWorkspaceControl.xaml.cs").read_text(encoding="utf-8")
 nodes_xaml = (SRC / "NodesWindow.xaml").read_text(encoding="utf-8")
 nodes_cs = (SRC / "NodesWindow.xaml.cs").read_text(encoding="utf-8")
+if 'x:Name="NavBatteryButton"' in main_xaml or 'x:Name="BatteryDiagnosticsTab"' in nodes_xaml:
+    raise SystemExit("FAIL: obsolete standalone battery navigation/tab remains")
+require(nodes_xaml, r'x:Name="ElectronicsBatteryCard"', "BMS cards missing from Electronics")
+require(nodes_xaml, r'x:Name="BatterySohText"', "BMS SOH readout missing")
+require(nodes_cs, r'SetBatteryWearReadout\(BatterySohText',
+        "Electronics SOH must use the charge/discharge health calculation")
+require(nodes_cs, r'"battery" or "bms" => SystemMonitorTab',
+        "legacy battery navigation must open Electronics")
 charging_model = (SRC / "Models" / "ChargingSession.cs").read_text(encoding="utf-8")
 decoder = (SRC / "Protocol" / "ProtocolDecoder.cs").read_text(encoding="utf-8")
 ble = (SRC / "Services" / "BleRobotClient.cs").read_text(encoding="utf-8")

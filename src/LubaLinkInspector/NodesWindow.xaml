@@ -896,7 +896,7 @@
                                         <TextBlock Text="▦  БЫСТРЫЕ ДЕЙСТВИЯ" FontSize="14" FontWeight="Bold"/>
                                         <UniformGrid Columns="2" Margin="0,4,0,0">
                                             <Button Content="↻  Обновить данные" Margin="2" Padding="6,4" Click="SyncButton_Click"/>
-                                            <Button Tag="battery" Content="▰  Батарея" Margin="2" Padding="6,4" Click="NavigateModeButton_Click"/>
+                                            <Button Tag="battery" Content="▰  BMS в электронике" Margin="2" Padding="6,4" Click="NavigateModeButton_Click"/>
                                             <Button Tag="complex" Content="◆  Комплексный тест" Margin="2" Padding="6,4" Click="NavigateModeButton_Click"/>
                                             <Button Tag="history" Content="⚠  История ошибок" Margin="2" Padding="6,4" Click="NavigateModeButton_Click"/>
                                         </UniformGrid>
@@ -2005,6 +2005,79 @@
                             </StackPanel>
                           </Border>
                         </Expander>
+                        <Border x:Name="ElectronicsBatteryCard" Style="{StaticResource MetricCard}" Margin="0,10,0,8" BorderBrush="#31B48D" BorderThickness="1" Padding="10">
+                            <StackPanel>
+                        <Border Background="#10273A" BorderBrush="#31B48D" BorderThickness="1" CornerRadius="10" Padding="10" Margin="0,0,0,8">
+                            <StackPanel>
+                                <TextBlock FontSize="17" FontWeight="Bold" Foreground="#6BE7B5" Text="▰  АККУМУЛЯТОР · BMS"/>
+                                <TextBlock x:Name="BatterySourceText" Margin="0,6,0,0" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
+                                           Text="NO DATA · после подключения обновите BMS"/>
+                                <WrapPanel Margin="0,8,0,0">
+                                    <Button Tag="detailed_bms" Content="Обновить подробный BMS" Click="FirmwarePdtProbeButton_Click" Margin="0,0,8,0"/>
+                                    <Button Tag="battery_telemetry" Content="Быстрая батарея" Click="FirmwarePdtProbeButton_Click"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                        <UniformGrid Columns="3" Margin="0,0,0,8">
+                            <Border Style="{StaticResource MetricCard}" BorderBrush="#31B48D" BorderThickness="1" Margin="3">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource MetricTitle}" Foreground="#6BE7B5" Text="ϟ  ПИТАНИЕ И ЗАРЯД"/>
+                                    <TextBlock x:Name="BatteryOverviewText" FontFamily="Consolas" FontSize="15" TextWrapping="Wrap"
+                                               Text="SOC —&#x0a;Напряжение —&#x0a;Ток —&#x0a;Мощность —"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource MetricCard}" BorderBrush="#5C8DDD" BorderThickness="1" Margin="3">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource MetricTitle}" Foreground="#90BDFF" Text="▥  ЯЧЕЙКИ И БАЛАНС"/>
+                                    <TextBlock x:Name="BatteryCellsText" FontFamily="Consolas" FontSize="15" TextWrapping="Wrap"
+                                               Text="Ячейки 1–6: нет данных&#x0a;Min/Max —&#x0a;ΔV —"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource MetricCard}" BorderBrush="#D69A57" BorderThickness="1" Margin="3">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource MetricTitle}" Foreground="#F1C278" Text="♨  ТЕМПЕРАТУРЫ"/>
+                                    <TextBlock x:Name="BatteryProtectionText" FontFamily="Consolas" FontSize="14" TextWrapping="Wrap" Text="Нет подтверждённого ответа BMS"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource MetricCard}" BorderBrush="#7DBD90" BorderThickness="1" Margin="3">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource MetricTitle}" Foreground="#9CE3AA" Text="◷  РЕСУРС И SOH"/>
+                                    <TextBlock x:Name="BatterySohText" Text="SOC —&#x0a;SOH —&#x0a;циклы —" FontSize="15" Margin="0,4,0,5"/>
+                                    <TextBlock x:Name="BatteryCapacityText" FontFamily="Consolas" FontSize="14" TextWrapping="Wrap"
+                                               Text="Ёмкость: нет данных"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource MetricCard}" Margin="3">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource MetricTitle}" Text="▣  BMS · ИДЕНТИФИКАЦИЯ"/>
+                                    <TextBlock x:Name="BatteryIdentityText" FontFamily="Consolas" FontSize="14" TextWrapping="Wrap"
+                                               Text="Profile —&#x0a;FW/HW —&#x0a;ChemID —&#x0a;Battery FW ID —"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource MetricCard}" Margin="3">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource MetricTitle}" Text="↔  ЗАРЯД И ЦЕПЬ"/>
+                                    <TextBlock x:Name="BatteryChargeStateText" FontFamily="Consolas" FontSize="14" TextWrapping="Wrap"
+                                               Text="Charge state —&#x0a;CFET/DFET —&#x0a;Max charge/discharge —&#x0a;Flags —"/>
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
+                        <Expander Header="BMS RAW · статус, защита и проверка гипотез (только чтение)" IsExpanded="False" Margin="0,2,0,10">
+                            <Border Style="{StaticResource MetricCard}" Padding="12" Margin="0,6,0,0">
+                                <StackPanel>
+                                    <TextBlock x:Name="BatteryStatusRawText" FontFamily="Consolas" FontSize="12" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
+                                    <TextBlock x:Name="BatteryProtectionRawText" FontFamily="Consolas" FontSize="12" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                    <TextBlock x:Name="BatteryRawInterpretationText" FontFamily="Consolas" FontSize="12"
+                                               Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                               Text="Сначала обновите подробный BMS. Значения без доказанного назначения останутся RAW."/>
+                                </StackPanel>
+                            </Border>
+                        </Expander>
+                        <GroupBox Header="LIVE · напряжение / ток / заряд · только реальные измерения" Margin="0,0,0,10" Visibility="Collapsed">
+                            <controls:RealtimeChart x:Name="BatteryDiagnosticsChart" Height="340"/>
+                        </GroupBox>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -2163,77 +2236,6 @@
                                 </StackPanel>
                             </Border>
                         </UniformGrid>
-                    </StackPanel>
-                </ScrollViewer>
-            </TabItem>
-
-            <TabItem x:Name="BatteryDiagnosticsTab" Header="Аккумулятор · BMS">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="12">
-                    <StackPanel>
-                        <Border Background="#10273A" BorderBrush="#31B48D" BorderThickness="1" CornerRadius="10" Padding="16" Margin="0,0,0,12">
-                            <StackPanel>
-                                <TextBlock FontSize="23" FontWeight="Bold" Text="Аккумулятор · полная диагностика BMS"/>
-                                <TextBlock x:Name="BatterySourceText" Margin="0,6,0,0" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
-                                           Text="NO DATA · после подключения обновите подробные данные BMS. Полезные параметры распределяются по карточкам ниже."/>
-                                <WrapPanel Margin="0,12,0,0">
-                                    <Button Tag="detailed_bms" Content="Обновить подробный BMS" Click="FirmwarePdtProbeButton_Click" Margin="0,0,8,0"/>
-                                    <Button Tag="battery_telemetry" Content="Быстрая батарея" Click="FirmwarePdtProbeButton_Click"/>
-                                </WrapPanel>
-                            </StackPanel>
-                        </Border>
-                        <UniformGrid Columns="3" Margin="0,0,0,10">
-                            <Border Style="{StaticResource MetricCard}" Margin="3">
-                                <StackPanel>
-                                    <TextBlock Style="{StaticResource MetricTitle}" Text="Основные параметры"/>
-                                    <TextBlock x:Name="BatteryOverviewText" FontFamily="Consolas" FontSize="15" TextWrapping="Wrap"
-                                               Text="SOC —&#x0a;Напряжение —&#x0a;Ток —&#x0a;Мощность —&#x0a;Статус —"/>
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource MetricCard}" Margin="3">
-                                <StackPanel>
-                                    <TextBlock Style="{StaticResource MetricTitle}" Text="Ячейки и баланс"/>
-                                    <TextBlock x:Name="BatteryCellsText" FontFamily="Consolas" FontSize="15" TextWrapping="Wrap"
-                                               Text="Ячейки 1–6: нет данных&#x0a;Min/Max —&#x0a;ΔV —"/>
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource MetricCard}" Margin="3">
-                                <StackPanel>
-                                    <TextBlock Style="{StaticResource MetricTitle}" Text="Температуры и защита"/>
-                                    <TextBlock x:Name="BatteryProtectionText" FontFamily="Consolas" FontSize="14" TextWrapping="Wrap" Text="Нет подтверждённого ответа BMS"/>
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource MetricCard}" Margin="3">
-                                <StackPanel>
-                                    <TextBlock Style="{StaticResource MetricTitle}" Text="Ресурс батареи"/>
-                                    <TextBlock x:Name="BatteryCapacityText" FontFamily="Consolas" FontSize="14" TextWrapping="Wrap"
-                                               Text="Циклы —&#x0a;Design capacity —&#x0a;Measured capacity —&#x0a;SOH —"/>
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource MetricCard}" Margin="3">
-                                <StackPanel>
-                                    <TextBlock Style="{StaticResource MetricTitle}" Text="BMS · версия / идентификация"/>
-                                    <TextBlock x:Name="BatteryIdentityText" FontFamily="Consolas" FontSize="14" TextWrapping="Wrap"
-                                               Text="Profile —&#x0a;FW/HW —&#x0a;ChemID —&#x0a;Battery FW ID —"/>
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource MetricCard}" Margin="3">
-                                <StackPanel>
-                                    <TextBlock Style="{StaticResource MetricTitle}" Text="Заряд / FET / лимиты"/>
-                                    <TextBlock x:Name="BatteryChargeStateText" FontFamily="Consolas" FontSize="14" TextWrapping="Wrap"
-                                               Text="Charge state —&#x0a;CFET/DFET —&#x0a;Max charge/discharge —&#x0a;Flags —"/>
-                                </StackPanel>
-                            </Border>
-                        </UniformGrid>
-                        <Expander Header="BMS RAW · битовая карта и проверка гипотез (только чтение)" IsExpanded="False" Margin="0,2,0,10">
-                            <Border Style="{StaticResource MetricCard}" Padding="12" Margin="0,6,0,0">
-                                <TextBlock x:Name="BatteryRawInterpretationText" FontFamily="Consolas" FontSize="13"
-                                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
-                                           Text="Сначала обновите подробный BMS. Значения без доказанного назначения останутся RAW."/>
-                            </Border>
-                        </Expander>
-                        <GroupBox Header="LIVE · напряжение / ток / заряд · только реальные измерения" Margin="0,0,0,10" Visibility="Collapsed">
-                            <controls:RealtimeChart x:Name="BatteryDiagnosticsChart" Height="340"/>
-                        </GroupBox>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

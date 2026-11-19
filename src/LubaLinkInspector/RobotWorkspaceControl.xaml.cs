@@ -622,7 +622,6 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         (NavPositioningButton, "⌖", "Позиционирование"),
         (NavSystemsButton, "▦", "Электроника"),
         // Dedicated MamoSuite catalog page is temporarily hidden; service tests are integrated into Electronics.
-        (NavBatteryButton, "▰", "Аккумулятор"),
         (NavErrorsButton, "⚠", "История ошибок"),
         (NavForensicButton, "⌕", "Forensic Lab"),
         (NavLogsButton, "✦", "ChatGPT логи")
@@ -918,6 +917,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private void HighlightNavigation(string mode)
     {
+        if (mode is "battery" or "bms") mode = "systems";
         foreach (var (button, _, _) in NavigationItems)
         {
             var selected = string.Equals(button.Tag?.ToString(), mode, StringComparison.OrdinalIgnoreCase) ||
