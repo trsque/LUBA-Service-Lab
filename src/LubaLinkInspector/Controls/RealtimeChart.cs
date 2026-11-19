@@ -38,7 +38,8 @@ public sealed record RealtimeSeriesDefinition(
     double? ZeroThreshold = null,
     bool PlotAbsoluteValue = false,
     string? TrackLabel = null,
-    double? GapOverrideSeconds = null);
+    double? GapOverrideSeconds = null,
+    bool ExcludeFromTimeRange = false);
 
 public sealed record RealtimeChartOperation(
     string Key,
@@ -122,8 +123,8 @@ public sealed class RealtimeChart : FrameworkElement
 
     public string Unit { get; set; } = string.Empty;
     public string CursorGroup { get; set; } = "robot-telemetry";
-    /// <summary>Shows the horizontal axis as elapsed time from a test start.</summary>
-    public DateTimeOffset? ElapsedTimeOrigin { get; set; }
+    /// <summary>Optional visible forecast time beyond the latest measured point.</summary>
+    public double FutureHorizonSeconds { get; set; }
     public string RightUnit { get; set; } = string.Empty;
     public int WindowSeconds { get; set; } = 120; // compatibility; history is never truncated
     public double MinimumSpan { get; set; } = 1;
@@ -421,8 +422,12 @@ public sealed class RealtimeChart : FrameworkElement
     {
         var nonEmptySeries = _samples.Values.Where(points => points.Count > 0).ToArray();
         if (nonEmptySeries.Length == 0) return;
-        _dataStart = nonEmptySeries.Min(points => points[0].Time);
-        _dataEnd = nonEmptySeries.Max(points => points[^1].Time);
+        var rangeSeries = _series.Where(item => !item.ExcludeFromTimeRange)
+            .Select(item => _samples[item.Key]).Where(points => points.Count > 0).ToArray();
+        if (rangeSeries.Length == 0) rangeSeries = nonEmptySeries;
+        _dataStart = rangeSeries.Min(points => points[0].Time);
+        _dataEnd = rangeSeries.Max(points => points[^1].Time)
+            .AddSeconds(Math.Max(0, FutureHorizonSeconds));
         var total = Math.Max(1, (_dataEnd - _dataStart).TotalSeconds);
         var visible = Math.Clamp(windowSeconds, 1, total);
         _zoom = Math.Clamp(total / visible, 1, 200);
@@ -469,8 +474,12 @@ public sealed class RealtimeChart : FrameworkElement
             return;
         }
 
-        _dataStart = nonEmptySeries.Min(points => points[0].Time);
-        _dataEnd = nonEmptySeries.Max(points => points[^1].Time);
+        var rangeSeries = _series.Where(item => !item.ExcludeFromTimeRange)
+            .Select(item => _samples[item.Key]).Where(points => points.Count > 0).ToArray();
+        if (rangeSeries.Length == 0) rangeSeries = nonEmptySeries;
+        _dataStart = rangeSeries.Min(points => points[0].Time);
+        _dataEnd = rangeSeries.Max(points => points[^1].Time)
+            .AddSeconds(Math.Max(0, FutureHorizonSeconds));
         BuildView();
         _groupScales.Clear();
         _groupPlotAreas.Clear();
@@ -1148,34 +1157,27 @@ public sealed class RealtimeChart : FrameworkElement
         var minorTimePen = new WpfPen(new SolidColorBrush(MediaColor.FromRgb(22, 37, 57)), 0.7);
         var intervalSeconds = Math.Max(1, TimeTickSeconds > 0 ? TimeTickSeconds : TimeTickMinutes * 60L);
         var labelSeconds = SelectLabelIntervalSeconds();
-        var tickOrigin = ElapsedTimeOrigin ?? DateTimeOffset.FromUnixTimeSeconds(0);
-        var firstTick = (long)Math.Ceiling((_viewStart - tickOrigin).TotalSeconds /
-            intervalSeconds) * intervalSeconds;
+        var firstTick = (long)Math.Ceiling(_viewStart.ToUnixTimeSeconds() /
+            (double)intervalSeconds) * intervalSeconds;
         var drewLabel = false;
-        for (var tickSeconds = firstTick; tickOrigin.AddSeconds(tickSeconds) <= _viewEnd;
-             tickSeconds += intervalSeconds)
+        for (var tickUnix = firstTick; tickUnix <= _viewEnd.ToUnixTimeSeconds();
+             tickUnix += intervalSeconds)
         {
-            var time = tickOrigin.AddSeconds(tickSeconds);
+            var time = DateTimeOffset.FromUnixTimeSeconds(tickUnix);
             var x = area.Left + area.Width * Math.Clamp((time - _viewStart).TotalSeconds / _viewSeconds, 0, 1);
-            var isLabel = ElapsedTimeOrigin is not null
-                ? tickSeconds % labelSeconds == 0
-                : IsLabeledTime(time, labelSeconds);
+            var isLabel = IsLabeledTime(time, labelSeconds);
             if (drawVerticalLines)
                 dc.DrawLine(isLabel ? gridPen : minorTimePen, new WpfPoint(x, area.Top), new WpfPoint(x, area.Bottom));
             if (!isLabel) continue;
-            DrawText(dc, FormatTimeAxisLabel(time, labelSeconds < 60), 11,
+            DrawText(dc, time.ToLocalTime().ToString(labelSeconds < 60 ? "HH:mm:ss" : "HH:mm"), 11,
                 new WpfPoint(Math.Clamp(x - 18, area.Left, Math.Max(area.Left, area.Right - 36)), _plotArea.Bottom + 7),
                 MediaColor.FromRgb(156, 176, 201));
             drewLabel = true;
         }
         if (!drewLabel)
-            DrawText(dc, FormatTimeAxisLabel(_viewStart, false), 11,
+            DrawText(dc, _viewStart.ToLocalTime().ToString("HH:mm"), 11,
                 new WpfPoint(area.Left, _plotArea.Bottom + 7), MediaColor.FromRgb(156, 176, 201));
     }
-
-    private string FormatTimeAxisLabel(DateTimeOffset time, bool detailed) => ElapsedTimeOrigin is { } origin
-        ? (time - origin).ToString(@"h\:mm\:ss", CultureInfo.InvariantCulture)
-        : time.ToLocalTime().ToString(detailed ? "HH:mm:ss" : "HH:mm", CultureInfo.CurrentCulture);
 
     private static bool IsLabeledTime(DateTimeOffset time, int labelSeconds) =>
         time.ToUnixTimeSeconds() % Math.Max(1, labelSeconds) == 0;
@@ -1523,9 +1525,7 @@ public sealed class RealtimeChart : FrameworkElement
         var x = Math.Clamp(pointer.X, _plotArea.Left, _plotArea.Right);
         dc.DrawLine(new WpfPen(new SolidColorBrush(MediaColor.FromArgb(210, 210, 224, 242)), 1),
             new WpfPoint(x, _plotArea.Top), new WpfPoint(x, _plotArea.Bottom));
-        DrawLabel(dc, ElapsedTimeOrigin is { } origin
-                ? (time - origin).ToString(@"h\:mm\:ss", CultureInfo.InvariantCulture)
-                : time.ToLocalTime().ToString("HH:mm:ss"),
+        DrawLabel(dc, time.ToLocalTime().ToString("HH:mm:ss"),
             new WpfPoint(Math.Clamp(x - 42, _plotArea.Left, Math.Max(_plotArea.Left, _plotArea.Right - 88)), _plotArea.Bottom + 3),
             MediaColor.FromRgb(210, 224, 242));
         var robotState = _operations.LastOrDefault(operation =>

@@ -149,9 +149,6 @@ public partial class NodesWindow : Window
     private int _chargingOperationSequence;
     private string? _displayedActiveChargingSessionId;
     private readonly List<DiagnosticPowerSample> _dischargeSamples = [];
-    private BatteryReferenceCurve? _shownDischargeReference;
-    private DateTimeOffset? _shownDischargeStart;
-    private DateTimeOffset? _displayedDischargeOrigin;
     private readonly List<DiagnosticRunRecord> _dischargeSessions = [];
     private bool _showingDischargeHistory;
     private readonly HashSet<string> _monitorAlertKeys = new(StringComparer.OrdinalIgnoreCase);
@@ -2703,11 +2700,12 @@ public partial class NodesWindow : Window
             string? criticalSource = null, double? normalState = null,
             bool highlightUnexpectedZero = false, double? activeThreshold = null,
             double? zeroThreshold = null, bool plotAbsoluteValue = false,
-            string? trackLabel = null, double? gapOverrideSeconds = null) =>
+            string? trackLabel = null, double? gapOverrideSeconds = null,
+            bool excludeFromTimeRange = false) =>
             new(key, label, (MediaColor)MediaColorConverter.ConvertFromString(color), unit, rightAxis,
                 renderMode, isState, scaleGroup, scaleMinimum, scaleMaximum, criticalBelow, criticalAbove,
                 null, criticalSource, normalState, highlightUnexpectedZero, activeThreshold, zeroThreshold,
-                plotAbsoluteValue, trackLabel, gapOverrideSeconds);
+                plotAbsoluteValue, trackLabel, gapOverrideSeconds, excludeFromTimeRange);
 
         foreach (var chart in NamedControls<RealtimeChart>())
         {
@@ -3364,7 +3362,8 @@ public partial class NodesWindow : Window
             Series("power", "Мощность со знаком", "#E879F9", "W", true, scaleGroup: "discharge-power", trackLabel: "Мощность"),
             Series("soc", "SOC · факт", "#FFB648", "%", true, ChartSeriesRenderMode.Line, scaleGroup: "discharge-soc", scaleMinimum: 0, scaleMaximum: 100, trackLabel: "SOC"),
             Series("reference_soc", "SOC · эталон", "#5CA9FF", "%", true, ChartSeriesRenderMode.Line,
-                scaleGroup: "discharge-soc", scaleMinimum: 0, scaleMaximum: 100, trackLabel: "SOC", gapOverrideSeconds: 20_000));
+                scaleGroup: "discharge-soc", scaleMinimum: 0, scaleMaximum: 100, trackLabel: "SOC",
+                gapOverrideSeconds: 20_000, excludeFromTimeRange: true));
         DischargePowerChart.FixedMinimum = null;
         DischargePowerChart.TickCount = 8;
         DischargePowerChart.RightTickCount = 8;
@@ -7276,7 +7275,6 @@ public partial class NodesWindow : Window
         _dischargeStopInProgress = false;
         _dischargeLimitClock.Restart();
         _dischargeStartedAt = DateTimeOffset.Now;
-        _displayedDischargeOrigin = _dischargeStartedAt;
         _dischargeRecording = true;
         SetDischargeActivity(true, string.Empty);
         _dischargeEvents.Add($"{_dischargeStartedAt:O} · запись начата · колёса={options.Wheels} " +
@@ -7553,7 +7551,6 @@ public partial class NodesWindow : Window
     private void ShowDischargeSession(DiagnosticRunRecord run)
     {
         _showingDischargeHistory = true;
-        _displayedDischargeOrigin = run.StartedAt;
         RenderDischargeSamples(run.Samples);
         UpdateDischargeCards(run.Samples);
         DischargeVerdictText.Text = run.Verdict;
@@ -7565,7 +7562,6 @@ public partial class NodesWindow : Window
     private void ShowLiveDischarge()
     {
         _showingDischargeHistory = false;
-        _displayedDischargeOrigin = _dischargeStartedAt;
         RenderDischargeSamples(_dischargeSamples);
         DischargeStatusText.Text = _dischargeRecording ? string.Empty : "Текущие данные теста разрядки";
     }
@@ -7573,7 +7569,6 @@ public partial class NodesWindow : Window
     private void RenderDischargeSamples(IReadOnlyList<DiagnosticPowerSample> samples)
     {
         DischargePowerChart.Clear();
-        _shownDischargeStart = null;
         var seconds = samples.Count < 2 ? 180 :
             Math.Max(180, (int)Math.Ceiling((samples[^1].Time - samples[0].Time).TotalSeconds + 10));
         DischargePowerChart.WindowSeconds = seconds;
@@ -7620,8 +7615,8 @@ public partial class NodesWindow : Window
             ? $"Нет кривой для семейства {prefix ?? code} с ёмкостью не меньше {observedCapacity:0.##} Ah. На графике SOC остаётся только факт."
             : $"{curve.Name} · BMS {observedCapacity:0.##} Ah → ближайший больший справочный номинал {selected.Capacity:0.##} Ah" +
               (luba2FiveThousand ? " · семейство HM02 предположено по LUBA 2 AWD 5000" : "") +
-              $" · на график загружено {DischargePowerChart.SeriesPointCount("reference_soc")} точек" +
-              " · MamoSuite 2.13.1.0 · общая шкала времени от запуска теста и SOC. " +
+              $" · прогноз от текущего SOC · на график загружено {DischargePowerChart.SeriesPointCount("reference_soc")} точек" +
+              " · MamoSuite 2.13.1.0 · часы реального времени, продолжение шаблона на 15 минут вперёд. " +
               "X вероятно секунды; условия OEM-нагрузки неизвестны. Отклонение само по себе не означает неисправность.";
     }
 
@@ -7636,21 +7631,44 @@ public partial class NodesWindow : Window
     private void UpdateDischargeReferenceSeries(BatteryReferenceCurve? reference,
         IReadOnlyList<DiagnosticPowerSample> samples)
     {
-        // A pre-test telemetry preview must not masquerade as a discharge run.
-        var hasRun = _dischargeRecording || _showingDischargeHistory || _dischargeSamples.Count > 0;
-        var start = hasRun ? (_displayedDischargeOrigin ?? _dischargeStartedAt ??
-            (samples.Count > 0 ? samples[0].Time : (DateTimeOffset?)null)) : null;
-        if (!hasRun) reference = null;
-        DischargePowerChart.ElapsedTimeOrigin = start;
-        if (ReferenceEquals(_shownDischargeReference, reference) && _shownDischargeStart == start)
+        // Re-anchor the OEM continuation at the latest measured SOC and real
+        // clock time. The recorded fact remains untouched on its original axis.
+        var runSamples = _showingDischargeHistory ? samples : _dischargeSamples;
+        if (reference is null || runSamples.Count == 0)
+        {
+            DischargePowerChart.FutureHorizonSeconds = 0;
+            DischargePowerChart.ReplaceSeriesSamples("reference_soc", []);
             return;
-        _shownDischargeReference = reference;
-        _shownDischargeStart = start;
-        (DateTimeOffset Time, double Value)[] points = reference is null || start is null
-            ? []
-            : reference.Points.Select(point =>
-                (Time: start.Value.AddSeconds(point.RawX), Value: (double)point.SocPercent)).ToArray();
-        DischargePowerChart.ReplaceSeriesSamples("reference_soc", points);
+        }
+        DischargePowerChart.FutureHorizonSeconds = 900;
+        var latest = runSamples[^1];
+        var currentSoc = Math.Clamp(latest.StateOfCharge, 0, 100);
+        var templateX = ReferenceTimeAtSoc(reference.Points, currentSoc);
+        var projected = new List<(DateTimeOffset Time, double Value)>
+        {
+            (latest.Time, currentSoc)
+        };
+        foreach (var point in reference.Points)
+        {
+            if (point.RawX <= templateX || point.SocPercent > currentSoc) continue;
+            projected.Add((latest.Time.AddSeconds(point.RawX - templateX), point.SocPercent));
+        }
+        DischargePowerChart.ReplaceSeriesSamples("reference_soc", projected);
+    }
+
+    private static double ReferenceTimeAtSoc(IReadOnlyList<BatteryReferencePoint> points, double soc)
+    {
+        if (points.Count == 0 || soc >= points[0].SocPercent) return 0;
+        for (var index = 1; index < points.Count; index++)
+        {
+            var previous = points[index - 1];
+            var next = points[index];
+            if (soc < next.SocPercent) continue;
+            var drop = previous.SocPercent - next.SocPercent;
+            return drop <= 0 ? next.RawX : previous.RawX +
+                (previous.SocPercent - soc) / drop * (next.RawX - previous.RawX);
+        }
+        return points[^1].RawX;
     }
 
     private void UpdateDischargeCards(IReadOnlyList<DiagnosticPowerSample> samples)
@@ -8583,9 +8601,6 @@ public partial class NodesWindow : Window
         _dischargeLimitClock.Stop();
         _dischargeRecording = false;
         _dischargeStartedAt = null;
-        _displayedDischargeOrigin = null;
-        _shownDischargeReference = null;
-        _shownDischargeStart = null;
         _activeDischargeOptions = null;
         _cuttersRunning = false;
         _cutterStarts = 0;
