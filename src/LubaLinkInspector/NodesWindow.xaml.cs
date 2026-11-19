@@ -7580,18 +7580,39 @@ public partial class NodesWindow : Window
     private void RefreshDischargeCurveComparison(IReadOnlyList<DiagnosticPowerSample> samples)
     {
         var code = _robotProfile.HardwareCode.ToUpperInvariant();
+        var luba2FiveThousand = _robotProfile.Generation == 2 &&
+            _robotProfile.ProductName.Contains("LUBA 2", StringComparison.OrdinalIgnoreCase) &&
+            _robotProfile.ProductName.Contains("5000", StringComparison.OrdinalIgnoreCase);
         var prefix = code == "LB2PL" && _robotProfile.IsLuba3 ? "HM442" :
             new[] { "HM442", "HM441", "HM430", "HM02", "MN230", "MN241" }
-                .FirstOrDefault(item => code.StartsWith(item, StringComparison.Ordinal));
-        var capacity = _robotProfile.Battery.CapacityAh.ToString("0.#", CultureInfo.InvariantCulture);
-        var curve = prefix is null ? null : BatteryReferenceCurveCatalog.Curves.FirstOrDefault(item =>
-            item.Name.StartsWith(prefix + "-", StringComparison.OrdinalIgnoreCase) &&
-            item.Name.EndsWith(capacity + "Ah", StringComparison.OrdinalIgnoreCase));
+                .FirstOrDefault(item => code.StartsWith(item, StringComparison.Ordinal)) ??
+            (luba2FiveThousand ? "HM02" : null);
+        var observedCapacity = _latestBmsValues.TryGetValue("design_cap", out var rawCapacity) &&
+            rawCapacity is > 100 and < 30000 ? rawCapacity / 1000d : _robotProfile.Battery.CapacityAh;
+        (BatteryReferenceCurve Curve, double? Capacity)[] candidates = prefix is null ? [] : BatteryReferenceCurveCatalog.Curves
+            .Where(item => item.Name.StartsWith(prefix + "-", StringComparison.OrdinalIgnoreCase))
+            .Select(item => (Curve: item, Capacity: ParseReferenceCapacity(item.Name)))
+            .Where(item => item.Capacity is not null)
+            .OrderBy(item => item.Capacity).ToArray();
+        // A worn pack may report less than the nominal sample capacity. Never
+        // select a smaller reference curve or silently cross hardware families.
+        var selected = candidates.FirstOrDefault(item => item.Capacity >= observedCapacity - 0.05);
+        var curve = selected.Curve;
         DischargeCurveComparison.SetData(curve, samples);
         DischargeCurveSourceText.Text = curve is null
-            ? "Для текущего профиля модели и ёмкости нет подходящей справочной кривой. Факт разряда показывается отдельно."
-            : $"{curve.Name} · MamoSuite 2.13.1.0 · 100 точек · одинаковые оси времени и SOC для обоих графиков. " +
+            ? $"Нет кривой для семейства {prefix ?? code} с ёмкостью не меньше {observedCapacity:0.##} Ah. Факт разряда показывается отдельно."
+            : $"{curve.Name} · BMS {observedCapacity:0.##} Ah → ближайший больший справочный номинал {selected.Capacity:0.##} Ah" +
+              (luba2FiveThousand && !code.StartsWith("HM02", StringComparison.Ordinal) ? " · семейство HM02 предположено по LUBA 2 AWD 5000" : "") +
+              " · MamoSuite 2.13.1.0 · 100 точек · одинаковые оси времени и SOC для обоих графиков. " +
               "X вероятно секунды; условия OEM-нагрузки неизвестны. Отклонение само по себе не означает неисправность.";
+    }
+
+    private static double? ParseReferenceCapacity(string name)
+    {
+        var suffix = name.Split('-').LastOrDefault();
+        if (suffix is null || !suffix.EndsWith("Ah", StringComparison.OrdinalIgnoreCase)) return null;
+        return double.TryParse(suffix[..^2], NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
+            ? value : null;
     }
 
     private void UpdateDischargeCards(IReadOnlyList<DiagnosticPowerSample> samples)
