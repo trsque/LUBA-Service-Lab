@@ -2,6 +2,9 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
 using LubaLinkInspector.Models;
+using Brush = System.Windows.Media.Brush;
+using Pen = System.Windows.Media.Pen;
+using Point = System.Windows.Point;
 
 namespace LubaLinkInspector.Controls;
 
@@ -87,7 +90,7 @@ public sealed class BatteryDischargeComparison : FrameworkElement
 
     private void DrawText(DrawingContext dc, string value, double x, double y, Brush brush)
     {
-        var text = new FormattedText(value, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
+        var text = new FormattedText(value, CultureInfo.CurrentCulture, System.Windows.FlowDirection.LeftToRight,
             new Typeface("Segoe UI"), 11, brush, VisualTreeHelper.GetDpi(this).PixelsPerDip);
         dc.DrawText(text, new Point(x, y));
     }
