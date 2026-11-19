@@ -61,7 +61,7 @@ require(nodes_cs, 'MamoSuiteTestRequested.Invoke(test.Key', "OEM UI must use cat
 require(ble, 'var directVaOem = _profile.IsLuba3 &&', "LUBA3 direct OEM route missing")
 require(ble, 'if (!directVaOem)', "LUBA3 direct OEM route must bypass legacy PDT handshake")
 require(ble, 'test.Set is null && test.Done is null', "read-only OEM route must exclude state changes")
-require(ble, 'test.Key is "rain" or "all_key" or "safe_key"', "VA stateful OEM allowlist missing")
+require(ble, 'test.Key is "rain" or "rain_auto" or "all_key" or "safe_key"', "VA stateful OEM allowlist missing")
 require(ble, 'test.Risk != MamoSuiteTestRisk.MotionHazard', "VA ultrasonic OEM must exclude motion tests")
 require(ble, 'test.Key.StartsWith("bumper_"', "VA bumper OEM route missing")
 require(ble, 'IsMamoSuiteBareAck', "OEM ACK-only responses can still report sensor data")
@@ -226,6 +226,10 @@ for token in (
     'new(130, 47, 1, "rainSet 1", 20)',
     'Range("rain", 0, 0.8)',
     'Done: new(130, 47, 1, "rainSet 0", 3)',
+    'new("rain_auto", "Электроника", "Датчик дождя · автоопрос"',
+    'new(130, 47, 1, "rainSet 1", 1.2)',
+    'Contains("rain:")',
+    'Done: new(130, 47, 1, "rainSet 0", 0.8)',
     'new(130, 92, 1, "roll", 10)',
     'new(130, 92, 1, "pitch", 10)',
     'Done: new(130, 92, 1, "off_check", 3)',

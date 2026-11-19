@@ -1534,13 +1534,13 @@ public sealed class BleRobotClient : IAsyncDisposable
             // runner still sends DONE for stateful rain/key checks in finally.
             var directVaOem = _profile.IsLuba3 &&
                 ((test.Risk == MamoSuiteTestRisk.ReadOnly && test.Set is null && test.Done is null) ||
-                 test.Key is "rain" or "all_key" or "safe_key" or "all_key_auto" or "safe_key_auto" ||
+                 test.Key is "rain" or "rain_auto" or "all_key" or "safe_key" or "all_key_auto" or "safe_key_auto" ||
                  test.Key.StartsWith("ultra_", StringComparison.OrdinalIgnoreCase) &&
                  test.Risk != MamoSuiteTestRisk.MotionHazard ||
                  test.Key.StartsWith("bumper_", StringComparison.OrdinalIgnoreCase));
             if (!directVaOem)
                 await EnsurePdtModeCoreAsync(cancellationToken, allowFieldObservation: true);
-            else
+            else if (test.Key != "rain_auto")
                 StateChanged?.Invoke($"OEM DIRECT · bypass legacy PDT handshake · " +
                     $"GET {test.Get.Command}/{test.Get.SubCommand} target={test.Get.Receiver} · " +
                     $"profile={_profile.HardwareCode}");
@@ -1643,8 +1643,9 @@ public sealed class BleRobotClient : IAsyncDisposable
                     $"INCONCLUSIVE · ответ получен, но полный критерий не подтверждён: {test.ExpectedText}",
                 null => $"NO DATA · полезный ответ не получен · ожидалось: {test.ExpectedText}"
             };
-            StateChanged?.Invoke(
-                $"MamoSuite 2.10 · {test.Label} · {summary} · target={test.Get.Receiver} · {test.Get.Command}/{test.Get.SubCommand}");
+            if (test.Key != "rain_auto")
+                StateChanged?.Invoke(
+                    $"MamoSuite 2.10 · {test.Label} · {summary} · target={test.Get.Receiver} · {test.Get.Command}/{test.Get.SubCommand}");
             return new MamoSuiteServiceTestResult(test.Key, test.Label, passed, DateTimeOffset.Now,
                 summary, joined, values);
         }

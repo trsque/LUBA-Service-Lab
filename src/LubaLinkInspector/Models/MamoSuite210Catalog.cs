@@ -368,6 +368,15 @@ public static class MamoSuite210Catalog
             Done: new(130, 47, 1, "rainSet 0", 3),
             UserInstruction: "Капните воду на датчик дождя для проверки реакции."),
 
+        // Live observation accepts both wet and dry values. The factory range above
+        // belongs only to the manual diagnostic and must not hold auto RX for 20 s.
+        new("rain_auto", "Электроника", "Датчик дождя · автоопрос",
+            "Short live sample; rainSet is always reset in cleanup.",
+            "ALL", MamoSuiteTestRisk.ManualInteraction,
+            new(130, 47, 1, "rainSet 1", 1.2),
+            [Contains("rain:")],
+            Done: new(130, 47, 1, "rainSet 0", 0.8)),
+
         new("chassis_roll", "Электроника", "Chassis angle · ROLL",
             "MamoSuite aging_check_roll.",
             "ALL", MamoSuiteTestRisk.ManualInteraction,

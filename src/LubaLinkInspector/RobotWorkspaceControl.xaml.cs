@@ -355,7 +355,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _nodesWindow.FirmwarePdtProbeRequested += key =>
             RunServiceRequestAsync(() => _robot.RequestFirmwarePdtProbeAsync(key));
         _nodesWindow.MamoSuiteTestRequested += (key, token) =>
-            RunServiceRequestAsync(() => _robot.RunMamoSuiteServiceTestAsync(key, token));
+            key == "rain_auto"
+                ? _robot.RunMamoSuiteServiceTestAsync(key, token)
+                : RunServiceRequestAsync(() => _robot.RunMamoSuiteServiceTestAsync(key, token));
         _nodesWindow.MamoSuiteEndpointProbeRequested += ProbeMamoSuiteEndpointAsync;
         // The VA32XZEJ / LUBA 3 firmware 2.3.31.69 did not reply to PDT_INFO
         // type 54 in two live captures even while 130/24,25,43,46 kept answering.

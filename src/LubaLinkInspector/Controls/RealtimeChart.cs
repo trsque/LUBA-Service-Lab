@@ -125,6 +125,8 @@ public sealed class RealtimeChart : FrameworkElement
     public string CursorGroup { get; set; } = "robot-telemetry";
     /// <summary>Optional visible forecast time beyond the latest measured point.</summary>
     public double FutureHorizonSeconds { get; set; }
+    /// <summary>When set, label the horizontal axis as elapsed time from this instant.</summary>
+    public DateTimeOffset? TimeAxisOrigin { get; set; }
     public string RightUnit { get; set; } = string.Empty;
     public int WindowSeconds { get; set; } = 120; // compatibility; history is never truncated
     public double MinimumSpan { get; set; } = 1;
@@ -1157,25 +1159,31 @@ public sealed class RealtimeChart : FrameworkElement
         var minorTimePen = new WpfPen(new SolidColorBrush(MediaColor.FromRgb(22, 37, 57)), 0.7);
         var intervalSeconds = Math.Max(1, TimeTickSeconds > 0 ? TimeTickSeconds : TimeTickMinutes * 60L);
         var labelSeconds = SelectLabelIntervalSeconds();
-        var firstTick = (long)Math.Ceiling(_viewStart.ToUnixTimeSeconds() /
-            (double)intervalSeconds) * intervalSeconds;
+        var originUnix = TimeAxisOrigin?.ToUnixTimeSeconds() ?? 0;
+        var firstTick = originUnix + (long)Math.Ceiling(
+            (_viewStart.ToUnixTimeSeconds() - originUnix) / (double)intervalSeconds) * intervalSeconds;
         var drewLabel = false;
         for (var tickUnix = firstTick; tickUnix <= _viewEnd.ToUnixTimeSeconds();
              tickUnix += intervalSeconds)
         {
             var time = DateTimeOffset.FromUnixTimeSeconds(tickUnix);
             var x = area.Left + area.Width * Math.Clamp((time - _viewStart).TotalSeconds / _viewSeconds, 0, 1);
-            var isLabel = IsLabeledTime(time, labelSeconds);
+            var isLabel = (tickUnix - originUnix) % Math.Max(1, labelSeconds) == 0;
             if (drawVerticalLines)
                 dc.DrawLine(isLabel ? gridPen : minorTimePen, new WpfPoint(x, area.Top), new WpfPoint(x, area.Bottom));
             if (!isLabel) continue;
-            DrawText(dc, time.ToLocalTime().ToString(labelSeconds < 60 ? "HH:mm:ss" : "HH:mm"), 11,
+            var label = TimeAxisOrigin is { } origin
+                ? TimeSpan.FromSeconds(Math.Max(0, (time - origin).TotalSeconds)).ToString("hh\\:mm\\:ss")
+                : time.ToLocalTime().ToString(labelSeconds < 60 ? "HH:mm:ss" : "HH:mm");
+            DrawText(dc, label, 11,
                 new WpfPoint(Math.Clamp(x - 18, area.Left, Math.Max(area.Left, area.Right - 36)), _plotArea.Bottom + 7),
                 MediaColor.FromRgb(156, 176, 201));
             drewLabel = true;
         }
         if (!drewLabel)
-            DrawText(dc, _viewStart.ToLocalTime().ToString("HH:mm"), 11,
+            DrawText(dc, TimeAxisOrigin is { } start
+                    ? TimeSpan.FromSeconds(Math.Max(0, (_viewStart - start).TotalSeconds)).ToString("hh\\:mm\\:ss")
+                    : _viewStart.ToLocalTime().ToString("HH:mm"), 11,
                 new WpfPoint(area.Left, _plotArea.Bottom + 7), MediaColor.FromRgb(156, 176, 201));
     }
 

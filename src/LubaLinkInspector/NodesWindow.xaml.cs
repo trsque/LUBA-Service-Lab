@@ -33,7 +33,7 @@ public partial class NodesWindow : Window
     private CancellationTokenSource? _electronicsFastProbeCancellation;
     private readonly System.Windows.Threading.DispatcherTimer _rainAutoPollTimer = new()
     {
-        Interval = TimeSpan.FromMilliseconds(350)
+        Interval = TimeSpan.FromSeconds(1)
     };
     private readonly System.Windows.Threading.DispatcherTimer _buttonsAutoPollTimer = new()
     {
@@ -1789,6 +1789,8 @@ public partial class NodesWindow : Window
         if (!IsInitialized) return;
         ElectronicsUltrasonicAutoPollCheckBox.IsChecked = UltrasonicAutoPollCheckBox.IsChecked;
         ElectronicsBumperAutoPollCheckBox.IsChecked = FrontBumperAutoPollCheckBox.IsChecked;
+        if (UltrasonicAutoPollCheckBox.IsChecked != true)
+            ResetUltrasonicAutoReadout();
         var enabled = UltrasonicAutoPollCheckBox.IsChecked == true ||
                       FrontBumperAutoPollCheckBox.IsChecked == true;
         if (enabled)
@@ -1801,6 +1803,16 @@ public partial class NodesWindow : Window
             _electronicsFastProbeTimer.Stop();
             _electronicsFastProbeCancellation?.Cancel();
         }
+    }
+
+    private void ResetUltrasonicAutoReadout()
+    {
+        UltrasonicFrontLeftText.Text = UltrasonicFrontRightText.Text =
+            UltrasonicLeftText.Text = UltrasonicRightText.Text = "0";
+        UltrasonicSensorsStatusText.Text = "Авто выключен · показания сброшены";
+        _lastUltrasonicIllustrationRaw = null;
+        _lastPdt4At = null;
+        RefreshElectronicsLiveSummary();
     }
 
     private async Task RunElectronicsFastProbeTickAsync()
@@ -1899,6 +1911,8 @@ public partial class NodesWindow : Window
         finally
         {
             _electronicsFastProbeBusy = false;
+            if (!isBumper && UltrasonicAutoPollCheckBox.IsChecked != true)
+                ResetUltrasonicAutoReadout();
         }
     }
 
@@ -1915,7 +1929,21 @@ public partial class NodesWindow : Window
         {
             _rainAutoPollTimer.Stop();
             _rainAutoPollCancellation?.Cancel();
+            ResetRainAutoReadout();
         }
+    }
+
+    private void ResetRainAutoReadout()
+    {
+        RainSensorValueText.Text = "0 RAW";
+        RainSensorChangeText.Text = "Изменение: 0";
+        RainVisualStatusText.Text = "Авто выключен · показания сброшены";
+        _rainPreviousValue = null;
+        _lastRainIllustrationRaw = null;
+        RainDropBodyVisual.BeginAnimation(System.Windows.UIElement.OpacityProperty, null);
+        RainDropBodyVisual.Opacity = 0.25;
+        RainSensorVisual.Opacity = 0.15;
+        RefreshElectronicsLiveSummary();
     }
 
     private void ElectronicsButtonsAutoPollCheckBox_Changed(object sender, RoutedEventArgs e)
@@ -1976,7 +2004,7 @@ public partial class NodesWindow : Window
         {
             // The OEM rain test is stateful. Its runner always sends rainSet 0
             // in cleanup, including when the checkbox is switched off.
-            var result = await MamoSuiteTestRequested.Invoke("rain", _rainAutoPollCancellation.Token);
+            var result = await MamoSuiteTestRequested.Invoke("rain_auto", _rainAutoPollCancellation.Token);
             if (RainAutoPollCheckBox.IsChecked != true) return;
             if (result.Values.TryGetValue("rain", out var raw) &&
                 double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
@@ -2000,6 +2028,8 @@ public partial class NodesWindow : Window
         finally
         {
             _rainAutoPollBusy = false;
+            if (RainAutoPollCheckBox.IsChecked != true)
+                ResetRainAutoReadout();
         }
     }
 
@@ -7275,6 +7305,7 @@ public partial class NodesWindow : Window
         _dischargeStopInProgress = false;
         _dischargeLimitClock.Restart();
         _dischargeStartedAt = DateTimeOffset.Now;
+        DischargePowerChart.TimeAxisOrigin = _dischargeStartedAt;
         _dischargeRecording = true;
         SetDischargeActivity(true, string.Empty);
         _dischargeEvents.Add($"{_dischargeStartedAt:O} · запись начата · колёса={options.Wheels} " +
@@ -7563,12 +7594,15 @@ public partial class NodesWindow : Window
     {
         _showingDischargeHistory = false;
         RenderDischargeSamples(_dischargeSamples);
+        if (_dischargeStartedAt is { } started)
+            DischargePowerChart.TimeAxisOrigin = started;
         DischargeStatusText.Text = _dischargeRecording ? string.Empty : "Текущие данные теста разрядки";
     }
 
     private void RenderDischargeSamples(IReadOnlyList<DiagnosticPowerSample> samples)
     {
         DischargePowerChart.Clear();
+        DischargePowerChart.TimeAxisOrigin = samples.Count > 0 ? samples[0].Time : null;
         var seconds = samples.Count < 2 ? 180 :
             Math.Max(180, (int)Math.Ceiling((samples[^1].Time - samples[0].Time).TotalSeconds + 10));
         DischargePowerChart.WindowSeconds = seconds;
@@ -7615,8 +7649,8 @@ public partial class NodesWindow : Window
             ? $"Нет кривой для семейства {prefix ?? code} с ёмкостью не меньше {observedCapacity:0.##} Ah. На графике SOC остаётся только факт."
             : $"{curve.Name} · BMS {observedCapacity:0.##} Ah → ближайший больший справочный номинал {selected.Capacity:0.##} Ah" +
               (luba2FiveThousand ? " · семейство HM02 предположено по LUBA 2 AWD 5000" : "") +
-              $" · прогноз от текущего SOC · на график загружено {DischargePowerChart.SeriesPointCount("reference_soc")} точек" +
-              " · MamoSuite 2.13.1.0 · часы реального времени, продолжение шаблона на 15 минут вперёд. " +
+              $" · эталон от SOC в начале теста · на график загружено {DischargePowerChart.SeriesPointCount("reference_soc")} точек" +
+              " · MamoSuite 2.13.1.0 · время от старта теста. " +
               "X вероятно секунды; условия OEM-нагрузки неизвестны. Отклонение само по себе не означает неисправность.";
     }
 
@@ -7631,8 +7665,8 @@ public partial class NodesWindow : Window
     private void UpdateDischargeReferenceSeries(BatteryReferenceCurve? reference,
         IReadOnlyList<DiagnosticPowerSample> samples)
     {
-        // Re-anchor the OEM continuation at the latest measured SOC and real
-        // clock time. The recorded fact remains untouched on its original axis.
+        // Anchor the OEM curve to the SOC at test start and draw only the
+        // elapsed portion. The measured series keeps its original timestamps.
         var runSamples = _showingDischargeHistory ? samples : _dischargeSamples;
         if (reference is null || runSamples.Count == 0)
         {
@@ -7640,20 +7674,43 @@ public partial class NodesWindow : Window
             DischargePowerChart.ReplaceSeriesSamples("reference_soc", []);
             return;
         }
-        DischargePowerChart.FutureHorizonSeconds = 900;
+        DischargePowerChart.FutureHorizonSeconds = 0;
+        var first = runSamples[0];
         var latest = runSamples[^1];
-        var currentSoc = Math.Clamp(latest.StateOfCharge, 0, 100);
-        var templateX = ReferenceTimeAtSoc(reference.Points, currentSoc);
+        var startedAt = !_showingDischargeHistory && _dischargeStartedAt is { } liveStart
+            ? liveStart : first.Time;
+        var initialSoc = Math.Clamp(first.StateOfCharge, 0, 100);
+        var templateX = ReferenceTimeAtSoc(reference.Points, initialSoc);
+        var elapsed = Math.Max(0, (latest.Time - startedAt).TotalSeconds);
         var projected = new List<(DateTimeOffset Time, double Value)>
         {
-            (latest.Time, currentSoc)
+            (startedAt, initialSoc)
         };
         foreach (var point in reference.Points)
         {
-            if (point.RawX <= templateX || point.SocPercent > currentSoc) continue;
-            projected.Add((latest.Time.AddSeconds(point.RawX - templateX), point.SocPercent));
+            var offset = point.RawX - templateX;
+            if (offset <= 0 || offset >= elapsed) continue;
+            projected.Add((startedAt.AddSeconds(offset), point.SocPercent));
         }
+        if (elapsed > 0)
+            projected.Add((latest.Time, ReferenceSocAtTime(reference.Points, templateX + elapsed)));
         DischargePowerChart.ReplaceSeriesSamples("reference_soc", projected);
+    }
+
+    private static double ReferenceSocAtTime(IReadOnlyList<BatteryReferencePoint> points, double x)
+    {
+        if (points.Count == 0) return double.NaN;
+        if (x <= points[0].RawX) return points[0].SocPercent;
+        for (var index = 1; index < points.Count; index++)
+        {
+            var next = points[index];
+            if (x > next.RawX) continue;
+            var previous = points[index - 1];
+            var span = next.RawX - previous.RawX;
+            return span <= 0 ? next.SocPercent : previous.SocPercent +
+                (next.SocPercent - previous.SocPercent) * (x - previous.RawX) / span;
+        }
+        return points[^1].SocPercent;
     }
 
     private static double ReferenceTimeAtSoc(IReadOnlyList<BatteryReferencePoint> points, double soc)
