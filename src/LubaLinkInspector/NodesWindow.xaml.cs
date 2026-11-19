@@ -7747,6 +7747,27 @@ public partial class NodesWindow : Window
         return points[^1].RawX;
     }
 
+    private static double? EstimateCapacityLossMah(IReadOnlyList<DiagnosticPowerSample> samples)
+    {
+        // Fit the measured remaining capacity over the test timeline so a single
+        // noisy BMS step does not masquerade as consumed capacity.
+        var readings = samples.Where(sample => sample.MeasuredRemainingCapacityMah is > 0 and < 30000)
+            .Select(sample => (sample.Time, Capacity: sample.MeasuredRemainingCapacityMah!.Value))
+            .ToArray();
+        if (readings.Length < 2 || readings[^1].Time - readings[0].Time < TimeSpan.FromSeconds(30))
+            return null;
+        var origin = readings[0].Time;
+        var meanTime = readings.Average(reading => (reading.Time - origin).TotalHours);
+        var meanCapacity = readings.Average(reading => reading.Capacity);
+        var covariance = readings.Sum(reading =>
+            ((reading.Time - origin).TotalHours - meanTime) * (reading.Capacity - meanCapacity));
+        var timeVariance = readings.Sum(reading =>
+            Math.Pow((reading.Time - origin).TotalHours - meanTime, 2));
+        if (timeVariance <= 0) return null;
+        var slopeMahPerHour = covariance / timeVariance;
+        return Math.Max(0, -slopeMahPerHour * (readings[^1].Time - readings[0].Time).TotalHours);
+    }
+
     private void UpdateDischargeCards(IReadOnlyList<DiagnosticPowerSample> samples)
     {
         RefreshDischargeCurveComparison(samples);
@@ -7755,19 +7776,20 @@ public partial class NodesWindow : Window
             DischargeDurationText.Text = DischargeVoltageCardText.Text = DischargeSocCardText.Text =
                 DischargeTemperatureCardText.Text = "—";
             DischargeDurationText.Text = "00:00:00";
-            DischargeTimeDetailText.Text = "начало —\nконец —\nразряд — %/ч";
+            DischargeTimeDetailText.Text = "начало —\nконец —";
             DischargeCurrentCardText.Text = "—";
             DischargeCurrentDetailText.Text = "сред. —\nмаксимум —";
             DischargeSagText.Text = "—";
             DischargePowerCardText.Text = "—";
             DischargePowerDetailText.Text = "сред. —\nмаксимум —";
-            DischargeDesignCapacityText.Text = "Design capacity — mAh";
-            DischargeMeasuredCapacityText.Text = "Measured / remaining — mAh";
+            DischargeRateText.Text = "Разряд — %/ч";
+            DischargeCapacityLossText.Text = "Разряд — mAh";
             SetTemperatureReadout(DischargeBatteryTemperatureText, "Батарея", null);
             SetTemperatureReadout(DischargeBqTemperatureText, "BQ", null);
             SetTemperatureReadout(DischargeMosTemperatureText, "MOS", null);
             DischargeSocProgress.Value = 0;
             DischargeSocGauge.Value = double.NaN;
+            DischargeSocGauge.DisplayText = "— / — mAh";
             DischargeVoltageGauge.Value = double.NaN;
             DischargeTemperatureGauge.Value = double.NaN;
             DischargeVoltageFillTransform.ScaleX = 0;
@@ -7787,8 +7809,7 @@ public partial class NodesWindow : Window
         };
         DischargeDurationText.Text = FormatElapsed(duration);
         DischargeTimeDetailText.Text =
-            $"начало {samples[0].Time.ToLocalTime():HH:mm:ss}\nконец {run.EstimatedEndTimeText}\n" +
-            $"разряд {run.DischargeRateText}";
+            $"начало {samples[0].Time.ToLocalTime():HH:mm:ss}\nконец {run.EstimatedEndTimeText}";
         var currentPeak = currents.MaxBy(value => Math.Abs(value));
         DischargeCurrentCardText.Text = $"{currents[^1]:+0.0;-0.0;0.0} A";
         DischargeCurrentCardText.Foreground = CurrentBrush(currents[^1]);
@@ -7804,15 +7825,18 @@ public partial class NodesWindow : Window
         DischargeSocCardText.Text = $"{last.StateOfCharge:0.0}%";
         DischargeSocProgress.Value = Math.Clamp(last.StateOfCharge, 0, 100);
         DischargeSocGauge.Value = last.StateOfCharge;
-        DischargeSocGauge.DisplayText = $"{last.StateOfCharge:0.0}%";
         DischargeSocCardText.Foreground = new SolidColorBrush(DischargeSocGauge.DisplayColor);
         var dischargeCapacity = samples.LastOrDefault(item =>
             item.DesignCapacityMah is not null || item.MeasuredRemainingCapacityMah is not null);
-        DischargeDesignCapacityText.Text = dischargeCapacity?.DesignCapacityMah is { } designCapacity
-            ? $"Design capacity {designCapacity:0} mAh" : "Design capacity — mAh";
-        DischargeMeasuredCapacityText.Text = dischargeCapacity?.MeasuredRemainingCapacityMah is { } measuredCapacity
-            ? $"Measured / remaining {measuredCapacity:0} mAh" : "Measured / remaining — mAh";
-        DischargeMeasuredCapacityText.Foreground = new SolidColorBrush(DischargeSocGauge.DisplayColor);
+        var design = dischargeCapacity?.DesignCapacityMah is { } designCapacity
+            ? designCapacity.ToString("0", CultureInfo.InvariantCulture) : "—";
+        var remaining = dischargeCapacity?.MeasuredRemainingCapacityMah is { } measuredCapacity
+            ? measuredCapacity.ToString("0", CultureInfo.InvariantCulture) : "—";
+        DischargeSocGauge.DisplayText = $"{design} / {remaining} mAh";
+        DischargeRateText.Text = run.DischargeRateText == "—"
+            ? "Разряд — %/ч" : $"Разряд {run.DischargeRateText}";
+        DischargeCapacityLossText.Text = EstimateCapacityLossMah(samples) is { } loss
+            ? $"Разряд {loss:0} mAh" : "Разряд — mAh";
         DischargeTemperatureCardText.Text =
             $"Батарея {TemperatureText(last.BatteryTemperature)}\n" +
             $"BQ {TemperatureText(last.BqTemperature)}\n" +
