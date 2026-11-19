@@ -132,21 +132,19 @@ require(rows, 'public MediaBrush CombinedBrush => HardwareBrush;', "table still 
 require(nodes_cs, 'var lidarFunction = lidar &&', "LiDAR functional/sensor evidence split missing")
 require(nodes_cs, 'result.Key.Contains("pps", StringComparison.OrdinalIgnoreCase)', "PPS must map only to functional LiDAR")
 require(nodes_cs, 'new[] { "PDT_LIDAR_FUNC" } : new[] { "PDT_LIDAR" }', "LiDAR and LiDAR Function overwrite each other")
-# Connect Checking is a manual diagnostic snapshot now, not a live dashboard:
-# frozen rows must NOT expire/refresh in the background while auto is unchecked.
-require(nodes_cs, '_connectCheckingAutoTimer.Start();', "opt-in auto Connect Checking scheduler is missing")
+# Connect Checking is an operator-requested snapshot, with no background scheduler.
+assert '_connectCheckingAutoTimer' not in nodes_cs, "Connect Checking auto scheduler remains"
 require(nodes_cs, 'if (!_connectCheckingBusy && !force) return;', "Connect Checking summary must stay frozen outside an explicit check")
 require(nodes_cs, 'if (!_connectCheckingBusy) return;', "live updates must not rewrite the frozen Connect Checking snapshot")
 require(nodes_cs, 'if (info.PdtType != 54 || !_connectCheckingBusy ||', "unsolicited PDT54 can still update the frozen table")
 assert '_oemFreshnessTimer.Start();' not in nodes_cs, "5-second OEM timer still rewrites manual snapshot"
-require(nodes_cs, 'ConnectCheckingAutoPollCheckBox_Changed', "Connect Checking auto checkbox event missing")
-require(nodes_cs, 'Interval = TimeSpan.FromSeconds(5)', "Connect Checking automatic cadence must remain bounded")
+require(nodes_cs, 'Interval = TimeSpan.FromSeconds(2)', "sensor probe cadence must remain bounded")
 require(nodes_cs, 'if (ConnectCheckingRequested is null || _connectCheckingBusy) return;',
         "Connect Checking automatic requests must remain single-flight")
 require(nodes_xaml, 'x:Name="LidarFactoryCheckExpander"', "HM442 LiDAR function check must be visible")
 require(nodes_xaml, 'Tag="lidar442_pps"', "HM442 PPS check must be separately runnable")
 require(nodes_xaml, 'Tag="lidar442_sleep"', "HM442 sleep/wake check must be separately runnable")
-require(nodes_xaml, 'x:Name="ConnectCheckingAutoPollCheckBox"', "manual Connect Checking checkbox UI missing")
+assert 'x:Name="ConnectCheckingAutoPollCheckBox"' not in nodes_xaml, "Connect Checking auto checkbox remains"
 require(nodes_xaml, 'Click="RunConnectCheckingButton_Click"', "explicit manual Connect Checking button missing")
 require(nodes_cs, 'await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Background);',
         "Connect Checking snapshot must process queued WPF RX before it freezes")

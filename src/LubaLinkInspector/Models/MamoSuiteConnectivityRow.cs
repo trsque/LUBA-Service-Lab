@@ -63,7 +63,8 @@ public sealed class MamoSuiteConnectivityRow : INotifyPropertyChanged
     public double RowOpacity => UnsupportedByModel ? 0.40 : 1;
     public string DisplayHardwareStatus => UnsupportedByModel ? "NOT SUPPORTED" : HardwareStatus;
     public string ElectronicsCardStatus => HardwareStatus.Equals("FAIL", StringComparison.OrdinalIgnoreCase)
-        ? "FAIL" : LiveUpdatedAt is not null && LiveStatus == "LIVE RX" ? "LIVE RX" : "LIVE";
+        ? "FAIL" : LiveStatus == "LIVE RX" ? "LIVE RX" : HardwareStatus == "PASS"
+            ? "PASS" : LiveStatus == "STALE RX" ? "STALE RX" : "NO DATA";
     public string ElectronicsCardIcon => Key.ToUpperInvariant() switch
     {
         var key when key.Contains("WIFI") || key.Contains("4G") || key.Contains("LORA") => "◉",
@@ -75,16 +76,20 @@ public sealed class MamoSuiteConnectivityRow : INotifyPropertyChanged
     };
     public string ElectronicsCardDetail => HardwareStatus.Equals("FAIL", StringComparison.OrdinalIgnoreCase)
         ? HardwareRaw : LiveUpdatedAt is not null && LiveStatus == "LIVE RX"
-            ? LiveDetails : HardwareRaw is "PASS" or "FAIL" ? Group : HardwareRaw;
+            ? LiveDetails : HardwareStatus == "PASS" ? Group : LiveStatus == "STALE RX"
+                ? LiveDetails : HardwareRaw;
     public string ElectronicsCardTimeText => HardwareStatus.Equals("FAIL", StringComparison.OrdinalIgnoreCase)
         ? HardwareTimeText : LiveUpdatedAt is not null && LiveStatus == "LIVE RX"
-            ? LiveTimeText : HardwareTimeText;
+            ? LiveTimeText : HardwareStatus == "PASS" ? HardwareTimeText : LiveTimeText;
     public MediaBrush ElectronicsCardBrush => HardwareStatus.Equals("FAIL", StringComparison.OrdinalIgnoreCase)
-        ? HardwareBrush : LiveUpdatedAt is not null && LiveStatus == "LIVE RX" ? LiveBrush : HardwareBrush;
+        ? HardwareBrush : LiveStatus == "LIVE RX" ? LiveBrush : HardwareStatus == "PASS"
+            ? HardwareBrush : LiveBrush;
     public string ElectronicsCardTooltip => HardwareStatus.Equals("FAIL", StringComparison.OrdinalIgnoreCase)
         ? HardwareTooltip : LiveUpdatedAt is not null && LiveStatus == "LIVE RX"
             ? $"LIVE RX · {LiveDetails} · {LiveTimeText}. Телеметрия получена; это не заводской PASS."
-            : HardwareTooltip;
+            : HardwareStatus == "PASS" ? HardwareTooltip : LiveStatus == "STALE RX"
+                ? $"STALE RX · последний ответ {LiveTimeText} · {LiveDetails}. Новых данных нет; PASS не присвоен."
+                : HardwareTooltip;
     public int SortPriority => UnsupportedByModel ? 9 : HardwareStatus.ToUpperInvariant() switch
     {
         "PASS" => 0, "FAIL" => 1, "NONE" => 2, "NO DATA" => 3, _ => 4
@@ -230,7 +235,7 @@ public sealed class MamoSuiteConnectivityRow : INotifyPropertyChanged
             status.Contains("FAULT", StringComparison.OrdinalIgnoreCase) ||
             status.Contains("ERROR", StringComparison.OrdinalIgnoreCase))
             return new MediaSolidColorBrush(MediaColor.FromRgb(255, 100, 110));
-        if (status is "N/A" or "NO DATA" or "NONE" or "STALE" or "UNVERIFIED")
+        if (status is "N/A" or "NO DATA" or "NONE" or "STALE" or "STALE RX" or "UNVERIFIED")
             return new MediaSolidColorBrush(MediaColor.FromRgb(255, 190, 77));
         return new MediaSolidColorBrush(MediaColor.FromRgb(255, 182, 72));
     }

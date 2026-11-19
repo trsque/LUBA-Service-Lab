@@ -28,8 +28,9 @@ public partial class NodesWindow : Window
     private string? _capturePath;
     private readonly System.Windows.Threading.DispatcherTimer _electronicsFastProbeTimer = new()
     {
-        Interval = TimeSpan.FromMilliseconds(250)
+        Interval = TimeSpan.FromSeconds(2)
     };
+    private CancellationTokenSource? _electronicsFastProbeCancellation;
     private readonly System.Windows.Threading.DispatcherTimer _rainAutoPollTimer = new()
     {
         Interval = TimeSpan.FromMilliseconds(500)
@@ -38,12 +39,7 @@ public partial class NodesWindow : Window
     private bool _rainAutoPollBusy;
     private int _vaUltrasonicProbeIndex;
     private double? _rainPreviousValue;
-    // The Connect Checking grid is a diagnostic SNAPSHOT, never a passive live surface.
-    // No query is sent until the operator explicitly enables auto polling.
-    private readonly System.Windows.Threading.DispatcherTimer _connectCheckingAutoTimer = new()
-    {
-        Interval = TimeSpan.FromSeconds(5)
-    };
+    // Connect Checking is an operator-requested snapshot, never a timer-driven probe.
     private readonly System.Windows.Threading.DispatcherTimer _electronicsCardFreshnessTimer = new()
     {
         Interval = TimeSpan.FromSeconds(5)
@@ -420,11 +416,6 @@ public partial class NodesWindow : Window
         _autoMapTimer.Tick += (_, _) => UpdateAutoMapTimer();
         _electronicsFastProbeTimer.Tick += async (_, _) => await RunElectronicsFastProbeTickAsync();
         _rainAutoPollTimer.Tick += async (_, _) => await RunRainAutoPollAsync();
-        _connectCheckingAutoTimer.Tick += async (_, _) =>
-        {
-            if (ConnectCheckingAutoPollCheckBox.IsChecked == true)
-                await RunConnectCheckingAsync(automatic: true);
-        };
         _electronicsCardFreshnessTimer.Tick += (_, _) => RefreshElectronicsModuleCards();
         _electronicsCardFreshnessTimer.Start();
         _electronicsLiveMirrorTimer.Tick += (_, _) => RefreshElectronicsLiveSummary();
@@ -433,7 +424,7 @@ public partial class NodesWindow : Window
         Closed += (_, _) =>
         {
             _dischargeLimitTimer.Stop();
-            _connectCheckingAutoTimer.Stop();
+            _electronicsFastProbeCancellation?.Cancel();
             _electronicsCardFreshnessTimer.Stop();
             _electronicsLiveMirrorTimer.Stop();
             _electronicsFastProbeTimer.Stop();
@@ -1282,25 +1273,9 @@ public partial class NodesWindow : Window
     private async void RunConnectCheckingButton_Click(object sender, RoutedEventArgs e) =>
         await RunConnectCheckingAsync(automatic: false);
 
-    private void ConnectCheckingAutoPollCheckBox_Changed(object sender, RoutedEventArgs e)
-    {
-        if (!IsInitialized) return;
-        ElectronicsModuleAutoPollCheckBox.IsChecked = ConnectCheckingAutoPollCheckBox.IsChecked;
-        if (ConnectCheckingAutoPollCheckBox.IsChecked == true)
-        {
-            _connectCheckingAutoTimer.Start();
-            _ = RunConnectCheckingAsync(automatic: true);
-        }
-        else
-        {
-            _connectCheckingAutoTimer.Stop();
-        }
-    }
-
     private void ElectronicsAutoPollCheckBox_Changed(object sender, RoutedEventArgs e)
     {
         if (!IsInitialized) return;
-        ConnectCheckingAutoPollCheckBox.IsChecked = ElectronicsModuleAutoPollCheckBox.IsChecked;
         UltrasonicAutoPollCheckBox.IsChecked = ElectronicsUltrasonicAutoPollCheckBox.IsChecked;
         FrontBumperAutoPollCheckBox.IsChecked = ElectronicsBumperAutoPollCheckBox.IsChecked;
         RainAutoPollCheckBox.IsChecked = ElectronicsRainAutoPollCheckBox.IsChecked;
@@ -1660,12 +1635,15 @@ public partial class NodesWindow : Window
                 row.LiveStatus = "STALE RX";
         var rows = _mamoSuiteConnectivityRows.Where(row => !row.UnsupportedByModel &&
             (row.HardwareStatus.Equals("FAIL", StringComparison.OrdinalIgnoreCase) ||
-             (row.LiveStatus == "LIVE RX" && row.LiveUpdatedAt is { } liveAt &&
-              now - liveAt <= TimeSpan.FromSeconds(30)) ||
-             (row.HardwareUpdatedAt is { } at && now - at <= TimeSpan.FromSeconds(30) &&
+             row.LiveUpdatedAt is not null ||
+             (row.HardwareUpdatedAt is not null &&
               row.HardwareStatus.Equals("PASS", StringComparison.OrdinalIgnoreCase))))
             .OrderBy(row => row.Group).ThenBy(row => row.Name).ToArray();
-        ElectronicsModuleCards.ItemsSource = rows;
+        // Preserve WPF containers when only a timestamp/status changes. Replacing
+        // ItemsSource every five seconds caused visible card flicker.
+        if (ElectronicsModuleCards.ItemsSource is not MamoSuiteConnectivityRow[] shown ||
+            !shown.SequenceEqual(rows))
+            ElectronicsModuleCards.ItemsSource = rows;
         ElectronicsModuleEmptyText.Visibility = rows.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         var eligible = _mamoSuiteConnectivityRows.Count(row => !row.UnsupportedByModel &&
             ElectronicsModuleKeys.Contains(row.Key));
@@ -1675,9 +1653,12 @@ public partial class NodesWindow : Window
         var live = rows.Count(row => ElectronicsModuleKeys.Contains(row.Key) &&
             !row.HardwareStatus.Equals("FAIL", StringComparison.OrdinalIgnoreCase) &&
             row.LiveStatus == "LIVE RX");
-        var factoryPass = observed - live - failed;
+        var factoryPass = rows.Count(row => ElectronicsModuleKeys.Contains(row.Key) &&
+            row.HardwareStatus == "PASS" && row.LiveStatus != "LIVE RX");
+        var stale = rows.Count(row => ElectronicsModuleKeys.Contains(row.Key) &&
+            row.HardwareStatus is not "PASS" and not "FAIL" && row.LiveStatus == "STALE RX");
         ElectronicsModuleSummaryText.Text =
-            $"LIVE RX {live} · заводской PASS {factoryPass} · FAIL {failed} · без свежего ответа {Math.Max(0, eligible - observed)}";
+            $"LIVE RX {live} · STALE RX {stale} · заводской PASS {factoryPass} · FAIL {failed} · без проверки {Math.Max(0, eligible - observed)}";
     }
 
     private void MarkElectronicsModuleLive(string key, string detail, DateTimeOffset time)
@@ -1806,6 +1787,7 @@ public partial class NodesWindow : Window
         else
         {
             _electronicsFastProbeTimer.Stop();
+            _electronicsFastProbeCancellation?.Cancel();
         }
     }
 
@@ -1845,27 +1827,36 @@ public partial class NodesWindow : Window
     {
         if (_electronicsFastProbeBusy || MamoSuiteTestRequested is null) return;
         _electronicsFastProbeBusy = true;
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(7));
+        _electronicsFastProbeCancellation = cancellation;
+        var key = ultrasonic && (!bumper || !_electronicsFastProbeBumperTurn)
+            ? new[] { "ultra_left", "ultra_mid", "ultra_right" }[_vaUltrasonicProbeIndex++ % 3]
+            : "bumper_left";
+        _electronicsFastProbeBumperTurn = !_electronicsFastProbeBumperTurn;
+        var status = key.StartsWith("ultra_", StringComparison.OrdinalIgnoreCase)
+            ? UltrasonicSensorsStatusText : FrontBumperStatusText;
         try
         {
-            var key = ultrasonic && (!bumper || !_electronicsFastProbeBumperTurn)
-                ? new[] { "ultra_left", "ultra_mid", "ultra_right" }[_vaUltrasonicProbeIndex++ % 3]
-                : "bumper_left";
-            _electronicsFastProbeBumperTurn = !_electronicsFastProbeBumperTurn;
-            var result = await MamoSuiteTestRequested.Invoke(key, CancellationToken.None);
-            var status = key.StartsWith("ultra_", StringComparison.OrdinalIgnoreCase)
-                ? UltrasonicSensorsStatusText : FrontBumperStatusText;
+            var result = await MamoSuiteTestRequested.Invoke(key, cancellation.Token);
+            if (cancellation.IsCancellationRequested) return;
             status.Text = $"OEM {key} · {result.StatusText} · RX {result.Time:HH:mm:ss}";
             status.Foreground = (MediaBrush)FindResource(
                 result.Passed is true ? "AccentBrush" : result.Passed is false ? "ErrorBrush" : "WarnBrush");
         }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            if (UltrasonicAutoPollCheckBox.IsChecked == true || FrontBumperAutoPollCheckBox.IsChecked == true)
+                status.Text = $"{key}: ответ не получен за 7 с · следующий цикл продолжится";
+        }
         catch (Exception error)
         {
-            var status = ultrasonic ? UltrasonicSensorsStatusText : FrontBumperStatusText;
             status.Text = $"NO DATA · OEM опрос: {error.Message}";
             status.Foreground = (MediaBrush)FindResource("MutedBrush");
         }
         finally
         {
+            if (ReferenceEquals(_electronicsFastProbeCancellation, cancellation))
+                _electronicsFastProbeCancellation = null;
             _electronicsFastProbeBusy = false;
         }
     }
@@ -2287,11 +2278,9 @@ public partial class NodesWindow : Window
         }
         ApplyElectronicsModelEligibility();
         RefreshConnectCheckingDetails();
-        _connectCheckingAutoTimer.Stop();
-        ConnectCheckingAutoPollCheckBox.IsChecked = false;
         _connectCheckingBusy = false;
         _connectCheckingCaptureStartedAt = DateTimeOffset.MinValue;
-        MamoSuiteConnectivityStatusText.Text = "Автоматический опрос выключен";
+        MamoSuiteConnectivityStatusText.Text = "Проверка модулей запускается кнопкой";
         MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource("MutedBrush");
         UpdateConnectionChecksSummary(force: true);
     }
@@ -8440,6 +8429,7 @@ public partial class NodesWindow : Window
         _lastPdt53ReceivedAt = null;
         _lastBumperProbeAt = null;
         _electronicsFastProbeTimer.Stop();
+        _electronicsFastProbeCancellation?.Cancel();
         _rainAutoPollTimer.Stop();
         _rainAutoPollCancellation?.Cancel();
         _electronicsFastProbeBusy = false;
