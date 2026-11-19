@@ -671,10 +671,12 @@ def check_project() -> None:
     assert "ProtectedData.Protect" in credentials and "DataProtectionScope.CurrentUser" in credentials \
         and "ProtectedData.Unprotect" in credentials and "RobotWifiPasswordBox.Password" in workspace, \
         "WiFi password must be encrypted by Windows and auto-filled from trusted SSID vault"
-    assert "current is null && _workspaceWifiConnected != false" in workspace \
-        and "_workspaceWifiConnected == true" in workspace \
-        and "ScanRobotWifiAsync(token)" in workspace, \
-        "A first-time robot with an empty associated SSID must reach Wi-Fi scan"
+    wifi_check = workspace.split("private async Task CheckPreferredRobotWifiAsync", 1)[1].split(
+        "private void WorkspaceNavigationButton_Click", 1)[0]
+    assert "ScanRobotWifiAsync(token)" in wifi_check \
+        and "current is null && _workspaceWifiConnected != false" not in wifi_check \
+        and "_workspaceWifiConnected == true))" not in wifi_check, \
+        "An unknown or empty associated SSID must reach the mower's Wi-Fi scan"
     assert "NetworkInterface.GetAllNetworkInterfaces" in preflight and "SSID" in preflight, \
         "PC receiver interface selection / associated SSID checks missing"
     # 2026-10-13 LUBA2 capture: sysStatus=11 means MODE_READY, not unknown RAW.
