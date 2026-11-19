@@ -647,13 +647,14 @@ public sealed class BleRobotClient : IAsyncDisposable
     }
 
     public async Task<RobotWifiConnectResult> ConnectRobotWifiAsync(
-        string ssid, string password, bool hasPassword, CancellationToken cancellationToken = default)
+        string ssid, string password, bool hasPassword, CancellationToken cancellationToken = default,
+        bool allowReadOnlyWhenDocked = false)
     {
         await _operationGate.WaitAsync(cancellationToken);
         try
         {
             if (!IsConnected) throw new InvalidOperationException("Сначала подключитесь по BLE.");
-            if (_readOnlyFieldMode)
+            if (_readOnlyFieldMode && !allowReadOnlyWhenDocked)
                 throw new InvalidOperationException("Подключение к Wi-Fi запрещено в режиме только чтения.");
             var id = Interlocked.Increment(ref _wifiRequestId) & 0x7FFFFFFF;
             if (id == 0) id = Interlocked.Increment(ref _wifiRequestId);

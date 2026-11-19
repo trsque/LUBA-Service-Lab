@@ -358,3 +358,7 @@ VFPM98 capture `Luba-VSVFPM98_20261113_094555.jsonl`: в 09:48:33 PDT status=`no
 
 После прямого запроса на EXE исправлены ошибки компиляции нового control (WPF vs Drawing типы). `dotnet publish` прошёл; .NET регрессии ChartLayout, BmsRawInterpretation, PollingProfile, MiniArchive, ParkingState, TaskEnd прошли. Статические UI/Protocol/OEM battery curve проверки прошли. Готов `artifacts/v0.61.55/LUBA Service Lab.exe`, FileVersion 0.61.55.0, SHA-256 `097548C5876D6A7FC9DD0309092CF98E3860A97AA7A01EA08393C576116C2DDE`. Визуальный/аппаратный тест ещё открыт.
 
+## v0.61.56 · Wi-Fi VSRDGN6C
+
+Пользователь прислал экран EXE 0.61.55: `CGE WIFI` 2.4/5 GHz, пароль подставлен, «Подключить» серое; робот показывает зарядку. В capture VSRDGN6C v0.61.55 начальный DevNet network-info RX пустой, TX scan/connect в начале нет; системный RX в это время показывал PAUSE. Причина в UI/автологике — глобальный READ ONLY и статус PAUSE блокируют Wi-Fi, а отложенная автопроверка не перезапускалась. Добавлен `CanConfigureRobotWifi` с исключением только для свежего подтверждённого дока без движения/сервисных операций; `BleRobotClient.ConnectRobotWifiAsync` допускает READ ONLY только по явному флагу этого безопасного маршрута. Авто при занятости помечает deferred и возобновляется после BMS/System RX; ручная кнопка динамически активируется. Нет аппаратного RX подключения ещё, проверить на роботе TX scan, RX scan, защищённый TX connect без пароля в capture, RX connect code, подтверждённый SSID. Windows сборка только перед EXE по предпочтению пользователя.
+

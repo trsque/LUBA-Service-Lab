@@ -187,6 +187,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private DateTimeOffset? _lastRobotWifiReportedAt;
     private readonly ProtectedWifiCredentialStore _wifiPasswords = new();
     private CancellationTokenSource? _preferredWifiCheckCancellation;
+    private bool _preferredWifiDeferred;
     private string? _wifiCredentialStorageWarning;
     private bool? _workspaceCellularConnected;
     private int? _workspaceVioStatus;
@@ -694,8 +695,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         var selected = RobotWifiNetworksList.SelectedItem as RobotWifiNetwork;
         RobotWifiPasswordBox.Clear();
         RobotWifiPasswordBox.IsEnabled = selected?.HasPassword == true;
-        RobotWifiConnectButton.IsEnabled = selected is { IsSupportedBand: true } && _robot.IsConnected
-            && !_robot.ReadOnlyFieldMode;
+        RobotWifiConnectButton.IsEnabled = selected is { IsSupportedBand: true } && CanConfigureRobotWifi();
         RobotWifiForgetPasswordButton.IsEnabled = false;
         if (selected is null) return;
         var workshop = string.Equals(selected.Ssid, WorkshopWifiSettings.Ssid, StringComparison.Ordinal);
@@ -716,6 +716,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         }
         RobotWifiStatusText.Text = !selected.IsSupportedBand
             ? $"{selected.Ssid}: сеть 5 GHz недоступна для робота. Выберите 2.4 GHz."
+            : !CanConfigureRobotWifi()
+            ? "Подключение отложено: робот выполняет задание или движется. На зарядке кнопка станет доступна."
             : $"Выбрана {selected.Ssid} · {selected.BandLabel}. " +
               (knownPassword ? "Пароль подставлен автоматически."
                : selected.HasPassword ? "Введите пароль." : "Сеть без пароля.");
@@ -735,7 +737,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private async void RobotWifiConnectButton_Click(object sender, RoutedEventArgs e)
     {
         if (RobotWifiNetworksList.SelectedItem is not RobotWifiNetwork selected ||
-            !selected.IsSupportedBand || !_robot.IsConnected) return;
+            !selected.IsSupportedBand || !CanConfigureRobotWifi()) return;
         var password = RobotWifiPasswordBox.Password;
         if (selected.HasPassword && password.Length < 8)
         {
@@ -759,7 +761,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 }
             }
             var result = await _robot.ConnectRobotWifiAsync(
-                selected.Ssid, password, selected.HasPassword);
+                selected.Ssid, password, selected.HasPassword,
+                allowReadOnlyWhenDocked: _robot.ReadOnlyFieldMode && HasFreshDockEvidence());
             if (!result.IsSuccess)
             {
                 RobotWifiStatusText.Text = result.Description;
@@ -787,13 +790,34 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             // Retain the entered password for retry, and re-populate it on next scan.
             password = string.Empty;
             RobotWifiScanButton.IsEnabled = _robot.IsConnected;
-            RobotWifiConnectButton.IsEnabled = _robot.IsConnected && !_robot.ReadOnlyFieldMode
-                && selected.IsSupportedBand;
+            RobotWifiConnectButton.IsEnabled = CanConfigureRobotWifi() && selected.IsSupportedBand;
         }
+    }
+
+    private bool CanConfigureRobotWifi() =>
+        _robot.IsConnected && !WorkspaceBusy &&
+        (_lastRobotSystemStatus is not (13 or 14 or 19 or 20 or 39 or 45 or 46 or 47) ||
+         _lastRobotSystemStatus == 19 && HasFreshDockEvidence()) &&
+        _lastWheelSpeedAbs is not > 0.02 && _lastCutterRpm is not > 100 &&
+        (!_robot.ReadOnlyFieldMode || HasFreshDockEvidence());
+
+    private void RefreshRobotWifiConnectAvailability()
+    {
+        if (!RobotWifiPopup.IsOpen || RobotWifiNetworksList.SelectedItem is not RobotWifiNetwork selected)
+            return;
+        RobotWifiConnectButton.IsEnabled = selected.IsSupportedBand && CanConfigureRobotWifi();
+    }
+
+    private void ResumeDeferredRobotWifiCheck()
+    {
+        if (!_preferredWifiDeferred || !CanConfigureRobotWifi()) return;
+        _preferredWifiDeferred = false;
+        BeginPreferredRobotWifiCheck(Interlocked.Read(ref _connectedRobotGeneration));
     }
 
     private void BeginPreferredRobotWifiCheck(long generation)
     {
+        _preferredWifiDeferred = false;
         _preferredWifiCheckCancellation?.Cancel();
         var cancellation = new CancellationTokenSource();
         _preferredWifiCheckCancellation = cancellation;
@@ -810,10 +834,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         bool IsCurrent() =>
             !token.IsCancellationRequested && !_isShuttingDown && !_manualDisconnectInProgress &&
             _robot.IsConnected && generation == Interlocked.Read(ref _connectedRobotGeneration);
-        bool IsBusy() =>
-            _robot.ReadOnlyFieldMode || WorkspaceBusy ||
-            _lastRobotSystemStatus is 13 or 14 or 19 or 20 or 39 or 45 or 46 or 47 ||
-            _lastWheelSpeedAbs is > 0.02 || _lastCutterRpm is > 100;
+        bool IsBusy() => !CanConfigureRobotWifi();
         void Report(string message)
         {
             if (!IsCurrent()) return;
@@ -847,8 +868,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             // own scan; never infer association from a nearby access point.
             if (IsBusy())
             {
+                _preferredWifiDeferred = true;
                 Report($"Wi-Fi отличается от «{WorkshopWifiSettings.Ssid}». " +
-                       "Робот занят или в READ ONLY; переключение отложено.");
+                       "Робот занят; попытка возобновится после остановки или подтверждения зарядки.");
                 return;
             }
 
@@ -867,11 +889,17 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 Report($"Wi-Fi: «{WorkshopWifiSettings.Ssid}» недоступна как защищённая сеть 2.4 GHz.");
                 return;
             }
-            if (IsBusy()) return;
+            if (IsBusy())
+            {
+                _preferredWifiDeferred = true;
+                Report("Wi-Fi: робот изменил состояние во время поиска; подключение отложено.");
+                return;
+            }
 
             Report($"Wi-Fi: подключаю робот к «{WorkshopWifiSettings.Ssid}»…");
             var result = await _robot.ConnectRobotWifiAsync(
-                WorkshopWifiSettings.Ssid, WorkshopWifiSettings.InitialPassword, true, token);
+                WorkshopWifiSettings.Ssid, WorkshopWifiSettings.InitialPassword, true, token,
+                allowReadOnlyWhenDocked: _robot.ReadOnlyFieldMode && HasFreshDockEvidence());
             if (!IsCurrent()) return;
             if (!result.IsSuccess)
             {
@@ -1247,6 +1275,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             _reconnectTask = null;
         }
         _preferredWifiCheckCancellation?.Cancel();
+        _preferredWifiDeferred = false;
         _complexScenarioCancellation?.Cancel();
         await StopLiftCycleAsync();
         await StopWheelTestAsync();
@@ -1323,6 +1352,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private void ClearDisconnectedTelemetryUi()
     {
         _preferredWifiCheckCancellation?.Cancel();
+        _preferredWifiDeferred = false;
         _lastRobotReportedSoc = null;
         _lastRobotReportedSocAt = null;
         _lastBmsLevel = null;
@@ -4849,6 +4879,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             _robot.SetReadOnlyFieldMode(true);
             ServiceModeHeaderText.Text = "READ ONLY · LIVE ON";
         }
+        RefreshRobotWifiConnectAvailability();
+        ResumeDeferredRobotWifiCheck();
     }
 
     private void UpdateCurrentStateHeader(string reportedState)
@@ -4930,6 +4962,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 numeric.TryGetValue("current", out var headerCurrent) ? headerCurrent : null);
         }
         _nodesWindow.ApplyBmsSnapshot(snapshot, time);
+        RefreshRobotWifiConnectAvailability();
+        ResumeDeferredRobotWifiCheck();
         _ = ObserveChargingAsync(snapshot, time);
     }
 
