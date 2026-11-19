@@ -841,8 +841,14 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 Report($"Wi-Fi проверен: робот уже подключён к «{WorkshopWifiSettings.Ssid}».");
                 return;
             }
-            // Unknown network state must not overwrite a mower's existing configuration.
-            if (string.IsNullOrWhiteSpace(associated) && _workspaceWifiConnected != false)
+            // A successful DevNet reply with an empty associated SSID is the
+            // first-setup case on VS robots. The old guard treated it as an
+            // unknown transport state and stopped before scanning the target.
+            // Still avoid changing anything when the info request timed out,
+            // or when independent telemetry says Wi-Fi is already connected.
+            if (string.IsNullOrWhiteSpace(associated) &&
+                (current is null && _workspaceWifiConnected != false ||
+                 _workspaceWifiConnected == true))
             {
                 Report("Автопроверка Wi-Fi: текущий SSID неизвестен; сеть робота не изменялась.");
                 return;
