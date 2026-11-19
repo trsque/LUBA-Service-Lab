@@ -39,11 +39,7 @@ public partial class NodesWindow : Window
     private bool _rainAutoPollBusy;
     private int _vaUltrasonicProbeIndex;
     private double? _rainPreviousValue;
-    // Connect Checking is an operator-requested snapshot, never a timer-driven probe.
-    private readonly System.Windows.Threading.DispatcherTimer _electronicsCardFreshnessTimer = new()
-    {
-        Interval = TimeSpan.FromSeconds(5)
-    };
+    // Module cards are an operator-requested snapshot, never a live mirror.
     private readonly System.Windows.Threading.DispatcherTimer _electronicsLiveMirrorTimer = new()
     {
         Interval = TimeSpan.FromMilliseconds(250)
@@ -414,8 +410,6 @@ public partial class NodesWindow : Window
         _autoMapTimer.Tick += (_, _) => UpdateAutoMapTimer();
         _electronicsFastProbeTimer.Tick += async (_, _) => await RunElectronicsFastProbeTickAsync();
         _rainAutoPollTimer.Tick += async (_, _) => await RunRainAutoPollAsync();
-        _electronicsCardFreshnessTimer.Tick += (_, _) => RefreshElectronicsModuleCards();
-        _electronicsCardFreshnessTimer.Start();
         _electronicsLiveMirrorTimer.Tick += (_, _) => RefreshElectronicsLiveSummary();
         _electronicsLiveMirrorTimer.Start();
         _dischargeLimitTimer.Tick += (_, _) => CheckDischargeLimits();
@@ -423,7 +417,6 @@ public partial class NodesWindow : Window
         {
             _dischargeLimitTimer.Stop();
             _electronicsFastProbeCancellation?.Cancel();
-            _electronicsCardFreshnessTimer.Stop();
             _electronicsLiveMirrorTimer.Stop();
             _electronicsFastProbeTimer.Stop();
             _rainAutoPollTimer.Stop();
@@ -1269,7 +1262,7 @@ public partial class NodesWindow : Window
     }
 
     private async void RunConnectCheckingButton_Click(object sender, RoutedEventArgs e) =>
-        await RunConnectCheckingAsync(automatic: false);
+        await RunConnectCheckingAsync();
 
     private void ElectronicsAutoPollCheckBox_Changed(object sender, RoutedEventArgs e)
     {
@@ -1374,17 +1367,26 @@ public partial class NodesWindow : Window
             nativeReport || verified > 0 ? "AccentBrush" : "WarnBrush");
     }
 
-    private async Task RunConnectCheckingAsync(bool automatic)
+    private async Task RunConnectCheckingAsync()
     {
-        // Timer and checkbox share the same single-flight operation.
-        // A second request must never overlap the first or reset its evidence window.
+        // A second button press must never overlap the first or reset its evidence window.
         if (ConnectCheckingRequested is null || _connectCheckingBusy) return;
         _connectCheckingBusy = true;
         _connectCheckingCaptureStartedAt = DateTimeOffset.Now;
-        // Keep the last timestamped snapshot visible while a new request is in
-        // flight. The card filter expires stale LIVE data independently.
+        // A new button press starts a new snapshot. Previous PASS and passive RX
+        // must not be presented as results of this request.
+        foreach (var row in _mamoSuiteConnectivityRows)
+        {
+            row.HardwareStatus = "NO DATA";
+            row.HardwareRaw = "—";
+            row.HardwareUpdatedAt = null;
+            row.LiveStatus = "NO DATA";
+            row.LiveDetails = "—";
+            row.LiveUpdatedAt = null;
+        }
+        RefreshElectronicsModuleCards();
         MamoSuiteConnectivityStatusText.Text =
-            $"{(automatic ? "AUTO" : "MANUAL")} Connect Checking · read-only PDT_INFO 54 · запрос…";
+            "MANUAL Connect Checking · read-only PDT_INFO 54 · запрос…";
         MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
         try
         {
@@ -1618,11 +1620,6 @@ public partial class NodesWindow : Window
     private void RefreshElectronicsModuleCards()
     {
         if (ElectronicsModuleCards is null) return;
-        var now = DateTimeOffset.Now;
-        foreach (var row in _mamoSuiteConnectivityRows)
-            if (row.LiveStatus == "LIVE RX" && row.LiveUpdatedAt is { } receivedAt &&
-                now - receivedAt > TimeSpan.FromSeconds(30))
-                row.LiveStatus = "STALE RX";
         var rows = _mamoSuiteConnectivityRows.Where(row => !row.UnsupportedByModel &&
             (row.HardwareStatus.Equals("FAIL", StringComparison.OrdinalIgnoreCase) ||
              row.LiveUpdatedAt is not null ||
@@ -1645,14 +1642,15 @@ public partial class NodesWindow : Window
             row.LiveStatus == "LIVE RX");
         var factoryPass = rows.Count(row => ElectronicsModuleKeys.Contains(row.Key) &&
             row.HardwareStatus == "PASS" && row.LiveStatus != "LIVE RX");
-        var stale = rows.Count(row => ElectronicsModuleKeys.Contains(row.Key) &&
-            row.HardwareStatus is not "PASS" and not "FAIL" && row.LiveStatus == "STALE RX");
         ElectronicsModuleSummaryText.Text =
-            $"LIVE RX {live} · STALE RX {stale} · заводской PASS {factoryPass} · FAIL {failed} · без проверки {Math.Max(0, eligible - observed)}";
+            _connectCheckingCaptureStartedAt == DateTimeOffset.MinValue
+                ? "Нажмите «Проверить модули» для разового снимка"
+                : $"Снимок {_connectCheckingCaptureStartedAt:HH:mm:ss} · RX {live} · заводской PASS {factoryPass} · FAIL {failed} · без проверки {Math.Max(0, eligible - observed)}";
     }
 
     private void MarkElectronicsModuleLive(string key, string detail, DateTimeOffset time)
     {
+        if (!_connectCheckingBusy || time < _connectCheckingCaptureStartedAt) return;
         if (!_mamoSuiteConnectivityByKey.TryGetValue(key, out var row) || row.UnsupportedByModel) return;
         if (row.LiveStatus == "LIVE RX" && row.LiveUpdatedAt is { } last &&
             time - last < TimeSpan.FromSeconds(1)) return;

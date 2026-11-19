@@ -1449,7 +1449,7 @@
                                     <Button DockPanel.Dock="Right" Content="↻  Проверить модули" Click="RunConnectCheckingButton_Click" Padding="8,3" ToolTip="Разовый заводской опрос PDT_INFO 54 и подтверждённые безопасные OEM-проверки"/>
                                     <TextBlock Style="{StaticResource MetricTitle}" FontWeight="Bold" Foreground="#77D5ED" Text="◉  СВЯЗЬ И МОДУЛИ"/>
                                 </DockPanel>
-                                <TextBlock x:Name="ElectronicsModuleSummaryText" Text="Ожидание свежих ответов узлов" Foreground="#9DB9CF" FontSize="11" Margin="2,0,0,4"/>
+                                <TextBlock x:Name="ElectronicsModuleSummaryText" Text="Нажмите «Проверить модули» для разового снимка" Foreground="#9DB9CF" FontSize="11" Margin="2,0,0,4"/>
                                 <UniformGrid Columns="3" Margin="0,0,0,7" Visibility="Collapsed">
                                     <Border x:Name="ElectronicsBluetoothCard" Background="#102C40" BorderBrush="#2B6875" BorderThickness="1" CornerRadius="7" Padding="7,4" Margin="2" Visibility="Collapsed"><StackPanel><TextBlock Text="ᛒ  BLUETOOTH" FontWeight="Bold" Foreground="#80DDE9"/><TextBlock x:Name="ElectronicsBluetoothValue" Text="—" Foreground="#E7F7FC"/></StackPanel></Border>
                                     <Border x:Name="ElectronicsWifiCard" Background="#102C40" BorderBrush="#2B6875" BorderThickness="1" CornerRadius="7" Padding="7,4" Margin="2" Visibility="Collapsed"><StackPanel><TextBlock Text="◉  WI-FI" FontWeight="Bold" Foreground="#80DDE9"/><TextBlock x:Name="ElectronicsWifiValue" Text="—" Foreground="#E7F7FC"/></StackPanel></Border>
