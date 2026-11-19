@@ -162,10 +162,9 @@ require(nodes_cs, '"PDT_CHARGE_STATION_TEMP"', "former Kit station temperature c
 assert 'Header="Значение / детали"' not in nodes_xaml, "redundant last table column still visible"
 assert 'Header="Mammotion Kit 4.12' not in nodes_xaml, "separate Kit test panel still visible above table"
 assert 'Header="MCU / SoC и IMU' not in nodes_xaml, "separate MCU/IMU panel still visible"
-require(nodes_xaml, 'Header="СТАТУС"', "compact verdict column missing")
-require(nodes_xaml, 'FontSize="17" FontWeight="Bold"', "high-visibility verdict font missing")
-require(nodes_xaml, 'Value="PASS"', "PASS row styling missing")
-require(nodes_xaml, 'Value="FAIL"', "FAIL row styling missing")
+assert 'Header="COMMUNICATION CHECK · 19 УЗЛОВ' not in nodes_xaml, "obsolete detail section remains"
+require(nodes_xaml, 'Text="{Binding ElectronicsCardStatus}"', "main module verdict card missing")
+require(nodes_xaml, 'ToolTip="{Binding ElectronicsCardTooltip}"', "module evidence tooltip missing")
 
 # Dedicated UI / navigation.
 for token in (

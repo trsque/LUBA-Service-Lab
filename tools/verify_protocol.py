@@ -386,22 +386,21 @@ def check_project() -> None:
         assert not re.search(pattern, chart_source), f"Ambiguous WPF/WinForms type remains: {name}"
     nodes_source = (ROOT / "src/LubaLinkInspector/NodesWindow.xaml.cs").read_text(encoding="utf-8")
     nodes_xaml_source = (ROOT / "src/LubaLinkInspector/NodesWindow.xaml").read_text(encoding="utf-8")
-    assert 'x:Name="MamoSuiteConnectivityGrid"' in nodes_xaml_source \
+    assert 'x:Name="ElectronicsModuleCards"' in nodes_xaml_source \
+        and 'Click="RunConnectCheckingButton_Click"' in nodes_xaml_source \
         and "ApplyMamoSuiteConnectivitySnapshot" in nodes_source \
         and "ConnectCheckingRequested" in nodes_source \
         and "UpdateMamoSuiteLiveLayer" in nodes_source \
         and '"PDT_4G_HUB"' in nodes_source and '"PDT_ENCODER"' in nodes_source \
         and "info.PdtType != 54" in nodes_source, \
-        "Live PDT_INFO 54 hardware/live Connect Checking UI is missing"
-    assert 'x:Name="MamoSuiteConnectivityCards"' in nodes_xaml_source \
-        and '<ItemsPanelTemplate><StackPanel/></ItemsPanelTemplate>' in nodes_xaml_source \
-        and 'Text="{Binding NodeNumber}"' in nodes_xaml_source \
-        and 'Text="{Binding DisplayHardwareStatus}"' in nodes_xaml_source \
-        and 'Opacity="{Binding RowOpacity}" IsEnabled="{Binding IsHardwareEnabled}"' in nodes_xaml_source \
-        and 'ToolTip="{Binding HardwareTooltip}"' in nodes_xaml_source \
+        "Live PDT_INFO 54 hardware/live module cards are missing"
+    assert 'x:Name="MamoSuiteConnectivityGrid"' not in nodes_xaml_source \
+        and 'x:Name="MamoSuiteConnectivityCards"' not in nodes_xaml_source \
+        and 'Text="{Binding ElectronicsCardStatus}"' in nodes_xaml_source \
+        and 'ToolTip="{Binding ElectronicsCardTooltip}"' in nodes_xaml_source \
         and 'row.HardwareStatus = "NO DATA"' in nodes_source \
         and 'row.UnsupportedByModel' in nodes_source, \
-        "Model-aware vertical Connect Checking must preserve status/source and grey unsupported nodes"
+        "Removed detail pane must retain model-aware module verdicts in the main cards"
     assert 'x:Name="UltrasonicFrontLeftText"' in nodes_xaml_source \
         and 'x:Name="UltrasonicFrontRightText"' in nodes_xaml_source \
         and 'x:Name="UltrasonicLeftText"' in nodes_xaml_source \

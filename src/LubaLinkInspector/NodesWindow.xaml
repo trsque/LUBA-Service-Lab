@@ -1500,7 +1500,16 @@
                         </StackPanel>
                             </StackPanel>
                         </Border>
-                        <UniformGrid x:Name="ElectronicsSensorCards" Columns="4" Margin="0,0,0,6">
+                        <StackPanel Visibility="Collapsed">
+    <TextBlock x:Name="MamoSuiteConnectivityStatusText" Text="Проверка модулей запускается кнопкой"/>
+    <TextBlock x:Name="ConnectionChecksSummaryText" Text=""/>
+    <TextBlock x:Name="CommunicationDiagnosticStatusText" Text="Ожидание данных"/>
+    <TextBlock x:Name="CommunicationDiagnosticText" Text="MCU Log —"/>
+    <TextBlock x:Name="ImuDiagnosticStatusText" Text="Ожидание данных"/>
+    <TextBlock x:Name="ImuDiagnosticText" Text="Ускорения —"/>
+    <Button x:Name="Kit4126ReadOnlyButton" Content="Legacy OEM read-only" Click="Kit4126ReadOnlyButton_Click"/>
+    <TextBlock x:Name="Kit4126ReadOnlyStatusText" Text="Не запускалось"/>
+</StackPanel><UniformGrid x:Name="ElectronicsSensorCards" Columns="4" Margin="0,0,0,6">
                             <Border x:Name="ElectronicsUltrasonicCard" Style="{StaticResource MetricCard}" Margin="0,0,5,0" Padding="9" BorderBrush="#326D86" BorderThickness="2,1,1,1">
                                 <StackPanel><DockPanel LastChildFill="False"><CheckBox x:Name="ElectronicsUltrasonicAutoPollCheckBox" DockPanel.Dock="Right" Content="Авто" Foreground="#B5D5E8" Checked="ElectronicsAutoPollCheckBox_Changed" Unchecked="ElectronicsAutoPollCheckBox_Changed"/><TextBlock Style="{StaticResource MetricTitle}" FontWeight="Bold" Foreground="#72D8F4" Text="◌  УЛЬТРАЗВУК"/></DockPanel>
                                     <Border Background="#0B2638" CornerRadius="5" Padding="6,5" Margin="0,8,0,5"><UniformGrid Columns="4">
@@ -1789,139 +1798,6 @@
                                 <TextBlock x:Name="SystemPerformanceText" Text="Пакеты/с — · UI/с — · очередь — · обработка —" TextWrapping="Wrap"/>
                             </StackPanel>
                         </Border>
-                        <Expander Header="COMMUNICATION CHECK · 19 УЗЛОВ · PDT_INFO 54" IsExpanded="True" Margin="0,0,0,10">
-                          <Border Style="{StaticResource MetricCard}" Padding="10">
-                            <StackPanel>
-                                <Grid Margin="0,0,0,10" Visibility="Collapsed">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                        <TextBlock FontSize="18" FontWeight="Bold" Text="MamoSuite · Connect Checking"/>
-                                        <TextBlock Margin="0,3,0,0" Foreground="{StaticResource MutedBrush}" Text="PDT_INFO 54 · снимок результатов по автоматическому опросу · неподдерживаемое оборудование серое" TextWrapping="Wrap"/>
-                                    </StackPanel>
-                                </Grid>
-                                <TextBlock x:Name="MamoSuiteConnectivityStatusText" Margin="0,0,0,8"
-                                           Foreground="{StaticResource MutedBrush}" Text="Проверка модулей запускается кнопкой"/>
-                                <TextBlock x:Name="ConnectionChecksSummaryText" Margin="0,0,0,7" Foreground="#AEC3DC" Text="" TextWrapping="Wrap"/>
-                                <ItemsControl x:Name="MamoSuiteConnectivityCards" Visibility="Collapsed">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate><StackPanel/></ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Border Background="#0E1D30" BorderBrush="#2A4261" BorderThickness="1"
-                                                    CornerRadius="11" Padding="16,12" Margin="3,5"
-                                                    Opacity="{Binding RowOpacity}" IsEnabled="{Binding IsHardwareEnabled}"
-                                                    ToolTip="{Binding HardwareTooltip}">
-                                                <Grid>
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="42"/>
-                                                        <ColumnDefinition Width="*"/>
-                                                        <ColumnDefinition Width="Auto"/>
-                                                    </Grid.ColumnDefinitions>
-                                                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                                                        <Ellipse Width="22" Height="22" Fill="{Binding HardwareBrush}"/>
-                                                        <TextBlock Text="{Binding NodeNumber}" FontSize="11" HorizontalAlignment="Center" Foreground="#92A7BC"/>
-                                                    </StackPanel>
-                                                    <StackPanel Grid.Column="1" Margin="10,0,10,0" VerticalAlignment="Center">
-                                                        <TextBlock Text="{Binding Name}" FontSize="18" FontWeight="Bold" TextWrapping="Wrap"/>
-                                                        <TextBlock Text="{Binding Group}" Foreground="#819DB8" FontSize="12"/>
-                                                        <TextBlock Text="{Binding HardwareRaw}" Foreground="#A0B6CF" FontSize="13" TextTrimming="CharacterEllipsis"/>
-                                                        <TextBlock Text="{Binding ExtraDiagnostics}" Foreground="#90C6D9" FontSize="13" TextWrapping="Wrap"/>
-                                                        <TextBlock Text="{Binding Source}" Foreground="#7F96B3" FontSize="10" TextTrimming="CharacterEllipsis"/>
-                                                    </StackPanel>
-                                                    <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right">
-                                                        <TextBlock Text="{Binding DisplayHardwareStatus}" Foreground="{Binding HardwareBrush}" FontWeight="Bold" FontSize="19" HorizontalAlignment="Right"/>
-                                                        <TextBlock Text="{Binding HardwareTimeText}" Foreground="#819DB8" FontSize="12" HorizontalAlignment="Right"/>
-                                                    </StackPanel>
-                                                </Grid>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                                <!-- Existing binding targets stay available to the monitor,
-                                     but the redundant test panels are no longer displayed.
-                                     Their safe factory tests are integrated into the table's button. -->
-                                <StackPanel Visibility="Collapsed">
-                                    <TextBlock x:Name="CommunicationDiagnosticStatusText" Text="Ожидание данных"/>
-                                    <TextBlock x:Name="CommunicationDiagnosticText" Text="MCU Log —"/>
-                                    <TextBlock x:Name="ImuDiagnosticStatusText" Text="Ожидание данных"/>
-                                    <TextBlock x:Name="ImuDiagnosticText" Text="Ускорения —"/>
-                                    <Button x:Name="Kit4126ReadOnlyButton"
-                                            Content="Legacy OEM read-only"
-                                            Click="Kit4126ReadOnlyButton_Click"/>
-                                    <TextBlock x:Name="Kit4126ReadOnlyStatusText" Text="Не запускалось"/>
-                                </StackPanel>
-                                <DataGrid x:Name="MamoSuiteConnectivityGrid" AutoGenerateColumns="False"
-                                          IsReadOnly="True" HeadersVisibility="Column" GridLinesVisibility="Horizontal"
-                                          CanUserAddRows="False" CanUserDeleteRows="False"
-                                          CanUserReorderColumns="False" CanUserResizeRows="False"
-                                          CanUserSortColumns="False" SelectionMode="Single"
-                                          MinRowHeight="33" ColumnHeaderHeight="36" MaxHeight="560"
-                                          ScrollViewer.VerticalScrollBarVisibility="Auto"
-                                          Background="#0E1D30" RowBackground="#0E1D30"
-                                          AlternatingRowBackground="#142438"
-                                          BorderBrush="#2A4261" HorizontalGridLinesBrush="#22364E"
-                                          VerticalGridLinesBrush="#22364E" FontSize="15" FontWeight="SemiBold">
-                                    <DataGrid.RowStyle>
-                                        <Style TargetType="{x:Type DataGridRow}">
-                                            <Setter Property="Opacity" Value="{Binding RowOpacity}"/>
-                                            <Setter Property="IsEnabled" Value="{Binding IsHardwareEnabled}"/>
-                                            <Setter Property="ToolTip" Value="{Binding HardwareTooltip}"/>
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding DisplayHardwareStatus}" Value="PASS">
-                                                    <Setter Property="Background" Value="#143728"/>
-                                                </DataTrigger>
-                                                <DataTrigger Binding="{Binding DisplayHardwareStatus}" Value="FAIL">
-                                                    <Setter Property="Background" Value="#54232D"/>
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </DataGrid.RowStyle>
-                                    <DataGrid.Columns>
-                                        <DataGridTextColumn Header="#" Binding="{Binding NodeNumber}" Width="48"/>
-                                        <DataGridTextColumn Header="Узел" Binding="{Binding Name}" Width="1.7*" MinWidth="170"/>
-                                        <DataGridTextColumn Header="Категория" Binding="{Binding Group}" Width="1.2*" MinWidth="135"/>
-                                        <DataGridTemplateColumn Header="СТАТУС" Width="1*" MinWidth="155">
-                                            <DataGridTemplateColumn.CellTemplate>
-                                                <DataTemplate>
-                                                    <Border Padding="11,4" CornerRadius="6"
-                                                            HorizontalAlignment="Left" BorderThickness="1">
-                                                        <Border.Style>
-                                                            <Style TargetType="{x:Type Border}">
-                                                                <Setter Property="Background" Value="#263548"/>
-                                                                <Setter Property="BorderBrush" Value="#51637A"/>
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding DisplayHardwareStatus}" Value="PASS">
-                                                                        <Setter Property="Background" Value="#125038"/>
-                                                                        <Setter Property="BorderBrush" Value="#43D89B"/>
-                                                                    </DataTrigger>
-                                                                    <DataTrigger Binding="{Binding DisplayHardwareStatus}" Value="FAIL">
-                                                                        <Setter Property="Background" Value="#672532"/>
-                                                                        <Setter Property="BorderBrush" Value="#FF6876"/>
-                                                                    </DataTrigger>
-                                                                    <DataTrigger Binding="{Binding DisplayHardwareStatus}" Value="UNVERIFIED">
-                                                                        <Setter Property="Background" Value="#5A451D"/>
-                                                                        <Setter Property="BorderBrush" Value="#FFCB71"/>
-                                                                    </DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </Border.Style>
-                                                        <TextBlock Text="{Binding DisplayHardwareStatus}"
-                                                                   Foreground="{Binding HardwareBrush}"
-                                                                   FontSize="17" FontWeight="Bold"
-                                                                   VerticalAlignment="Center"/>
-                                                    </Border>
-                                                </DataTemplate>
-                                            </DataGridTemplateColumn.CellTemplate>
-                                        </DataGridTemplateColumn>
-                                    </DataGrid.Columns>
-                                </DataGrid>
-                            </StackPanel>
-                          </Border>
-                        </Expander>
                         <Border Visibility="Collapsed">
                             <StackPanel>
                                 <TextBlock x:Name="MotorSelfCheckSummaryText" Visibility="Collapsed" Margin="4,0,4,8" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Text="Legacy live connectivity compatibility state."/>

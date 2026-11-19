@@ -396,8 +396,6 @@ public partial class NodesWindow : Window
         InitializeComponent();
         _mamoSuiteConnectivityByKey = _mamoSuiteConnectivityRows.ToDictionary(
             row => row.Key, StringComparer.OrdinalIgnoreCase);
-        MamoSuiteConnectivityGrid.ItemsSource = _mamoSuiteConnectivityRows;
-        MamoSuiteConnectivityCards.ItemsSource = _mamoSuiteConnectivityRows;
         RefreshElectronicsModuleCards();
         // Dashboard mirrors the SAME retained, explicitly requested Connect
         // Checking rows. Never spawn an extra BLE poll for the home screen.
@@ -1430,7 +1428,7 @@ public partial class NodesWindow : Window
             await RunConnectCheckingFactoryChecksAsync();
             RefreshConnectCheckingDetails();
             UpdateConnectionChecksSummary(force: true);
-            MamoSuiteConnectivityGrid.Items.Refresh();
+            RefreshElectronicsModuleCards();
             _connectCheckingBusy = false;
         }
     }
@@ -1614,14 +1612,6 @@ public partial class NodesWindow : Window
 
     private void RefreshAvailableConnectivityRows()
     {
-        var view = System.Windows.Data.CollectionViewSource.GetDefaultView(MamoSuiteConnectivityCards.ItemsSource);
-        if (view is null) return;
-        view.Filter = item => item is MamoSuiteConnectivityRow row && !row.UnsupportedByModel &&
-            (!_robotProfile.IsLuba3 || row.NodeNumber != "—" || row.HardwareUpdatedAt is not null);
-        view.SortDescriptions.Clear();
-        view.SortDescriptions.Add(new System.ComponentModel.SortDescription(
-            nameof(MamoSuiteConnectivityRow.NodeNumber), System.ComponentModel.ListSortDirection.Ascending));
-        view.Refresh();
         RefreshElectronicsModuleCards();
     }
 
@@ -2254,7 +2244,6 @@ public partial class NodesWindow : Window
 
         ApplyElectronicsModelEligibility();
         RefreshConnectCheckingDetails();
-        MamoSuiteConnectivityGrid.Items.Refresh();
         RefreshAvailableConnectivityRows();
         MamoSuiteConnectivityStatusText.Text =
             $"DIRECT CONNECT CHECK · PDT_INFO 54 · строк {reported.Count} · {time:HH:mm:ss}";
