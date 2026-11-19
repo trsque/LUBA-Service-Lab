@@ -44,6 +44,12 @@ require(nodes_cs, r'SetBatteryWearReadout\(BatterySohText',
         "Electronics SOH must use the charge/discharge health calculation")
 require(nodes_cs, r'"battery" or "bms" => SystemMonitorTab',
         "legacy battery navigation must open Electronics")
+require(nodes_xaml, r'x:Name="DischargeCurveComparison"',
+        "discharge reference/actual comparison chart missing")
+require(nodes_cs, r'BatteryReferenceCurveCatalog\.Curves',
+        "discharge reference curve must come from the extracted catalog")
+require(nodes_cs, r'DischargeCurveComparison\.SetData\(curve, samples\)',
+        "discharge comparison must receive actual session samples")
 charging_model = (SRC / "Models" / "ChargingSession.cs").read_text(encoding="utf-8")
 decoder = (SRC / "Protocol" / "ProtocolDecoder.cs").read_text(encoding="utf-8")
 ble = (SRC / "Services" / "BleRobotClient.cs").read_text(encoding="utf-8")

@@ -2630,7 +2630,7 @@
                         <StackPanel>
                             <TextBlock x:Name="DischargeStatusText" Margin="0" Visibility="Collapsed" TextWrapping="Wrap"
                                        Foreground="{StaticResource AccentBrush}" Text="" />
-                            <Border Background="#0B1728" BorderBrush="#2A4261" BorderThickness="1" CornerRadius="12" Padding="12" Margin="0,0,0,12">
+                            <Border Background="#0B1728" BorderBrush="#2A4261" BorderThickness="1" CornerRadius="12" Padding="12" Margin="0,0,0,12" Visibility="Collapsed">
                                 <StackPanel>
                                     <Viewbox Height="395" Stretch="Uniform">
                                         <Canvas Width="920" Height="390">
@@ -2667,7 +2667,14 @@
                                     <controls:RealtimeChart x:Name="DischargePowerChart" Height="330" />
                                 </StackPanel>
                             </GroupBox>
-                            <GroupBox Header="Колёсные моторы — расчётные токи и фактические скорости">
+                            <GroupBox Header="Кривая разряда · справочная и фактическая">
+                                <StackPanel Margin="8">
+                                    <TextBlock x:Name="DischargeCurveSourceText" Foreground="#A9C4D8" TextWrapping="Wrap" Margin="0,0,0,6"
+                                               Text="Профиль батареи ожидается. Справочная кривая не является критерием неисправности."/>
+                                    <controls:BatteryDischargeComparison x:Name="DischargeCurveComparison" Height="270"/>
+                                </StackPanel>
+                            </GroupBox>
+                            <GroupBox Header="Колёсные моторы — расчётные токи и фактические скорости" Visibility="Collapsed">
                                 <StackPanel>
                                     <WrapPanel Margin="0,0,0,8">
                                         <CheckBox x:Name="DischargeWheelCurrentSeriesCheckBox" IsChecked="True" Tag="discharge-current:wheel_lf,wheel_rf,wheel_lb,wheel_rb" Content="Расчётные токи" Margin="0,0,16,0" Checked="UnifiedSeriesCheckBox_Changed" Unchecked="UnifiedSeriesCheckBox_Changed" />
@@ -2677,7 +2684,7 @@
                                     <controls:RealtimeChart x:Name="DischargeMotorCurrentChart" Height="330" />
                                 </StackPanel>
                             </GroupBox>
-                            <GroupBox Header="Режущие моторы и подъём — расчётные токи и обороты">
+                            <GroupBox Header="Режущие моторы и подъём — расчётные токи и обороты" Visibility="Collapsed">
                                 <StackPanel>
                                     <WrapPanel Margin="0,0,0,8">
                                         <CheckBox x:Name="DischargeActuatorCurrentSeriesCheckBox" IsChecked="True" Tag="discharge-cutting:cutter_left,cutter_right,lift" Content="Расчётные токи" Margin="0,0,16,0" Checked="UnifiedSeriesCheckBox_Changed" Unchecked="UnifiedSeriesCheckBox_Changed" />
@@ -2687,7 +2694,7 @@
                                     <controls:RealtimeChart x:Name="DischargeCuttingChart" Height="330" />
                                 </StackPanel>
                             </GroupBox>
-                            <GroupBox Header="Температуры моторов и батареи">
+                            <GroupBox Header="Температуры моторов и батареи" Visibility="Collapsed">
                                 <StackPanel>
                                     <WrapPanel Margin="0,0,0,8">
                                         <CheckBox IsChecked="True" Tag="discharge-temperature:battery_temperature,bq_temperature,mos_temperature" Content="Батарея / BQ / MOS" Margin="0,0,16,0" Checked="UnifiedSeriesCheckBox_Changed" Unchecked="UnifiedSeriesCheckBox_Changed" />

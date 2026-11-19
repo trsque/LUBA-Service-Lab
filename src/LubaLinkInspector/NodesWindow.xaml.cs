@@ -6080,31 +6080,6 @@ public partial class NodesWindow : Window
             ["power"] = current * voltage,
             ["soc"] = soc
         });
-        var state = new Dictionary<string, double> { ["soc"] = soc };
-        if (batteryTemperature is not null) state["battery_temperature"] = batteryTemperature.Value;
-        DischargeStateChart.AddSample(time, state);
-        var wheelValues = new Dictionary<string, double>(motorCurrents, StringComparer.OrdinalIgnoreCase);
-        foreach (var item in motorSpeeds.Where(item => item.Key.StartsWith("wheel_", StringComparison.OrdinalIgnoreCase)))
-            wheelValues[item.Key] = item.Value;
-        DischargeMotorCurrentChart.AddSample(time, wheelValues);
-        var cuttingValues = new Dictionary<string, double>(motorCurrents, StringComparer.OrdinalIgnoreCase);
-        foreach (var item in motorSpeeds.Where(item => item.Key.StartsWith("cutter_", StringComparison.OrdinalIgnoreCase)))
-            cuttingValues[item.Key] = item.Value;
-        DischargeCuttingChart.AddSample(time, cuttingValues);
-        var temperatures = new Dictionary<string, double>(motorTemperatures, StringComparer.OrdinalIgnoreCase);
-        if (batteryTemperature is not null) temperatures["battery_temperature"] = batteryTemperature.Value;
-        if (bqTemperature is not null) temperatures["bq_temperature"] = bqTemperature.Value;
-        if (mosTemperature is not null) temperatures["mos_temperature"] = mosTemperature.Value;
-        DischargeTemperatureChart.AddSample(time, temperatures);
-        var unified = new Dictionary<string, double>(motorCurrents, StringComparer.OrdinalIgnoreCase)
-        {
-            ["voltage"] = voltage,
-            ["discharge_current"] = current,
-            ["soc"] = soc,
-            ["power"] = current * voltage
-        };
-        if (batteryTemperature is not null) unified["battery_temperature"] = batteryTemperature.Value;
-        DischargeUnifiedChart.AddSample(time, unified);
         UpdateDischargeCards(_dischargeSamples);
         DischargeStatusText.Text = $"ТЕСТ ИДЁТ\nНапряжение {voltage:0.0} V\n" +
                                    $"Ток {current:+0.0;-0.0;0.0} A\nSOC {soc:0.0}%";
@@ -7514,19 +7489,9 @@ public partial class NodesWindow : Window
     private void RenderDischargeSamples(IReadOnlyList<DiagnosticPowerSample> samples)
     {
         DischargePowerChart.Clear();
-        DischargeStateChart.Clear();
-        DischargeMotorCurrentChart.Clear();
-        DischargeCuttingChart.Clear();
-        DischargeTemperatureChart.Clear();
-        DischargeUnifiedChart.Clear();
         var seconds = samples.Count < 2 ? 180 :
             Math.Max(180, (int)Math.Ceiling((samples[^1].Time - samples[0].Time).TotalSeconds + 10));
         DischargePowerChart.WindowSeconds = seconds;
-        DischargeStateChart.WindowSeconds = seconds;
-        DischargeMotorCurrentChart.WindowSeconds = seconds;
-        DischargeCuttingChart.WindowSeconds = seconds;
-        DischargeTemperatureChart.WindowSeconds = seconds;
-        DischargeUnifiedChart.WindowSeconds = seconds;
         foreach (var sample in samples)
         {
             DischargePowerChart.AddSample(sample.Time, new Dictionary<string, double>
@@ -7536,49 +7501,30 @@ public partial class NodesWindow : Window
                 ["power"] = sample.Current * sample.Voltage,
                 ["soc"] = sample.StateOfCharge
             });
-            var state = new Dictionary<string, double> { ["soc"] = sample.StateOfCharge };
-            if (sample.BatteryTemperature is not null) state["battery_temperature"] = sample.BatteryTemperature.Value;
-            DischargeStateChart.AddSample(sample.Time, state);
-            var wheels = sample.MotorCurrents is { Count: > 0 }
-                ? new Dictionary<string, double>(sample.MotorCurrents, StringComparer.OrdinalIgnoreCase)
-                : new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
-            var cutting = new Dictionary<string, double>(wheels, StringComparer.OrdinalIgnoreCase);
-            if (sample.MotorSpeeds is { Count: > 0 })
-            {
-                foreach (var item in sample.MotorSpeeds)
-                {
-                    if (item.Key.StartsWith("wheel_", StringComparison.OrdinalIgnoreCase)) wheels[item.Key] = item.Value;
-                    if (item.Key.StartsWith("cutter_", StringComparison.OrdinalIgnoreCase)) cutting[item.Key] = item.Value;
-                }
-            }
-            if (wheels.Count > 0) DischargeMotorCurrentChart.AddSample(sample.Time, wheels);
-            if (cutting.Count > 0) DischargeCuttingChart.AddSample(sample.Time, cutting);
-            var temperatures = sample.MotorTemperatures is { Count: > 0 }
-                ? new Dictionary<string, double>(sample.MotorTemperatures, StringComparer.OrdinalIgnoreCase)
-                : new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
-            if (sample.BatteryTemperature is not null)
-                temperatures["battery_temperature"] = sample.BatteryTemperature.Value;
-            if (sample.BqTemperature is not null)
-                temperatures["bq_temperature"] = sample.BqTemperature.Value;
-            if (sample.MosTemperature is not null)
-                temperatures["mos_temperature"] = sample.MosTemperature.Value;
-            if (temperatures.Count > 0) DischargeTemperatureChart.AddSample(sample.Time, temperatures);
-            var unified = sample.MotorCurrents is { Count: > 0 }
-                ? new Dictionary<string, double>(sample.MotorCurrents, StringComparer.OrdinalIgnoreCase)
-                : new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
-            unified["voltage"] = sample.Voltage;
-            unified["discharge_current"] = sample.Current;
-            unified["soc"] = sample.StateOfCharge;
-            unified["power"] = sample.Current * sample.Voltage;
-            if (sample.BatteryTemperature is not null)
-                unified["battery_temperature"] = sample.BatteryTemperature.Value;
-            DischargeUnifiedChart.AddSample(sample.Time, unified);
         }
         UpdateDischargeCards(samples);
     }
 
+    private void RefreshDischargeCurveComparison(IReadOnlyList<DiagnosticPowerSample> samples)
+    {
+        var code = _robotProfile.HardwareCode.ToUpperInvariant();
+        var prefix = code == "LB2PL" && _robotProfile.IsLuba3 ? "HM442" :
+            new[] { "HM442", "HM441", "HM430", "HM02", "MN230", "MN241" }
+                .FirstOrDefault(item => code.StartsWith(item, StringComparison.Ordinal));
+        var capacity = _robotProfile.Battery.CapacityAh.ToString("0.#", CultureInfo.InvariantCulture);
+        var curve = prefix is null ? null : BatteryReferenceCurveCatalog.Curves.FirstOrDefault(item =>
+            item.Name.StartsWith(prefix + "-", StringComparison.OrdinalIgnoreCase) &&
+            item.Name.EndsWith(capacity + "Ah", StringComparison.OrdinalIgnoreCase));
+        DischargeCurveComparison.SetData(curve, samples);
+        DischargeCurveSourceText.Text = curve is null
+            ? "Для текущего профиля модели и ёмкости нет подходящей справочной кривой. Факт разряда показывается отдельно."
+            : $"{curve.Name} · MamoSuite 2.13.1.0 · 100 точек · одинаковые оси времени и SOC для обоих графиков. " +
+              "X вероятно секунды; условия OEM-нагрузки неизвестны. Отклонение само по себе не означает неисправность.";
+    }
+
     private void UpdateDischargeCards(IReadOnlyList<DiagnosticPowerSample> samples)
     {
+        RefreshDischargeCurveComparison(samples);
         if (samples.Count == 0)
         {
             DischargeDurationText.Text = DischargeVoltageCardText.Text = DischargeSocCardText.Text =
