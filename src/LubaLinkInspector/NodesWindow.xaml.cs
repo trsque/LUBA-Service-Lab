@@ -7501,7 +7501,7 @@ public partial class NodesWindow : Window
     private void CheckDischargeLimits()
     {
         if (!_dischargeRecording || _dischargeStopInProgress ||
-            _activeDischargeOptions is not { } options || _dischargeStartedAt is not { } started) return;
+            _activeDischargeOptions is not { } options) return;
         var now = DateTimeOffset.Now;
         UpdateDischargeCountdown(options);
         if (options.MinimumSocPercent is { } minimumSoc)
@@ -7514,16 +7514,10 @@ public partial class NodesWindow : Window
                 _ = StopDischargeCoreAsync($"Достигнут предел заряда: {latest.StateOfCharge:0.0}% ≤ {minimumSoc:0.0}%");
                 return;
             }
-            if (now - started > TimeSpan.FromSeconds(12) &&
-                (_dischargeSamples.Count == 0 ||
-                 now - _dischargeSamples[^1].Time > TimeSpan.FromSeconds(12)))
-            {
-                _ = StopDischargeCoreAsync("Нет свежих данных BMS для контроля предела заряда более 12 с");
-                return;
-            }
         }
         // When both limits are selected, SOC is the requested completion target.
-        // A stale BMS response still trips the independent telemetry safeguard above.
+        // Missing BMS packets do not stop the run; only a fresh SOC sample can
+        // satisfy the selected threshold.
         if (options.MinimumSocPercent is null && options.MaximumDuration is { } duration &&
             _dischargeLimitClock.Elapsed >= duration)
             _ = StopDischargeCoreAsync($"Достигнут предел времени: {duration.TotalMinutes:0.#} мин");
