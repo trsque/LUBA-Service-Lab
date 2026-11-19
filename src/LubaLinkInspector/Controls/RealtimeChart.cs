@@ -37,7 +37,8 @@ public sealed record RealtimeSeriesDefinition(
     double? ActiveThreshold = null,
     double? ZeroThreshold = null,
     bool PlotAbsoluteValue = false,
-    string? TrackLabel = null);
+    string? TrackLabel = null,
+    double? GapOverrideSeconds = null);
 
 public sealed record RealtimeChartOperation(
     string Key,
@@ -121,6 +122,8 @@ public sealed class RealtimeChart : FrameworkElement
 
     public string Unit { get; set; } = string.Empty;
     public string CursorGroup { get; set; } = "robot-telemetry";
+    /// <summary>Shows the horizontal axis as elapsed time from a test start.</summary>
+    public DateTimeOffset? ElapsedTimeOrigin { get; set; }
     public string RightUnit { get; set; } = string.Empty;
     public int WindowSeconds { get; set; } = 120; // compatibility; history is never truncated
     public double MinimumSpan { get; set; } = 1;
@@ -290,6 +293,16 @@ public sealed class RealtimeChart : FrameworkElement
         // WPF IsVisible is true even for a chart far outside a scrolled viewport.
         // Updating those off-screen visual trees was delaying scroll and input.
         if (changed && IsVisible && IsInsideScrollViewport()) RequestRender();
+    }
+
+    public void ReplaceSeriesSamples(string key, IReadOnlyList<(DateTimeOffset Time, double Value)> values)
+    {
+        if (!_samples.TryGetValue(key, out var points)) return;
+        points.Clear();
+        foreach (var (time, value) in values.OrderBy(item => item.Time))
+            if (double.IsFinite(value)) points.Add(new Sample(time, value));
+        CompactIfNeeded(points);
+        if (IsVisible && IsInsideScrollViewport()) RequestRender();
     }
 
     private bool IsInsideScrollViewport()
@@ -670,11 +683,12 @@ public sealed class RealtimeChart : FrameworkElement
                 var hasExplicitGap = explicitGapIndex < _explicitGaps.Count &&
                                      _explicitGaps[explicitGapIndex] <= points[index].Time;
                 var sampleInterval = (points[index].Time - points[index - 1].Time).TotalSeconds;
-                var delayedSample = sampleInterval > BreakLineAfterSeconds;
+                var gapSeconds = definition.GapOverrideSeconds ?? BreakLineAfterSeconds;
+                var delayedSample = sampleInterval > gapSeconds;
                 // Moderate pauses in real polling are visualized with dashed bridges,
                 // not invented solid measurements. Confirmed disconnects and long
                 // absences remain disconnected. State transitions are never guessed.
-                if (hasExplicitGap || sampleInterval > Math.Max(45, BreakLineAfterSeconds * 3) ||
+                if (hasExplicitGap || sampleInterval > Math.Max(45, gapSeconds * 3) ||
                     (definition.IsState && delayedSample)) continue;
                 var displayValue = IsTemperatureSeries(definition)
                     ? Math.Max(points[index - 1].Value, points[index].Value)
@@ -1133,25 +1147,34 @@ public sealed class RealtimeChart : FrameworkElement
         var minorTimePen = new WpfPen(new SolidColorBrush(MediaColor.FromRgb(22, 37, 57)), 0.7);
         var intervalSeconds = Math.Max(1, TimeTickSeconds > 0 ? TimeTickSeconds : TimeTickMinutes * 60L);
         var labelSeconds = SelectLabelIntervalSeconds();
-        var firstTick = (long)Math.Ceiling(_viewStart.ToUnixTimeSeconds() / (double)intervalSeconds) * intervalSeconds;
+        var tickOrigin = ElapsedTimeOrigin ?? DateTimeOffset.FromUnixTimeSeconds(0);
+        var firstTick = (long)Math.Ceiling((_viewStart - tickOrigin).TotalSeconds /
+            intervalSeconds) * intervalSeconds;
         var drewLabel = false;
-        for (var tickUnix = firstTick; tickUnix <= _viewEnd.ToUnixTimeSeconds(); tickUnix += intervalSeconds)
+        for (var tickSeconds = firstTick; tickOrigin.AddSeconds(tickSeconds) <= _viewEnd;
+             tickSeconds += intervalSeconds)
         {
-            var time = DateTimeOffset.FromUnixTimeSeconds(tickUnix);
+            var time = tickOrigin.AddSeconds(tickSeconds);
             var x = area.Left + area.Width * Math.Clamp((time - _viewStart).TotalSeconds / _viewSeconds, 0, 1);
-            var isLabel = IsLabeledTime(time, labelSeconds);
+            var isLabel = ElapsedTimeOrigin is not null
+                ? tickSeconds % labelSeconds == 0
+                : IsLabeledTime(time, labelSeconds);
             if (drawVerticalLines)
                 dc.DrawLine(isLabel ? gridPen : minorTimePen, new WpfPoint(x, area.Top), new WpfPoint(x, area.Bottom));
             if (!isLabel) continue;
-            DrawText(dc, time.ToLocalTime().ToString(labelSeconds < 60 ? "HH:mm:ss" : "HH:mm"), 11,
+            DrawText(dc, FormatTimeAxisLabel(time, labelSeconds < 60), 11,
                 new WpfPoint(Math.Clamp(x - 18, area.Left, Math.Max(area.Left, area.Right - 36)), _plotArea.Bottom + 7),
                 MediaColor.FromRgb(156, 176, 201));
             drewLabel = true;
         }
         if (!drewLabel)
-            DrawText(dc, _viewStart.ToLocalTime().ToString("HH:mm"), 11,
+            DrawText(dc, FormatTimeAxisLabel(_viewStart, false), 11,
                 new WpfPoint(area.Left, _plotArea.Bottom + 7), MediaColor.FromRgb(156, 176, 201));
     }
+
+    private string FormatTimeAxisLabel(DateTimeOffset time, bool detailed) => ElapsedTimeOrigin is { } origin
+        ? (time - origin).ToString(@"h\:mm\:ss", CultureInfo.InvariantCulture)
+        : time.ToLocalTime().ToString(detailed ? "HH:mm:ss" : "HH:mm", CultureInfo.CurrentCulture);
 
     private static bool IsLabeledTime(DateTimeOffset time, int labelSeconds) =>
         time.ToUnixTimeSeconds() % Math.Max(1, labelSeconds) == 0;
@@ -1499,7 +1522,9 @@ public sealed class RealtimeChart : FrameworkElement
         var x = Math.Clamp(pointer.X, _plotArea.Left, _plotArea.Right);
         dc.DrawLine(new WpfPen(new SolidColorBrush(MediaColor.FromArgb(210, 210, 224, 242)), 1),
             new WpfPoint(x, _plotArea.Top), new WpfPoint(x, _plotArea.Bottom));
-        DrawLabel(dc, time.ToLocalTime().ToString("HH:mm:ss"),
+        DrawLabel(dc, ElapsedTimeOrigin is { } origin
+                ? (time - origin).ToString(@"h\:mm\:ss", CultureInfo.InvariantCulture)
+                : time.ToLocalTime().ToString("HH:mm:ss"),
             new WpfPoint(Math.Clamp(x - 42, _plotArea.Left, Math.Max(_plotArea.Left, _plotArea.Right - 88)), _plotArea.Bottom + 3),
             MediaColor.FromRgb(210, 224, 242));
         var robotState = _operations.LastOrDefault(operation =>

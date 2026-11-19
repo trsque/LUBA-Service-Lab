@@ -2658,17 +2658,12 @@
                                         <CheckBox IsChecked="True" Tag="discharge-power:discharge_current" Content="Ток" Margin="0,0,16,0" Checked="UnifiedSeriesCheckBox_Changed" Unchecked="UnifiedSeriesCheckBox_Changed" />
                                         <CheckBox IsChecked="True" Tag="discharge-power:voltage" Content="Напряжение" Margin="0,0,16,0" Checked="UnifiedSeriesCheckBox_Changed" Unchecked="UnifiedSeriesCheckBox_Changed" />
                                         <CheckBox IsChecked="True" Tag="discharge-power:power" Content="Мощность" Margin="0,0,16,0" Checked="UnifiedSeriesCheckBox_Changed" Unchecked="UnifiedSeriesCheckBox_Changed" />
-                                        <CheckBox IsChecked="True" Tag="discharge-power:soc" Content="SOC" Margin="0,0,16,0" Checked="UnifiedSeriesCheckBox_Changed" Unchecked="UnifiedSeriesCheckBox_Changed" />
+                                        <CheckBox IsChecked="True" Tag="discharge-power:soc,reference_soc" Content="SOC · факт + эталон" Margin="0,0,16,0" Checked="UnifiedSeriesCheckBox_Changed" Unchecked="UnifiedSeriesCheckBox_Changed" />
                                         <Button Padding="10,5" Content="Сбросить масштаб" Tag="discharge-power" Click="ResetUnifiedZoomButton_Click" />
                                     </WrapPanel>
-                                    <controls:RealtimeChart x:Name="DischargePowerChart" Height="330" />
-                                </StackPanel>
-                            </GroupBox>
-                            <GroupBox Header="Кривая разряда · эталон и факт">
-                                <StackPanel Margin="8">
                                     <TextBlock x:Name="DischargeCurveSourceText" Foreground="#A9C4D8" TextWrapping="Wrap" Margin="0,0,0,6"
                                                Text="Профиль батареи ожидается. Справочная кривая не является критерием неисправности."/>
-                                    <controls:RealtimeChart x:Name="DischargeCurveComparison" Height="300"/>
+                                    <controls:RealtimeChart x:Name="DischargePowerChart" Height="330" />
                                 </StackPanel>
                             </GroupBox>
                             <GroupBox Header="Колёсные моторы — расчётные токи и фактические скорости" Visibility="Collapsed">
