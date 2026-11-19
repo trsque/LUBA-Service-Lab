@@ -149,6 +149,8 @@ public partial class NodesWindow : Window
     private int _chargingOperationSequence;
     private string? _displayedActiveChargingSessionId;
     private readonly List<DiagnosticPowerSample> _dischargeSamples = [];
+    private BatteryReferenceCurve? _liveDischargeReferenceCurve;
+    private double? _liveDischargeReferenceCapacity;
     private readonly List<DiagnosticRunRecord> _dischargeSessions = [];
     private bool _showingDischargeHistory;
     private readonly HashSet<string> _monitorAlertKeys = new(StringComparer.OrdinalIgnoreCase);
@@ -7298,6 +7300,8 @@ public partial class NodesWindow : Window
 
         StartDischargeButton.IsEnabled = false;
         _dischargeSamples.Clear();
+        _liveDischargeReferenceCurve = null;
+        _liveDischargeReferenceCapacity = null;
         _dischargeEvents.Clear();
         _lastDischargeVisualUpdate = DateTimeOffset.MinValue;
         _showingDischargeHistory = false;
@@ -7644,6 +7648,19 @@ public partial class NodesWindow : Window
         // select a smaller reference curve or silently cross hardware families.
         var selected = candidates.FirstOrDefault(item => item.Capacity >= observedCapacity - 0.05);
         var curve = selected.Curve;
+        if (!_showingDischargeHistory && _dischargeSamples.Count > 0)
+        {
+            // A later BMS capacity update must not remove or swap the reference
+            // during a running test. Lock the first valid selection per run.
+            if (_liveDischargeReferenceCurve is null && curve is not null)
+            {
+                _liveDischargeReferenceCurve = curve;
+                _liveDischargeReferenceCapacity = selected.Capacity;
+            }
+            curve = _liveDischargeReferenceCurve;
+            if (curve is not null)
+                selected = (curve, _liveDischargeReferenceCapacity);
+        }
         UpdateDischargeReferenceSeries(curve, samples);
         DischargeCurveSourceText.Text = curve is null
             ? $"Нет кривой для семейства {prefix ?? code} с ёмкостью не меньше {observedCapacity:0.##} Ah. На графике SOC остаётся только факт."
