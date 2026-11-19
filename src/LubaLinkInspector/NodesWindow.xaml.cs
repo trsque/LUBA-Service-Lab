@@ -28,13 +28,20 @@ public partial class NodesWindow : Window
     private string? _capturePath;
     private readonly System.Windows.Threading.DispatcherTimer _electronicsFastProbeTimer = new()
     {
-        Interval = TimeSpan.FromSeconds(2)
+        Interval = TimeSpan.FromMilliseconds(350)
     };
     private CancellationTokenSource? _electronicsFastProbeCancellation;
     private readonly System.Windows.Threading.DispatcherTimer _rainAutoPollTimer = new()
     {
-        Interval = TimeSpan.FromMilliseconds(500)
+        Interval = TimeSpan.FromMilliseconds(350)
     };
+    private readonly System.Windows.Threading.DispatcherTimer _buttonsAutoPollTimer = new()
+    {
+        Interval = TimeSpan.FromSeconds(2)
+    };
+    private CancellationTokenSource? _buttonsAutoPollCancellation;
+    private bool _buttonsAutoPollBusy;
+    private bool _buttonsPollSafetyTurn;
     private CancellationTokenSource? _rainAutoPollCancellation;
     private bool _rainAutoPollBusy;
     private int _vaUltrasonicProbeIndex;
@@ -410,6 +417,7 @@ public partial class NodesWindow : Window
         _autoMapTimer.Tick += (_, _) => UpdateAutoMapTimer();
         _electronicsFastProbeTimer.Tick += async (_, _) => await RunElectronicsFastProbeTickAsync();
         _rainAutoPollTimer.Tick += async (_, _) => await RunRainAutoPollAsync();
+        _buttonsAutoPollTimer.Tick += async (_, _) => await RunButtonsAutoPollAsync();
         _electronicsLiveMirrorTimer.Tick += (_, _) => RefreshElectronicsLiveSummary();
         _electronicsLiveMirrorTimer.Start();
         _dischargeLimitTimer.Tick += (_, _) => CheckDischargeLimits();
@@ -421,6 +429,8 @@ public partial class NodesWindow : Window
             _electronicsFastProbeTimer.Stop();
             _rainAutoPollTimer.Stop();
             _rainAutoPollCancellation?.Cancel();
+            _buttonsAutoPollTimer.Stop();
+            _buttonsAutoPollCancellation?.Cancel();
         };
         BuildLiftRuler();
         UpdateLiftRulerVisual(LiftHeightSlider.Value, null);
@@ -1568,7 +1578,7 @@ public partial class NodesWindow : Window
     public void ObserveFactoryKeyResponse(string raw)
     {
         var received = System.Text.RegularExpressions.Regex.Matches(raw,
-            @"\b(stop|home|unlock|start)\s*:\s*([01])\b",
+            @"\b(stop|home|unlock|start|safe|safety_key)\s*:\s*([01])\b",
             System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         foreach (System.Text.RegularExpressions.Match match in received)
         {
@@ -1580,9 +1590,24 @@ public partial class NodesWindow : Window
                 "start" => StartButtonVisual,
                 _ => null
             };
-            if (visual is null) continue;
-            visual.BeginAnimation(System.Windows.UIElement.OpacityProperty, null);
-            visual.Opacity = match.Groups[2].Value == "1" ? 1 : 0.25;
+            if (visual is not null)
+            {
+                visual.BeginAnimation(System.Windows.UIElement.OpacityProperty, null);
+                visual.Opacity = match.Groups[2].Value == "1" ? 1 : 0.25;
+            }
+            var label = match.Groups[1].Value.ToLowerInvariant() switch
+            {
+                "stop" => ElectronicsStopKey,
+                "home" => ElectronicsHomeKey,
+                "unlock" => ElectronicsUnlockKey,
+                "start" => ElectronicsStartKey,
+                "safe" or "safety_key" => ElectronicsSafetyKey,
+                _ => null
+            };
+            if (label is not null)
+                label.Foreground = new SolidColorBrush(match.Groups[2].Value == "1"
+                    ? System.Windows.Media.Color.FromRgb(61, 211, 161)
+                    : System.Windows.Media.Color.FromRgb(157, 185, 207));
             ButtonsVisualStatusText.Text = $"FACTORY RX · {match.Groups[1].Value.ToUpperInvariant()} = {match.Groups[2].Value} · {DateTime.Now:HH:mm:ss.fff}";
         }
     }
@@ -1681,7 +1706,6 @@ public partial class NodesWindow : Window
         if (_lastPdt4At is null && UltrasonicAutoPollCheckBox.IsChecked != true)
             ElectronicsUltrasonicStatus.Text = "Авто выключен · данных датчика пока нет";
         Copy(BumperLeftValueText, ElectronicsBumperLeft);
-        Copy(BumperCenterValueText, ElectronicsBumperCenter);
         Copy(BumperRightValueText, ElectronicsBumperRight);
         Copy(FrontBumperStatusText, ElectronicsBumperStatus);
         if (_lastBumperProbeAt is null && FrontBumperAutoPollCheckBox.IsChecked != true &&
@@ -1694,7 +1718,7 @@ public partial class NodesWindow : Window
             ElectronicsRainStatus.Text = "Авто выключен · данных датчика пока нет";
         Copy(ButtonsVisualStatusText, ElectronicsButtonsStatus);
         if (ElectronicsButtonsStatus.Text.StartsWith("NO DATA", StringComparison.OrdinalIgnoreCase))
-            ElectronicsButtonsStatus.Text = "Нажмите «Проверить кнопки» для заводского теста";
+            ElectronicsButtonsStatus.Text = "Включите автоопрос для проверки кнопок";
     }
 
     private void ApplyElectronicsModelEligibility()
@@ -1891,6 +1915,51 @@ public partial class NodesWindow : Window
         {
             _rainAutoPollTimer.Stop();
             _rainAutoPollCancellation?.Cancel();
+        }
+    }
+
+    private void ElectronicsButtonsAutoPollCheckBox_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!IsInitialized) return;
+        if (ElectronicsButtonsAutoPollCheckBox.IsChecked == true)
+        {
+            _buttonsAutoPollTimer.Start();
+            _ = RunButtonsAutoPollAsync();
+        }
+        else
+        {
+            _buttonsAutoPollTimer.Stop();
+            _buttonsAutoPollCancellation?.Cancel();
+        }
+    }
+
+    private async Task RunButtonsAutoPollAsync()
+    {
+        if (_buttonsAutoPollBusy || ElectronicsButtonsAutoPollCheckBox.IsChecked != true ||
+            MamoSuiteTestRequested is null) return;
+        _buttonsAutoPollBusy = true;
+        using var cancellation = new CancellationTokenSource();
+        _buttonsAutoPollCancellation = cancellation;
+        var key = _buttonsPollSafetyTurn ? "safe_key_auto" : "all_key_auto";
+        _buttonsPollSafetyTurn = !_buttonsPollSafetyTurn;
+        try
+        {
+            // Factory key tests require keySet/keyClr. The runner guarantees
+            // keyClr in finally, including cancellation on checkbox disable.
+            var result = await MamoSuiteTestRequested.Invoke(key, cancellation.Token);
+            if (ElectronicsButtonsAutoPollCheckBox.IsChecked == true)
+                ButtonsVisualStatusText.Text = $"{key} · {result.StatusText} · RX {result.Time:HH:mm:ss}";
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+        catch (Exception error)
+        {
+            ButtonsVisualStatusText.Text = $"NO DATA · опрос кнопок: {error.Message}";
+        }
+        finally
+        {
+            if (ReferenceEquals(_buttonsAutoPollCancellation, cancellation))
+                _buttonsAutoPollCancellation = null;
+            _buttonsAutoPollBusy = false;
         }
     }
 
@@ -5806,7 +5875,8 @@ public partial class NodesWindow : Window
             ChargingTimeDetailText.Text = "начало —\nконец —\nзаряд — %/ч";
             ChargingCurrentDetailText.Text = "сред. —\nмаксимум —";
             ChargingVoltageDetailText.Text = "сред. —\nминимум —";
-            SetBatteryWearReadout(ChargingSocDetailText, "SOC —", null, null, null);
+            ChargingDesignCapacityText.Text = "Design capacity — mAh";
+            ChargingMeasuredCapacityText.Text = "Measured capacity — mAh";
             ChargingEnergyDetailText.Text = "расчёт — Wh\nполучено — Wh\nноминал —";
             ChargingNominalAhBarText.Text = "Номинал —";
             ChargingEstimatedAhBarText.Text = "Расчётный факт —";
@@ -5846,12 +5916,14 @@ public partial class NodesWindow : Window
         ChargingSocGauge.Value = last.StateOfCharge;
         ChargingSocGauge.DisplayText = $"{last.StateOfCharge:0.0}%";
         ChargingSocCardText.Foreground = new SolidColorBrush(ChargingSocGauge.DisplayColor);
-        var chargingHealth = samples.LastOrDefault(item =>
-            item.StateOfHealth is not null || item.CycleCount is not null);
-        SetBatteryWearReadout(ChargingSocDetailText,
-            $"SOC {record.StartSocText} → {record.CurrentSocText}",
-            chargingHealth?.StateOfHealth, chargingHealth?.StateOfHealthSource,
-            chargingHealth?.CycleCount);
+        var capacityValues = isActive ? _latestBmsValues : null;
+        ChargingDesignCapacityText.Text = capacityValues is not null &&
+            capacityValues.TryGetValue("design_cap", out var designCapacity)
+            ? $"Design capacity {designCapacity:0} mAh" : "Design capacity — mAh";
+        ChargingMeasuredCapacityText.Text = capacityValues is not null &&
+            capacityValues.TryGetValue("full_charge_capacity", out var measuredCapacity)
+            ? $"Measured capacity {measuredCapacity:0} mAh" : "Measured capacity — mAh";
+        ChargingMeasuredCapacityText.Foreground = new SolidColorBrush(ChargingSocGauge.DisplayColor);
         var signedChargingCurrent = Math.Max(0, last.Current);
         var signedChargingSamples = samples.Select(item => Math.Max(0, item.Current)).ToArray();
         var signedChargingPeak = signedChargingSamples.MaxBy(value => Math.Abs(value));
@@ -8364,10 +8436,13 @@ public partial class NodesWindow : Window
         _electronicsFastProbeCancellation?.Cancel();
         _rainAutoPollTimer.Stop();
         _rainAutoPollCancellation?.Cancel();
+        _buttonsAutoPollTimer.Stop();
+        _buttonsAutoPollCancellation?.Cancel();
         _electronicsFastProbeBusy = false;
         UltrasonicAutoPollCheckBox.IsChecked = false;
         FrontBumperAutoPollCheckBox.IsChecked = false;
         RainAutoPollCheckBox.IsChecked = false;
+        ElectronicsButtonsAutoPollCheckBox.IsChecked = false;
         UltrasonicFrontLeftText.Text = UltrasonicFrontRightText.Text =
             UltrasonicLeftText.Text = UltrasonicRightText.Text = "—";
         UltrasonicSensorsStatusText.Text = "NO DATA · ожидается ответ";
@@ -8381,7 +8456,10 @@ public partial class NodesWindow : Window
         RainVisualStatusText.Text = "NO DATA · ждём ответ датчика";
         RainSensorValueText.Text = "—";
         RainSensorChangeText.Text = "Изменение: —";
-        ButtonsVisualStatusText.Text = "NO DATA · нажмите заводской тест";
+        ButtonsVisualStatusText.Text = "NO DATA · включите автоопрос";
+        foreach (var label in new[] { ElectronicsStopKey, ElectronicsHomeKey, ElectronicsUnlockKey,
+                     ElectronicsStartKey, ElectronicsSafetyKey })
+            label.Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(157, 185, 207));
         foreach (var shape in new System.Windows.UIElement[]
         {
             UltrasonicBeamLeft, UltrasonicBeamMiddle, UltrasonicBeamFrontRight, UltrasonicBeamRight,

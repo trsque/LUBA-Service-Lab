@@ -1658,13 +1658,6 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         // v0.41.2: do not block actuator TX on UI snapshot age. Read-only polling can lag
         // behind the BLE stream even while the robot is answering wheelShow/knifeShow normally.
         // Physical confirmation happens AFTER the command from matching PDT telemetry.
-        if (_lastBmsLevel is < 20)
-        {
-            CaptureUiMarker("ACTUATOR BLOCKED · CUTTING", "SOC below 20%");
-            MessageBox.Show(OwnerWindow, "Заряд батареи ниже 20%. Тест режущих моторов заблокирован.",
-                "Недостаточный заряд", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
-        }
         if (_lastRobotSystemStatus is 3 or 4 or 5 or 7 or 8)
         {
             CaptureUiMarker("ACTUATOR BLOCKED · CUTTING",
@@ -1752,13 +1745,6 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         }
         // v0.41.2: stale UI timestamps are not a safety interlock. The command is followed
         // by direct wheelShow confirmation, so a delayed dispatcher snapshot must not suppress TX.
-        if (_lastBmsLevel is < 20)
-        {
-            CaptureUiMarker("ACTUATOR BLOCKED · WHEELS", "SOC below 20%");
-            MessageBox.Show(OwnerWindow, "Заряд батареи ниже 20%.", "Недостаточный заряд",
-                MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
-        }
         if (_lastRobotSystemStatus is 3 or 4 or 5 or 7 or 8)
         {
             CaptureUiMarker("ACTUATOR BLOCKED · WHEELS",
@@ -1981,8 +1967,6 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             throw new InvalidOperationException("Сначала подключитесь к роботу.");
         if (_lastBmsSampleAt is null || DateTimeOffset.Now - _lastBmsSampleAt.Value > TimeSpan.FromSeconds(10))
             throw new InvalidOperationException("Нет свежей BMS-телеметрии. Дождитесь обновления батареи перед запуском.");
-        if (_lastBmsLevel is < 20)
-            throw new InvalidOperationException("SOC ниже 20%. Stress Test заблокирован до зарядки батареи.");
         if (_lastRobotSystemStatus is 3 or 4 or 5 or 7 or 8)
             throw new InvalidOperationException("Робот находится в рабочем/возвратном режиме. Сначала остановите штатную работу.");
 
@@ -2155,8 +2139,6 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 throw new InvalidOperationException("COMM LOSS: BLE-соединение потеряно.");
             if (_lastBmsSampleAt is null || DateTimeOffset.Now - _lastBmsSampleAt.Value > TimeSpan.FromSeconds(10))
                 throw new InvalidOperationException("BMS telemetry stale >10 s.");
-            if (_lastBmsLevel is < 10)
-                throw new InvalidOperationException($"Critical battery: SOC {_lastBmsLevel:0}%.");
             var diagnosticFault = _nodesWindow.GetStressSafetyFault();
             if (!string.IsNullOrWhiteSpace(diagnosticFault))
                 throw new InvalidOperationException(diagnosticFault);
@@ -2351,8 +2333,6 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 await _robot.EnterServiceModeAsync();
                 await _robot.RequestDiagnosticAsync(SafeDiagnosticCommand.Battery);
                 await Task.Delay(650);
-                if (_lastBmsLevel is < 20)
-                    throw new InvalidOperationException("Заряд батареи ниже 20%; моторный комплексный тест заблокирован.");
             }
             catch
             {

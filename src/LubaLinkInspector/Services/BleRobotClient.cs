@@ -1534,7 +1534,7 @@ public sealed class BleRobotClient : IAsyncDisposable
             // runner still sends DONE for stateful rain/key checks in finally.
             var directVaOem = _profile.IsLuba3 &&
                 ((test.Risk == MamoSuiteTestRisk.ReadOnly && test.Set is null && test.Done is null) ||
-                 test.Key is "rain" or "all_key" or "safe_key" ||
+                 test.Key is "rain" or "all_key" or "safe_key" or "all_key_auto" or "safe_key_auto" ||
                  test.Key.StartsWith("ultra_", StringComparison.OrdinalIgnoreCase) &&
                  test.Risk != MamoSuiteTestRisk.MotionHazard ||
                  test.Key.StartsWith("bumper_", StringComparison.OrdinalIgnoreCase));

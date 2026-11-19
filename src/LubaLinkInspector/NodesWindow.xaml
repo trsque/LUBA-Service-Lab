@@ -1521,14 +1521,14 @@
                             </Border>
                             <Border Style="{StaticResource MetricCard}" Margin="0,0,5,0" Padding="9" BorderBrush="#8F6948" BorderThickness="2,1,1,1">
                                 <StackPanel><DockPanel LastChildFill="False"><CheckBox x:Name="ElectronicsBumperAutoPollCheckBox" DockPanel.Dock="Right" Content="Авто" Foreground="#B5D5E8" Checked="ElectronicsAutoPollCheckBox_Changed" Unchecked="ElectronicsAutoPollCheckBox_Changed"/><TextBlock Style="{StaticResource MetricTitle}" FontWeight="Bold" Foreground="#F1C278" Text="▰  ПЕРЕДНИЙ БАМПЕР"/></DockPanel>
-                                    <Border Background="#302719" CornerRadius="5" Padding="6,5" Margin="0,8,0,5"><UniformGrid Columns="3"><StackPanel><TextBlock Text="ЛЕВЫЙ" FontSize="10" Foreground="#B9B2A7"/><TextBlock x:Name="ElectronicsBumperLeft" Text="—" FontSize="19" FontWeight="Bold" Foreground="#FFD694"/></StackPanel><StackPanel><TextBlock Text="ЦЕНТР" FontSize="10" Foreground="#B9B2A7"/><TextBlock x:Name="ElectronicsBumperCenter" Text="—" FontSize="19" FontWeight="Bold" Foreground="#FFD694"/></StackPanel><StackPanel><TextBlock Text="ПРАВЫЙ" FontSize="10" Foreground="#B9B2A7"/><TextBlock x:Name="ElectronicsBumperRight" Text="—" FontSize="19" FontWeight="Bold" Foreground="#FFD694"/></StackPanel></UniformGrid></Border>
+                                    <Border Background="#302719" CornerRadius="5" Padding="6,5" Margin="0,8,0,5"><UniformGrid Columns="2"><StackPanel><TextBlock Text="ЛЕВЫЙ" FontSize="10" Foreground="#B9B2A7"/><TextBlock x:Name="ElectronicsBumperLeft" Text="—" FontSize="19" FontWeight="Bold" Foreground="#FFD694"/></StackPanel><StackPanel><TextBlock Text="ПРАВЫЙ" FontSize="10" Foreground="#B9B2A7"/><TextBlock x:Name="ElectronicsBumperRight" Text="—" FontSize="19" FontWeight="Bold" Foreground="#FFD694"/></StackPanel></UniformGrid></Border>
                                     <TextBlock x:Name="ElectronicsBumperStatus" Text="NO DATA" Foreground="#9DB9CF" FontSize="11" TextTrimming="CharacterEllipsis"/></StackPanel>
                             </Border>
                             <Border Style="{StaticResource MetricCard}" Margin="0,0,5,0" Padding="9" BorderBrush="#386E9C" BorderThickness="2,1,1,1">
                                 <StackPanel><DockPanel LastChildFill="False"><CheckBox x:Name="ElectronicsRainAutoPollCheckBox" DockPanel.Dock="Right" Content="Авто" Foreground="#B5D5E8" Checked="ElectronicsAutoPollCheckBox_Changed" Unchecked="ElectronicsAutoPollCheckBox_Changed"/><TextBlock Style="{StaticResource MetricTitle}" FontWeight="Bold" Foreground="#80C9FF" Text="◈  ДОЖДЬ"/></DockPanel><TextBlock x:Name="ElectronicsRainValue" Text="—" FontSize="24" FontWeight="Bold" Foreground="#8CD9FF" Margin="0,6,0,0"/><TextBlock x:Name="ElectronicsRainChange" Text="Изменение: —" FontSize="11" Foreground="#B6D2E5"/><TextBlock x:Name="ElectronicsRainStatus" Text="NO DATA" FontSize="11" Foreground="#9DB9CF" TextTrimming="CharacterEllipsis"/></StackPanel>
                             </Border>
                             <Border Style="{StaticResource MetricCard}" Margin="0" Padding="9" BorderBrush="#65558F" BorderThickness="2,1,1,1">
-                                <StackPanel><TextBlock Style="{StaticResource MetricTitle}" FontWeight="Bold" Foreground="#B8A8FA" Text="◆  КНОПКИ И SAFETY KEY"/><TextBlock Text="STOP    HOME    UNLOCK    START    KEY" Margin="0,8,0,3" FontWeight="Bold" Foreground="#E6E0FF"/><TextBlock x:Name="ElectronicsButtonsStatus" Text="NO DATA" Foreground="#9DB9CF" FontSize="11" TextTrimming="CharacterEllipsis"/><WrapPanel Margin="0,4,0,0"><Button Tag="all_key" Content="Проверить кнопки" Click="MamoSuiteQuickTestButton_Click" Padding="6,2" Margin="0,0,5,0"/><Button Tag="safe_key" Content="Safety Key" Click="MamoSuiteQuickTestButton_Click" Padding="6,2"/></WrapPanel></StackPanel>
+                                <StackPanel><DockPanel LastChildFill="False"><CheckBox x:Name="ElectronicsButtonsAutoPollCheckBox" DockPanel.Dock="Right" Content="Авто" Foreground="#B5D5E8" Checked="ElectronicsButtonsAutoPollCheckBox_Changed" Unchecked="ElectronicsButtonsAutoPollCheckBox_Changed"/><TextBlock Style="{StaticResource MetricTitle}" FontWeight="Bold" Foreground="#B8A8FA" Text="◆  КНОПКИ И SAFETY KEY"/></DockPanel><UniformGrid Columns="5" Margin="0,8,0,3"><TextBlock x:Name="ElectronicsStopKey" Text="STOP" FontWeight="Bold" Foreground="#9DB9CF"/><TextBlock x:Name="ElectronicsHomeKey" Text="HOME" FontWeight="Bold" Foreground="#9DB9CF"/><TextBlock x:Name="ElectronicsUnlockKey" Text="UNLOCK" FontWeight="Bold" Foreground="#9DB9CF"/><TextBlock x:Name="ElectronicsStartKey" Text="START" FontWeight="Bold" Foreground="#9DB9CF"/><TextBlock x:Name="ElectronicsSafetyKey" Text="KEY" FontWeight="Bold" Foreground="#9DB9CF"/></UniformGrid><TextBlock x:Name="ElectronicsButtonsStatus" Text="NO DATA" Foreground="#9DB9CF" FontSize="11" TextTrimming="CharacterEllipsis"/></StackPanel>
                             </Border>
                         </UniformGrid>
                         <Expander Header="ПРОШИВКИ МОДУЛЕЙ · LUBA 3 / HM442 · LIVE RX vs VA 2.3.31.69"
@@ -1689,11 +1689,7 @@
                                         </StackPanel>
                                     </UniformGrid>
                                     <TextBlock x:Name="ButtonsVisualStatusText" Text="NO DATA · нажмите заводской тест" Foreground="#9CB6D0" TextWrapping="Wrap" Margin="2,0,2,8"/>
-                                    <WrapPanel>
-                                        <Button Tag="all_key" Content="MamoSuite · STOP / HOME / UNLOCK / START" Click="MamoSuiteQuickTestButton_Click" Margin="0,0,7,4"/>
-                                        <Button Tag="safe_key" Content="Safety Key" Click="MamoSuiteQuickTestButton_Click" Margin="0,0,7,4"/>
-                                    </WrapPanel>
-                                    <TextBlock Text="Нажмите и отпустите кнопки по инструкции. STOP остаётся аппаратным аварийным управлением." TextWrapping="Wrap" FontSize="11" Foreground="#8EABCA"/>
+                                    <TextBlock Text="Включите автоопрос в карточке выше и нажмите нужную кнопку. STOP остаётся аппаратным аварийным управлением." TextWrapping="Wrap" FontSize="11" Foreground="#8EABCA"/>
                                 </StackPanel>
                             </Border>
                         </UniformGrid>
@@ -2370,7 +2366,8 @@
                                         <controls:TelemetryGauge x:Name="ChargingSocGauge" Kind="Battery" Height="54" Minimum="0" Maximum="100" />
                                         <ProgressBar x:Name="ChargingSocProgress" Height="10" Minimum="0" Maximum="100"
                                                      Value="0" Margin="0" Visibility="Collapsed" />
-                                        <TextBlock x:Name="ChargingSocDetailText" Foreground="{StaticResource MutedBrush}" Text="SOC —&#x0a;SOH —&#x0a;циклы —" TextWrapping="Wrap"/>
+                                        <TextBlock x:Name="ChargingDesignCapacityText" Foreground="{StaticResource MutedBrush}" Text="Design capacity — mAh"/>
+                                        <TextBlock x:Name="ChargingMeasuredCapacityText" Foreground="{StaticResource MutedBrush}" Text="Measured capacity — mAh"/>
                                     </StackPanel>
                                 </Border>
                                 <Border Style="{StaticResource MetricCard}">
