@@ -173,6 +173,7 @@ public sealed class RealtimeChart : FrameworkElement
 
     public IReadOnlyList<RealtimeSeriesDefinition> Series => _series;
     public IReadOnlyList<RealtimeChartOperation> Operations => _operations;
+    public int SeriesPointCount(string key) => _samples.TryGetValue(key, out var points) ? points.Count : 0;
 
     public RealtimeChart()
     {

@@ -3353,6 +3353,9 @@ public partial class NodesWindow : Window
         DischargePowerChart.ShowStatistics = false;
         DischargePowerChart.ShowHiddenSeriesInLegend = false;
         DischargePowerChart.MultiTrackMode = true;
+        // The reference extends into the expected future discharge interval.
+        // Other charts' live viewport must not zoom it back to the current minute.
+        DischargePowerChart.CursorGroup = "discharge-template";
         DischargePowerChart.Configure(
             Series("discharge_current", "Ток BMS со знаком", "#5CA9FF", "A", false, ChartSeriesRenderMode.Line,
                 scaleGroup: "discharge-current", highlightUnexpectedZero: true,
@@ -7590,13 +7593,13 @@ public partial class NodesWindow : Window
     private void RefreshDischargeCurveComparison(IReadOnlyList<DiagnosticPowerSample> samples)
     {
         var code = _robotProfile.HardwareCode.ToUpperInvariant();
-        var luba2FiveThousand = _robotProfile.Generation == 2 &&
-            _robotProfile.ProductName.Contains("LUBA 2", StringComparison.OrdinalIgnoreCase) &&
-            _robotProfile.ProductName.Contains("5000", StringComparison.OrdinalIgnoreCase);
-        var prefix = code == "LB2PL" && _robotProfile.IsLuba3 ? "HM442" :
+        var product = $"{_robotProfile.ProductName} {_robotIdentity.ProductName}";
+        var luba2FiveThousand = product.Contains("LUBA 2", StringComparison.OrdinalIgnoreCase) &&
+            product.Contains("5000", StringComparison.OrdinalIgnoreCase) && !_robotProfile.IsLuba3;
+        var prefix = luba2FiveThousand ? "HM02" :
+            code == "LB2PL" && _robotProfile.IsLuba3 ? "HM442" :
             new[] { "HM442", "HM441", "HM430", "HM02", "MN230", "MN241" }
-                .FirstOrDefault(item => code.StartsWith(item, StringComparison.Ordinal)) ??
-            (luba2FiveThousand ? "HM02" : null);
+                .FirstOrDefault(item => code.StartsWith(item, StringComparison.Ordinal));
         var capturedCapacity = samples.LastOrDefault(item => item.DesignCapacityMah is > 100 and < 30000)
             ?.DesignCapacityMah;
         var observedCapacity = capturedCapacity is { } historicalCapacity
@@ -7616,8 +7619,9 @@ public partial class NodesWindow : Window
         DischargeCurveSourceText.Text = curve is null
             ? $"Нет кривой для семейства {prefix ?? code} с ёмкостью не меньше {observedCapacity:0.##} Ah. На графике SOC остаётся только факт."
             : $"{curve.Name} · BMS {observedCapacity:0.##} Ah → ближайший больший справочный номинал {selected.Capacity:0.##} Ah" +
-              (luba2FiveThousand && !code.StartsWith("HM02", StringComparison.Ordinal) ? " · семейство HM02 предположено по LUBA 2 AWD 5000" : "") +
-              " · MamoSuite 2.13.1.0 · 100 точек · общая шкала времени от запуска теста и SOC. " +
+              (luba2FiveThousand ? " · семейство HM02 предположено по LUBA 2 AWD 5000" : "") +
+              $" · на график загружено {DischargePowerChart.SeriesPointCount("reference_soc")} точек" +
+              " · MamoSuite 2.13.1.0 · общая шкала времени от запуска теста и SOC. " +
               "X вероятно секунды; условия OEM-нагрузки неизвестны. Отклонение само по себе не означает неисправность.";
     }
 
