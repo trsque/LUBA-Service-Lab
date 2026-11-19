@@ -1810,8 +1810,9 @@ public partial class NodesWindow : Window
     private void ResetUltrasonicAutoReadout()
     {
         UltrasonicFrontLeftText.Text = UltrasonicFrontRightText.Text =
-            UltrasonicLeftText.Text = UltrasonicRightText.Text = "0";
+            UltrasonicLeftText.Text = UltrasonicRightText.Text = "—";
         UltrasonicSensorsStatusText.Text = "Авто выключен · показания сброшены";
+        UltrasonicSensorsStatusText.Foreground = (MediaBrush)FindResource("MutedBrush");
         _lastUltrasonicIllustrationRaw = null;
         _lastPdt4At = null;
         RefreshElectronicsLiveSummary();
@@ -1937,9 +1938,10 @@ public partial class NodesWindow : Window
 
     private void ResetRainAutoReadout()
     {
-        RainSensorValueText.Text = "0 RAW";
-        RainSensorChangeText.Text = "Изменение: 0";
+        RainSensorValueText.Text = "—";
+        RainSensorChangeText.Text = "Изменение: —";
         RainVisualStatusText.Text = "Авто выключен · показания сброшены";
+        RainVisualStatusText.Foreground = (MediaBrush)FindResource("MutedBrush");
         _rainPreviousValue = null;
         _lastRainIllustrationRaw = null;
         RainDropBodyVisual.BeginAnimation(System.Windows.UIElement.OpacityProperty, null);
@@ -4274,22 +4276,25 @@ public partial class NodesWindow : Window
                     Value(info.Values, "ultra_fl"), Value(info.Values, "ultra_fr"),
                     Value(info.Values, "ultra_left"), Value(info.Values, "ultra_right")
                 };
-                UltrasonicFrontLeftText.Text = UltrasonicDisplay(ultrasonicValues[0]);
-                UltrasonicFrontRightText.Text = UltrasonicDisplay(ultrasonicValues[1]);
-                UltrasonicLeftText.Text = UltrasonicDisplay(ultrasonicValues[2]);
-                UpdateUltrasonicIllustration(ultrasonicValues);
-                UltrasonicRightText.Text = UltrasonicDisplay(ultrasonicValues[3]);
-                var ultrasonicReceived = ultrasonicValues.Count(value => value != "—");
-                var maxRaw = ultrasonicValues.Count(value => value == "65535");
-                UltrasonicSensorsStatusText.Text = ultrasonicReceived == 0
-                    ? "NO DATA · PDT_INFO 4 получен без ultrasonic полей"
-                    : maxRaw == ultrasonicReceived
-                        ? $"RX {ultrasonicReceived}/4 · все каналы = 65535 RAW · это специальное/предельное значение, НЕ отображается как дистанция"
-                        : $"TELEMETRY RX · {ultrasonicReceived}/4 каналов · {time:HH:mm:ss} · RAW" +
-                          (maxRaw > 0 ? $" · 65535 RAW на {maxRaw} каналах" : string.Empty);
-                UltrasonicSensorsStatusText.Foreground =
-                    (MediaBrush)FindResource(maxRaw > 0 ? "WarnBrush" :
-                        ultrasonicReceived > 0 ? "AccentBrush" : "MutedBrush");
+                if (UltrasonicAutoPollCheckBox.IsChecked == true)
+                {
+                    UltrasonicFrontLeftText.Text = UltrasonicDisplay(ultrasonicValues[0]);
+                    UltrasonicFrontRightText.Text = UltrasonicDisplay(ultrasonicValues[1]);
+                    UltrasonicLeftText.Text = UltrasonicDisplay(ultrasonicValues[2]);
+                    UpdateUltrasonicIllustration(ultrasonicValues);
+                    UltrasonicRightText.Text = UltrasonicDisplay(ultrasonicValues[3]);
+                    var ultrasonicReceived = ultrasonicValues.Count(value => value != "—");
+                    var maxRaw = ultrasonicValues.Count(value => value == "65535");
+                    UltrasonicSensorsStatusText.Text = ultrasonicReceived == 0
+                        ? "NO DATA · PDT_INFO 4 получен без ultrasonic полей"
+                        : maxRaw == ultrasonicReceived
+                            ? $"RX {ultrasonicReceived}/4 · все каналы = 65535 RAW · это специальное/предельное значение, НЕ отображается как дистанция"
+                            : $"TELEMETRY RX · {ultrasonicReceived}/4 каналов · {time:HH:mm:ss} · RAW" +
+                              (maxRaw > 0 ? $" · 65535 RAW на {maxRaw} каналах" : string.Empty);
+                    UltrasonicSensorsStatusText.Foreground =
+                        (MediaBrush)FindResource(maxRaw > 0 ? "WarnBrush" :
+                            ultrasonicReceived > 0 ? "AccentBrush" : "MutedBrush");
+                }
                 RefreshMotorSelfChecks(time);
                 RefreshFirmwareWheelDetails();
                 RefreshFirmwareCuttingDetails();
@@ -4943,7 +4948,8 @@ public partial class NodesWindow : Window
                 break;
             case "rain":
                 FirmwareRainText.Text = $"RAIN 47 · {FirmwareNumericSummary(snapshot.Values)}";
-                SetRainObservation(snapshot.Values, time);
+                if (RainAutoPollCheckBox.IsChecked == true || _mamoSuiteBusy)
+                    SetRainObservation(snapshot.Values, time);
                 StressFirmwareProbeText.Text = $"RAIN 47 · {FirmwareNumericSummary(snapshot.Values)}";
                 if (_stressRecording)
                 {
