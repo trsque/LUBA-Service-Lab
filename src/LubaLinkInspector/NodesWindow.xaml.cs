@@ -181,6 +181,9 @@ public partial class NodesWindow : Window
     private string? _lastRainIllustrationRaw;
     private DateTimeOffset? _lastImuTelemetryAt;
     private string _robotName = "LUBA";
+    private string? _lastAutoFilledErrorHistoryDeviceName;
+
+    public string RequestedHistoryDeviceName => ErrorHistoryDeviceNameBox?.Text?.Trim() ?? string.Empty;
     private RobotIdentity _robotIdentity = RobotIdentity.Create("LUBA", null, null, 0);
     private RobotProfile _robotProfile = RobotProfileCatalog.Resolve(null, null);
     private string? _lastFirmwareModuleFingerprint;
@@ -8611,6 +8614,16 @@ public partial class NodesWindow : Window
     {
         if (!string.IsNullOrWhiteSpace(robotName)) _robotName = robotName.Trim();
         ConnectedRobotText.Text = _robotName;
+        // Preserve an intentional remote lookup, but switch the default when
+        // a different BLE robot replaces the connected session.
+        if (_robotName.Contains('-', StringComparison.Ordinal) &&
+            (string.IsNullOrWhiteSpace(ErrorHistoryDeviceNameBox?.Text) ||
+             string.Equals(ErrorHistoryDeviceNameBox.Text,
+                 _lastAutoFilledErrorHistoryDeviceName, StringComparison.OrdinalIgnoreCase)))
+        {
+            ErrorHistoryDeviceNameBox.Text = _robotName;
+            _lastAutoFilledErrorHistoryDeviceName = _robotName;
+        }
         // Pre-fill only while the operator has not supplied a different lookup name.
         // Server history must remain usable even without an active BLE connection.
         if (TestingCloudDeviceNameBox is not null &&
@@ -9240,11 +9253,15 @@ public partial class NodesWindow : Window
         var withoutTime = entries.Count(entry => entry.Time is null);
         var unrecognized = entries.Count(entry => entry.Name.StartsWith("Unknown error", StringComparison.OrdinalIgnoreCase));
         var recognized = Math.Max(0, entries.Length - unrecognized);
+        var cloud = history.SourceLabel == "MAMMOTION_CLOUD";
         var status = entries.Length == 0
-            ? "Робот ответил, но сохранённых ошибок не найдено."
-            : $"Получено {entries.Length} уникальных записей" +
-              (history.DeclaredCount is null ? string.Empty : $" · заявлено роботом: {history.DeclaredCount}") + " · " +
-              $"буфер {history.RawValues.Count} знач." +
+            ? cloud ? "Mammotion Service: ошибок для указанного робота не найдено."
+                    : "Робот ответил, но сохранённых ошибок не найдено."
+            : (cloud ? $"Mammotion Service: получено {entries.Length} событий"
+                     : $"Получено {entries.Length} уникальных записей") +
+              (cloud ? string.Empty :
+                  (history.DeclaredCount is null ? string.Empty : $" · заявлено роботом: {history.DeclaredCount}") +
+                  $" · буфер {history.RawValues.Count} знач.") +
               $" · распознано: {recognized} · нераспознано: {unrecognized}" +
               (withoutTime == 0 ? string.Empty : $" · без распознанного времени: {withoutTime}") +
               ". Повторные ошибки с разным временем сохранены.";
