@@ -150,6 +150,11 @@ for x,title,w in [(305,"ТОКИ · BMS И КАЖДЫЙ МОТОР",653),(966,"�
     for y in [727,765,803,841,879]: line(x+40,y,x+w-14,y,"#284159")
     for xx in range(x+40,x+w-8,100): line(xx,716,xx,882,"#1d354c")
     txt(x+43,904,"0",10,"#8baabd"); txt(x+w-15,904,"30 мин",10,"#8baabd",500,"end")
+for x,unit,labels in [(305,"A",(20,15,10,5,0)),(966,"°C",(80,65,50,35,20))]:
+    txt(x+13,716,unit,11,"#b7d4e7",800)
+    for yy,value in zip((727,765,803,841,879),labels):
+        txt(x+35,yy+4,str(value),10,"#a9c5d8",600,"end")
+        line(x+37,yy,x+43,yy,"#6e96b0",1.5)
 
 current_colors=["#69e3af","#69d9ef","#a2e5f5","#508eeb","#78aaf0","#c0a3ff","#ec9fff"]
 for j,c in enumerate(current_colors):
