@@ -398,7 +398,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _nodesWindow.WheelBackwardRequested += speed => StartWheelTestAsync(-speed);
         _nodesWindow.WheelCommandChanged += UpdateWheelTestCommandAsync;
         _nodesWindow.StopWheelsRequested += StopWheelTestAsync;
-        _nodesWindow.ErrorHistoryRequested += OpenErrorHistoryAsync;
+        _nodesWindow.ErrorHistoryRequested += () => RefreshErrorHistoryAsync(showFailure: true);
         _nodesWindow.LidarModelRequested += () => RunUiActionAsync(_robot.RequestLidarModelAsync);
         _nodesWindow.LidarHealthRequested += () => RunUiActionAsync(_robot.RequestLidarHealthAsync);
         _nodesWindow.LidarUartRequested += () => RunUiActionAsync(_robot.RunLidarUartTestAsync);
@@ -1129,7 +1129,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             if (!working) _ = InitializeServiceCapabilitiesAsync();
             else ServiceModeHeaderText.Text = "READ ONLY · LIVE ON";
             _nodesWindow.SetErrorHistoryStatus(
-                "Локальная история загружена. История из памяти робота будет прочитана автоматически в фоне.");
+                "Локальный архив сохранён. Облачная история запрашивается через Mammotion Service.");
             UpdateConnectionHealth();
         });
     }
@@ -1554,32 +1554,82 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         // inside the section while automatic collection continues in the background.
         if (!_hasErrorHistory)
             _nodesWindow.SetErrorHistoryStatus(_robot.IsConnected
-                ? "История ещё не загружена. Нажмите «Повторить чтение» либо дождитесь фонового обновления."
-                : "Подключитесь к роботу. Сохранённая локальная история останется доступной.");
+                ? "История ещё не загружена. Нажмите «Получить с сервера» либо дождитесь облачного обновления."
+                : "Введите Device Name и нажмите «Получить с сервера». BLE не требуется.");
         await Task.CompletedTask;
+    }
+
+    private int _cloudErrorHistoryRequestId;
+
+    private static RobotErrorHistorySnapshot BuildCloudErrorSnapshot(MammotionCloudErrorHistory cloud)
+    {
+        var events = cloud.Entries.Select(entry =>
+        {
+            if (!int.TryParse(entry.Code, System.Globalization.NumberStyles.Integer,
+                    System.Globalization.CultureInfo.InvariantCulture, out var code))
+                throw new InvalidOperationException($"Сервер вернул нечисловой код ошибки: {entry.Code}");
+            var reference = ErrorCatalog.Lookup(code);
+            return new RobotErrorOccurrence(
+                entry.ParsedTime, code,
+                entry.Description is "" or "—" ? reference.Name : entry.Description,
+                entry.Solution, reference.Node, Source: "MAMMOTION_CLOUD");
+        }).OrderByDescending(entry => entry.Time ?? DateTimeOffset.MinValue).ToArray();
+        return new RobotErrorHistorySnapshot(
+            events, events.Length, null, [], SourceLabel: "MAMMOTION_CLOUD");
     }
 
     private async Task RefreshErrorHistoryAsync(bool showFailure)
     {
-        if (!_robot.IsConnected)
+        var deviceName = _nodesWindow.RequestedHistoryDeviceName;
+        if (string.IsNullOrWhiteSpace(deviceName))
         {
-            _nodesWindow.SetErrorHistoryStatus("Сначала подключитесь к роботу.", true);
+            _nodesWindow.SetErrorHistoryStatus(
+                "Введите Device Name, затем нажмите «Получить с сервера». BLE не нужен.", true);
             return;
         }
+        await RefreshCloudErrorHistoryAsync(deviceName, showFailure);
+    }
 
-        _nodesWindow.SetErrorHistoryLoading("Читаю историю из системных отчётов и памяти робота…");
+    private async Task RefreshCloudErrorHistoryAsync(
+        string exactDeviceName, bool showFailure, long? expectedConnectionGeneration = null)
+    {
+        var requestId = Interlocked.Increment(ref _cloudErrorHistoryRequestId);
+        _nodesWindow.SetErrorHistoryLoading(
+            $"Mammotion Service · запрашиваю облачную историю {exactDeviceName}…");
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(35));
         try
         {
-            var history = await MergeErrorHistoryAsync(await _robot.RequestErrorHistoryAsync());
+            var cloud = await _mammotionService.GetCloudErrorHistoryAsync(exactDeviceName,
+                cancellation.Token);
+            // Ignore an older request, a changed lookup target or a disconnected /
+            // switched robot for automatic lookups. Never mix two robots' histories.
+            if (requestId != Volatile.Read(ref _cloudErrorHistoryRequestId) ||
+                !_nodesWindow.RequestedHistoryDeviceName.Equals(
+                    exactDeviceName, StringComparison.OrdinalIgnoreCase) ||
+                (expectedConnectionGeneration is { } generation &&
+                 (generation != Interlocked.Read(ref _connectedRobotGeneration) ||
+                  !_robot.IsConnected ||
+                  !string.Equals(_connectedDevice?.Name, exactDeviceName,
+                      StringComparison.OrdinalIgnoreCase))))
+                return;
+            var snapshot = BuildCloudErrorSnapshot(cloud);
             _hasErrorHistory = true;
-            _nodesWindow.ApplyErrorHistory(history);
+            _nodesWindow.ApplyErrorHistory(snapshot);
+        }
+        catch (OperationCanceledException)
+        {
+            if (requestId != Volatile.Read(ref _cloudErrorHistoryRequestId)) return;
+            _nodesWindow.SetErrorHistoryStatus(
+                "Mammotion Service · тайм-аут чтения истории (BLE не используется).", true);
         }
         catch (Exception error)
         {
-            _nodesWindow.SetErrorHistoryStatus(error.Message, true);
+            if (requestId != Volatile.Read(ref _cloudErrorHistoryRequestId)) return;
+            _nodesWindow.SetErrorHistoryStatus(
+                "Mammotion Service · " + error.Message, true);
             if (showFailure)
-                MessageBox.Show(OwnerWindow, error.Message, "История ошибок", MessageBoxButton.OK,
-                    MessageBoxImage.Warning);
+                MessageBox.Show(OwnerWindow, error.Message,
+                    "Ошибка облачной истории", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
@@ -1587,33 +1637,22 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     {
         try
         {
-            // AGCL/PDT startup has transport priority. History is still automatic, but starts
-            // only after the first service window so it cannot starve positioning telemetry.
-            await Task.Delay(_robot.Profile.IsMini ? 6500 : 3500);
-            for (var wait = 0; wait < 20 && _prioritySystemDiagnosticPending; wait++)
-                await Task.Delay(250);
-            if (generation != Interlocked.Read(ref _connectedRobotGeneration) || !_robot.IsConnected || _hasErrorHistory)
-                return;
-            if (_robot.IsErrorHistoryReadActive) return;
-            await Dispatcher.InvokeAsync(() =>
-                _nodesWindow.SetErrorHistoryLoading("Автоматически читаю историю ошибок из памяти робота…"));
-            var history = await MergeErrorHistoryAsync(await _robot.RequestErrorHistoryAsync());
-            if (generation != Interlocked.Read(ref _connectedRobotGeneration) || !_robot.IsConnected) return;
-            await Dispatcher.InvokeAsync(() =>
-            {
-                _hasErrorHistory = true;
-                _nodesWindow.ApplyErrorHistory(history);
-            });
-        }
-        catch (InvalidOperationException error) when (error.Message.Contains("уже выполняется", StringComparison.OrdinalIgnoreCase))
-        {
-            // A manual read won the race; its normal completion path updates the same UI.
+            // The cloud query is independent from BLE's long-running history service
+            // and must never block its telemetry lane.
+            await Task.Delay(1500);
+            if (generation != Interlocked.Read(ref _connectedRobotGeneration) ||
+                !_robot.IsConnected || _hasErrorHistory) return;
+            var name = _connectedDevice?.Name;
+            if (string.IsNullOrWhiteSpace(name) ||
+                !_nodesWindow.RequestedHistoryDeviceName.Equals(
+                    name, StringComparison.OrdinalIgnoreCase)) return;
+            await RefreshCloudErrorHistoryAsync(name, showFailure: false, generation);
         }
         catch (Exception error)
         {
-            if (generation != Interlocked.Read(ref _connectedRobotGeneration)) return;
-            await Dispatcher.InvokeAsync(() => _nodesWindow.SetErrorHistoryStatus(
-                $"Автоматическое чтение истории не завершено: {error.Message}. Доступна кнопка «Повторить чтение».", true));
+            if (generation == Interlocked.Read(ref _connectedRobotGeneration))
+                _nodesWindow.SetErrorHistoryStatus(
+                    "Облачная история ещё не загружена: " + error.Message, true);
         }
     }
 
@@ -4069,18 +4108,15 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                     AddRobotNotification(entry with { Source = "ROBOT_ERROR_HISTORY" },
                         showToast: false, markUnread: false);
 
-                _nodesWindow.ApplyErrorHistory(merged);
-                var counterText = history.TotalEventCounter is null
-                    ? string.Empty
-                    : $" · счётчик робота {history.TotalEventCounter}";
-                _nodesWindow.SetErrorHistoryStatus(
-                    $"Получена часть истории · {merged.Entries.Count} записей{counterText}…");
+                // Preserve the old per-robot BLE archive for forensic continuity.
+                // History page itself is now exclusively populated by the server.
+                // Do not replace cloud rows/status with unsolicited BLE snapshots.
             }, System.Windows.Threading.DispatcherPriority.Background);
         }
         catch (Exception error)
         {
             await Dispatcher.InvokeAsync(() =>
-                _nodesWindow.SetErrorHistoryStatus($"Не удалось обновить историю: {error.Message}", true));
+                StatusText.Text = $"Локальный BLE-архив: {error.Message}");
         }
     }
 
