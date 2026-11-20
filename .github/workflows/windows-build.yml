@@ -1,7 +1,16 @@
-name: LUBA Service Lab — Windows x64 (manual)
+name: LUBA Service Lab — Windows x64
 
 on:
-  # Expensive Windows build only when explicitly started in Actions.
+  # Keep GitHub as the source of truth for code and downloadable test builds.
+  push:
+    branches:
+      - codex/parking-controls-fix-20261111
+    paths:
+      - '.github/workflows/windows-build.yml'
+      - 'src/**'
+      - 'tools/**'
+      - 'FUTURE_CHANGES.md'
+      - 'NEXT_CHAT_HANDOFF.md'
   workflow_dispatch:
     inputs:
       publish_release:
@@ -68,6 +77,12 @@ jobs:
 
       - name: Regression test — first-cycle parking dock and return states
         run: dotnet run --project tools/ParkingStateRegression/ParkingStateRegression.csproj --configuration Release
+
+      - name: Regression test — charging and polling profiles
+        run: dotnet run --project tools/PollingProfileRegression/PollingProfileRegression.csproj --configuration Release
+
+      - name: Regression test — bounded workshop stress planner
+        run: dotnet run --project tools/BenchStressPlannerRegression/BenchStressPlannerRegression.csproj --configuration Release
 
       - name: Regression test — TAR.ZST userdata/log/mini removal and preserved FULL
         run: dotnet run --project tools/MiniArchiveRegression/MiniArchiveRegression.csproj --configuration Release
@@ -154,10 +169,10 @@ jobs:
           Get-ChildItem 'artifacts/win-x64' | Select-Object Name, Length
 
       # No Actions artifact: prior ZIP uploads exhausted artifact storage.
-      # Publishing requires the separate explicit workflow_dispatch checkbox;
-      # no automatic EXE upload on push, pull requests, or version tags.
+      # Branch pushes publish a clearly marked test prerelease after verification.
+      # Manual runs can still opt in to publishing.
       - name: Publish direct Windows EXE to GitHub Releases
-        if: inputs.publish_release == true
+        if: github.event_name == 'push' || inputs.publish_release == true
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
