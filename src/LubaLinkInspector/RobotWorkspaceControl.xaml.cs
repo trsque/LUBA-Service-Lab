@@ -398,7 +398,11 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _nodesWindow.WheelBackwardRequested += speed => StartWheelTestAsync(-speed);
         _nodesWindow.WheelCommandChanged += UpdateWheelTestCommandAsync;
         _nodesWindow.StopWheelsRequested += StopWheelTestAsync;
-        _nodesWindow.ErrorHistoryRequested += () => RefreshErrorHistoryAsync(showFailure: true);
+        _nodesWindow.ErrorHistoryRequested += async () =>
+        {
+            _nodesWindow.ShowAndActivate(OwnerWindow, "history");
+            await RefreshErrorHistoryAsync(showFailure: true);
+        };
         _nodesWindow.LidarModelRequested += () => RunUiActionAsync(_robot.RequestLidarModelAsync);
         _nodesWindow.LidarHealthRequested += () => RunUiActionAsync(_robot.RequestLidarHealthAsync);
         _nodesWindow.LidarUartRequested += () => RunUiActionAsync(_robot.RunLidarUartTestAsync);
@@ -1269,8 +1273,17 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private async Task LoadSavedErrorHistoryAsync(RobotIdentity identity, long generation)
     {
         var savedErrors = await Task.Run(() => _errorHistoryStore.LoadFor(identity));
-        if (savedErrors.Entries.Count == 0 || generation != Interlocked.Read(ref _connectedRobotGeneration)) return;
-        await Dispatcher.InvokeAsync(() => _nodesWindow.ApplyErrorHistory(savedErrors));
+        if (savedErrors.Entries.Count == 0 ||
+            generation != Interlocked.Read(ref _connectedRobotGeneration)) return;
+        await Dispatcher.InvokeAsync(() =>
+        {
+            // Never let a late local-cache load replace a newer cloud result
+            // or data explicitly requested for a different remote device.
+            if (_hasErrorHistory ||
+                !_nodesWindow.RequestedHistoryDeviceName.Equals(
+                    identity.RobotName, StringComparison.OrdinalIgnoreCase)) return;
+            _nodesWindow.ApplyErrorHistory(savedErrors);
+        });
     }
 
     private void RobotOnProfileChanged(RobotProfile profile) => _ = Dispatcher.BeginInvoke(new Action(() =>
