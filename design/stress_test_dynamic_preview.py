@@ -120,16 +120,19 @@ for i,(name,rpm,amp,temp,sv,av,tv) in enumerate([
         if j != 0:
             live_txt(875,yy,[value,variant,value],11,"#edf7fb",700,"end")
 
-rect(917,389,189,151,"#0b263a","#5b6075",8)
-txt(1011,414,"ФАКТ",11,"#9bb7c8",700,"middle")
-live_txt(1011,461,["47 мм","50 мм","53 мм"],32,"#f6d493",800,"middle")
-line(945,487,1084,487,"#52718a",6)
-parts.append('<path d="M 1000 479 L 1011 491 L 1022 479" fill="none" stroke="#f6d493" stroke-width="4">'
-             '<animateTransform attributeName="transform" type="translate" values="0 0;20 0;38 0;0 0" dur="4s" repeatCount="indefinite"/></path>')
-txt(1011,516,"→  ЦЕЛЬ 55 мм",13,"#80d9f1",700,"middle")
-txt(1011,570,"ДИАПАЗОН  30–70 мм",11,"#a6c2d2",600,"middle")
-bar(929,586,165,.59,"#f0c277",11)
-txt(1011,623,"По фактическому RX",11,"#9eb7ca",500,"middle")
+rect(917,389,189,251,"#0b263a","#5b6075",8)
+txt(1035,415,"ФАКТ",11,"#9bb7c8",700,"middle")
+line(969,431,969,610,"#6d8da4",3)
+for height in (70, 60, 50, 40, 30, 25):
+    yy = 431 + (70-height)/45*179
+    line(960,yy,981,yy,"#81a7bb",2)
+    txt(950,yy+4,str(height),11,"#a7c4d6",700,"end")
+parts.append('<g>')
+live_txt(1037,500,["47 мм","50 мм","53 мм"],24,"#f6d493",800,"middle")
+rect(982,514,107,11,"#f0c277",radius=5)
+parts.append('<animateTransform attributeName="transform" type="translate" '
+             'values="0 0;0 -12;0 -24;0 0" dur="4s" repeatCount="indefinite"/></g>')
+txt(1036,625,"мм",10,"#7f9eb3",600,"middle")
 
 temps=[("CPU", "51°C",.68),("IMU", "35°C",.47),("БАТАРЕЯ", "30°C",.40),
        ("BQ", "33°C",.44),("MOS", "37°C",.49),("CELL T1", "29°C",.39),("CELL T2", "31°C",.41)]
