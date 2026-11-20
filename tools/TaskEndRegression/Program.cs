@@ -53,4 +53,33 @@ Check(TaskEndStateVerifier.VerifiedOutcome(false, true, false) == "INCONCLUSIVE"
     "ACK alone without fresh state cannot confirm termination");
 Check(TaskEndStateVerifier.VerifiedOutcome(false, false, false) == "INCONCLUSIVE",
     "no ACK and no state is not success");
+
+static byte[] BuildOemTx(int receiver, int action)
+{
+    var ctl = new LubaLinkInspector.Protocol.ProtoWriter().Varint(1, 1)
+        .Varint(2, (ulong)action).ToArray();
+    var nav = new LubaLinkInspector.Protocol.ProtoWriter().Bytes(37, ctl).ToArray();
+    return new LubaLinkInspector.Protocol.ProtoWriter()
+        .Varint(1, 240).Varint(2, 7).Varint(3, (ulong)receiver)
+        .Bytes(11, nav).ToArray();
+}
+var sample17 = Convert.ToHexString(BuildOemTx(17, 4));
+Check(LubaLinkInspector.Services.TaskEndFrameInspector.TryParse(sample17, out var parsed, out _)
+      && parsed is { Receiver: 17, Action: 4, TaskType: 1 }, "OEM navigation17 decode");
+Check(LubaLinkInspector.Services.TaskEndFrameInspector.Compare(sample17,
+      LubaLinkInspector.Models.TaskEndTestingReceiver.Navigation17).Contains("MATCH"),
+      "receiver17 matched");
+Check(LubaLinkInspector.Services.TaskEndFrameInspector.Compare(sample17,
+      LubaLinkInspector.Models.TaskEndTestingReceiver.LegacyMain1).Contains("RECEIVER MISMATCH"),
+      "receiver1 differs");
+Check(LubaLinkInspector.Services.TaskEndFrameInspector.Compare(
+      Convert.ToHexString(BuildOemTx(1, 4)),
+      LubaLinkInspector.Models.TaskEndTestingReceiver.LegacyMain1).Contains("MATCH"),
+      "legacy receiver1 matched");
+Check(LubaLinkInspector.Services.TaskEndFrameInspector.Compare(
+      Convert.ToHexString(BuildOemTx(17, 5)),
+      LubaLinkInspector.Models.TaskEndTestingReceiver.Navigation17).Contains("COMMAND MISMATCH"),
+      "PARK does not equal END TASK");
+Check(!LubaLinkInspector.Services.TaskEndFrameInspector.TryParse("zz", out _, out _),
+      "invalid OEM hex rejected");
 Console.WriteLine("Task end regression passed.");

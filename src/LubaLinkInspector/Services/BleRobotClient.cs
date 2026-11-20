@@ -680,34 +680,53 @@ public sealed class BleRobotClient : IAsyncDisposable
         finally { _operationGate.Release(); }
     }
 
-    public async Task<RobotTaskControlAck?> EndCurrentTaskAsync(CancellationToken cancellationToken = default,
+    // Legacy API. The TESTING page uses BeginEndTaskTestingAsync so status polls
+    // start immediately after TX, independently of the optional ACK.
+    public async Task<RobotTaskControlAck?> EndCurrentTaskAsync(
+        CancellationToken cancellationToken = default, bool allowReadOnlyForTaskEnd = false)
+    {
+        var ackTask = await BeginEndTaskTestingAsync(
+            _profile.IsLuba3, cancellationToken, allowReadOnlyForTaskEnd);
+        return await ackTask;
+    }
+
+    public async Task<Task<RobotTaskControlAck?>> BeginEndTaskTestingAsync(
+        bool directNavigationReceiver, CancellationToken cancellationToken = default,
         bool allowReadOnlyForTaskEnd = false)
     {
         await _operationGate.WaitAsync(cancellationToken);
         try
         {
             if (!IsConnected) throw new InvalidOperationException("Робот не подключён.");
-            // A separately confirmed active-task termination is the ONLY exception to READ ONLY.
             if (_readOnlyFieldMode && !allowReadOnlyForTaskEnd)
                 throw new InvalidOperationException("END TASK запрещён в режиме только чтения.");
             if (_wheelTestActive || _cuttingTestActive || _autoMapRunActive)
-                throw new InvalidOperationException("Сначала завершите активные сервисные испытания приводов / Auto Map.");
-            var waiter = new TaskCompletionSource<RobotTaskControlAck>(TaskCreationOptions.RunContinuationsAsynchronously);
+                throw new InvalidOperationException("Завершите активные сервисные испытания приводов / Auto Map.");
+            var waiter = new TaskCompletionSource<RobotTaskControlAck>(
+                TaskCreationOptions.RunContinuationsAsynchronously);
             Interlocked.Exchange(ref _endTaskWaiter, waiter)?.TrySetCanceled();
-            await SendCriticalPayloadAsync(LubaProtocol.CreateEndTaskRequest(NextSequence(), _profile.IsLuba3),
-                "END TASK · MamoSuite NavTaskCtrl type=1/action=4");
             try
             {
-                return await waiter.Task.WaitAsync(TimeSpan.FromSeconds(9), cancellationToken);
+                await SendCriticalPayloadAsync(LubaProtocol.CreateEndTaskRequest(
+                    NextSequence(), directNavigationReceiver),
+                    $"TESTING END TASK · NavTaskCtrl 1/4 · receiver={(directNavigationReceiver ? 17 : 1)}");
             }
-            catch (TimeoutException)
+            catch
             {
-                // No ACK is not a command failure or success. Return INCONCLUSIVE.
-                return null;
+                Interlocked.CompareExchange(ref _endTaskWaiter, null, waiter);
+                throw;
             }
-            finally { Interlocked.CompareExchange(ref _endTaskWaiter, null, waiter); }
+            return ObserveTaskControlAckAsync(waiter, cancellationToken);
         }
         finally { _operationGate.Release(); }
+    }
+
+    private async Task<RobotTaskControlAck?> ObserveTaskControlAckAsync(
+        TaskCompletionSource<RobotTaskControlAck> waiter, CancellationToken cancellationToken)
+    {
+        try { return await waiter.Task.WaitAsync(TimeSpan.FromSeconds(9), cancellationToken); }
+        catch (TimeoutException) { return null; }
+        finally { Interlocked.CompareExchange(ref _endTaskWaiter, null, waiter); }
     }
 
     /// <summary>Pure read-only state poll, without auxiliary LoRa requests.</summary>

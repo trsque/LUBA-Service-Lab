@@ -17,7 +17,7 @@
     <RootNamespace>LubaLinkInspector</RootNamespace>
     <!-- Single source of truth: the .NET SDK derives AssemblyVersion and FileVersion
          from Version so the WPF header, EXE metadata and GitHub release agree. -->
-    <Version>0.61.72</Version>
+    <Version>0.61.73</Version>
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="Assets\MamoSuiteBatteryCurves.json">
