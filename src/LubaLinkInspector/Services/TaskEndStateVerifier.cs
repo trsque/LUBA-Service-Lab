@@ -9,6 +9,13 @@ public static class TaskEndStateVerifier
     public static bool IsActiveJob(int? state) => state is
         13 or 14 or 19 or 20 or 39 or 45 or 46 or 47;
 
+    // Header action must use one fresh, same-connection task status.
+    public static bool CanOfferHeaderAction(bool connected, bool serviceBusy,
+        bool taskEndBusy, int? deviceWorkState, DateTimeOffset? statusRxAt, DateTimeOffset now) =>
+        connected && !serviceBusy && !taskEndBusy &&
+        IsActiveJob(deviceWorkState) && statusRxAt is { } received &&
+        received <= now && now - received <= TimeSpan.FromSeconds(12);
+
     public static bool IsAutoMapping(int? state) => state is 45 or 46 or 47;
 
     // PDT Reset is allowed only for a confirmed paused mapping lifecycle.

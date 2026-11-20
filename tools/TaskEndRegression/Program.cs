@@ -10,6 +10,26 @@ foreach (var active in new[] { 13, 14, 19, 20, 39, 45, 46, 47 })
 foreach (var idle in new[] { 0, 3, 10, 11, 15, 16, 48, 52 })
     Check(!TaskEndStateVerifier.IsActiveJob(idle), $"inactive state {idle}");
 Check(!TaskEndStateVerifier.IsActiveJob(null), "unknown is not authorization");
+
+var headerAt = DateTimeOffset.UtcNow;
+Check(TaskEndStateVerifier.CanOfferHeaderAction(true, false, false, 19,
+    headerAt.AddSeconds(-2), headerAt), "fresh PAUSED enables header END TASK");
+Check(TaskEndStateVerifier.CanOfferHeaderAction(true, false, false, 13,
+    headerAt.AddSeconds(-2), headerAt), "fresh WORKING enables header END TASK");
+Check(!TaskEndStateVerifier.CanOfferHeaderAction(true, false, false, 11,
+    headerAt.AddSeconds(-1), headerAt), "READY disables header END TASK");
+Check(!TaskEndStateVerifier.CanOfferHeaderAction(true, false, false, 19,
+    headerAt.AddSeconds(-13), headerAt), "stale active task disables header END TASK");
+Check(!TaskEndStateVerifier.CanOfferHeaderAction(true, false, false, 19,
+    null, headerAt), "unknown RX disables header END TASK");
+Check(!TaskEndStateVerifier.CanOfferHeaderAction(false, false, false, 19,
+    headerAt, headerAt), "disconnected robot disables header END TASK");
+Check(!TaskEndStateVerifier.CanOfferHeaderAction(true, true, false, 19,
+    headerAt, headerAt), "other test disables header END TASK");
+Check(!TaskEndStateVerifier.CanOfferHeaderAction(true, false, true, 19,
+    headerAt, headerAt), "inflight command disables duplicate header click");
+Check(!TaskEndStateVerifier.CanOfferHeaderAction(true, false, false, 19,
+    headerAt.AddSeconds(1), headerAt), "future timestamp not accepted");
 Check(TaskEndStateVerifier.IsAutoMapping(45) && TaskEndStateVerifier.IsAutoMapping(46) &&
       TaskEndStateVerifier.IsAutoMapping(47) && !TaskEndStateVerifier.IsAutoMapping(13),
       "mapping state family");

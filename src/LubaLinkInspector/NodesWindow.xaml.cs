@@ -7908,7 +7908,9 @@ public partial class NodesWindow : Window
             ? designCapacity.ToString("0", CultureInfo.InvariantCulture) : "—";
         var remaining = dischargeCapacity?.MeasuredRemainingCapacityMah is { } measuredCapacity
             ? measuredCapacity.ToString("0", CultureInfo.InvariantCulture) : "—";
-        DischargeSocGauge.DisplayText = $"{design} / {remaining} mAh";
+        // Show the remaining BMS capacity before the design capacity inside the battery.
+        DischargeSocGauge.DisplayText = $"{remaining} / {design} mAh";
+        DischargeSocGauge.ToolTip = "Остаточная / номинальная ёмкость, mAh";
         DischargeRateText.Text = run.DischargeRateText == "—"
             ? "Разряд — %/ч" : $"Разряд {run.DischargeRateText}";
         DischargeCapacityLossText.Text = EstimateCapacityDischargeRateMahPerHour(samples) is { } rate

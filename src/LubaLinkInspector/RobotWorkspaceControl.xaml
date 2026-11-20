@@ -188,6 +188,13 @@
                     <StackPanel Width="50"><TextBlock x:Name="VioHeaderIcon" Text="◉" FontSize="23" HorizontalAlignment="Center" Foreground="#8294AA" ToolTip="VIO: нет данных"/><TextBlock x:Name="VioHeaderStatusText" FontSize="9.5" FontWeight="SemiBold" Text="—" HorizontalAlignment="Center" Foreground="#8294AA"/></StackPanel>
                     <StackPanel Width="50"><TextBlock x:Name="LidarHeaderIcon" Text="◎" FontSize="24" HorizontalAlignment="Center" Foreground="#8294AA" ToolTip="LiDAR: нет данных"/><TextBlock x:Name="LidarHeaderStatusText" FontSize="9.5" FontWeight="SemiBold" Text="—" HorizontalAlignment="Center" Foreground="#8294AA"/></StackPanel>
                     <StackPanel Width="50"><TextBlock x:Name="RtkHeaderIcon" Text="⌖" FontSize="24" HorizontalAlignment="Center" Foreground="#8294AA" ToolTip="RTK: нет данных"/><TextBlock x:Name="RtkHeaderStatusText" FontSize="9.5" FontWeight="SemiBold" Text="—" HorizontalAlignment="Center" Foreground="#8294AA"/></StackPanel>
+                     <!-- A fresh active DeviceWorkState enables the one-shot END TASK control. -->
+                     <Button x:Name="HeaderEndTaskButton" Content="■ END TASK" Width="105" Height="35"
+                             Margin="10,1,0,0" VerticalAlignment="Center"
+                             Background="#873A35" Foreground="White" BorderBrush="#C9786C"
+                             BorderThickness="1.2" FontWeight="Bold" Padding="8,5"
+                             IsEnabled="False" Click="HeaderEndTaskButton_Click"
+                             ToolTip="Нет подтверждённого активного задания."/>
                 </WrapPanel>
 
                 <Border Grid.Column="3" Width="190" Height="44" HorizontalAlignment="Right"
