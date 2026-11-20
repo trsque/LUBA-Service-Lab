@@ -453,6 +453,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             await Task.Delay(350);
         };
         _nodesWindow.TestingEndTaskRequested += EndCurrentTaskFromTestingAsync;
+        _nodesWindow.TestingCloudErrorHistoryRequested += (name, token) =>
+            _mammotionService.GetCloudErrorHistoryAsync(name, token);
         _nodesWindow.StartAutoMapRunRequested += StartAutoMapRunAsync;
         _nodesWindow.StopAutoMapRunRequested += StopAutoMapRunAsync;
         _nodesWindow.ResetAutoMapRunRequested += variant => _robot.ResetAutoMapRunAsync(variant);
