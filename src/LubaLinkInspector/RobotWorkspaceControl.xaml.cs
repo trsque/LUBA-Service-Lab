@@ -108,6 +108,77 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         MainRobotStateBorder.ToolTip = _lastRobotSystemStatus is null
             ? "Ожидание системного статуса робота"
             : $"Mammotion DeviceWorkState: {_lastRobotSystemStatus}. Код проверяется по таблице состояний прошивки.";
+        RefreshHeaderEndTaskAvailability();
+    }
+
+    private int _taskEndCommandBusy;
+
+    private void RefreshHeaderEndTaskAvailability()
+    {
+        if (HeaderEndTaskButton is null) return;
+        var now = DateTimeOffset.Now;
+        var active = TaskEndStateVerifier.CanOfferHeaderAction(
+            _robot.IsConnected, WorkspaceBusy, Volatile.Read(ref _taskEndCommandBusy) != 0,
+            _lastRobotSystemStatus, _lastSystemStatusAt, now);
+        HeaderEndTaskButton.IsEnabled = active;
+        HeaderEndTaskButton.ToolTip = active
+            ? $"Завершить текущее задание (state {_lastRobotSystemStatus}) через Navigation Controller 17."
+            : !_robot.IsConnected ? "Недоступно: робот не подключён."
+            : Volatile.Read(ref _taskEndCommandBusy) != 0 ? "END TASK уже выполняется."
+            : _lastRobotSystemStatus == 11 ? "Задание завершено: READY (11)."
+            : !TaskEndStateVerifier.IsActiveJob(_lastRobotSystemStatus)
+                ? "Нет активного задания."
+                : "Ожидается свежий статус задания или завершение другого сервисного теста.";
+    }
+
+    private async void HeaderEndTaskButton_Click(object sender, RoutedEventArgs e)
+    {
+        RefreshHeaderEndTaskAvailability();
+        if (!HeaderEndTaskButton.IsEnabled) return;
+
+        var confirmed = MessageBox.Show(OwnerWindow,
+            "Завершить текущее задание робота?\n\n" +
+            "Для обычного задания используется NavTaskCtrl action=4 через receiver=17; " +
+            "для приостановленного Auto Map — OEM PDT Reset.\n" +
+            "Прогресс задания может быть удалён. Это НЕ аварийный STOP.",
+            "END TASK · подтверждение", MessageBoxButton.YesNo,
+            MessageBoxImage.Warning, MessageBoxResult.No);
+        if (confirmed != MessageBoxResult.Yes) return;
+
+        // Avoid stale status/robot-switch during the modal confirmation.
+        RefreshHeaderEndTaskAvailability();
+        if (!HeaderEndTaskButton.IsEnabled) return;
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(65));
+        var progress = new Progress<string>(line =>
+        {
+            if (line.Contains("TX_WRITTEN", StringComparison.Ordinal) ||
+                line.Contains("TASK_LIFECYCLE_RX", StringComparison.Ordinal) ||
+                line.Contains("FINAL_VERDICT", StringComparison.Ordinal))
+                StatusText.Text = "END TASK · " + line;
+        });
+        try
+        {
+            var variant = _robot.Profile.Capabilities.Lidar ? 16 : 2;
+            var outcome = await EndCurrentTaskFromTestingAsync(
+                new TaskEndTestingOptions(TaskEndTestingMode.Automatic,
+                    TaskEndTestingReceiver.Navigation17, variant), progress, cancellation.Token);
+            StatusText.Text = "END TASK · " + outcome;
+            if (!outcome.StartsWith("TASK ENDED", StringComparison.Ordinal))
+                MessageBox.Show(OwnerWindow,
+                    outcome + "\n\nДля диагностики откройте журнал TESTING или capture.",
+                    "END TASK · результат не подтверждён", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = "END TASK · истекло время ожидания; проверьте состояние робота.";
+        }
+        catch (Exception error)
+        {
+            StatusText.Text = "END TASK ERROR · " + error.Message;
+            MessageBox.Show(OwnerWindow, error.Message, "END TASK ERROR",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally { RefreshHeaderEndTaskAvailability(); }
     }
 
     private readonly BleRobotClient _robot = new();
@@ -417,6 +488,22 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     }
 
     private async Task<string> EndCurrentTaskFromTestingAsync(
+        TaskEndTestingOptions options, IProgress<string> trace, CancellationToken cancellationToken)
+    {
+        // One END TASK can be in flight for each workspace, shared by the
+        // TESTING tab and the top-row shortcut. Never duplicate a send.
+        if (Interlocked.CompareExchange(ref _taskEndCommandBusy, 1, 0) != 0)
+            return "BUSY · END TASK уже выполняется.";
+        RefreshHeaderEndTaskAvailability();
+        try { return await RunEndTaskCoreAsync(options, trace, cancellationToken); }
+        finally
+        {
+            Interlocked.Exchange(ref _taskEndCommandBusy, 0);
+            RefreshHeaderEndTaskAvailability();
+        }
+    }
+
+    private async Task<string> RunEndTaskCoreAsync(
         TaskEndTestingOptions options, IProgress<string> trace, CancellationToken cancellationToken)
     {
         void Record(string stage, string detail)
