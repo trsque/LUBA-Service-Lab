@@ -382,7 +382,7 @@ public partial class NodesWindow : Window
     public event Func<string, CancellationToken, Task<MamoSuiteEndpointProbeResult>>? MamoSuiteEndpointProbeRequested;
     public event Func<Task>? ConnectCheckingRequested;
     public event Func<Task>? QuickMotorLinksRequested;
-    public event Func<CancellationToken, Task<string>>? ElectronicsEndTaskRequested;
+    public event Func<TaskEndTestingOptions, IProgress<string>, CancellationToken, Task<string>>? TestingEndTaskRequested;
     public event Func<AutoMapRunRequest, Task>? StartAutoMapRunRequested;
     public event Func<Task>? StopAutoMapRunRequested;
     public event Func<AutoMapRunVariant, Task>? ResetAutoMapRunRequested;
@@ -1234,44 +1234,77 @@ public partial class NodesWindow : Window
         finally { QuickMotorLinkCheckButton.IsEnabled = true; }
     }
 
-    private async void ElectronicsEndTaskButton_Click(object sender, RoutedEventArgs e)
+    private TaskEndTestingOptions SelectedTaskEndTestingOptions() =>
+        new(
+            TestingEndTaskModeComboBox.SelectedIndex switch
+            {
+                1 => TaskEndTestingMode.NavigationEnd,
+                2 => TaskEndTestingMode.PausedAutoMapReset,
+                _ => TaskEndTestingMode.Automatic
+            },
+            TestingEndTaskRouteComboBox.SelectedIndex == 1
+                ? TaskEndTestingReceiver.LegacyMain1
+                : TaskEndTestingReceiver.Navigation17,
+            TestingAutoMapVariantComboBox.SelectedIndex == 1
+                ? AutoMapRunVariant.VisionNoStar
+                : AutoMapRunVariant.OutdoorRtk);
+
+    private async void TestingEndTaskButton_Click(object sender, RoutedEventArgs e)
     {
-        if (ElectronicsEndTaskRequested is null)
+        if (TestingEndTaskRequested is null)
         {
-            ElectronicsEndTaskStatusText.Text = "Нет обработчика команды END TASK.";
+            TestingEndTaskStatusText.Text = "Нет обработчика END TASK TESTING.";
             return;
         }
-        var answer = MessageBox.Show(WpfApplication.Current.MainWindow ?? this,
-            "Отменить текущее задание выбранного подключённого робота?\n\n" +
-            "Это может безвозвратно сбросить прогресс текущей работы. " +
-            "Для обычного задания отправляется штатный END TASK; " +
-            "для подтверждённой ПАУЗЫ автокартирования используется MamoSuite Auto Map Run → Reset.\n" +
-            "Приложение проверит новый статус после команды. " +
-            "STOP и PARK — другие действия. Продолжить?",
-            "END TASK · подтверждение оператора",
-            MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
-        if (answer != MessageBoxResult.Yes) return;
+        var options = SelectedTaskEndTestingOptions();
+        var confirmed = MessageBox.Show(WpfApplication.Current.MainWindow ?? this,
+            "Отменить текущее задание на выбранном подключённом роботе?\n\n" +
+            $"Режим: {options.Mode}; маршрут: {options.Receiver}; AutoMap: {options.ResetVariant}.\n" +
+            "Задание и его прогресс могут быть потеряны. Команда не является аварийным STOP.\n" +
+            "Выполнить ОДНУ команду и записать TX/RX?",
+            "TESTING · END TASK", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+        if (confirmed != MessageBoxResult.Yes) return;
 
-        ElectronicsEndTaskButton.IsEnabled = false;
-        ElectronicsEndTaskStatusText.Text = "Проверяю свежий статус → отправляю команду → подтверждаю завершение по двум новым RX…";
-        ElectronicsEndTaskStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(50));
+        TestingEndTaskButton.IsEnabled = false;
+        TestingEndTaskStatusText.Text = "RUNNING · PRE/TX/ACK/STATE";
+        TestingEndTaskTraceText.Text = "";
+        TestingEndTaskStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(65));
+        var trace = new Progress<string>(line =>
+        {
+            TestingEndTaskTraceText.AppendText(line + Environment.NewLine);
+            TestingEndTaskTraceText.ScrollToEnd();
+        });
         try
         {
-            var text = await ElectronicsEndTaskRequested(timeout.Token);
-            ElectronicsEndTaskStatusText.Text = text;
-            ElectronicsEndTaskStatusText.Foreground = (MediaBrush)FindResource(
-                text.StartsWith("TASK ENDED", StringComparison.Ordinal) ? "AccentBrush" : "WarnBrush");
+            var result = await TestingEndTaskRequested(options, trace, timeout.Token);
+            TestingEndTaskStatusText.Text = result;
+            TestingEndTaskStatusText.Foreground = (MediaBrush)FindResource(
+                result.StartsWith("TASK ENDED", StringComparison.Ordinal) ? "AccentBrush" : "WarnBrush");
+            TestingEndTaskTraceText.AppendText("FINAL · " + result + Environment.NewLine);
         }
-        catch (Exception error)
+        catch (Exception exception)
         {
-            ElectronicsEndTaskStatusText.Text = $"END TASK ERROR · {error.Message}";
-            ElectronicsEndTaskStatusText.Foreground = (MediaBrush)FindResource("ErrorBrush");
+            TestingEndTaskStatusText.Text = "TEST ERROR · " + exception.Message;
+            TestingEndTaskStatusText.Foreground = (MediaBrush)FindResource("ErrorBrush");
+            TestingEndTaskTraceText.AppendText("ERROR · " + exception + Environment.NewLine);
         }
-        finally
-        {
-            ElectronicsEndTaskButton.IsEnabled = true;
-        }
+        finally { TestingEndTaskButton.IsEnabled = true; }
+    }
+
+    private void TestingCopyTraceButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (!string.IsNullOrWhiteSpace(TestingEndTaskTraceText.Text))
+            System.Windows.Clipboard.SetText(TestingEndTaskTraceText.Text);
+    }
+
+    private void TestingCompareMamoSuiteButton_Click(object sender, RoutedEventArgs e)
+    {
+        var compared = TaskEndFrameInspector.Compare(TestingMamoSuiteTxBox.Text,
+            SelectedTaskEndTestingOptions().Receiver);
+        TestingMamoSuiteComparisonText.Text = compared;
+        TestingMamoSuiteComparisonText.Foreground = (MediaBrush)FindResource(
+            compared.StartsWith("MATCH", StringComparison.Ordinal) ? "AccentBrush" : "WarnBrush");
     }
 
     private async void RunConnectCheckingButton_Click(object sender, RoutedEventArgs e) =>
@@ -3559,6 +3592,7 @@ public partial class NodesWindow : Window
             "tests" => NodeTabs.Items[1],
             "monitor" or "power" => NodeTabs.Items[1],
             "complex" => ComplexTestsTab,
+            "testing" => TestingLabTab,
             "stress" => StressTestTab,
             "charging" => ChargingTestTab,
             "discharge" => DischargeTestTab,
@@ -9813,6 +9847,7 @@ public partial class NodesWindow : Window
         {
             "monitor" => NodeTabs.Items[1],
             "complex" => ComplexTestsTab,
+            "testing" => TestingLabTab,
             "stress" => StressTestTab,
             "charging" => ChargingTestTab,
             "discharge" => DischargeTestTab,

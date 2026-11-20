@@ -381,7 +381,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             // Short receive window, no motor movement command.
             await Task.Delay(350);
         };
-        _nodesWindow.ElectronicsEndTaskRequested += EndCurrentTaskFromElectronicsAsync;
+        _nodesWindow.TestingEndTaskRequested += EndCurrentTaskFromTestingAsync;
         _nodesWindow.StartAutoMapRunRequested += StartAutoMapRunAsync;
         _nodesWindow.StopAutoMapRunRequested += StopAutoMapRunAsync;
         _nodesWindow.ResetAutoMapRunRequested += variant => _robot.ResetAutoMapRunAsync(variant);
@@ -416,128 +416,134 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         Loaded += RobotWorkspaceControl_Loaded;
     }
 
-    private async Task<string> EndCurrentTaskFromElectronicsAsync(CancellationToken cancellationToken)
+    private async Task<string> EndCurrentTaskFromTestingAsync(
+        TaskEndTestingOptions options, IProgress<string> trace, CancellationToken cancellationToken)
     {
-        if (!_robot.IsConnected)
-            return "BLE LOST · подключите робота.";
+        void Record(string stage, string detail)
+        {
+            var line = $"{DateTimeOffset.Now:HH:mm:ss.fff} | {stage} | {detail}";
+            CaptureUiMarker("TESTING END TASK · " + stage, detail);
+            trace.Report(line);
+        }
+
+        if (!_robot.IsConnected) return "BLE LOST · подключите робота.";
         if (WorkspaceBusy)
-            throw new InvalidOperationException("END TASK недоступен при активных сервисных испытаниях.");
+            throw new InvalidOperationException("END TASK недоступен во время других сервисных испытаний.");
 
-        var identityGeneration = Interlocked.Read(ref _connectedRobotGeneration);
+        var generation = Interlocked.Read(ref _connectedRobotGeneration);
         bool SameRobot() => _robot.IsConnected &&
-            identityGeneration == Interlocked.Read(ref _connectedRobotGeneration);
+            generation == Interlocked.Read(ref _connectedRobotGeneration);
+        Record("PROFILE_RESOLVED", $"session={generation}; model={_robot.Profile.ProductName}; " +
+            $"hardwareProfile={_robot.Profile.HardwareCode}; firmware={FirmwareHeaderText.Text}; " +
+            $"mode={options.Mode}; selectedReceiver={options.Receiver}");
 
-        // Never authorize cancellation on a cached pre-connection status or an
-        // uncorrelated packet (e.g. Wi-Fi, LoRa, sensor or battery only).
-        var prePollAt = DateTimeOffset.Now;
-        CaptureUiMarker("END TASK · PRE POLL", $"robotGeneration={identityGeneration}");
+        var prePoll = DateTimeOffset.Now;
+        Record("PRE_STATE_POLL", $"requestAt={prePoll:O}");
         await _robot.RequestTaskStateOnlyAsync(cancellationToken);
         for (var i = 0; i < 16 && SameRobot() &&
-             !(_lastSystemStatusAt is { } preRx && preRx > prePollAt); i++)
+             !(_lastSystemStatusAt is { } rx && rx > prePoll); i++)
             await Task.Delay(250, cancellationToken);
-        if (!SameRobot()) return "BLE LOST · состояние до команды не подтверждено.";
-        if (_lastSystemStatusAt is not { } freshAt || freshAt <= prePollAt)
+        if (!SameRobot()) return "BLE LOST · статус до команды неизвестен.";
+        if (_lastSystemStatusAt is not { } freshAt || freshAt <= prePoll)
         {
-            CaptureUiMarker("END TASK · BLOCKED", "NO DATA · no fresh DeviceWorkState response");
-            return "NO DATA · робот не ответил свежим статусом. Команда не отправлена.";
+            Record("BLOCKED", "NO DATA · no fresh DeviceWorkState");
+            return "NO DATA · нет свежего DeviceWorkState; команда не отправлена.";
         }
 
         var before = _lastRobotSystemStatus;
+        Record("PRE_STATE_RX", $"state={before}; rx={freshAt:O}; " +
+            $"wheel={_lastWheelSpeedAbs?.ToString("0.000") ?? "NO DATA"}; " +
+            $"cutter={_lastCutterRpm?.ToString("0") ?? "NO DATA"}");
         if (!TaskEndStateVerifier.IsActiveJob(before))
         {
-            CaptureUiMarker("END TASK · BLOCKED", $"NO ACTIVE TASK · status={before}");
-            return $"NO ACTIVE TASK · статус {before?.ToString() ?? "?"}. " +
-                   "Завершение не отправлено: активное задание не подтверждено.";
+            Record("BLOCKED", $"NO ACTIVE TASK · status={before}");
+            return $"NO ACTIVE TASK · статус {before}, команда не отправлена.";
         }
 
-        // This maps only paused auto-mapping to the existing OEM MamoSuite
-        // Auto Map Run Reset: PdtTestReq(action=0). For normal mowing/return/
-        // manual control use verified NavTaskCtrl(type=1/action=4), NEVER a
-        // guessed generic PDT Reset opcode. Active moving Auto Map continues
-        // through ordinary END TASK, not a PDT mode switch during movement.
-        var pausedAutoMap = TaskEndStateVerifier.UseAutoMapReset(before);
+        var reset = options.Mode == TaskEndTestingMode.PausedAutoMapReset ||
+                    (options.Mode == TaskEndTestingMode.Automatic &&
+                     TaskEndStateVerifier.UseAutoMapReset(before));
+        if (reset && !TaskEndStateVerifier.UseAutoMapReset(before))
+        {
+            Record("BLOCKED", $"Auto Map PDT Reset requires paused mapping 46, actual={before}");
+            return "BLOCKED · MamoSuite Auto Map Reset предназначен только для state 46.";
+        }
+        if (reset && (_lastWheelSpeedAbs is > 0.02 || _lastCutterRpm is > 100))
+        {
+            Record("BLOCKED", "PDT reset during active motor movement");
+            return "BLOCKED · колёса/ножи ещё движутся.";
+        }
+
+        var receiver = options.Receiver == TaskEndTestingReceiver.Navigation17 ? 17 : 1;
         var commandAt = DateTimeOffset.Now;
-        var route = pausedAutoMap ? "MamoSuite Auto Map Run Reset · PDT action=0"
-                                  : "MamoSuite NavTaskCtrl · type=1/action=4";
-        CaptureUiMarker("END TASK · OPERATOR CONFIRMED", $"pre={before}; route={route}; readOnly={_robot.ReadOnlyFieldMode}");
-        RobotTaskControlAck? ack = null;
+        Task<RobotTaskControlAck?>? pendingAck = null;
+        Record("COMMAND_SELECTED", reset
+            ? $"MamoSuite PdtTestReq action=0; variant={options.ResetVariant}; receiver=13"
+            : $"LubaMsg type=240 sender=7 receiver={receiver}; MctlNav field37; NavTaskCtrl type=1/action=4");
         try
         {
-            if (pausedAutoMap)
+            if (reset)
             {
-                if (_lastWheelSpeedAbs is > 0.02 || _lastCutterRpm is > 100)
-                    return "BLOCKED · робот ещё движется/вращает ножи. " +
-                           "Сервисный PDT Reset во время движения запрещён.";
-                var variant = _robot.Profile.Capabilities.Lidar
-                    ? AutoMapRunVariant.VisionNoStar : AutoMapRunVariant.OutdoorRtk;
-                CaptureUiMarker("END TASK · PDT RESET TX", $"variant={variant}; pre={before}");
-                await _robot.ResetAutoMapRunAsync(variant, cancellationToken);
+                Record("TX_DISPATCH", $"Auto Map Reset · {options.ResetVariant}");
+                await _robot.ResetAutoMapRunAsync(options.ResetVariant, cancellationToken);
             }
             else
             {
-                CaptureUiMarker("END TASK · NAV TX", $"type=1; action=4; pre={before}; firmware={_robot.Profile.HardwareCode}");
-                ack = await _robot.EndCurrentTaskAsync(cancellationToken, allowReadOnlyForTaskEnd: true);
-                CaptureUiMarker("END TASK · NAV ACK", ack is null
-                    ? "NO ACK" : $"type={ack.Type}; action={ack.Action}; result RAW={ack.ResultCode}; nav={ack.NavState}");
+                // An ACK is optional and often absent: begin post-state polling
+                // immediately after the physical BLE write, not 9 seconds later.
+                pendingAck = await _robot.BeginEndTaskTestingAsync(
+                    options.Receiver == TaskEndTestingReceiver.Navigation17,
+                    cancellationToken, allowReadOnlyForTaskEnd: true);
+                Record("TX_WRITTEN", $"receiver={receiver}; action=4; ACK monitoring independent");
             }
         }
         catch (InvalidOperationException) when (!SameRobot())
         {
-            return "BLE LOST · результат команды неизвестен.";
+            return "BLE LOST · результат TX неизвестен.";
         }
-        if (!SameRobot()) return "BLE LOST · результат команды неизвестен.";
+        if (!SameRobot()) return "BLE LOST · post-state не подтверждён.";
 
-        // No NavTaskCtrl ACK is expected from the separate PDT Auto Map Reset
-        // transport; for normal END TASK, a missing ACK stays explicitly visible.
         var evidence = new TaskEndStateEvidence(commandAt);
         for (var attempt = 0; attempt < 18; attempt++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!SameRobot())
-                return "BLE LOST · команда отправлена, но результат не подтверждён.";
-
+            if (!SameRobot()) return "BLE LOST · post-state неизвестен.";
             var requestTime = DateTimeOffset.Now;
             try { await _robot.RequestTaskStateOnlyAsync(cancellationToken); }
             catch (InvalidOperationException) when (!SameRobot())
-            { return "BLE LOST · команда отправлена, но результат не подтверждён."; }
-            // Wait for a NEW status RX, not a stale field or unrelated frame.
-            for (var j = 0; j < 4 && SameRobot() &&
-                 !(_lastSystemStatusAt is { } responseAt && responseAt > requestTime); j++)
+            { return "BLE LOST · post-state неизвестен."; }
+            for (var n = 0; n < 4 && SameRobot() &&
+                 !(_lastSystemStatusAt is { } rx && rx > requestTime); n++)
                 await Task.Delay(200, cancellationToken);
-            if (!SameRobot()) return "BLE LOST · результат не подтверждён.";
+            if (!SameRobot()) return "BLE LOST · post-state неизвестен.";
             if (_lastSystemStatusAt is { } received && received > requestTime)
             {
                 evidence.Observe(received, _lastRobotSystemStatus);
-                CaptureUiMarker("END TASK · POST STATE",
-                    $"attempt={attempt + 1}; status={_lastRobotSystemStatus}; rx={received:O}; readySamples={evidence.ConsecutiveReadyReports}");
+                Record("TASK_LIFECYCLE_RX", $"sample={attempt + 1}; " +
+                    $"state={_lastRobotSystemStatus}; rx={received:O}; " +
+                    $"readyStreak={evidence.ConsecutiveReadyReports}");
                 if (evidence.ConfirmedEnded)
                 {
-                    var ackInfo = pausedAutoMap ? "PDT Reset (отдельный ACK не подтверждён)" :
-                                  ack is null ? "NO ACK" :
-                                  $"ACK result RAW={ack.ResultCode}, nav={ack.NavState?.ToString() ?? "?"}";
-                    // VA32XZEJ / LUBA 3: NavTaskCtrl sometimes sends no ACK even
-                    // though two fresh post-command DeviceWorkState reports prove READY.
-                    // Distinguish verified lifecycle state from an unobserved command ACK.
-                    var outcome = TaskEndStateVerifier.VerifiedOutcome(
-                        evidence.ConfirmedEnded, ack is not null, pausedAutoMap);
-                    CaptureUiMarker("END TASK · TERMINAL STATE", $"pre={before}; post=11; {ackInfo}; result={outcome}");
-                    // Physical STOP is a separate safety action. READY is lifecycle
-                    // evidence only; do not silently disable global READ ONLY here.
-                    return $"{outcome} · статус {before} → READY (11), 2 свежих RX; {ackInfo}. " +
-                           "Остановка моторов этим тестом отдельно не подтверждалась.";
+                    var ack = pendingAck?.IsCompletedSuccessfully == true ? pendingAck.Result : null;
+                    Record("NAV_ACK_RAW", reset ? "PDT ACK not verified" :
+                        ack is null ? "NO ACK / PENDING" :
+                        $"type={ack.Type}; action={ack.Action}; RAW result={ack.ResultCode}; nav={ack.NavState}");
+                    var outcome = TaskEndStateVerifier.VerifiedOutcome(true, ack is not null, reset);
+                    Record("FINAL_VERDICT", $"state={before}->11; two fresh READY; {outcome}");
+                    return $"{outcome} · {before} → READY 11, два свежих RX. " +
+                           "Физический STOP и исчезновение job ID отдельно не подтверждались.";
                 }
             }
-            await Task.Delay(350, cancellationToken);
+            await Task.Delay(250, cancellationToken);
         }
-        var ackSummary = pausedAutoMap ? "PDT Reset TX" :
-                          ack is null ? "NO ACK" :
-                          $"ACK result RAW={ack.ResultCode}, nav={ack.NavState?.ToString() ?? "?"}";
-        var final = ack is null && !pausedAutoMap ? "NO ACK / NO STATE CHANGE" : "NO STATE CHANGE";
-        CaptureUiMarker("END TASK · INCONCLUSIVE",
-            $"pre={before}; post={_lastRobotSystemStatus}; route={route}; {ackSummary}; result={final}");
-        return $"{final} · {ackSummary}; статус {before} → " +
-               $"{_lastRobotSystemStatus?.ToString() ?? "NO DATA"}. " +
-               "Задание не подтверждено завершённым. Автоповтора нет.";
+        var finalAck = pendingAck is null ? null : await pendingAck;
+        Record("NAV_ACK_RAW", reset ? "PDT Reset ACK not verified" :
+            finalAck is null ? "NO ACK" :
+            $"type={finalAck.Type}; action={finalAck.Action}; RAW result={finalAck.ResultCode}; nav={finalAck.NavState}");
+        Record("FINAL_VERDICT", $"INCONCLUSIVE · state={before}→{_lastRobotSystemStatus}; " +
+                               $"readyStreak={evidence.ConsecutiveReadyReports}");
+        return $"INCONCLUSIVE · state {before} → {_lastRobotSystemStatus?.ToString() ?? "NO DATA"}; " +
+               "задание не подтверждено завершённым, автоповторов нет.";
     }
 
     private async Task<MamoSuiteEndpointProbeResult> ProbeMamoSuiteEndpointAsync(
@@ -615,6 +621,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private (WpfButton Button, string Icon, string Label)[] NavigationItems =>
     [
         (NavMonitorButton, "⌂", "Главный экран"),
+        (NavTestingButton, "⚗", "TESTING"),
         (NavComplexButton, "◆", "Комплексные тесты"),
         (NavStressButton, "⚙", "Стресс-тест"),
         (NavChargingButton, "⚡", "Тест зарядки"),
