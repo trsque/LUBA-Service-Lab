@@ -76,6 +76,9 @@ jobs:
       - name: Regression test — END TASK state evidence and MamoSuite Reset routing
         run: dotnet run --project tools/TaskEndRegression/TaskEndRegression.csproj --configuration Release
 
+      - name: Regression test — Mammotion Kit cloud error history decoder
+        run: dotnet run --project tools/CloudErrorHistoryRegression/CloudErrorHistoryRegression.csproj --configuration Release
+
       - name: Regression test — first-cycle parking dock and return states
         run: dotnet run --project tools/ParkingStateRegression/ParkingStateRegression.csproj --configuration Release
 
