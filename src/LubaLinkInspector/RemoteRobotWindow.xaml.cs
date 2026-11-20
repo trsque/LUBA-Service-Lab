@@ -80,7 +80,7 @@ public partial class RemoteRobotWindow : Window
         }
     }
 
-    private void DeviceSuggestionsList_PreviewKeyDown(object sender, KeyEventArgs e)
+    private void DeviceSuggestionsList_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
         if (e.Key == Key.Escape)
         {
@@ -96,7 +96,7 @@ public partial class RemoteRobotWindow : Window
         }
     }
 
-    private async void DeviceNameBox_PreviewKeyDown(object sender, KeyEventArgs e)
+    private async void DeviceNameBox_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
         if (e.Key == Key.Escape && DeviceSuggestionsPopup.IsOpen)
         {
