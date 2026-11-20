@@ -23,6 +23,12 @@ on:
 permissions:
   contents: read
 
+# New experimental commits must not be overwritten by an older, still-running
+# release job uploading an EXE under the same vX.Y.Z-test tag.
+concurrency:
+  group: luba-windows-release-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     name: Verify & publish Windows EXE
@@ -62,6 +68,9 @@ jobs:
         run: python tools/verify_apcomm_knowledge.py
       - name: Verify MamoSuite 2.10 service integration
         run: python tools/verify_mamosuite_210.py
+
+      - name: Verify remote cloud error history and zero BLE request regression
+        run: python tools/verify_cloud_error_history_integration.py
 
       - name: Regression test — RTK FIX stability and stale telemetry
         run: dotnet run --project tools/RtkStabilityRegression/RtkStabilityRegression.csproj --configuration Release

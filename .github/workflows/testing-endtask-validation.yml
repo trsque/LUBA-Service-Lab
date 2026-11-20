@@ -29,3 +29,4 @@ jobs:
           python tools/verify_protocol.py
           python tools/verify_ui_architecture.py
           python tools/verify_motor_presence.py
+          python tools/verify_cloud_error_history_integration.py
