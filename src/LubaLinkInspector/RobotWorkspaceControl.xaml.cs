@@ -4515,10 +4515,14 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     {
         if (_remoteRobotWindow is { IsVisible: true })
         {
+            _remoteRobotWindow.RefreshConnectedRobotHint();
             _remoteRobotWindow.Activate();
             return;
         }
-        _remoteRobotWindow = new RemoteRobotWindow(_mammotionService, _connectedDevice?.Name)
+        _remoteRobotWindow = new RemoteRobotWindow(
+            _mammotionService,
+            _robot.IsConnected ? _connectedDevice?.Name : null,
+            () => _robot.IsConnected ? _connectedDevice?.Name : null)
         {
             Owner = OwnerWindow
         };

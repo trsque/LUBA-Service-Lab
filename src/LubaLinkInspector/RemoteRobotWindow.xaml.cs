@@ -26,6 +26,9 @@ public partial class RemoteRobotWindow : Window
         RefreshSuggestions(open: false);
     }
 
+    public void RefreshConnectedRobotHint() =>
+        RefreshSuggestions(open: DeviceSuggestionsPopup.IsOpen);
+
     private void RefreshSuggestions(bool open)
     {
         if (_suppressSuggestions) return;

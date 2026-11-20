@@ -45,7 +45,7 @@
                                                        Foreground="#F2F6FC" VerticalAlignment="Center"
                                                        TextTrimming="CharacterEllipsis"/>
                                             <TextBlock Grid.Column="1" Text="{Binding ContextLabel}"
-                                                       Foreground="#91ADC5" FontSize="10"
+                                                       FontSize="10"
                                                        VerticalAlignment="Center" Margin="14,0,3,0">
                                                 <TextBlock.Style>
                                                     <Style TargetType="TextBlock">
