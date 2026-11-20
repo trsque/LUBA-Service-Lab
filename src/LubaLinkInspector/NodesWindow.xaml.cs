@@ -383,6 +383,7 @@ public partial class NodesWindow : Window
     public event Func<Task>? ConnectCheckingRequested;
     public event Func<Task>? QuickMotorLinksRequested;
     public event Func<TaskEndTestingOptions, IProgress<string>, CancellationToken, Task<string>>? TestingEndTaskRequested;
+    public event Func<string, CancellationToken, Task<MammotionCloudErrorHistory>>? TestingCloudErrorHistoryRequested;
     public event Func<AutoMapRunRequest, Task>? StartAutoMapRunRequested;
     public event Func<Task>? StopAutoMapRunRequested;
     public event Func<AutoMapRunVariant, Task>? ResetAutoMapRunRequested;
@@ -1232,6 +1233,53 @@ public partial class NodesWindow : Window
             QuickMotorLinkStatusText.Text = "Quick Check INCONCLUSIVE: " + error.Message;
         }
         finally { QuickMotorLinkCheckButton.IsEnabled = true; }
+    }
+
+    private async void TestingCloudInquiryButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (TestingCloudErrorHistoryRequested is null)
+        {
+            TestingCloudHistoryStatusText.Text = "NO HANDLER · серверный клиент не подключён.";
+            return;
+        }
+        var name = TestingCloudDeviceNameBox.Text.Trim();
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            TestingCloudHistoryStatusText.Text = "Введите Device Name робота (например Luba-VSQ8RAPK).";
+            return;
+        }
+
+        TestingCloudInquiryButton.IsEnabled = false;
+        TestingCloudDeviceNameBox.IsEnabled = false;
+        TestingCloudHistoryGrid.ItemsSource = null; // never mix rows from different robots
+        TestingCloudHistoryStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
+        TestingCloudHistoryStatusText.Text = $"INQUIRY · читаю историю ошибок {name} из Mammotion Service…";
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(32));
+        try
+        {
+            var history = await TestingCloudErrorHistoryRequested(name, timeout.Token);
+            if (!history.DeviceName.Equals(name, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Сервер вернул историю другого Device Name.");
+            TestingCloudHistoryGrid.ItemsSource = history.Entries;
+            TestingCloudHistoryStatusText.Foreground = (MediaBrush)FindResource("AccentBrush");
+            TestingCloudHistoryStatusText.Text = $"COMPLETE · {history.DeviceName}: " +
+                $"{history.Entries.Count} записей · сервер {history.RetrievedAt:yyyy-MM-dd HH:mm:ss} · source Mammotion Kit";
+        }
+        catch (OperationCanceledException)
+        {
+            TestingCloudHistoryStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
+            TestingCloudHistoryStatusText.Text = "TIMEOUT · серверный запрос прерван, история не подтверждена.";
+        }
+        catch (Exception error)
+        {
+            TestingCloudHistoryStatusText.Foreground = (MediaBrush)FindResource("ErrorBrush");
+            TestingCloudHistoryStatusText.Text = "INQUIRY FAILED · " + error.Message;
+        }
+        finally
+        {
+            TestingCloudInquiryButton.IsEnabled = true;
+            TestingCloudDeviceNameBox.IsEnabled = true;
+        }
     }
 
     private TaskEndTestingOptions SelectedTaskEndTestingOptions() =>
@@ -8563,6 +8611,12 @@ public partial class NodesWindow : Window
     {
         if (!string.IsNullOrWhiteSpace(robotName)) _robotName = robotName.Trim();
         ConnectedRobotText.Text = _robotName;
+        // Pre-fill only while the operator has not supplied a different lookup name.
+        // Server history must remain usable even without an active BLE connection.
+        if (TestingCloudDeviceNameBox is not null &&
+            string.IsNullOrWhiteSpace(TestingCloudDeviceNameBox.Text) &&
+            _robotName.Contains('-', StringComparison.Ordinal))
+            TestingCloudDeviceNameBox.Text = _robotName;
         LoadWarranty();
     }
 
