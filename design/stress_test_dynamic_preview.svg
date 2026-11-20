@@ -173,25 +173,25 @@
 <text x="875" y="600" fill="#edf7fb" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end" opacity="0">42°C<animate attributeName="opacity" values="0;0;1;0" dur="4s" repeatCount="indefinite"/></text>
 <rect x="917" y="389" width="189" height="251" rx="8" fill="#0b263a" stroke="#5b6075" stroke-width="1"/>
 <text x="1035" y="415" fill="#9bb7c8" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="middle">ФАКТ</text>
-<line x1="969" y1="431" x2="969" y2="610" stroke="#6d8da4" stroke-width="3"/>
-<line x1="960" y1="431.0" x2="981" y2="431.0" stroke="#81a7bb" stroke-width="2"/>
-<text x="950" y="435.0" fill="#a7c4d6" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end">70</text>
-<line x1="960" y1="470.77777777777777" x2="981" y2="470.77777777777777" stroke="#81a7bb" stroke-width="2"/>
-<text x="950" y="474.77777777777777" fill="#a7c4d6" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end">60</text>
-<line x1="960" y1="510.55555555555554" x2="981" y2="510.55555555555554" stroke="#81a7bb" stroke-width="2"/>
-<text x="950" y="514.5555555555555" fill="#a7c4d6" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end">50</text>
-<line x1="960" y1="550.3333333333334" x2="981" y2="550.3333333333334" stroke="#81a7bb" stroke-width="2"/>
-<text x="950" y="554.3333333333334" fill="#a7c4d6" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end">40</text>
-<line x1="960" y1="590.1111111111111" x2="981" y2="590.1111111111111" stroke="#81a7bb" stroke-width="2"/>
-<text x="950" y="594.1111111111111" fill="#a7c4d6" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end">30</text>
-<line x1="960" y1="610.0" x2="981" y2="610.0" stroke="#81a7bb" stroke-width="2"/>
-<text x="950" y="614.0" fill="#a7c4d6" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end">25</text>
+<line x1="969" y1="444" x2="969" y2="601" stroke="#6d8da4" stroke-width="3"/>
+<line x1="960" y1="444.0" x2="981" y2="444.0" stroke="#81a7bb" stroke-width="2"/>
+<text x="950" y="448.0" fill="#a7c4d6" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end">70</text>
+<line x1="960" y1="478.8888888888889" x2="981" y2="478.8888888888889" stroke="#81a7bb" stroke-width="2"/>
+<text x="950" y="482.8888888888889" fill="#a7c4d6" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end">60</text>
+<line x1="960" y1="513.7777777777778" x2="981" y2="513.7777777777778" stroke="#81a7bb" stroke-width="2"/>
+<text x="950" y="517.7777777777778" fill="#a7c4d6" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end">50</text>
+<line x1="960" y1="548.6666666666666" x2="981" y2="548.6666666666666" stroke="#81a7bb" stroke-width="2"/>
+<text x="950" y="552.6666666666666" fill="#a7c4d6" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end">40</text>
+<line x1="960" y1="583.5555555555555" x2="981" y2="583.5555555555555" stroke="#81a7bb" stroke-width="2"/>
+<text x="950" y="587.5555555555555" fill="#a7c4d6" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end">30</text>
+<line x1="960" y1="601.0" x2="981" y2="601.0" stroke="#81a7bb" stroke-width="2"/>
+<text x="950" y="605.0" fill="#a7c4d6" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end">25</text>
 <g>
-<text x="1037" y="500" fill="#f6d493" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="800" text-anchor="middle" opacity="1">47 мм<animate attributeName="opacity" values="1;0;0;0" dur="4s" repeatCount="indefinite"/></text>
-<text x="1037" y="500" fill="#f6d493" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="800" text-anchor="middle" opacity="0">50 мм<animate attributeName="opacity" values="0;1;0;0" dur="4s" repeatCount="indefinite"/></text>
-<text x="1037" y="500" fill="#f6d493" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="800" text-anchor="middle" opacity="0">53 мм<animate attributeName="opacity" values="0;0;1;0" dur="4s" repeatCount="indefinite"/></text>
-<rect x="982" y="514" width="107" height="11" rx="5" fill="#f0c277" stroke="none" stroke-width="1"/>
-<animateTransform attributeName="transform" type="translate" values="0 0;0 -12;0 -24;0 0" dur="4s" repeatCount="indefinite"/></g>
+<text x="1037" y="510" fill="#f6d493" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="800" text-anchor="middle" opacity="1">47 мм<animate attributeName="opacity" values="1;0;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="1037" y="510" fill="#f6d493" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="800" text-anchor="middle" opacity="0">50 мм<animate attributeName="opacity" values="0;1;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="1037" y="510" fill="#f6d493" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="800" text-anchor="middle" opacity="0">47 мм<animate attributeName="opacity" values="0;0;1;0" dur="4s" repeatCount="indefinite"/></text>
+<rect x="982" y="524" width="107" height="11" rx="5" fill="#f0c277" stroke="none" stroke-width="1"/>
+<animateTransform attributeName="transform" type="translate" values="0 0.0;0 -10.5;0 0.0;0 0.0" dur="4s" repeatCount="indefinite"/></g>
 <text x="1036" y="625" fill="#7f9eb3" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="600" text-anchor="middle">мм</text>
 <rect x="1139" y="390" width="228" height="54" rx="6" fill="#0b263a" stroke="#375275" stroke-width="1"/>
 <text x="1149" y="408" fill="#b9d5e7" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="start">CPU</text>

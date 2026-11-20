@@ -2,8 +2,19 @@
 
 from html import escape
 from pathlib import Path
+import sys
 
 W, H = 1649, 928
+RANGE_SWEEP = "--range-sweep" in sys.argv
+DURATION = 8 if RANGE_SWEEP else 4
+SWEEP_FRACTIONS = (0, .25, .5, .75, 1, .75, .5, .25, 0)
+
+def samples(value, minimum, maximum, delta):
+    return [minimum + (maximum-minimum)*f for f in SWEEP_FRACTIONS] if RANGE_SWEEP else [value,value+delta,value]
+
+def labels(values, unit, precision=0):
+    return [f"{v:.{precision}f}{unit}" for v in values]
+
 parts = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">',
          '<defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#071222"/><stop offset="1" stop-color="#101f38"/></linearGradient>'
          '<linearGradient id="panel" x2="1" y2="1"><stop stop-color="#142940"/><stop offset="1" stop-color="#1d254a"/></linearGradient>'
@@ -15,7 +26,7 @@ def rect(x, y, w, h, fill, stroke="none", radius=0, sw=1):
 def txt(x, y, value, size=13, color="#e9f4ff", weight=400, anchor="start"):
     parts.append(f'<text x="{x}" y="{y}" fill="{color}" font-family="Segoe UI, Arial, sans-serif" font-size="{size}" font-weight="{weight}" text-anchor="{anchor}">{escape(value)}</text>')
 
-def live_txt(x, y, values, size=13, color="#e9f4ff", weight=700, anchor="start", dur=4):
+def live_txt(x, y, values, size=13, color="#e9f4ff", weight=700, anchor="start", dur=None):
     """Crossfade sample readings; live WPF will animate only on actual RX changes."""
     for i, value in enumerate(values):
         opacities = ";".join("1" if n == i else "0" for n in range(len(values) + 1))
@@ -23,7 +34,7 @@ def live_txt(x, y, values, size=13, color="#e9f4ff", weight=700, anchor="start",
             f'<text x="{x}" y="{y}" fill="{color}" font-family="Segoe UI, Arial, sans-serif" '
             f'font-size="{size}" font-weight="{weight}" text-anchor="{anchor}" opacity="{1 if i == 0 else 0}">'
             f'{escape(value)}<animate attributeName="opacity" values="{opacities}" '
-            f'dur="{dur}s" repeatCount="indefinite"/></text>')
+            f'dur="{dur or DURATION}s" repeatCount="indefinite"/></text>')
 
 def line(x1, y1, x2, y2, color="#29435d", sw=1):
     parts.append(f'<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" stroke="{color}" stroke-width="{sw}"/>')
@@ -50,8 +61,8 @@ def metric_bar(x, y, w, readings, minimum, maximum, h=5):
     fills = ";".join(color(v) for v in values)
     parts.append(f'<rect x="{x}" y="{y}" width="{max(2,w*fraction(values[0])):.1f}" '
                  f'height="{h}" rx="{h/2}" fill="{color(values[0])}">'
-                 f'<animate attributeName="width" values="{widths}" dur="4s" repeatCount="indefinite"/>'
-                 f'<animate attributeName="fill" values="{fills}" dur="4s" repeatCount="indefinite"/>'
+                 f'<animate attributeName="width" values="{widths}" dur="{DURATION}s" repeatCount="indefinite"/>'
+                 f'<animate attributeName="fill" values="{fills}" dur="{DURATION}s" repeatCount="indefinite"/>'
                  '</rect>')
 
 def path(points, color, width=2.2, opacity=1):
@@ -114,13 +125,16 @@ for i,(name,speed,amp,temp,sv,av,tv) in enumerate(wheel_rows):
     y=388+i*64
     rect(316,y,318,58,"#0b263a","#294e64",7)
     txt(326,y+17,name,12,"#d9edf8",700)
-    live_txt(625,y+17,[speed, f"{float(speed.split()[0])+.08:.2f} м/с", speed],13,"#6edbef",800,"end")
+    speed_values=samples(float(speed.split()[0]),0,1.2,.08)
+    amp_values=samples(float(amp.split()[0]),0,5,.2)
+    temp_values=samples(int(temp[:-2]),20,50,1)
+    live_txt(625,y+17,labels(speed_values," м/с",2),13,"#6edbef",800,"end")
     txt(326,y+38,"СКОРОСТЬ",9,"#91adbf")
-    metric_bar(391,y+33,64,[float(speed.split()[0]),float(speed.split()[0])+.08,float(speed.split()[0])],0,1.2,5)
-    live_txt(465,y+38,[amp, f"{float(amp.split()[0])+.2:.1f} А", amp],10,"#dfeefa",700)
-    metric_bar(499,y+33,47,[float(amp.split()[0]),float(amp.split()[0])+.2,float(amp.split()[0])],0,5,5)
-    live_txt(556,y+38,[temp, f"{int(temp[:-2])+1}°C", temp],10,"#dfeefa",700)
-    metric_bar(589,y+33,34,[int(temp[:-2]),int(temp[:-2])+1,int(temp[:-2])],20,50,5)
+    metric_bar(391,y+33,64,speed_values,0,1.2,5)
+    live_txt(465,y+38,labels(amp_values," А",1),10,"#dfeefa",700)
+    metric_bar(499,y+33,47,amp_values,0,5,5)
+    live_txt(556,y+38,labels(temp_values,"°C"),10,"#dfeefa",700)
+    metric_bar(589,y+33,34,temp_values,20,50,5)
 
 for i,(name,rpm,amp,temp,sv,av,tv) in enumerate([
     ("ЛЕВЫЙ НОЖ","3180 RPM","3.2 А","43°C",.72,.48,.53),
@@ -128,32 +142,33 @@ for i,(name,rpm,amp,temp,sv,av,tv) in enumerate([
     y=388+i*126
     rect(664,y,222,114,"#0b263a","#365478",7)
     txt(675,y+21,name,13,"#e4d9ff",700)
-    live_txt(875,y+21,[rpm, f"{int(rpm.split()[0])+90} RPM", rpm],12,"#d0b6ff",800,"end")
+    rpm_values=samples(int(rpm.split()[0]),0,4000,90)
+    live_txt(875,y+21,labels(rpm_values," RPM"),12,"#d0b6ff",800,"end")
     for j,(label,value,v,color) in enumerate([("ОБОРОТЫ",rpm,sv,"#ba9cff"),("ТОК",amp,av,"#50d6a6"),("ТЕМП.",temp,tv,"#efa873")]):
         yy=y+42+j*22
         txt(675,yy,label,9,"#9bb9c8")
         reading = int(value.split()[0]) if j == 0 else float(value.split()[0]) if j == 1 else int(value[:-2])
         change = 90 if j == 0 else .2 if j == 1 else 1
         low, high = ((0,4000) if j == 0 else (0,8) if j == 1 else (20,50))
-        metric_bar(733,yy-5,79,[reading,reading+change,reading],low,high,6)
-        variant = (f"{int(value.split()[0])+90} RPM" if j == 0 else
-                   f"{float(value.split()[0])+.2:.1f} А" if j == 1 else
-                   f"{int(value[:-2])+1}°C")
+        metric_values=samples(reading,low,high,change)
+        metric_bar(733,yy-5,79,metric_values,low,high,6)
         if j != 0:
-            live_txt(875,yy,[value,variant,value],11,"#edf7fb",700,"end")
+            live_txt(875,yy,labels(metric_values," А",1) if j == 1 else labels(metric_values,"°C"),11,"#edf7fb",700,"end")
 
 rect(917,389,189,251,"#0b263a","#5b6075",8)
 txt(1035,415,"ФАКТ",11,"#9bb7c8",700,"middle")
-line(969,431,969,610,"#6d8da4",3)
+line(969,444,969,601,"#6d8da4",3)
 for height in (70, 60, 50, 40, 30, 25):
-    yy = 431 + (70-height)/45*179
+    yy = 444 + (70-height)/45*157
     line(960,yy,981,yy,"#81a7bb",2)
     txt(950,yy+4,str(height),11,"#a7c4d6",700,"end")
 parts.append('<g>')
-live_txt(1037,500,["47 мм","50 мм","53 мм"],24,"#f6d493",800,"middle")
-rect(982,514,107,11,"#f0c277",radius=5)
+lift_values=samples(47,25,70,3)
+live_txt(1037,510,labels(lift_values," мм"),24,"#f6d493",800,"middle")
+rect(982,524,107,11,"#f0c277",radius=5)
+lift_moves = [f"0 {-(v-47)/45*157:.1f}" for v in lift_values]
 parts.append('<animateTransform attributeName="transform" type="translate" '
-             'values="0 0;0 -12;0 -24;0 0" dur="4s" repeatCount="indefinite"/></g>')
+             f'values="{";".join([*lift_moves,lift_moves[0]])}" dur="{DURATION}s" repeatCount="indefinite"/></g>')
 txt(1036,625,"мм",10,"#7f9eb3",600,"middle")
 
 temps=[("CPU", "51°C",.68),("IMU", "35°C",.47),("БАТАРЕЯ", "30°C",.40),
@@ -162,8 +177,9 @@ for i,(name,val,v) in enumerate(temps):
     x=1139+(i//4)*243; y=390+(i%4)*61
     rect(x,y,228,54,"#0b263a","#375275",6)
     txt(x+10,y+18,name,11,"#b9d5e7",700)
-    live_txt(x+218,y+18,[val,f"{int(val[:-2])+1}°C",val],12,"#ffd0aa",800,"end")
-    metric_bar(x+10,y+34,208,[int(val[:-2]),int(val[:-2])+1,int(val[:-2])],20,50,7)
+    temp_values=samples(int(val[:-2]),20,50,1)
+    live_txt(x+218,y+18,labels(temp_values,"°C"),12,"#ffd0aa",800,"end")
+    metric_bar(x+10,y+34,208,temp_values,20,50,7)
 
 # Two compact comparison plots.
 for x,title,w in [(305,"ТОКИ · BMS И КАЖДЫЙ МОТОР",653),(966,"ТЕМПЕРАТУРЫ · ВСЕ ДАТЧИКИ",667)]:
@@ -195,4 +211,5 @@ for j,c in enumerate(temp_colors):
     path([(1009+i*44,853-j*10-i*(1.6 if j==0 else .5)+((i+j)%3-1)*2) for i in range(14)],c,2,.90)
 
 parts.append('</svg>')
-Path(__file__).with_suffix('.svg').write_text('\n'.join(parts), encoding='utf-8')
+output = Path(__file__).with_name('stress_test_range_sweep.svg' if RANGE_SWEEP else 'stress_test_dynamic_preview.svg')
+output.write_text('\n'.join(parts), encoding='utf-8')
