@@ -35,6 +35,25 @@ def bar(x, y, w, value, color, h=5):
                  f'<animate attributeName="width" values="{";".join(f"{v:.1f}" for v in widths)}" '
                  'dur="4s" repeatCount="indefinite"/></rect>')
 
+def metric_bar(x, y, w, readings, minimum, maximum, h=5):
+    """Animate width and color from an explicit display range."""
+    def fraction(reading):
+        return max(0.0, min(1.0, (reading-minimum)/(maximum-minimum)))
+
+    def color(reading):
+        position = fraction(reading)
+        return "#52d5aa" if position < .50 else "#f4bd67" if position < .80 else "#f27776"
+
+    rect(x, y, w, h, "#273e55", radius=h/2)
+    values = [*readings, readings[0]]
+    widths = ";".join(f"{max(2,w*fraction(v)):.1f}" for v in values)
+    fills = ";".join(color(v) for v in values)
+    parts.append(f'<rect x="{x}" y="{y}" width="{max(2,w*fraction(values[0])):.1f}" '
+                 f'height="{h}" rx="{h/2}" fill="{color(values[0])}">'
+                 f'<animate attributeName="width" values="{widths}" dur="4s" repeatCount="indefinite"/>'
+                 f'<animate attributeName="fill" values="{fills}" dur="4s" repeatCount="indefinite"/>'
+                 '</rect>')
+
 def path(points, color, width=2.2, opacity=1):
     p = " ".join(f"{x},{y}" for x, y in points)
     parts.append(f'<polyline points="{p}" fill="none" stroke="{color}" stroke-width="{width}" opacity="{opacity}" stroke-linecap="round" stroke-linejoin="round"/>')
@@ -80,7 +99,7 @@ live_txt(1613, 315, ["11:24 / 30:00", "12:18 / 30:00", "13:12 / 30:00"], 12, "#e
 
 cards = [(305,340,"КОЛЁСНЫЕ МОТОРЫ","#74d5ee",340),
          (653,340,"НОЖЕВЫЕ МОТОРЫ","#c0a8ff",244),
-         (905,340,"ПОДЪЁМНЫЙ МЕХАНИЗМ","#f5c77b",213),
+         (905,340,"ПОДЪЁМ ДЕКИ","#f5c77b",213),
          (1126,340,"ТЕМПЕРАТУРЫ","#ffab7d",507)]
 for x,y,title,color,w in cards:
     rect(x,y,w,314,"url(#panel)",color,10,1.4)
@@ -97,11 +116,11 @@ for i,(name,speed,amp,temp,sv,av,tv) in enumerate(wheel_rows):
     txt(326,y+17,name,12,"#d9edf8",700)
     live_txt(625,y+17,[speed, f"{float(speed.split()[0])+.08:.2f} м/с", speed],13,"#6edbef",800,"end")
     txt(326,y+38,"СКОРОСТЬ",9,"#91adbf")
-    bar(391,y+33,64,sv,"#6edbef",5)
+    metric_bar(391,y+33,64,[float(speed.split()[0]),float(speed.split()[0])+.08,float(speed.split()[0])],0,1.2,5)
     live_txt(465,y+38,[amp, f"{float(amp.split()[0])+.2:.1f} А", amp],10,"#dfeefa",700)
-    bar(499,y+33,47,av,"#50d6a6",5)
+    metric_bar(499,y+33,47,[float(amp.split()[0]),float(amp.split()[0])+.2,float(amp.split()[0])],0,5,5)
     live_txt(556,y+38,[temp, f"{int(temp[:-2])+1}°C", temp],10,"#dfeefa",700)
-    bar(589,y+33,34,tv,"#f0af73",5)
+    metric_bar(589,y+33,34,[int(temp[:-2]),int(temp[:-2])+1,int(temp[:-2])],20,50,5)
 
 for i,(name,rpm,amp,temp,sv,av,tv) in enumerate([
     ("ЛЕВЫЙ НОЖ","3180 RPM","3.2 А","43°C",.72,.48,.53),
@@ -113,7 +132,10 @@ for i,(name,rpm,amp,temp,sv,av,tv) in enumerate([
     for j,(label,value,v,color) in enumerate([("ОБОРОТЫ",rpm,sv,"#ba9cff"),("ТОК",amp,av,"#50d6a6"),("ТЕМП.",temp,tv,"#efa873")]):
         yy=y+42+j*22
         txt(675,yy,label,9,"#9bb9c8")
-        bar(733,yy-5,79,v,color,6)
+        reading = int(value.split()[0]) if j == 0 else float(value.split()[0]) if j == 1 else int(value[:-2])
+        change = 90 if j == 0 else .2 if j == 1 else 1
+        low, high = ((0,4000) if j == 0 else (0,8) if j == 1 else (20,50))
+        metric_bar(733,yy-5,79,[reading,reading+change,reading],low,high,6)
         variant = (f"{int(value.split()[0])+90} RPM" if j == 0 else
                    f"{float(value.split()[0])+.2:.1f} А" if j == 1 else
                    f"{int(value[:-2])+1}°C")
@@ -141,7 +163,7 @@ for i,(name,val,v) in enumerate(temps):
     rect(x,y,228,54,"#0b263a","#375275",6)
     txt(x+10,y+18,name,11,"#b9d5e7",700)
     live_txt(x+218,y+18,[val,f"{int(val[:-2])+1}°C",val],12,"#ffd0aa",800,"end")
-    bar(x+10,y+34,208,v,"#f3aa78",7)
+    metric_bar(x+10,y+34,208,[int(val[:-2]),int(val[:-2])+1,int(val[:-2])],20,50,7)
 
 # Two compact comparison plots.
 for x,title,w in [(305,"ТОКИ · BMS И КАЖДЫЙ МОТОР",653),(966,"ТЕМПЕРАТУРЫ · ВСЕ ДАТЧИКИ",667)]:
