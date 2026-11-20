@@ -1900,7 +1900,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 _liftCycleCancellation = new CancellationTokenSource();
                 _dischargeLiftTask = RunDischargeLiftLoadAsync(_liftCycleCancellation.Token);
                 _nodesWindow.SetLiftCycleState(true,
-                    $"Подъём непрерывно меняет направление {_liftMinimum} ↔ {_liftMaximum} мм");
+                    $"Подъём: прогон {_liftMaximum} → {_liftMinimum} мм по фактическому положению");
             }
         }
         catch
@@ -1923,14 +1923,16 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     {
         try
         {
-            var target = _lastLiftHeightMm is { } height &&
-                Math.Abs(height - _liftMinimum) < Math.Abs(height - _liftMaximum)
-                ? _liftMaximum : _liftMinimum;
+            var atMaximum = _lastLiftHeightMm is { } height &&
+                _lastLiftHeightAt is { } at && DateTimeOffset.Now - at < TimeSpan.FromSeconds(3) &&
+                Math.Abs(height - _liftMaximum) <= 3;
+            var target = atMaximum ? _liftMinimum : _liftMaximum;
             while (true)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                var commandAt = DateTimeOffset.Now;
                 await _robot.SetLiftHeightAsync(target);
-                await WaitForDischargeLiftTargetAsync(target, cancellationToken);
+                await WaitForDischargeLiftTargetAsync(target, commandAt, cancellationToken);
                 target = target == _liftMinimum ? _liftMaximum : _liftMinimum;
             }
         }
@@ -1953,21 +1955,44 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         }
     }
 
-    private async Task WaitForDischargeLiftTargetAsync(int target, CancellationToken cancellationToken)
+    private async Task WaitForDischargeLiftTargetAsync(int target, DateTimeOffset commandAt,
+        CancellationToken cancellationToken)
     {
-        var deadline = DateTimeOffset.Now.AddSeconds(15);
-        while (DateTimeOffset.Now < deadline)
+        var lastStatusAt = DateTimeOffset.MinValue;
+        var lastProbeAt = DateTimeOffset.MinValue;
+        while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (!_robot.IsConnected)
                 throw new InvalidOperationException("связь с роботом потеряна");
             if (_lastLiftHeightMm is { } height && _lastLiftHeightAt is { } at &&
-                DateTimeOffset.Now - at < TimeSpan.FromSeconds(2) &&
+                at >= commandAt && DateTimeOffset.Now - at < TimeSpan.FromSeconds(3) &&
                 Math.Abs(height - target) <= 3)
                 return;
-            await Task.Delay(100, cancellationToken);
+            if (DateTimeOffset.Now - lastStatusAt >= TimeSpan.FromSeconds(1))
+            {
+                var observed = _lastLiftHeightMm is { } actual && _lastLiftHeightAt is { } received &&
+                    DateTimeOffset.Now - received < TimeSpan.FromSeconds(3)
+                    ? $"{actual:0} мм" : "нет свежего положения";
+                _nodesWindow.SetLiftCycleState(true,
+                    $"Подъём к {target} мм · фактически {observed}");
+                lastStatusAt = DateTimeOffset.Now;
+            }
+            if ((_lastLiftHeightAt is null || DateTimeOffset.Now - _lastLiftHeightAt >
+                    TimeSpan.FromSeconds(3)) &&
+                DateTimeOffset.Now - lastProbeAt >= TimeSpan.FromSeconds(5))
+            {
+                lastProbeAt = DateTimeOffset.Now;
+                try { await _robot.RequestFirmwarePdtProbeAsync("pdtinfo:4", cancellationToken); }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+                catch (Exception probeError)
+                {
+                    _nodesWindow.SetLiftCycleState(true,
+                        $"Подъём к {target} мм · DriverBoard: {probeError.Message}");
+                }
+            }
+            await Task.Delay(250, cancellationToken);
         }
-        throw new InvalidOperationException($"нет подтверждения положения {target} мм за 15 с");
     }
 
     private async Task StopDischargeLoadAsync()
@@ -5121,16 +5146,11 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 break;
             case "lift":
                 if (snapshot.Value("height") is { } height)
-                {
-                    if (_lastLiftHeightMm is not null && _lastLiftHeightAt is not null)
-                    {
-                        var seconds = Math.Max(0.001, (time - _lastLiftHeightAt.Value).TotalSeconds);
-                        _lastLiftSpeedMmPerSecond = (height - _lastLiftHeightMm.Value) / seconds;
-                    }
-                    _lastLiftHeightMm = height;
-                    _lastLiftHeightAt = time;
-                    LiftActualHeightText.Text = $"Фактически: {height:0.0} мм";
-                }
+                    UpdateObservedLiftHeight(height, time);
+                break;
+            case "pdt_info_4":
+                if (snapshot.Value("lift_motor_height_mm") is { } driverHeight)
+                    UpdateObservedLiftHeight(driverHeight, time);
                 break;
         }
 
@@ -5143,6 +5163,20 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 .Select(pair => $"{pair.Key}={pair.Value:0.###}"));
             CaptureUiMarker($"TELEMETRY UI LIVE · {snapshot.Node}", sample);
         }
+    }
+
+    private void UpdateObservedLiftHeight(double height, DateTimeOffset time)
+    {
+        if (!double.IsFinite(height) || height is < 0 or > 150 ||
+            _lastLiftHeightAt is { } previousAt && time < previousAt) return;
+        if (_lastLiftHeightMm is { } previousHeight && _lastLiftHeightAt is { } at)
+        {
+            var seconds = Math.Max(0.001, (time - at).TotalSeconds);
+            _lastLiftSpeedMmPerSecond = (height - previousHeight) / seconds;
+        }
+        _lastLiftHeightMm = height;
+        _lastLiftHeightAt = time;
+        LiftActualHeightText.Text = $"Фактически: {height:0.0} мм";
     }
 
     private void ApplyStationTemperature(StationTemperatureSnapshot snapshot)

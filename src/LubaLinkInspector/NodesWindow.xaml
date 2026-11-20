@@ -2479,7 +2479,7 @@
                                     <CheckBox x:Name="DischargeCuttersCheckBox" IsChecked="True" Margin="0,0,18,0"
                                               Content="Режущие моторы" Checked="DischargeLoadOption_Changed" Unchecked="DischargeLoadOption_Changed" />
                                     <CheckBox x:Name="DischargeIncludeLiftCheckBox" IsChecked="True"
-                                              Content="Подъём 25 ↔ 70 мм без пауз" Checked="DischargeLoadOption_Changed" Unchecked="DischargeLoadOption_Changed" />
+                                              Content="Подъём 70 → 25 мм по положению" Checked="DischargeLoadOption_Changed" Unchecked="DischargeLoadOption_Changed" />
                                 </WrapPanel>
                                 <Grid Width="430" HorizontalAlignment="Left">
                                     <Grid.ColumnDefinitions>

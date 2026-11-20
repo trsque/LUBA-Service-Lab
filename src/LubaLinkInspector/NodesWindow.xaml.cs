@@ -8628,7 +8628,7 @@ public partial class NodesWindow : Window
         ComplexLiftMinimumBox.Text = _liftMinimum.ToString(CultureInfo.InvariantCulture);
         ComplexLiftMaximumBox.Text = _liftMaximum.ToString(CultureInfo.InvariantCulture);
         DischargeIncludeLiftCheckBox.Content =
-            $"Подъём {_liftMinimum} ↔ {_liftMaximum} мм без пауз";
+            $"Подъём {_liftMaximum} → {_liftMinimum} мм по положению";
         ConnectedRobotText.ToolTip = string.IsNullOrWhiteSpace(productModelName)
             ? "Модель не определена; используется стандартный профиль LUBA."
             : $"Профиль: {productModelName} · подъём {_liftMinimum}–{_liftMaximum} мм";
