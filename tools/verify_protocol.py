@@ -549,8 +549,10 @@ def check_project() -> None:
     assert 'BmsBwCd6S5P' in pdt_registry and 'Bw6S5PLuba3' in pdt_registry, \
         "Live LUBA 3 BW 6S5P BMS identity is not recognized"
     battery_xaml = (ROOT / "src/LubaLinkInspector/NodesWindow.xaml").read_text(encoding="utf-8")
-    assert 'Tag="detailed_bms"' in battery_xaml and 'Tag="pdtinfo:53" Content="Обновить подробный BMS"' not in battery_xaml, \
-        "Battery UI still bypasses the LUBA 3 detailed-BMS fallback"
+    assert 'x:Name="ElectronicsBatteryCard"' in battery_xaml \
+        and 'x:Name="BatterySourceText"' in battery_xaml \
+        and 'Tag="pdtinfo:53" Content="Обновить подробный BMS"' not in battery_xaml, \
+        "Electronics battery card is missing or still uses the obsolete direct PDT 53 button"
     assert "65535 RAW" in nodes_source and "НЕ отображается как дистанция" in nodes_source, \
         "Ultrasonic 65535 sentinel can still be shown as a physical distance"
     assert "RequestLidarHealthAsync" in ble_client and "LUBA 3 · повторный запрос состояния LiDAR" in ble_client \
