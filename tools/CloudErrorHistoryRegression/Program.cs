@@ -81,4 +81,18 @@ using (var json = JsonDocument.Parse("""{"code":0}"""))
     Check(rejected, "missing data must not be reported as zero errors");
 }
 
+// Local formatting: Kit timestamps without a timezone must not be accidentally
+// shifted by Windows UTC conversion; explicit offsets and epoch values must be.
+var kitDate = MammotionCloudErrorTime.ParseLocal("2026-10-17 13:08:56");
+Check(kitDate is not null && kitDate.Value.Hour == 13 &&
+      MammotionCloudErrorTime.FormatLocal("2026-10-17 13:08:56") == "17.10.2026 13:08:56",
+      "unzoned Kit timestamp preserves its wall clock and reformats to dd.MM.yyyy");
+Check(MammotionCloudErrorTime.ParseLocal("2026-10-17T12:08:56Z") is not null &&
+      MammotionCloudErrorTime.FormatLocal("2026-10-17T12:08:56Z") ==
+      DateTimeOffset.Parse("2026-10-17T12:08:56Z").ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss"),
+      "offset-tagged UTC timestamps become Windows local");
+Check(MammotionCloudErrorTime.ParseLocal("1792242536") is not null, "Unix seconds decoded");
+Check(MammotionCloudErrorTime.ParseLocal("1792242536000") is not null, "Unix milliseconds decoded");
+Check(MammotionCloudErrorTime.ParseLocal("not-a-timestamp") is null,
+      "unknown time cannot invent a timestamp");
 Console.WriteLine("Mammotion Kit cloud error history regression passed.");

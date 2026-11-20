@@ -1,9 +1,76 @@
 using System.Text.Json;
+using System.Globalization;
 
 namespace LubaLinkInspector.Services;
 
 public sealed record MammotionCloudErrorEntry(
-    string Code, string CreateTime, string Description, string Solution);
+    string Code, string CreateTime, string Description, string Solution)
+{
+    public string LocalTimeText => MammotionCloudErrorTime.FormatLocal(CreateTime);
+    public DateTimeOffset? ParsedTime => MammotionCloudErrorTime.ParseLocal(CreateTime);
+}
+
+/// <summary>
+/// Display cloud timestamps consistently with the Kit UI.
+/// Offset-bearing ISO/Unix timestamps become actual Windows local time.
+/// Unzoned Kit createTime (yyyy-MM-dd HH:mm:ss) already represents a displayed
+/// wall-clock value; retain that clock time instead of guessing UTC or UTC+8.
+/// </summary>
+public static class MammotionCloudErrorTime
+{
+    private static readonly string[] KitClockFormats =
+    [
+        "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm:ss.FFFFFFF",
+        "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFF",
+        "yyyy/MM/dd HH:mm:ss", "yyyy-MM-dd"
+    ];
+
+    public static DateTimeOffset? ParseLocal(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw) || raw.Trim() == "—") return null;
+        var value = raw.Trim();
+        if (long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var timestamp))
+        {
+            try
+            {
+                // Kit backend has been observed to use both seconds and milliseconds
+                // in adjacent endpoints. Treat only 10/13-digit modern Unix values as such.
+                var utc = value.Length switch
+                {
+                    10 => DateTimeOffset.FromUnixTimeSeconds(timestamp),
+                    13 => DateTimeOffset.FromUnixTimeMilliseconds(timestamp),
+                    _ => (DateTimeOffset?)null
+                };
+                return utc?.ToLocalTime();
+            }
+            catch (ArgumentOutOfRangeException) { return null; }
+        }
+
+        if (DateTime.TryParseExact(value, KitClockFormats, CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out var wallClock))
+        {
+            try
+            {
+                return new DateTimeOffset(wallClock,
+                    TimeZoneInfo.Local.GetUtcOffset(wallClock));
+            }
+            catch (ArgumentException) { return null; }
+        }
+
+        // Convert only timestamps that explicitly supply an offset or Z.
+        var hasTimeZone = value.EndsWith("Z", StringComparison.OrdinalIgnoreCase) ||
+            System.Text.RegularExpressions.Regex.IsMatch(value, @"[+-]\\d{2}:?\\d{2}$");
+        if (!hasTimeZone) return null;
+        return DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture,
+            DateTimeStyles.AllowWhiteSpaces, out var parsed) ? parsed.ToLocalTime() : null;
+    }
+
+    public static string FormatLocal(string? raw) =>
+        ParseLocal(raw) is { } time
+            ? time.ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.InvariantCulture)
+            : string.IsNullOrWhiteSpace(raw) ? "Время не распознано" : raw.Trim();
+}
+
 
 public sealed record MammotionCloudErrorHistory(
     string DeviceName, DateTimeOffset RetrievedAt, IReadOnlyList<MammotionCloudErrorEntry> Entries);
