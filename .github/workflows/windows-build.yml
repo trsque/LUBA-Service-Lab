@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - codex/parking-controls-fix-20261111
+      - feat/testing-endtask-route-20261120
     paths:
       - '.github/workflows/windows-build.yml'
       - 'src/**'
