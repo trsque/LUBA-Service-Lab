@@ -40,9 +40,13 @@
 <text x="926" y="304" fill="white" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="800" text-anchor="middle">■  СТОП</text>
 <text x="1030" y="290" fill="#b9daee" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="700" text-anchor="start">ЭТАП 2/5 · СКАЧКИ СКОРОСТИ</text>
 <rect x="1030" y="301" width="468" height="10" rx="5.0" fill="#273e55" stroke="none" stroke-width="1"/>
-<rect x="1030" y="301" width="177.84" height="10" rx="5.0" fill="#43d5aa" stroke="none" stroke-width="1"/>
-<text x="1514" y="300" fill="#4fe0b0" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="800" text-anchor="start">38%</text>
-<text x="1613" y="315" fill="#e7f0f9" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600" text-anchor="end">11:24 / 30:00</text>
+<rect x="1030" y="301" width="177.8" height="10" rx="5.0" fill="#43d5aa"><animate attributeName="width" values="177.8;199.2;152.9;177.8" dur="4s" repeatCount="indefinite"/></rect>
+<text x="1514" y="300" fill="#4fe0b0" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="800" text-anchor="start" opacity="1">38%<animate attributeName="opacity" values="1;0;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="1514" y="300" fill="#4fe0b0" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="800" text-anchor="start" opacity="0">41%<animate attributeName="opacity" values="0;1;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="1514" y="300" fill="#4fe0b0" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="800" text-anchor="start" opacity="0">44%<animate attributeName="opacity" values="0;0;1;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="1613" y="315" fill="#e7f0f9" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600" text-anchor="end" opacity="1">11:24 / 30:00<animate attributeName="opacity" values="1;0;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="1613" y="315" fill="#e7f0f9" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600" text-anchor="end" opacity="0">12:18 / 30:00<animate attributeName="opacity" values="0;1;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="1613" y="315" fill="#e7f0f9" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600" text-anchor="end" opacity="0">13:12 / 30:00<animate attributeName="opacity" values="0;0;1;0" dur="4s" repeatCount="indefinite"/></text>
 <rect x="305" y="340" width="340" height="314" rx="10" fill="url(#panel)" stroke="#74d5ee" stroke-width="1.4"/>
 <text x="318" y="367" fill="#74d5ee" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="800" text-anchor="start">КОЛЁСНЫЕ МОТОРЫ</text>
 <line x1="316" y1="379" x2="634" y2="379" stroke="#375571" stroke-width="1"/>
@@ -57,127 +61,183 @@
 <line x1="1137" y1="379" x2="1622" y2="379" stroke="#375571" stroke-width="1"/>
 <rect x="316" y="388" width="318" height="58" rx="7" fill="#0b263a" stroke="#294e64" stroke-width="1"/>
 <text x="326" y="405" fill="#d9edf8" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="700" text-anchor="start">ПЕР. ЛЕВЫЙ</text>
-<text x="625" y="405" fill="#6edbef" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" text-anchor="end">0.74 м/с</text>
+<text x="625" y="405" fill="#6edbef" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" text-anchor="end" opacity="1">0.74 м/с<animate attributeName="opacity" values="1;0;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="625" y="405" fill="#6edbef" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" text-anchor="end" opacity="0">0.82 м/с<animate attributeName="opacity" values="0;1;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="625" y="405" fill="#6edbef" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" text-anchor="end" opacity="0">0.74 м/с<animate attributeName="opacity" values="0;0;1;0" dur="4s" repeatCount="indefinite"/></text>
 <text x="326" y="426" fill="#91adbf" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="400" text-anchor="start">СКОРОСТЬ</text>
 <rect x="391" y="421" width="64" height="5" rx="2.5" fill="#273e55" stroke="none" stroke-width="1"/>
-<rect x="391" y="421" width="39.68" height="5" rx="2.5" fill="#6edbef" stroke="none" stroke-width="1"/>
-<text x="465" y="426" fill="#dfeefa" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" text-anchor="start">1.8 А</text>
+<rect x="391" y="421" width="39.7" height="5" rx="2.5" fill="#6edbef"><animate attributeName="width" values="39.7;44.4;34.1;39.7" dur="4s" repeatCount="indefinite"/></rect>
+<text x="465" y="426" fill="#dfeefa" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" text-anchor="start" opacity="1">1.8 А<animate attributeName="opacity" values="1;0;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="465" y="426" fill="#dfeefa" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" text-anchor="start" opacity="0">2.0 А<animate attributeName="opacity" values="0;1;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="465" y="426" fill="#dfeefa" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" text-anchor="start" opacity="0">1.8 А<animate attributeName="opacity" values="0;0;1;0" dur="4s" repeatCount="indefinite"/></text>
 <rect x="499" y="421" width="47" height="5" rx="2.5" fill="#273e55" stroke="none" stroke-width="1"/>
-<rect x="499" y="421" width="16.45" height="5" rx="2.5" fill="#50d6a6" stroke="none" stroke-width="1"/>
-<text x="556" y="426" fill="#dfeefa" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" text-anchor="start">39°C</text>
+<rect x="499" y="421" width="16.4" height="5" rx="2.5" fill="#50d6a6"><animate attributeName="width" values="16.4;18.4;14.1;16.4" dur="4s" repeatCount="indefinite"/></rect>
+<text x="556" y="426" fill="#dfeefa" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" text-anchor="start" opacity="1">39°C<animate attributeName="opacity" values="1;0;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="556" y="426" fill="#dfeefa" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" text-anchor="start" opacity="0">40°C<animate attributeName="opacity" values="0;1;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="556" y="426" fill="#dfeefa" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" text-anchor="start" opacity="0">39°C<animate attributeName="opacity" values="0;0;1;0" dur="4s" repeatCount="indefinite"/></text>
 <rect x="589" y="421" width="34" height="5" rx="2.5" fill="#273e55" stroke="none" stroke-width="1"/>
-<rect x="589" y="421" width="15.979999999999999" height="5" rx="2.5" fill="#f0af73" stroke="none" stroke-width="1"/>
+<rect x="589" y="421" width="16.0" height="5" rx="2.5" fill="#f0af73"><animate attributeName="width" values="16.0;17.9;13.7;16.0" dur="4s" repeatCount="indefinite"/></rect>
 <rect x="316" y="452" width="318" height="58" rx="7" fill="#0b263a" stroke="#294e64" stroke-width="1"/>
 <text x="326" y="469" fill="#d9edf8" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="700" text-anchor="start">ПЕР. ПРАВЫЙ</text>
-<text x="625" y="469" fill="#6edbef" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" text-anchor="end">0.72 м/с</text>
+<text x="625" y="469" fill="#6edbef" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" text-anchor="end" opacity="1">0.72 м/с<animate attributeName="opacity" values="1;0;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="625" y="469" fill="#6edbef" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" text-anchor="end" opacity="0">0.80 м/с<animate attributeName="opacity" values="0;1;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="625" y="469" fill="#6edbef" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" text-anchor="end" opacity="0">0.72 м/с<animate attributeName="opacity" values="0;0;1;0" dur="4s" repeatCount="indefinite"/></text>
 <text x="326" y="490" fill="#91adbf" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="400" text-anchor="start">СКОРОСТЬ</text>
 <rect x="391" y="485" width="64" height="5" rx="2.5" fill="#273e55" stroke="none" stroke-width="1"/>
-<rect x="391" y="485" width="38.4" height="5" rx="2.5" fill="#6edbef" stroke="none" stroke-width="1"/>
-<text x="465" y="490" fill="#dfeefa" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" text-anchor="start">1.9 А</text>
+<rect x="391" y="485" width="38.4" height="5" rx="2.5" fill="#6edbef"><animate attributeName="width" values="38.4;43.0;33.0;38.4" dur="4s" repeatCount="indefinite"/></rect>
+<text x="465" y="490" fill="#dfeefa" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" text-anchor="start" opacity="1">1.9 А<animate attributeName="opacity" values="1;0;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="465" y="490" fill="#dfeefa" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" text-anchor="start" opacity="0">2.1 А<animate attributeName="opacity" values="0;1;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="465" y="490" fill="#dfeefa" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" text-anchor="start" opacity="0">1.9 А<animate attributeName="opacity" values="0;0;1;0" dur="4s" repeatCount="indefinite"/></text>
 <rect x="499" y="485" width="47" height="5" rx="2.5" fill="#273e55" stroke="none" stroke-width="1"/>
-<rect x="499" y="485" width="17.86" height="5" rx="2.5" fill="#50d6a6" stroke="none" stroke-width="1"/>
-<text x="556" y="490" fill="#dfeefa" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" text-anchor="start">40°C</text>
+<rect x="499" y="485" width="17.9" height="5" rx="2.5" fill="#50d6a6"><animate attributeName="width" values="17.9;20.0;15.4;17.9" dur="4s" repeatCount="indefinite"/></rect>
+<text x="556" y="490" fill="#dfeefa" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" text-anchor="start" opacity="1">40°C<animate attributeName="opacity" values="1;0;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="556" y="490" fill="#dfeefa" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" text-anchor="start" opacity="0">41°C<animate attributeName="opacity" values="0;1;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="556" y="490" fill="#dfeefa" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" text-anchor="start" opacity="0">40°C<animate attributeName="opacity" values="0;0;1;0" dur="4s" repeatCount="indefinite"/></text>
 <rect x="589" y="485" width="34" height="5" rx="2.5" fill="#273e55" stroke="none" stroke-width="1"/>
-<rect x="589" y="485" width="17.0" height="5" rx="2.5" fill="#f0af73" stroke="none" stroke-width="1"/>
+<rect x="589" y="485" width="17.0" height="5" rx="2.5" fill="#f0af73"><animate attributeName="width" values="17.0;19.0;14.6;17.0" dur="4s" repeatCount="indefinite"/></rect>
 <rect x="316" y="516" width="318" height="58" rx="7" fill="#0b263a" stroke="#294e64" stroke-width="1"/>
 <text x="326" y="533" fill="#d9edf8" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="700" text-anchor="start">ЗАД. ЛЕВЫЙ</text>
-<text x="625" y="533" fill="#6edbef" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" text-anchor="end">0.73 м/с</text>
+<text x="625" y="533" fill="#6edbef" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" text-anchor="end" opacity="1">0.73 м/с<animate attributeName="opacity" values="1;0;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="625" y="533" fill="#6edbef" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" text-anchor="end" opacity="0">0.81 м/с<animate attributeName="opacity" values="0;1;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="625" y="533" fill="#6edbef" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" text-anchor="end" opacity="0">0.73 м/с<animate attributeName="opacity" values="0;0;1;0" dur="4s" repeatCount="indefinite"/></text>
 <text x="326" y="554" fill="#91adbf" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="400" text-anchor="start">СКОРОСТЬ</text>
 <rect x="391" y="549" width="64" height="5" rx="2.5" fill="#273e55" stroke="none" stroke-width="1"/>
-<rect x="391" y="549" width="39.04" height="5" rx="2.5" fill="#6edbef" stroke="none" stroke-width="1"/>
-<text x="465" y="554" fill="#dfeefa" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" text-anchor="start">1.7 А</text>
+<rect x="391" y="549" width="39.0" height="5" rx="2.5" fill="#6edbef"><animate attributeName="width" values="39.0;43.7;33.6;39.0" dur="4s" repeatCount="indefinite"/></rect>
+<text x="465" y="554" fill="#dfeefa" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" text-anchor="start" opacity="1">1.7 А<animate attributeName="opacity" values="1;0;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="465" y="554" fill="#dfeefa" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" text-anchor="start" opacity="0">1.9 А<animate attributeName="opacity" values="0;1;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="465" y="554" fill="#dfeefa" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" text-anchor="start" opacity="0">1.7 А<animate attributeName="opacity" values="0;0;1;0" dur="4s" repeatCount="indefinite"/></text>
 <rect x="499" y="549" width="47" height="5" rx="2.5" fill="#273e55" stroke="none" stroke-width="1"/>
-<rect x="499" y="549" width="15.98" height="5" rx="2.5" fill="#50d6a6" stroke="none" stroke-width="1"/>
-<text x="556" y="554" fill="#dfeefa" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" text-anchor="start">38°C</text>
+<rect x="499" y="549" width="16.0" height="5" rx="2.5" fill="#50d6a6"><animate attributeName="width" values="16.0;17.9;13.7;16.0" dur="4s" repeatCount="indefinite"/></rect>
+<text x="556" y="554" fill="#dfeefa" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" text-anchor="start" opacity="1">38°C<animate attributeName="opacity" values="1;0;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="556" y="554" fill="#dfeefa" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" text-anchor="start" opacity="0">39°C<animate attributeName="opacity" values="0;1;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="556" y="554" fill="#dfeefa" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" text-anchor="start" opacity="0">38°C<animate attributeName="opacity" values="0;0;1;0" dur="4s" repeatCount="indefinite"/></text>
 <rect x="589" y="549" width="34" height="5" rx="2.5" fill="#273e55" stroke="none" stroke-width="1"/>
-<rect x="589" y="549" width="14.96" height="5" rx="2.5" fill="#f0af73" stroke="none" stroke-width="1"/>
+<rect x="589" y="549" width="15.0" height="5" rx="2.5" fill="#f0af73"><animate attributeName="width" values="15.0;16.8;12.9;15.0" dur="4s" repeatCount="indefinite"/></rect>
 <rect x="316" y="580" width="318" height="58" rx="7" fill="#0b263a" stroke="#294e64" stroke-width="1"/>
 <text x="326" y="597" fill="#d9edf8" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="700" text-anchor="start">ЗАД. ПРАВЫЙ</text>
-<text x="625" y="597" fill="#6edbef" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" text-anchor="end">0.71 м/с</text>
+<text x="625" y="597" fill="#6edbef" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" text-anchor="end" opacity="1">0.71 м/с<animate attributeName="opacity" values="1;0;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="625" y="597" fill="#6edbef" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" text-anchor="end" opacity="0">0.79 м/с<animate attributeName="opacity" values="0;1;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="625" y="597" fill="#6edbef" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" text-anchor="end" opacity="0">0.71 м/с<animate attributeName="opacity" values="0;0;1;0" dur="4s" repeatCount="indefinite"/></text>
 <text x="326" y="618" fill="#91adbf" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="400" text-anchor="start">СКОРОСТЬ</text>
 <rect x="391" y="613" width="64" height="5" rx="2.5" fill="#273e55" stroke="none" stroke-width="1"/>
-<rect x="391" y="613" width="37.76" height="5" rx="2.5" fill="#6edbef" stroke="none" stroke-width="1"/>
-<text x="465" y="618" fill="#dfeefa" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" text-anchor="start">2.0 А</text>
+<rect x="391" y="613" width="37.8" height="5" rx="2.5" fill="#6edbef"><animate attributeName="width" values="37.8;42.3;32.5;37.8" dur="4s" repeatCount="indefinite"/></rect>
+<text x="465" y="618" fill="#dfeefa" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" text-anchor="start" opacity="1">2.0 А<animate attributeName="opacity" values="1;0;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="465" y="618" fill="#dfeefa" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" text-anchor="start" opacity="0">2.2 А<animate attributeName="opacity" values="0;1;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="465" y="618" fill="#dfeefa" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" text-anchor="start" opacity="0">2.0 А<animate attributeName="opacity" values="0;0;1;0" dur="4s" repeatCount="indefinite"/></text>
 <rect x="499" y="613" width="47" height="5" rx="2.5" fill="#273e55" stroke="none" stroke-width="1"/>
-<rect x="499" y="613" width="18.8" height="5" rx="2.5" fill="#50d6a6" stroke="none" stroke-width="1"/>
-<text x="556" y="618" fill="#dfeefa" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" text-anchor="start">41°C</text>
+<rect x="499" y="613" width="18.8" height="5" rx="2.5" fill="#50d6a6"><animate attributeName="width" values="18.8;21.1;16.2;18.8" dur="4s" repeatCount="indefinite"/></rect>
+<text x="556" y="618" fill="#dfeefa" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" text-anchor="start" opacity="1">41°C<animate attributeName="opacity" values="1;0;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="556" y="618" fill="#dfeefa" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" text-anchor="start" opacity="0">42°C<animate attributeName="opacity" values="0;1;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="556" y="618" fill="#dfeefa" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" text-anchor="start" opacity="0">41°C<animate attributeName="opacity" values="0;0;1;0" dur="4s" repeatCount="indefinite"/></text>
 <rect x="589" y="613" width="34" height="5" rx="2.5" fill="#273e55" stroke="none" stroke-width="1"/>
-<rect x="589" y="613" width="17.68" height="5" rx="2.5" fill="#f0af73" stroke="none" stroke-width="1"/>
+<rect x="589" y="613" width="17.7" height="5" rx="2.5" fill="#f0af73"><animate attributeName="width" values="17.7;19.8;15.2;17.7" dur="4s" repeatCount="indefinite"/></rect>
 <rect x="664" y="388" width="222" height="114" rx="7" fill="#0b263a" stroke="#365478" stroke-width="1"/>
 <text x="675" y="409" fill="#e4d9ff" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" text-anchor="start">ЛЕВЫЙ НОЖ</text>
-<text x="875" y="409" fill="#d0b6ff" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="800" text-anchor="end">3180 RPM</text>
+<text x="875" y="409" fill="#d0b6ff" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="800" text-anchor="end" opacity="1">3180 RPM<animate attributeName="opacity" values="1;0;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="875" y="409" fill="#d0b6ff" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="800" text-anchor="end" opacity="0">3270 RPM<animate attributeName="opacity" values="0;1;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="875" y="409" fill="#d0b6ff" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="800" text-anchor="end" opacity="0">3180 RPM<animate attributeName="opacity" values="0;0;1;0" dur="4s" repeatCount="indefinite"/></text>
 <text x="675" y="430" fill="#9bb9c8" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="400" text-anchor="start">ОБОРОТЫ</text>
 <rect x="733" y="425" width="79" height="6" rx="3.0" fill="#273e55" stroke="none" stroke-width="1"/>
-<rect x="733" y="425" width="56.879999999999995" height="6" rx="3.0" fill="#ba9cff" stroke="none" stroke-width="1"/>
-<text x="875" y="430" fill="#edf7fb" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end">3180 RPM</text>
+<rect x="733" y="425" width="56.9" height="6" rx="3.0" fill="#ba9cff"><animate attributeName="width" values="56.9;63.7;48.9;56.9" dur="4s" repeatCount="indefinite"/></rect>
+<text x="875" y="430" fill="#edf7fb" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end" opacity="1">3180 RPM<animate attributeName="opacity" values="1;0;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="875" y="430" fill="#edf7fb" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end" opacity="0">3270 RPM<animate attributeName="opacity" values="0;1;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="875" y="430" fill="#edf7fb" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end" opacity="0">3180 RPM<animate attributeName="opacity" values="0;0;1;0" dur="4s" repeatCount="indefinite"/></text>
 <text x="675" y="452" fill="#9bb9c8" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="400" text-anchor="start">ТОК</text>
 <rect x="733" y="447" width="79" height="6" rx="3.0" fill="#273e55" stroke="none" stroke-width="1"/>
-<rect x="733" y="447" width="37.92" height="6" rx="3.0" fill="#50d6a6" stroke="none" stroke-width="1"/>
-<text x="875" y="452" fill="#edf7fb" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end">3.2 А</text>
+<rect x="733" y="447" width="37.9" height="6" rx="3.0" fill="#50d6a6"><animate attributeName="width" values="37.9;42.5;32.6;37.9" dur="4s" repeatCount="indefinite"/></rect>
+<text x="875" y="452" fill="#edf7fb" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end" opacity="1">3.2 А<animate attributeName="opacity" values="1;0;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="875" y="452" fill="#edf7fb" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end" opacity="0">3.4 А<animate attributeName="opacity" values="0;1;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="875" y="452" fill="#edf7fb" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end" opacity="0">3.2 А<animate attributeName="opacity" values="0;0;1;0" dur="4s" repeatCount="indefinite"/></text>
 <text x="675" y="474" fill="#9bb9c8" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="400" text-anchor="start">ТЕМП.</text>
 <rect x="733" y="469" width="79" height="6" rx="3.0" fill="#273e55" stroke="none" stroke-width="1"/>
-<rect x="733" y="469" width="41.870000000000005" height="6" rx="3.0" fill="#efa873" stroke="none" stroke-width="1"/>
-<text x="875" y="474" fill="#edf7fb" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end">43°C</text>
+<rect x="733" y="469" width="41.9" height="6" rx="3.0" fill="#efa873"><animate attributeName="width" values="41.9;46.9;36.0;41.9" dur="4s" repeatCount="indefinite"/></rect>
+<text x="875" y="474" fill="#edf7fb" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end" opacity="1">43°C<animate attributeName="opacity" values="1;0;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="875" y="474" fill="#edf7fb" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end" opacity="0">44°C<animate attributeName="opacity" values="0;1;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="875" y="474" fill="#edf7fb" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end" opacity="0">43°C<animate attributeName="opacity" values="0;0;1;0" dur="4s" repeatCount="indefinite"/></text>
 <rect x="664" y="514" width="222" height="114" rx="7" fill="#0b263a" stroke="#365478" stroke-width="1"/>
 <text x="675" y="535" fill="#e4d9ff" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" text-anchor="start">ПРАВЫЙ НОЖ</text>
-<text x="875" y="535" fill="#d0b6ff" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="800" text-anchor="end">3150 RPM</text>
+<text x="875" y="535" fill="#d0b6ff" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="800" text-anchor="end" opacity="1">3150 RPM<animate attributeName="opacity" values="1;0;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="875" y="535" fill="#d0b6ff" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="800" text-anchor="end" opacity="0">3240 RPM<animate attributeName="opacity" values="0;1;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="875" y="535" fill="#d0b6ff" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="800" text-anchor="end" opacity="0">3150 RPM<animate attributeName="opacity" values="0;0;1;0" dur="4s" repeatCount="indefinite"/></text>
 <text x="675" y="556" fill="#9bb9c8" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="400" text-anchor="start">ОБОРОТЫ</text>
 <rect x="733" y="551" width="79" height="6" rx="3.0" fill="#273e55" stroke="none" stroke-width="1"/>
-<rect x="733" y="551" width="55.3" height="6" rx="3.0" fill="#ba9cff" stroke="none" stroke-width="1"/>
-<text x="875" y="556" fill="#edf7fb" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end">3150 RPM</text>
+<rect x="733" y="551" width="55.3" height="6" rx="3.0" fill="#ba9cff"><animate attributeName="width" values="55.3;61.9;47.6;55.3" dur="4s" repeatCount="indefinite"/></rect>
+<text x="875" y="556" fill="#edf7fb" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end" opacity="1">3150 RPM<animate attributeName="opacity" values="1;0;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="875" y="556" fill="#edf7fb" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end" opacity="0">3240 RPM<animate attributeName="opacity" values="0;1;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="875" y="556" fill="#edf7fb" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end" opacity="0">3150 RPM<animate attributeName="opacity" values="0;0;1;0" dur="4s" repeatCount="indefinite"/></text>
 <text x="675" y="578" fill="#9bb9c8" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="400" text-anchor="start">ТОК</text>
 <rect x="733" y="573" width="79" height="6" rx="3.0" fill="#273e55" stroke="none" stroke-width="1"/>
-<rect x="733" y="573" width="35.550000000000004" height="6" rx="3.0" fill="#50d6a6" stroke="none" stroke-width="1"/>
-<text x="875" y="578" fill="#edf7fb" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end">3.0 А</text>
+<rect x="733" y="573" width="35.6" height="6" rx="3.0" fill="#50d6a6"><animate attributeName="width" values="35.6;39.8;30.6;35.6" dur="4s" repeatCount="indefinite"/></rect>
+<text x="875" y="578" fill="#edf7fb" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end" opacity="1">3.0 А<animate attributeName="opacity" values="1;0;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="875" y="578" fill="#edf7fb" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end" opacity="0">3.2 А<animate attributeName="opacity" values="0;1;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="875" y="578" fill="#edf7fb" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end" opacity="0">3.0 А<animate attributeName="opacity" values="0;0;1;0" dur="4s" repeatCount="indefinite"/></text>
 <text x="675" y="600" fill="#9bb9c8" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="400" text-anchor="start">ТЕМП.</text>
 <rect x="733" y="595" width="79" height="6" rx="3.0" fill="#273e55" stroke="none" stroke-width="1"/>
-<rect x="733" y="595" width="40.29" height="6" rx="3.0" fill="#efa873" stroke="none" stroke-width="1"/>
-<text x="875" y="600" fill="#edf7fb" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end">42°C</text>
+<rect x="733" y="595" width="40.3" height="6" rx="3.0" fill="#efa873"><animate attributeName="width" values="40.3;45.1;34.6;40.3" dur="4s" repeatCount="indefinite"/></rect>
+<text x="875" y="600" fill="#edf7fb" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end" opacity="1">42°C<animate attributeName="opacity" values="1;0;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="875" y="600" fill="#edf7fb" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end" opacity="0">43°C<animate attributeName="opacity" values="0;1;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="875" y="600" fill="#edf7fb" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end" opacity="0">42°C<animate attributeName="opacity" values="0;0;1;0" dur="4s" repeatCount="indefinite"/></text>
 <rect x="917" y="389" width="189" height="151" rx="8" fill="#0b263a" stroke="#5b6075" stroke-width="1"/>
 <text x="1011" y="414" fill="#9bb7c8" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="middle">ФАКТ</text>
-<text x="1011" y="461" fill="#f6d493" font-family="Segoe UI, Arial, sans-serif" font-size="32" font-weight="800" text-anchor="middle">47 мм</text>
+<text x="1011" y="461" fill="#f6d493" font-family="Segoe UI, Arial, sans-serif" font-size="32" font-weight="800" text-anchor="middle" opacity="1">47 мм<animate attributeName="opacity" values="1;0;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="1011" y="461" fill="#f6d493" font-family="Segoe UI, Arial, sans-serif" font-size="32" font-weight="800" text-anchor="middle" opacity="0">50 мм<animate attributeName="opacity" values="0;1;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="1011" y="461" fill="#f6d493" font-family="Segoe UI, Arial, sans-serif" font-size="32" font-weight="800" text-anchor="middle" opacity="0">53 мм<animate attributeName="opacity" values="0;0;1;0" dur="4s" repeatCount="indefinite"/></text>
 <line x1="945" y1="487" x2="1084" y2="487" stroke="#52718a" stroke-width="6"/>
-<path d="M 1000 479 L 1011 491 L 1022 479" fill="none" stroke="#f6d493" stroke-width="4"/>
+<path d="M 1000 479 L 1011 491 L 1022 479" fill="none" stroke="#f6d493" stroke-width="4"><animateTransform attributeName="transform" type="translate" values="0 0;20 0;38 0;0 0" dur="4s" repeatCount="indefinite"/></path>
 <text x="1011" y="516" fill="#80d9f1" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" text-anchor="middle">→  ЦЕЛЬ 55 мм</text>
 <text x="1011" y="570" fill="#a6c2d2" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" text-anchor="middle">ДИАПАЗОН  30–70 мм</text>
 <rect x="929" y="586" width="165" height="11" rx="5.5" fill="#273e55" stroke="none" stroke-width="1"/>
-<rect x="929" y="586" width="97.35" height="11" rx="5.5" fill="#f0c277" stroke="none" stroke-width="1"/>
+<rect x="929" y="586" width="97.3" height="11" rx="5.5" fill="#f0c277"><animate attributeName="width" values="97.3;109.0;83.7;97.3" dur="4s" repeatCount="indefinite"/></rect>
 <text x="1011" y="623" fill="#9eb7ca" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="500" text-anchor="middle">По фактическому RX</text>
 <rect x="1139" y="390" width="228" height="54" rx="6" fill="#0b263a" stroke="#375275" stroke-width="1"/>
 <text x="1149" y="408" fill="#b9d5e7" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="start">CPU</text>
-<text x="1357" y="408" fill="#ffd0aa" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="800" text-anchor="end">51°C</text>
+<text x="1357" y="408" fill="#ffd0aa" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="800" text-anchor="end" opacity="1">51°C<animate attributeName="opacity" values="1;0;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="1357" y="408" fill="#ffd0aa" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="800" text-anchor="end" opacity="0">52°C<animate attributeName="opacity" values="0;1;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="1357" y="408" fill="#ffd0aa" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="800" text-anchor="end" opacity="0">51°C<animate attributeName="opacity" values="0;0;1;0" dur="4s" repeatCount="indefinite"/></text>
 <rect x="1149" y="424" width="208" height="7" rx="3.5" fill="#273e55" stroke="none" stroke-width="1"/>
-<rect x="1149" y="424" width="141.44" height="7" rx="3.5" fill="#f3aa78" stroke="none" stroke-width="1"/>
+<rect x="1149" y="424" width="141.4" height="7" rx="3.5" fill="#f3aa78"><animate attributeName="width" values="141.4;158.4;121.6;141.4" dur="4s" repeatCount="indefinite"/></rect>
 <rect x="1139" y="451" width="228" height="54" rx="6" fill="#0b263a" stroke="#375275" stroke-width="1"/>
 <text x="1149" y="469" fill="#b9d5e7" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="start">IMU</text>
-<text x="1357" y="469" fill="#ffd0aa" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="800" text-anchor="end">35°C</text>
+<text x="1357" y="469" fill="#ffd0aa" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="800" text-anchor="end" opacity="1">35°C<animate attributeName="opacity" values="1;0;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="1357" y="469" fill="#ffd0aa" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="800" text-anchor="end" opacity="0">36°C<animate attributeName="opacity" values="0;1;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="1357" y="469" fill="#ffd0aa" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="800" text-anchor="end" opacity="0">35°C<animate attributeName="opacity" values="0;0;1;0" dur="4s" repeatCount="indefinite"/></text>
 <rect x="1149" y="485" width="208" height="7" rx="3.5" fill="#273e55" stroke="none" stroke-width="1"/>
-<rect x="1149" y="485" width="97.75999999999999" height="7" rx="3.5" fill="#f3aa78" stroke="none" stroke-width="1"/>
+<rect x="1149" y="485" width="97.8" height="7" rx="3.5" fill="#f3aa78"><animate attributeName="width" values="97.8;109.5;84.1;97.8" dur="4s" repeatCount="indefinite"/></rect>
 <rect x="1139" y="512" width="228" height="54" rx="6" fill="#0b263a" stroke="#375275" stroke-width="1"/>
 <text x="1149" y="530" fill="#b9d5e7" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="start">БАТАРЕЯ</text>
-<text x="1357" y="530" fill="#ffd0aa" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="800" text-anchor="end">30°C</text>
+<text x="1357" y="530" fill="#ffd0aa" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="800" text-anchor="end" opacity="1">30°C<animate attributeName="opacity" values="1;0;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="1357" y="530" fill="#ffd0aa" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="800" text-anchor="end" opacity="0">31°C<animate attributeName="opacity" values="0;1;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="1357" y="530" fill="#ffd0aa" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="800" text-anchor="end" opacity="0">30°C<animate attributeName="opacity" values="0;0;1;0" dur="4s" repeatCount="indefinite"/></text>
 <rect x="1149" y="546" width="208" height="7" rx="3.5" fill="#273e55" stroke="none" stroke-width="1"/>
-<rect x="1149" y="546" width="83.2" height="7" rx="3.5" fill="#f3aa78" stroke="none" stroke-width="1"/>
+<rect x="1149" y="546" width="83.2" height="7" rx="3.5" fill="#f3aa78"><animate attributeName="width" values="83.2;93.2;71.6;83.2" dur="4s" repeatCount="indefinite"/></rect>
 <rect x="1139" y="573" width="228" height="54" rx="6" fill="#0b263a" stroke="#375275" stroke-width="1"/>
 <text x="1149" y="591" fill="#b9d5e7" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="start">BQ</text>
-<text x="1357" y="591" fill="#ffd0aa" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="800" text-anchor="end">33°C</text>
+<text x="1357" y="591" fill="#ffd0aa" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="800" text-anchor="end" opacity="1">33°C<animate attributeName="opacity" values="1;0;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="1357" y="591" fill="#ffd0aa" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="800" text-anchor="end" opacity="0">34°C<animate attributeName="opacity" values="0;1;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="1357" y="591" fill="#ffd0aa" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="800" text-anchor="end" opacity="0">33°C<animate attributeName="opacity" values="0;0;1;0" dur="4s" repeatCount="indefinite"/></text>
 <rect x="1149" y="607" width="208" height="7" rx="3.5" fill="#273e55" stroke="none" stroke-width="1"/>
-<rect x="1149" y="607" width="91.52" height="7" rx="3.5" fill="#f3aa78" stroke="none" stroke-width="1"/>
+<rect x="1149" y="607" width="91.5" height="7" rx="3.5" fill="#f3aa78"><animate attributeName="width" values="91.5;102.5;78.7;91.5" dur="4s" repeatCount="indefinite"/></rect>
 <rect x="1382" y="390" width="228" height="54" rx="6" fill="#0b263a" stroke="#375275" stroke-width="1"/>
 <text x="1392" y="408" fill="#b9d5e7" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="start">MOS</text>
-<text x="1600" y="408" fill="#ffd0aa" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="800" text-anchor="end">37°C</text>
+<text x="1600" y="408" fill="#ffd0aa" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="800" text-anchor="end" opacity="1">37°C<animate attributeName="opacity" values="1;0;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="1600" y="408" fill="#ffd0aa" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="800" text-anchor="end" opacity="0">38°C<animate attributeName="opacity" values="0;1;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="1600" y="408" fill="#ffd0aa" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="800" text-anchor="end" opacity="0">37°C<animate attributeName="opacity" values="0;0;1;0" dur="4s" repeatCount="indefinite"/></text>
 <rect x="1392" y="424" width="208" height="7" rx="3.5" fill="#273e55" stroke="none" stroke-width="1"/>
-<rect x="1392" y="424" width="101.92" height="7" rx="3.5" fill="#f3aa78" stroke="none" stroke-width="1"/>
+<rect x="1392" y="424" width="101.9" height="7" rx="3.5" fill="#f3aa78"><animate attributeName="width" values="101.9;114.2;87.7;101.9" dur="4s" repeatCount="indefinite"/></rect>
 <rect x="1382" y="451" width="228" height="54" rx="6" fill="#0b263a" stroke="#375275" stroke-width="1"/>
 <text x="1392" y="469" fill="#b9d5e7" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="start">CELL T1</text>
-<text x="1600" y="469" fill="#ffd0aa" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="800" text-anchor="end">29°C</text>
+<text x="1600" y="469" fill="#ffd0aa" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="800" text-anchor="end" opacity="1">29°C<animate attributeName="opacity" values="1;0;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="1600" y="469" fill="#ffd0aa" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="800" text-anchor="end" opacity="0">30°C<animate attributeName="opacity" values="0;1;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="1600" y="469" fill="#ffd0aa" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="800" text-anchor="end" opacity="0">29°C<animate attributeName="opacity" values="0;0;1;0" dur="4s" repeatCount="indefinite"/></text>
 <rect x="1392" y="485" width="208" height="7" rx="3.5" fill="#273e55" stroke="none" stroke-width="1"/>
-<rect x="1392" y="485" width="81.12" height="7" rx="3.5" fill="#f3aa78" stroke="none" stroke-width="1"/>
+<rect x="1392" y="485" width="81.1" height="7" rx="3.5" fill="#f3aa78"><animate attributeName="width" values="81.1;90.9;69.8;81.1" dur="4s" repeatCount="indefinite"/></rect>
 <rect x="1382" y="512" width="228" height="54" rx="6" fill="#0b263a" stroke="#375275" stroke-width="1"/>
 <text x="1392" y="530" fill="#b9d5e7" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="start">CELL T2</text>
-<text x="1600" y="530" fill="#ffd0aa" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="800" text-anchor="end">31°C</text>
+<text x="1600" y="530" fill="#ffd0aa" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="800" text-anchor="end" opacity="1">31°C<animate attributeName="opacity" values="1;0;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="1600" y="530" fill="#ffd0aa" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="800" text-anchor="end" opacity="0">32°C<animate attributeName="opacity" values="0;1;0;0" dur="4s" repeatCount="indefinite"/></text>
+<text x="1600" y="530" fill="#ffd0aa" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="800" text-anchor="end" opacity="0">31°C<animate attributeName="opacity" values="0;0;1;0" dur="4s" repeatCount="indefinite"/></text>
 <rect x="1392" y="546" width="208" height="7" rx="3.5" fill="#273e55" stroke="none" stroke-width="1"/>
-<rect x="1392" y="546" width="85.28" height="7" rx="3.5" fill="#f3aa78" stroke="none" stroke-width="1"/>
+<rect x="1392" y="546" width="85.3" height="7" rx="3.5" fill="#f3aa78"><animate attributeName="width" values="85.3;95.5;73.3;85.3" dur="4s" repeatCount="indefinite"/></rect>
 <rect x="305" y="662" width="653" height="254" rx="10" fill="#101e32" stroke="#375d7a" stroke-width="1"/>
 <text x="319" y="690" fill="#d5edfb" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="800" text-anchor="start">ТОКИ · BMS И КАЖДЫЙ МОТОР</text>
 <line x1="345" y1="727" x2="944" y2="727" stroke="#284159" stroke-width="1"/>

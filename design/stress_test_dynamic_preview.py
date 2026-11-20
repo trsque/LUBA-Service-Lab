@@ -1,4 +1,4 @@
-"""Generate a static, illustrative SVG for the proposed dynamic workshop test."""
+"""Generate an animated, illustrative SVG for the proposed workshop test."""
 
 from html import escape
 from pathlib import Path
@@ -15,12 +15,25 @@ def rect(x, y, w, h, fill, stroke="none", radius=0, sw=1):
 def txt(x, y, value, size=13, color="#e9f4ff", weight=400, anchor="start"):
     parts.append(f'<text x="{x}" y="{y}" fill="{color}" font-family="Segoe UI, Arial, sans-serif" font-size="{size}" font-weight="{weight}" text-anchor="{anchor}">{escape(value)}</text>')
 
+def live_txt(x, y, values, size=13, color="#e9f4ff", weight=700, anchor="start", dur=4):
+    """Crossfade sample readings; live WPF will animate only on actual RX changes."""
+    for i, value in enumerate(values):
+        opacities = ";".join("1" if n == i else "0" for n in range(len(values) + 1))
+        parts.append(
+            f'<text x="{x}" y="{y}" fill="{color}" font-family="Segoe UI, Arial, sans-serif" '
+            f'font-size="{size}" font-weight="{weight}" text-anchor="{anchor}" opacity="{1 if i == 0 else 0}">'
+            f'{escape(value)}<animate attributeName="opacity" values="{opacities}" '
+            f'dur="{dur}s" repeatCount="indefinite"/></text>')
+
 def line(x1, y1, x2, y2, color="#29435d", sw=1):
     parts.append(f'<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" stroke="{color}" stroke-width="{sw}"/>')
 
 def bar(x, y, w, value, color, h=5):
     rect(x, y, w, h, "#273e55", radius=h/2)
-    rect(x, y, max(2, w*value), h, color, radius=h/2)
+    widths = [max(2, w*v) for v in (value, min(.95, value*1.12), max(.08, value*.86), value)]
+    parts.append(f'<rect x="{x}" y="{y}" width="{widths[0]:.1f}" height="{h}" rx="{h/2}" fill="{color}">'
+                 f'<animate attributeName="width" values="{";".join(f"{v:.1f}" for v in widths)}" '
+                 'dur="4s" repeatCount="indefinite"/></rect>')
 
 def path(points, color, width=2.2, opacity=1):
     p = " ".join(f"{x},{y}" for x, y in points)
@@ -62,8 +75,8 @@ rect(868, 282, 116, 32, "#bf566c", radius=7)
 txt(926, 304, "■  СТОП", 12, "white", 800, "middle")
 txt(1030, 290, "ЭТАП 2/5 · СКАЧКИ СКОРОСТИ", 12, "#b9daee", 700)
 bar(1030, 301, 468, .38, "#43d5aa", 10)
-txt(1514, 300, "38%", 15, "#4fe0b0", 800)
-txt(1613, 315, "11:24 / 30:00", 12, "#e7f0f9", 600, "end")
+live_txt(1514, 300, ["38%", "41%", "44%"], 15, "#4fe0b0", 800)
+live_txt(1613, 315, ["11:24 / 30:00", "12:18 / 30:00", "13:12 / 30:00"], 12, "#e7f0f9", 600, "end")
 
 cards = [(305,340,"КОЛЁСНЫЕ МОТОРЫ","#74d5ee",340),
          (653,340,"НОЖЕВЫЕ МОТОРЫ","#c0a8ff",244),
@@ -82,12 +95,12 @@ for i,(name,speed,amp,temp,sv,av,tv) in enumerate(wheel_rows):
     y=388+i*64
     rect(316,y,318,58,"#0b263a","#294e64",7)
     txt(326,y+17,name,12,"#d9edf8",700)
-    txt(625,y+17,speed,13,"#6edbef",800,"end")
+    live_txt(625,y+17,[speed, f"{float(speed.split()[0])+.08:.2f} м/с", speed],13,"#6edbef",800,"end")
     txt(326,y+38,"СКОРОСТЬ",9,"#91adbf")
     bar(391,y+33,64,sv,"#6edbef",5)
-    txt(465,y+38,amp,10,"#dfeefa",700)
+    live_txt(465,y+38,[amp, f"{float(amp.split()[0])+.2:.1f} А", amp],10,"#dfeefa",700)
     bar(499,y+33,47,av,"#50d6a6",5)
-    txt(556,y+38,temp,10,"#dfeefa",700)
+    live_txt(556,y+38,[temp, f"{int(temp[:-2])+1}°C", temp],10,"#dfeefa",700)
     bar(589,y+33,34,tv,"#f0af73",5)
 
 for i,(name,rpm,amp,temp,sv,av,tv) in enumerate([
@@ -96,18 +109,22 @@ for i,(name,rpm,amp,temp,sv,av,tv) in enumerate([
     y=388+i*126
     rect(664,y,222,114,"#0b263a","#365478",7)
     txt(675,y+21,name,13,"#e4d9ff",700)
-    txt(875,y+21,rpm,12,"#d0b6ff",800,"end")
+    live_txt(875,y+21,[rpm, f"{int(rpm.split()[0])+90} RPM", rpm],12,"#d0b6ff",800,"end")
     for j,(label,value,v,color) in enumerate([("ОБОРОТЫ",rpm,sv,"#ba9cff"),("ТОК",amp,av,"#50d6a6"),("ТЕМП.",temp,tv,"#efa873")]):
         yy=y+42+j*22
         txt(675,yy,label,9,"#9bb9c8")
         bar(733,yy-5,79,v,color,6)
-        txt(875,yy,value,11,"#edf7fb",700,"end")
+        variant = (f"{int(value.split()[0])+90} RPM" if j == 0 else
+                   f"{float(value.split()[0])+.2:.1f} А" if j == 1 else
+                   f"{int(value[:-2])+1}°C")
+        live_txt(875,yy,[value,variant,value],11,"#edf7fb",700,"end")
 
 rect(917,389,189,151,"#0b263a","#5b6075",8)
 txt(1011,414,"ФАКТ",11,"#9bb7c8",700,"middle")
-txt(1011,461,"47 мм",32,"#f6d493",800,"middle")
+live_txt(1011,461,["47 мм","50 мм","53 мм"],32,"#f6d493",800,"middle")
 line(945,487,1084,487,"#52718a",6)
-parts.append('<path d="M 1000 479 L 1011 491 L 1022 479" fill="none" stroke="#f6d493" stroke-width="4"/>')
+parts.append('<path d="M 1000 479 L 1011 491 L 1022 479" fill="none" stroke="#f6d493" stroke-width="4">'
+             '<animateTransform attributeName="transform" type="translate" values="0 0;20 0;38 0;0 0" dur="4s" repeatCount="indefinite"/></path>')
 txt(1011,516,"→  ЦЕЛЬ 55 мм",13,"#80d9f1",700,"middle")
 txt(1011,570,"ДИАПАЗОН  30–70 мм",11,"#a6c2d2",600,"middle")
 bar(929,586,165,.59,"#f0c277",11)
@@ -119,7 +136,7 @@ for i,(name,val,v) in enumerate(temps):
     x=1139+(i//4)*243; y=390+(i%4)*61
     rect(x,y,228,54,"#0b263a","#375275",6)
     txt(x+10,y+18,name,11,"#b9d5e7",700)
-    txt(x+218,y+18,val,12,"#ffd0aa",800,"end")
+    live_txt(x+218,y+18,[val,f"{int(val[:-2])+1}°C",val],12,"#ffd0aa",800,"end")
     bar(x+10,y+34,208,v,"#f3aa78",7)
 
 # Two compact comparison plots.
