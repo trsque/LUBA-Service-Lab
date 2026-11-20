@@ -707,9 +707,10 @@ public sealed class BleRobotClient : IAsyncDisposable
             Interlocked.Exchange(ref _endTaskWaiter, waiter)?.TrySetCanceled();
             try
             {
+                var sequence = NextSequence();
                 await SendCriticalPayloadAsync(LubaProtocol.CreateEndTaskRequest(
-                    NextSequence(), directNavigationReceiver),
-                    $"TESTING END TASK · NavTaskCtrl 1/4 · receiver={(directNavigationReceiver ? 17 : 1)}");
+                    sequence, directNavigationReceiver),
+                    $"TESTING END TASK · NavTaskCtrl 1/4 · receiver={(directNavigationReceiver ? 17 : 1)} · sequence={sequence}");
             }
             catch
             {
