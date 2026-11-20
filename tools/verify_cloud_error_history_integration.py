@@ -32,7 +32,9 @@ assert 'RequestedHistoryDeviceName' in nodes_code
 assert 'MAMMOTION_CLOUD' in nodes_code
 assert "SourceLabel" in nodes_code
 
-assert '_nodesWindow.ErrorHistoryRequested += () => RefreshErrorHistoryAsync(showFailure: true);' in workspace
+assert '_nodesWindow.ErrorHistoryRequested += async () =>' in workspace
+assert '_nodesWindow.ShowAndActivate(OwnerWindow, "history");' in workspace
+assert 'await RefreshErrorHistoryAsync(showFailure: true);' in workspace
 assert '_mammotionService.GetCloudErrorHistoryAsync' in workspace
 assert 'BuildCloudErrorSnapshot' in workspace
 assert 'RefreshCloudErrorHistoryAsync(name, showFailure: false, generation)' in workspace
