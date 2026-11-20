@@ -9,6 +9,7 @@ public partial class RemoteRobotWindow : Window
 {
     private readonly MammotionServiceClient _client;
     private CancellationTokenSource? _requestCancellation;
+    private int _requestGeneration;
 
     public RemoteRobotWindow(MammotionServiceClient client, string? initialDeviceName)
     {
@@ -38,23 +39,33 @@ public partial class RemoteRobotWindow : Window
         _requestCancellation?.Cancel();
         _requestCancellation?.Dispose();
         _requestCancellation = new CancellationTokenSource(TimeSpan.FromSeconds(90));
+        var request = ++_requestGeneration;
+        var token = _requestCancellation.Token;
         SearchButton.IsEnabled = false;
+        RobotDataGrid.ItemsSource = null;
+        RobotErrorGrid.ItemsSource = null;
+        ErrorStatusText.Text = $"Запрашиваю ошибки {deviceName} из Mammotion Service…";
+        ErrorStatusText.Foreground = System.Windows.Media.Brushes.Goldenrod;
+        var errorsTask = LoadCloudErrorsAsync(deviceName, request, token);
         StatusText.Foreground = System.Windows.Media.Brushes.Goldenrod;
         StatusText.Text = $"Запрашиваю серверную карточку {deviceName}…";
         try
         {
-            var profile = await _client.GetRemoteRobotProfileAsync(deviceName, _requestCancellation.Token);
+            var profile = await _client.GetRemoteRobotProfileAsync(deviceName, token);
+            if (request != _requestGeneration) return;
             RobotDataGrid.ItemsSource = BuildRows(profile.Values);
             StatusText.Foreground = System.Windows.Media.Brushes.LightGreen;
             StatusText.Text = $"{profile.DeviceName}: данные получены. Текущий BLE-профиль не изменён.";
         }
         catch (OperationCanceledException)
         {
+            if (request != _requestGeneration) return;
             StatusText.Foreground = System.Windows.Media.Brushes.Goldenrod;
             StatusText.Text = "Запрос отменён или превысил допустимое время.";
         }
         catch (Exception error)
         {
+            if (request != _requestGeneration) return;
             StatusText.Foreground = System.Windows.Media.Brushes.IndianRed;
             if (error.Message.Contains(MammotionServiceClient.AuthenticationRequiredMessage, StringComparison.OrdinalIgnoreCase))
             {
@@ -76,10 +87,38 @@ public partial class RemoteRobotWindow : Window
         }
         finally
         {
-            SearchButton.IsEnabled = true;
+            await errorsTask;
+            if (request == _requestGeneration) SearchButton.IsEnabled = true;
         }
     }
 
+    private async Task LoadCloudErrorsAsync(string deviceName, int request, CancellationToken token)
+    {
+        try
+        {
+            var history = await _client.GetCloudErrorHistoryAsync(deviceName, token);
+            if (request != _requestGeneration || !DeviceNameBox.Text.Trim()
+                    .Equals(deviceName, StringComparison.OrdinalIgnoreCase)) return;
+            RobotErrorGrid.ItemsSource = history.Entries
+                .OrderByDescending(item => item.ParsedTime ?? DateTimeOffset.MinValue)
+                .ToArray();
+            ErrorStatusText.Foreground = System.Windows.Media.Brushes.LightGreen;
+            ErrorStatusText.Text = $"{deviceName}: получено {history.Entries.Count} ошибок из Mammotion Service. " +
+                "Дата и время показаны в местном формате; исходное время без TZ не сдвигается.";
+        }
+        catch (OperationCanceledException)
+        {
+            if (request != _requestGeneration) return;
+            ErrorStatusText.Foreground = System.Windows.Media.Brushes.Goldenrod;
+            ErrorStatusText.Text = "Запрос облачных ошибок отменён или превысил время ожидания.";
+        }
+        catch (Exception error)
+        {
+            if (request != _requestGeneration) return;
+            ErrorStatusText.Foreground = System.Windows.Media.Brushes.IndianRed;
+            ErrorStatusText.Text = "Не удалось получить облачные ошибки: " + error.Message;
+        }
+    }
 
     private sealed record RemoteFieldRow(string Key, string Value, bool IsCopyable, System.Windows.Media.Brush ValueBrush);
 
@@ -116,6 +155,7 @@ public partial class RemoteRobotWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        ++_requestGeneration;
         _requestCancellation?.Cancel();
         _requestCancellation?.Dispose();
         base.OnClosed(e);
