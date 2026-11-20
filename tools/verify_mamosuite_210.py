@@ -188,7 +188,7 @@ require(nodes_xaml, 'x:Name="MamoSuiteLabTab" Header="MamoSuite 2.10" Visibility
         "Legacy MamoSuite page must be hidden while tests are integrated")
 if '(NavMamoSuiteButton, "⌬", "MamoSuite 2.10")' in workspace_cs:
     raise SystemExit("FAIL: Hidden MamoSuite page must not remain in visible navigation")
-for token in ('Tag="all_key"', 'Tag="rain"', 'x:Name="ElectronicsBumperAutoPollCheckBox"',
+for token in ('x:Name="ElectronicsButtonsAutoPollCheckBox"', 'Tag="rain"', 'x:Name="ElectronicsBumperAutoPollCheckBox"',
               'x:Name="ElectronicsUltrasonicAutoPollCheckBox"'):
     require(nodes_xaml, token, "Integrated Electronics factory test missing")
 require(nodes_cs, '"mamosuite" or "factory" => MamoSuiteLabTab', "MamoSuite route missing")
