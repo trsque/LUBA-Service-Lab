@@ -2068,7 +2068,55 @@
                                 <TextBlock Text="Новые сервисные функции проверяются здесь, прежде чем попасть в основные разделы. Это не аварийный STOP и не подтверждённая штатная отмена." TextWrapping="Wrap" Foreground="#BCD0E0" Margin="0,7,0,0"/>
                             </StackPanel>
                         </Border>
-                        <GroupBox Header="END TASK · OEM route experiment" Margin="0,0,0,10">
+                        <Expander x:Name="TestingCloudHistoryExpander"
+                                  Header="SERVER ERROR HISTORY · Mammotion Kit / Device Info"
+                                  IsExpanded="False" Margin="0,0,0,10">
+                            <StackPanel Margin="10">
+                                <TextBlock Text="Облачная история ошибок по Device Name без обязательного подключения BLE. Используется официальный запрос Mammotion Kit 4.11.2.0; сервисная авторизация обязательна."
+                                           TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,9"/>
+                                <WrapPanel VerticalAlignment="Center" Margin="0,0,0,8">
+                                    <TextBlock Text="Device Name" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                    <TextBox x:Name="TestingCloudDeviceNameBox" Width="245" MinHeight="30"
+                                             VerticalContentAlignment="Center" Margin="0,0,8,0"
+                                             ToolTip="Точное имя робота, например Luba-VSQ8RAPK"/>
+                                    <Button x:Name="TestingCloudInquiryButton" Content="INQUIRY · получить ошибки"
+                                            Click="TestingCloudInquiryButton_Click" Padding="12,7" Margin="0,0,8,0"/>
+                                </WrapPanel>
+                                <TextBlock x:Name="TestingCloudHistoryStatusText"
+                                           Text="NO DATA · укажи Device Name и нажми INQUIRY"
+                                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,7"/>
+                                <DataGrid x:Name="TestingCloudHistoryGrid" IsReadOnly="True"
+                                          AutoGenerateColumns="False" SelectionMode="Single"
+                                          RowHeight="Auto" ColumnHeaderHeight="33" MinHeight="180" MaxHeight="475"
+                                          EnableRowVirtualization="True"
+                                          ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                          ScrollViewer.HorizontalScrollBarVisibility="Auto">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Code" Binding="{Binding Code}" Width="70"/>
+                                        <DataGridTextColumn Header="CreateTime" Binding="{Binding CreateTime}" Width="165"/>
+                                        <DataGridTextColumn Header="Description" Binding="{Binding Description}" Width="2.5*">
+                                            <DataGridTextColumn.ElementStyle>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="TextWrapping" Value="Wrap"/>
+                                                    <Setter Property="Margin" Value="4,3"/>
+                                                </Style>
+                                            </DataGridTextColumn.ElementStyle>
+                                        </DataGridTextColumn>
+                                        <DataGridTextColumn Header="Solution" Binding="{Binding Solution}" Width="3*">
+                                            <DataGridTextColumn.ElementStyle>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="TextWrapping" Value="Wrap"/>
+                                                    <Setter Property="Margin" Value="4,3"/>
+                                                </Style>
+                                            </DataGridTextColumn.ElementStyle>
+                                        </DataGridTextColumn>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <TextBlock Text="SOURCE: Mammotion Kit /aftersale/repair-tools/report · read-only · записи принадлежат сервисной базе, не BLE-истории."
+                                           Foreground="{StaticResource MutedBrush}" FontSize="10" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                            </StackPanel>
+                        </Expander>
+                        <Expander Header="END TASK · экспериментальные маршруты" IsExpanded="False" Margin="0,0,0,10">
                             <StackPanel Margin="10">
                                 <TextBlock Text="Тип задания и команда" Foreground="{StaticResource MutedBrush}"/>
                                 <ComboBox x:Name="TestingEndTaskModeComboBox" SelectedIndex="0" MinHeight="28" Margin="0,3,0,9">
@@ -2095,15 +2143,15 @@
                                 <TextBox x:Name="TestingEndTaskTraceText" FontFamily="Consolas" Text="Trace: no test yet." IsReadOnly="True"
                                          AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" MinHeight="160" MaxHeight="280" Margin="0,8,0,0"/>
                             </StackPanel>
-                        </GroupBox>
-                        <GroupBox Header="MamoSuite · OEM TX comparison (без отправки в робот)" Margin="0,0,0,10">
+                        </Expander>
+                        <Expander Header="MamoSuite · сравнение OEM TX" IsExpanded="False" Margin="0,0,0,10">
                             <StackPanel Margin="10">
                                 <TextBlock Text="Вставь HEX одного TX из OEM MamoSuite или JSONL-запись с полем hex. Сравниваем protobuf, receiver и action; полный RX/lifecycle проверяется отдельно." Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
                                 <TextBox x:Name="TestingMamoSuiteTxBox" AcceptsReturn="True" TextWrapping="Wrap" FontFamily="Consolas" Height="95" VerticalScrollBarVisibility="Auto" Margin="0,8,0,8"/>
                                 <Button Content="COMPARE OEM TX · read-only" HorizontalAlignment="Left" Click="TestingCompareMamoSuiteButton_Click" Padding="12,8"/>
                                 <TextBlock x:Name="TestingMamoSuiteComparisonText" Text="NO DATA · эталонный TX не загружен" FontFamily="Consolas" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,8,0,0"/>
                             </StackPanel>
-                        </GroupBox>
+                        </Expander>
                         <TextBlock Text="Приёмка: один и тот же робот, одинаковая FW, TX + RX + два свежих READY и подтверждённое исчезновение задачи. Цифры ACK не считать доказательством успеха." TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"/>
                     </StackPanel>
                 </ScrollViewer>
