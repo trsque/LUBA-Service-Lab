@@ -485,7 +485,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             if (reset)
             {
                 Record("TX_DISPATCH", $"Auto Map Reset · {options.ResetVariant}");
-                await _robot.ResetAutoMapRunAsync(options.ResetVariant, cancellationToken);
+                await _robot.ResetAutoMapRunAsync((AutoMapRunVariant)options.ResetVariant, cancellationToken);
             }
             else
             {

@@ -1245,9 +1245,7 @@ public partial class NodesWindow : Window
             TestingEndTaskRouteComboBox.SelectedIndex == 1
                 ? TaskEndTestingReceiver.LegacyMain1
                 : TaskEndTestingReceiver.Navigation17,
-            TestingAutoMapVariantComboBox.SelectedIndex == 1
-                ? AutoMapRunVariant.VisionNoStar
-                : AutoMapRunVariant.OutdoorRtk);
+            TestingAutoMapVariantComboBox.SelectedIndex == 1 ? 16 : 2);
 
     private async void TestingEndTaskButton_Click(object sender, RoutedEventArgs e)
     {

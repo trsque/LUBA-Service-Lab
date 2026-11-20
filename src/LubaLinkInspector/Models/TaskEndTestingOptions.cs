@@ -4,4 +4,4 @@ namespace LubaLinkInspector.Models;
 public enum TaskEndTestingMode { Automatic, NavigationEnd, PausedAutoMapReset }
 public enum TaskEndTestingReceiver { Navigation17, LegacyMain1 }
 public sealed record TaskEndTestingOptions(
-    TaskEndTestingMode Mode, TaskEndTestingReceiver Receiver, AutoMapRunVariant ResetVariant);
+    TaskEndTestingMode Mode, TaskEndTestingReceiver Receiver, int ResetVariant);
