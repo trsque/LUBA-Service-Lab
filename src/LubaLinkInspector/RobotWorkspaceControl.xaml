@@ -359,6 +359,8 @@
                             <Button x:Name="NavErrorsButton" Tag="history" Content="⚠  История ошибок"
                                     Style="{StaticResource ServiceSidebarButtonStyle}" Click="WorkspaceNavigationButton_Click" />
                             <TextBlock x:Name="NavTestsGroupLabel" Text="ТЕСТЫ" Margin="14,10,0,4" FontSize="10.5" FontWeight="Bold" Foreground="#7397B6"/>
+                            <Button x:Name="NavTestingButton" Tag="testing" Content="⚗  TESTING"
+                                    Style="{StaticResource ServiceSidebarButtonStyle}" Click="WorkspaceNavigationButton_Click" />
                             <Button x:Name="NavComplexButton" Tag="complex" Content="◆  Комплексные тесты"
                                     Style="{StaticResource ServiceSidebarButtonStyle}" Click="WorkspaceNavigationButton_Click" />
                             <Button x:Name="NavStressButton" Tag="stress" Content="⚙  Стресс-тест"
