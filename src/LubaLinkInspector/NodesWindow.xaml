@@ -2087,7 +2087,7 @@
                                            Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,7"/>
                                 <DataGrid x:Name="TestingCloudHistoryGrid" IsReadOnly="True"
                                           AutoGenerateColumns="False" SelectionMode="Single"
-                                          RowHeight="Auto" ColumnHeaderHeight="33" MinHeight="180" MaxHeight="475"
+                                          ColumnHeaderHeight="33" MinHeight="180" MaxHeight="475"
                                           EnableRowVirtualization="True"
                                           ScrollViewer.VerticalScrollBarVisibility="Auto"
                                           ScrollViewer.HorizontalScrollBarVisibility="Auto">
