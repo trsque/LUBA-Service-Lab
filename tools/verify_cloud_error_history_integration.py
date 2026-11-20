@@ -26,9 +26,11 @@ assert "GetRemoteRobotProfileAsync" in remote_code
 assert "GetCloudErrorHistoryAsync" in remote_code
 assert "request != _requestGeneration" in remote_code
 
-assert 'ErrorHistoryDeviceNameBox' in nodes_xaml
+assert 'ErrorHistoryDeviceNameBox' not in nodes_xaml
+assert 'ErrorHistoryDeviceNameBox' not in nodes_code
 assert 'История ошибок · Mammotion Service' in nodes_xaml
-assert 'RequestedHistoryDeviceName' in nodes_code
+assert 'Текущий BLE-робот' in nodes_xaml
+assert 'RequestedHistoryDeviceName' not in nodes_code
 assert 'MAMMOTION_CLOUD' in nodes_code
 assert "SourceLabel" in nodes_code
 
@@ -38,6 +40,10 @@ assert 'await RefreshErrorHistoryAsync(showFailure: true);' in workspace
 assert '_mammotionService.GetCloudErrorHistoryAsync' in workspace
 assert 'BuildCloudErrorSnapshot' in workspace
 assert 'RefreshCloudErrorHistoryAsync(name, showFailure: false, generation)' in workspace
+assert 'await RefreshCloudErrorHistoryAsync(_connectedDevice.Name, showFailure, generation)' in workspace
+assert '!_robot.IsConnected || _connectedDevice is null' in workspace
+assert 'expectedConnectionGeneration != Interlocked.Read(ref _connectedRobotGeneration)' in workspace
+assert 'RequestedHistoryDeviceName' not in workspace
 assert '_robot.RequestErrorHistoryAsync()' not in workspace
 assert 'Source: "MAMMOTION_CLOUD"' in workspace
 assert 'SourceLabel: "MAMMOTION_CLOUD"' in workspace

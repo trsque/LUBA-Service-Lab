@@ -181,9 +181,6 @@ public partial class NodesWindow : Window
     private string? _lastRainIllustrationRaw;
     private DateTimeOffset? _lastImuTelemetryAt;
     private string _robotName = "LUBA";
-    private string? _lastAutoFilledErrorHistoryDeviceName;
-
-    public string RequestedHistoryDeviceName => ErrorHistoryDeviceNameBox?.Text?.Trim() ?? string.Empty;
     private RobotIdentity _robotIdentity = RobotIdentity.Create("LUBA", null, null, 0);
     private RobotProfile _robotProfile = RobotProfileCatalog.Resolve(null, null);
     private string? _lastFirmwareModuleFingerprint;
@@ -8614,16 +8611,6 @@ public partial class NodesWindow : Window
     {
         if (!string.IsNullOrWhiteSpace(robotName)) _robotName = robotName.Trim();
         ConnectedRobotText.Text = _robotName;
-        // Preserve an intentional remote lookup, but switch the default when
-        // a different BLE robot replaces the connected session.
-        if (_robotName.Contains('-', StringComparison.Ordinal) &&
-            (string.IsNullOrWhiteSpace(ErrorHistoryDeviceNameBox?.Text) ||
-             string.Equals(ErrorHistoryDeviceNameBox.Text,
-                 _lastAutoFilledErrorHistoryDeviceName, StringComparison.OrdinalIgnoreCase)))
-        {
-            ErrorHistoryDeviceNameBox.Text = _robotName;
-            _lastAutoFilledErrorHistoryDeviceName = _robotName;
-        }
         // Pre-fill only while the operator has not supplied a different lookup name.
         // Server history must remain usable even without an active BLE connection.
         if (TestingCloudDeviceNameBox is not null &&

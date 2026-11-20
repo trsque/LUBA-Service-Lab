@@ -1277,11 +1277,11 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             generation != Interlocked.Read(ref _connectedRobotGeneration)) return;
         await Dispatcher.InvokeAsync(() =>
         {
-            // Never let a late local-cache load replace a newer cloud result
-            // or data explicitly requested for a different remote device.
-            if (_hasErrorHistory ||
-                !_nodesWindow.RequestedHistoryDeviceName.Equals(
-                    identity.RobotName, StringComparison.OrdinalIgnoreCase)) return;
+            // Never let a late per-robot BLE cache replace a newer cloud result
+            // or overwrite another connected robot's history.
+            if (_hasErrorHistory || !_robot.IsConnected ||
+                !string.Equals(_connectedDevice?.Name, identity.RobotName,
+                    StringComparison.OrdinalIgnoreCase)) return;
             _nodesWindow.ApplyErrorHistory(savedErrors);
         });
     }
@@ -1562,13 +1562,12 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private async Task OpenErrorHistoryAsync()
     {
         _nodesWindow.ShowAndActivate(OwnerWindow, "history");
-        // Opening the tab is intentionally UI-only. A BLE history read can take several
-        // seconds and must never block navigation; the user can explicitly repeat it from
-        // inside the section while automatic collection continues in the background.
+        // Navigation is UI-only. Manual/automatic retrieval happens via Mammotion
+        // Service for the *currently connected* BLE robot, never a typed remote name.
         if (!_hasErrorHistory)
             _nodesWindow.SetErrorHistoryStatus(_robot.IsConnected
                 ? "История ещё не загружена. Нажмите «Получить с сервера» либо дождитесь облачного обновления."
-                : "Введите Device Name и нажмите «Получить с сервера». BLE не требуется.");
+                : "Подключите робота по BLE для получения облачной истории его ошибок.");
         await Task.CompletedTask;
     }
 
@@ -1593,19 +1592,24 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private async Task RefreshErrorHistoryAsync(bool showFailure)
     {
-        var deviceName = _nodesWindow.RequestedHistoryDeviceName;
-        if (string.IsNullOrWhiteSpace(deviceName))
+        if (!_robot.IsConnected || _connectedDevice is null)
         {
             _nodesWindow.SetErrorHistoryStatus(
-                "Введите Device Name, затем нажмите «Получить с сервера». BLE не нужен.", true);
+                "Подключите робота по BLE. История будет получена с Mammotion Service по его имени.", true);
             return;
         }
-        await RefreshCloudErrorHistoryAsync(deviceName, showFailure);
+
+        var generation = Interlocked.Read(ref _connectedRobotGeneration);
+        await RefreshCloudErrorHistoryAsync(_connectedDevice.Name, showFailure, generation);
     }
 
     private async Task RefreshCloudErrorHistoryAsync(
-        string exactDeviceName, bool showFailure, long? expectedConnectionGeneration = null)
+        string exactDeviceName, bool showFailure, long expectedConnectionGeneration)
     {
+        if (!_robot.IsConnected ||
+            expectedConnectionGeneration != Interlocked.Read(ref _connectedRobotGeneration) ||
+            !string.Equals(_connectedDevice?.Name, exactDeviceName, StringComparison.OrdinalIgnoreCase))
+            return;
         var requestId = Interlocked.Increment(ref _cloudErrorHistoryRequestId);
         _nodesWindow.SetErrorHistoryLoading(
             $"Mammotion Service · запрашиваю облачную историю {exactDeviceName}…");
@@ -1614,16 +1618,13 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         {
             var cloud = await _mammotionService.GetCloudErrorHistoryAsync(exactDeviceName,
                 cancellation.Token);
-            // Ignore an older request, a changed lookup target or a disconnected /
-            // switched robot for automatic lookups. Never mix two robots' histories.
+            // Ignore responses for a disconnected or switched robot, including
+            // manual lookups. The BLE-selected robot determines the server key.
             if (requestId != Volatile.Read(ref _cloudErrorHistoryRequestId) ||
-                !_nodesWindow.RequestedHistoryDeviceName.Equals(
-                    exactDeviceName, StringComparison.OrdinalIgnoreCase) ||
-                (expectedConnectionGeneration is { } generation &&
-                 (generation != Interlocked.Read(ref _connectedRobotGeneration) ||
-                  !_robot.IsConnected ||
-                  !string.Equals(_connectedDevice?.Name, exactDeviceName,
-                      StringComparison.OrdinalIgnoreCase))))
+                expectedConnectionGeneration != Interlocked.Read(ref _connectedRobotGeneration) ||
+                !_robot.IsConnected ||
+                !string.Equals(_connectedDevice?.Name, exactDeviceName,
+                    StringComparison.OrdinalIgnoreCase))
                 return;
             var snapshot = BuildCloudErrorSnapshot(cloud);
             _hasErrorHistory = true;
@@ -1631,13 +1632,15 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         }
         catch (OperationCanceledException)
         {
-            if (requestId != Volatile.Read(ref _cloudErrorHistoryRequestId)) return;
+            if (requestId != Volatile.Read(ref _cloudErrorHistoryRequestId) ||
+                expectedConnectionGeneration != Interlocked.Read(ref _connectedRobotGeneration)) return;
             _nodesWindow.SetErrorHistoryStatus(
-                "Mammotion Service · тайм-аут чтения истории (BLE не используется).", true);
+                "Mammotion Service · тайм-аут чтения истории текущего робота.", true);
         }
         catch (Exception error)
         {
-            if (requestId != Volatile.Read(ref _cloudErrorHistoryRequestId)) return;
+            if (requestId != Volatile.Read(ref _cloudErrorHistoryRequestId) ||
+                expectedConnectionGeneration != Interlocked.Read(ref _connectedRobotGeneration)) return;
             _nodesWindow.SetErrorHistoryStatus(
                 "Mammotion Service · " + error.Message, true);
             if (showFailure)
@@ -1656,9 +1659,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             if (generation != Interlocked.Read(ref _connectedRobotGeneration) ||
                 !_robot.IsConnected || _hasErrorHistory) return;
             var name = _connectedDevice?.Name;
-            if (string.IsNullOrWhiteSpace(name) ||
-                !_nodesWindow.RequestedHistoryDeviceName.Equals(
-                    name, StringComparison.OrdinalIgnoreCase)) return;
+            if (string.IsNullOrWhiteSpace(name)) return;
             await RefreshCloudErrorHistoryAsync(name, showFailure: false, generation);
         }
         catch (Exception error)
