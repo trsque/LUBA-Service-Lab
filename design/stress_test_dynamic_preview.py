@@ -117,7 +117,8 @@ for i,(name,rpm,amp,temp,sv,av,tv) in enumerate([
         variant = (f"{int(value.split()[0])+90} RPM" if j == 0 else
                    f"{float(value.split()[0])+.2:.1f} А" if j == 1 else
                    f"{int(value[:-2])+1}°C")
-        live_txt(875,yy,[value,variant,value],11,"#edf7fb",700,"end")
+        if j != 0:
+            live_txt(875,yy,[value,variant,value],11,"#edf7fb",700,"end")
 
 rect(917,389,189,151,"#0b263a","#5b6075",8)
 txt(1011,414,"ФАКТ",11,"#9bb7c8",700,"middle")

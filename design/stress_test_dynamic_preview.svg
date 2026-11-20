@@ -139,9 +139,6 @@
 <text x="675" y="430" fill="#9bb9c8" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="400" text-anchor="start">ОБОРОТЫ</text>
 <rect x="733" y="425" width="79" height="6" rx="3.0" fill="#273e55" stroke="none" stroke-width="1"/>
 <rect x="733" y="425" width="56.9" height="6" rx="3.0" fill="#ba9cff"><animate attributeName="width" values="56.9;63.7;48.9;56.9" dur="4s" repeatCount="indefinite"/></rect>
-<text x="875" y="430" fill="#edf7fb" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end" opacity="1">3180 RPM<animate attributeName="opacity" values="1;0;0;0" dur="4s" repeatCount="indefinite"/></text>
-<text x="875" y="430" fill="#edf7fb" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end" opacity="0">3270 RPM<animate attributeName="opacity" values="0;1;0;0" dur="4s" repeatCount="indefinite"/></text>
-<text x="875" y="430" fill="#edf7fb" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end" opacity="0">3180 RPM<animate attributeName="opacity" values="0;0;1;0" dur="4s" repeatCount="indefinite"/></text>
 <text x="675" y="452" fill="#9bb9c8" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="400" text-anchor="start">ТОК</text>
 <rect x="733" y="447" width="79" height="6" rx="3.0" fill="#273e55" stroke="none" stroke-width="1"/>
 <rect x="733" y="447" width="37.9" height="6" rx="3.0" fill="#50d6a6"><animate attributeName="width" values="37.9;42.5;32.6;37.9" dur="4s" repeatCount="indefinite"/></rect>
@@ -162,9 +159,6 @@
 <text x="675" y="556" fill="#9bb9c8" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="400" text-anchor="start">ОБОРОТЫ</text>
 <rect x="733" y="551" width="79" height="6" rx="3.0" fill="#273e55" stroke="none" stroke-width="1"/>
 <rect x="733" y="551" width="55.3" height="6" rx="3.0" fill="#ba9cff"><animate attributeName="width" values="55.3;61.9;47.6;55.3" dur="4s" repeatCount="indefinite"/></rect>
-<text x="875" y="556" fill="#edf7fb" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end" opacity="1">3150 RPM<animate attributeName="opacity" values="1;0;0;0" dur="4s" repeatCount="indefinite"/></text>
-<text x="875" y="556" fill="#edf7fb" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end" opacity="0">3240 RPM<animate attributeName="opacity" values="0;1;0;0" dur="4s" repeatCount="indefinite"/></text>
-<text x="875" y="556" fill="#edf7fb" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end" opacity="0">3150 RPM<animate attributeName="opacity" values="0;0;1;0" dur="4s" repeatCount="indefinite"/></text>
 <text x="675" y="578" fill="#9bb9c8" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="400" text-anchor="start">ТОК</text>
 <rect x="733" y="573" width="79" height="6" rx="3.0" fill="#273e55" stroke="none" stroke-width="1"/>
 <rect x="733" y="573" width="35.6" height="6" rx="3.0" fill="#50d6a6"><animate attributeName="width" values="35.6;39.8;30.6;35.6" dur="4s" repeatCount="indefinite"/></rect>
