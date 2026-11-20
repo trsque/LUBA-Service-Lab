@@ -1293,7 +1293,7 @@ public partial class NodesWindow : Window
     private void TestingCopyTraceButton_Click(object sender, RoutedEventArgs e)
     {
         if (!string.IsNullOrWhiteSpace(TestingEndTaskTraceText.Text))
-            System.Windows.Clipboard.SetText(TestingEndTaskTraceText.Text);
+            TestingTraceClipboard.Copy(TestingEndTaskTraceText.Text);
     }
 
     private void TestingCompareMamoSuiteButton_Click(object sender, RoutedEventArgs e)
