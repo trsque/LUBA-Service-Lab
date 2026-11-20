@@ -1,5 +1,7 @@
 ﻿using System.Windows;
 using System.Windows.Input;
+using System.Windows.Controls;
+using System.Windows.Threading;
 using System.Windows.Media;
 using LubaLinkInspector.Services;
 
@@ -8,33 +10,131 @@ namespace LubaLinkInspector;
 public partial class RemoteRobotWindow : Window
 {
     private readonly MammotionServiceClient _client;
+    private readonly RemoteRobotNameHistoryStore _nameHistory = new();
+    private readonly Func<string?>? _connectedDeviceNameProvider;
     private CancellationTokenSource? _requestCancellation;
     private int _requestGeneration;
+    private bool _suppressSuggestions;
 
-    public RemoteRobotWindow(MammotionServiceClient client, string? initialDeviceName)
+    public RemoteRobotWindow(MammotionServiceClient client, string? initialDeviceName,
+        Func<string?>? connectedDeviceNameProvider = null)
     {
         InitializeComponent();
         _client = client;
+        _connectedDeviceNameProvider = connectedDeviceNameProvider;
         DeviceNameBox.Text = initialDeviceName ?? string.Empty;
+        RefreshSuggestions(open: false);
+    }
+
+    private void RefreshSuggestions(bool open)
+    {
+        if (_suppressSuggestions) return;
+        var names = _nameHistory.Load();
+        var current = _connectedDeviceNameProvider?.Invoke();
+        var matches = RemoteRobotNameSuggestions.Filter(names, current, DeviceNameBox.Text);
+        DeviceSuggestionsList.ItemsSource = matches;
+        DeviceSuggestionsList.SelectedIndex = -1;
+        DeviceSuggestionsPopup.IsOpen = open && matches.Count != 0;
+    }
+
+    private void DeviceNameBox_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+        => RefreshSuggestions(open: true);
+
+    private void DeviceNameBox_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        // Clicking an already focused, empty input must reopen the full history.
+        if (DeviceNameBox.IsKeyboardFocusWithin && !DeviceSuggestionsPopup.IsOpen)
+            Dispatcher.BeginInvoke(DispatcherPriority.Input,
+                new Action(() => RefreshSuggestions(open: true)));
+    }
+
+    private void DeviceNameBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (!_suppressSuggestions)
+            RefreshSuggestions(open: DeviceNameBox.IsKeyboardFocusWithin);
+    }
+
+    private void CommitSuggestion(RemoteRobotNameSuggestion selected)
+    {
+        _suppressSuggestions = true;
+        DeviceSuggestionsPopup.IsOpen = false;
+        DeviceNameBox.Text = selected.Name;
+        DeviceNameBox.CaretIndex = DeviceNameBox.Text.Length;
+        DeviceNameBox.Focus();
+        // Keep the popup closed when focus moves from a suggestion back to the input.
+        Dispatcher.BeginInvoke(DispatcherPriority.Background,
+            new Action(() => _suppressSuggestions = false));
+    }
+
+    private void DeviceSuggestionsList_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is DependencyObject target &&
+            ItemsControl.ContainerFromElement(DeviceSuggestionsList, target) is ListBoxItem item &&
+            item.DataContext is RemoteRobotNameSuggestion suggestion)
+        {
+            e.Handled = true;
+            CommitSuggestion(suggestion);
+        }
+    }
+
+    private void DeviceSuggestionsList_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            DeviceSuggestionsPopup.IsOpen = false;
+            DeviceNameBox.Focus();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Enter &&
+                 DeviceSuggestionsList.SelectedItem is RemoteRobotNameSuggestion selected)
+        {
+            e.Handled = true;
+            CommitSuggestion(selected);
+        }
+    }
+
+    private async void DeviceNameBox_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && DeviceSuggestionsPopup.IsOpen)
+        {
+            DeviceSuggestionsPopup.IsOpen = false;
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Down)
+        {
+            if (!DeviceSuggestionsPopup.IsOpen) RefreshSuggestions(open: true);
+            if (DeviceSuggestionsList.Items.Count > 0)
+            {
+                DeviceSuggestionsList.SelectedIndex = 0;
+                DeviceSuggestionsList.Focus();
+                e.Handled = true;
+            }
+        }
+        else if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            await LoadRobotAsync();
+        }
     }
 
     private async void SearchButton_Click(object sender, RoutedEventArgs e) => await LoadRobotAsync();
 
-    private async void DeviceNameBox_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
-    {
-        if (e.Key != Key.Enter) return;
-        e.Handled = true;
-        await LoadRobotAsync();
-    }
-
     private async Task LoadRobotAsync()
     {
         var deviceName = DeviceNameBox.Text.Trim();
-        if (string.IsNullOrWhiteSpace(deviceName))
+        if (!RemoteRobotNameSuggestions.IsValid(deviceName))
         {
-            StatusText.Text = "Введите точный Device Name робота.";
+            StatusText.Foreground = System.Windows.Media.Brushes.Goldenrod;
+            StatusText.Text = "Введите Device Name: 5–64 символа (латиница, цифры, '-' или '_').";
             return;
         }
+
+        // Persist a submitted lookup even if the service is offline or rejects
+        // the request, so the operator never needs to retype the same Device Name.
+        var persisted = _nameHistory.TryRemember(deviceName, out var saveWarning);
+        StatusText.ToolTip = persisted ? null : saveWarning;
+        DeviceSuggestionsPopup.IsOpen = false;
+        RefreshSuggestions(open: false);
 
         _requestCancellation?.Cancel();
         _requestCancellation?.Dispose();
