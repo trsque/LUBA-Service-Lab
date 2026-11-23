@@ -222,7 +222,7 @@ public sealed class BenchStressOverview : UserControl
     private static StackPanel LegendItem(TextBlock value, Brush color)
     {
         var line = new StackPanel {
-            Orientation = Orientation.Horizontal, Margin = new Thickness(2, 2, 22, 3)
+            Orientation = System.Windows.Controls.Orientation.Horizontal, Margin = new Thickness(2, 2, 22, 3)
         };
         line.Children.Add(new Border {
             Width = 10, Height = 10, Background = color,
