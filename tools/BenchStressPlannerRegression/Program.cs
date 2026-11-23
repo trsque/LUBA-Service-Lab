@@ -9,6 +9,9 @@ var duration = TimeSpan.FromMinutes(30);
 var stages = new HashSet<string>();
 var lastIndex = 0;
 var loadedCycles = 0;
+var cuttingOffCycles = 0;
+var cuttingTransitions = 0;
+bool? previousCutting = null;
 var reverseCycles = 0;
 for (var t = 0; t <= 1800; t++)
 {
@@ -21,6 +24,9 @@ for (var t = 0; t <= 1800; t++)
     Check(step.Index is >= 1 and <= 6, "invalid stage number");
     if (step.WheelPercent < 0) reverseCycles++;
     if (step.CuttingEnabled && Math.Abs(step.WheelPercent) >= 72 * .70) loadedCycles++;
+    if (!step.CuttingEnabled && step.Stage is not "COMPLETE") cuttingOffCycles++;
+    if (previousCutting is { } previous && previous != step.CuttingEnabled) cuttingTransitions++;
+    previousCutting = step.CuttingEnabled;
     if (step.Stage is "COMPLETE")
     {
         Check(step.WheelPercent == 0, "active wheel output in inactive stage");
@@ -36,7 +42,13 @@ foreach (var required in new[] {
     "WARMUP", "MAX LOAD", "SPEED VARIATION", "CONTROLLED REVERSE",
     "FINISH", "COMPLETE" })
     Check(stages.Contains(required), "missing stage " + required);
-Check(loadedCycles > 1200, "high-load interval is too short");
+Check(loadedCycles > 850, "high-load interval is too short");
+Check(cuttingOffCycles > 100, "knife stop cycles are missing");
+Check(cuttingTransitions > 8, "knife ON/OFF cycles are missing");
+var fullSpeedReachable = Enumerable.Range(0, 90).Any(cycle =>
+    Math.Abs(BenchStressPlanner.At(TimeSpan.FromSeconds(100 + cycle * 7), duration, cycle,
+        100, true, true, false, true).WheelPercent) == 100);
+Check(fullSpeedReachable, "1.2 m/s profile never reaches 100% wheel command");
 Check(reverseCycles > 0 && reverseCycles < 250, "reverse interval is missing or too frequent");
 var withoutWheels = BenchStressPlanner.At(TimeSpan.FromMinutes(12), duration, 5,
     100, wheels: false, cutters: true, lift: false, enablePeaks: true);
@@ -55,4 +67,17 @@ try
     throw new Exception("Accepted zero test duration");
 }
 catch (ArgumentOutOfRangeException) { }
-Console.WriteLine("PASS: sustained load, bounded speed changes, rare reverse, actuator group policies");
+var estimate = new BenchCurrentEstimator();
+estimate.SetIdle(-0.4);
+estimate.AddWheelGroup(0.3, -1.2); // +0.8 A for four-wheel group
+estimate.AddWheelGroup(1.2, -4.4); // +4.0 A for four-wheel group
+estimate.SetCuttingGroup(-2.4);   // +2.0 A for both knives
+Check(Math.Abs(estimate.WheelMotorAmps(0.3)!.Value - 0.2) < 1e-6, "low speed group split");
+Check(Math.Abs(estimate.WheelMotorAmps(1.2)!.Value - 1.0) < 1e-6, "full speed group split");
+Check(Math.Abs(estimate.WheelMotorAmps(0.75)!.Value - 0.6) < 1e-6, "speed interpolation");
+Check(Math.Abs(estimate.CuttingMotorAmps(true)!.Value - 1.0) < 1e-6, "knife group split");
+Check(estimate.CuttingMotorAmps(false) == 0, "stopped knife must have zero estimate");
+Check(BenchCurrentEstimator.SharePercent(1, -4.4) is > 22 and < 23, "BMS share calculation");
+Check(BenchCurrentEstimator.SharePercent(1, 2.0) is null, "charging cannot be shown as discharge");
+Check(BenchCurrentEstimator.DischargeAmps(double.NaN) is null, "non-finite BMS sample accepted");
+Console.WriteLine("PASS: bounded 1.2 m/s, cutter duty cycling, signed BMS group estimator and safety policies");
