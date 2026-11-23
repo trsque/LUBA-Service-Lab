@@ -452,3 +452,7 @@ VFPM98 capture `Luba-VSVFPM98_20261113_094555.jsonl`: в 09:48:33 PDT status=`no
 
 Пользователь потребовал, чтобы обычный чат видел новый код и сборку на GitHub, а дальнейшие изменения и сборки выполнялись только там. Рабочая ветка PR #77: `codex/parking-controls-fix-20261111`; версия исходников 0.61.72. `.github/workflows/windows-build.yml` настроен запускаться на push в эту ветку, выполнять проверки и Windows x64 publish, затем публиковать тестовый prerelease `v0.61.72-test` с прямым EXE. Проверять реальный статус Actions и Release после push; не считать локальный `artifacts/v0.61.72` GitHub-публикацией. При дальнейшей разработке делать коммиты в GitHub и получать выдаваемые EXE только из GitHub Actions/Releases.
 
+# v0.61.73 · Stress Test
+
+Новый экран и план пяти режимов реализованы в `BenchStressOverview.cs` и `BenchStressPlanner.cs`; исполнитель в `RobotWorkspaceControl.xaml.cs` использует их с действующими защитами. Проверить GitHub Actions и тестовый релиз после push. На роботе нужно подтвердить переходы режимов, остановку, данные всех моторов и температур. Фазный ток моторов пока RAW, BMS ток — A.
+

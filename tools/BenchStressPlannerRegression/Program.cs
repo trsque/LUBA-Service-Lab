@@ -16,21 +16,22 @@ for (var t = 0; t <= 1800; t++)
     Check(step.Index >= lastIndex, $"stage regressed at {t}s");
     Check(Math.Abs(step.WheelPercent) <= 72.001, $"exceeded chosen max at {t}s");
     Check(step.LiftFraction is >= 0 and <= 1, $"lift target escaped geometry at {t}s");
-    Check(step.Index is >= 1 and <= 8, "invalid stage number");
-    if (step.Stage is "PREPARE" or "COOLDOWN" or "COMPLETE")
+    Check(step.Index is >= 1 and <= 6, "invalid stage number");
+    Check(step.WheelPercent >= 0, "reverse movement is not part of the approved profile");
+    if (step.Stage is "COMPLETE")
     {
         Check(step.WheelPercent == 0, "active wheel output in inactive stage");
         Check(!step.CuttingEnabled, "cutters enabled in inactive stage");
         Check(!step.LiftCycle, "deck movement in inactive stage");
         Check(!step.AllowPeak, "peak enabled in inactive stage");
     }
-    if (step.Stage is "VARIABLE LOAD" or "RETEST")
-        Check(!step.AllowPeak, "unexpected peak during recovery/retest");
+    if (step.Stage is "ACCEL / BRAKE" or "SPEED CHANGES" or "REPEATED STARTS" or "SUSTAINED LOAD")
+        Check(!step.AllowPeak, "unexpected peak outside combined load");
     lastIndex = step.Index;
 }
 foreach (var required in new[] {
-    "PREPARE", "RAMP-UP", "VARIABLE LOAD", "COMBINED PEAKS",
-    "SUSTAINED LOAD", "RETEST", "COOLDOWN", "COMPLETE" })
+    "ACCEL / BRAKE", "SPEED CHANGES", "REPEATED STARTS", "COMBINED LOAD",
+    "SUSTAINED LOAD", "COMPLETE" })
     Check(stages.Contains(required), "missing stage " + required);
 var withoutWheels = BenchStressPlanner.At(TimeSpan.FromMinutes(12), duration, 5,
     100, wheels: false, cutters: true, lift: false, enablePeaks: true);
@@ -49,4 +50,4 @@ try
     throw new Exception("Accepted zero test duration");
 }
 catch (ArgumentOutOfRangeException) { }
-Console.WriteLine("PASS: eight-stage workshop-only schedule, bounds, safe cooldown, actuator group policies");
+Console.WriteLine("PASS: five workshop regimes, bounds, no reverse, actuator group policies");

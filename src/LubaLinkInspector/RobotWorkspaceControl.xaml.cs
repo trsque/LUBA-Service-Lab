@@ -2030,7 +2030,6 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         var token = _stressTestCancellation.Token;
         var startedAt = DateTimeOffset.Now;
         var seed = unchecked((int)(startedAt.UtcTicks ^ _connectedRobotGeneration));
-        var random = new Random(seed);
         _nodesWindow.BeginStressTest(request, _capture.CurrentPath);
         _nodesWindow.RecordStressCommand("SEED", seed.ToString(System.Globalization.CultureInfo.InvariantCulture), 0);
         if (request.Wheels)
@@ -2048,11 +2047,6 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         var currentWheelPercent = 0d;
         var currentCutterPercent = 0d;
         var phaseIndex = 0;
-        var liftTargets = new[] { _liftMinimum, Math.Clamp(_liftMinimum + 10, _liftMinimum, _liftMaximum), _liftMaximum,
-            Math.Clamp(_liftMaximum - 15, _liftMinimum, _liftMaximum) };
-        var nextPeakAt = startedAt.AddSeconds(request.PeakLoadEnabled
-            ? random.Next(request.PeakIntervalMinSeconds, request.PeakIntervalMaxSeconds + 1)
-            : int.MaxValue / 1000);
         // Workshop-only plan: no lawn navigation, independent side commands or unverified knife RPM writes.
 
         async Task SetWheelsAsync(double percent, bool peak = false)
@@ -2201,7 +2195,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
         try
         {
-            // PREPARE: capture a short baseline before sending any actuator command.
+            // Capture a short baseline before sending any actuator command.
             var prepareDuration = TimeSpan.FromSeconds(Math.Min(3, Math.Max(1.5, request.Duration.TotalSeconds * 0.03)));
             var prepareEnd = startedAt + prepareDuration;
             while (DateTimeOffset.Now < prepareEnd)
@@ -2215,7 +2209,6 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
             // No early shared "StartDischargeLoad": each group is commanded independently,
             // so a recoverable group fault cannot abort an otherwise healthy workshop session.
-            var cooldownStopped = false;
             while (DateTimeOffset.Now - startedAt < request.Duration)
             {
                 CheckSafety();
@@ -2232,57 +2225,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 _nodesWindow.UpdateStressProgress(elapsed, request.Duration, CalculateLoad(), 0,
                     $"{stage.Stage} · phase {phaseIndex + 1}");
 
-                if (stage.Stage == "COOLDOWN")
-                {
-                    if (!cooldownStopped)
-                    {
-                        await SafeStopStressActuatorsAsync();
-                        wheelsRunning = false;
-                        cuttersRunning = false;
-                        currentWheelPercent = 0;
-                        currentCutterPercent = 0;
-                        cooldownStopped = true;
-                        _nodesWindow.RecordStressCommand("COOLDOWN", "all active actuator commands stopped; passive telemetry continues", 0,
-                            request.Wheels ? 0 : null, request.CuttingMotors ? 0 : null);
-                    }
-                    await Task.Delay(500, token);
-                    continue;
-                }
-
-                var peakStage = stage.Stage is "COMBINED PEAKS" or "SUSTAINED LOAD";
-                if (request.PeakLoadEnabled && peakStage && now >= nextPeakAt)
-                {
-                    var peakTarget = request.Wheels ? request.MaximumWheelPercent : 0;
-                    if (request.Wheels) await TrySetWheelsAsync(peakTarget, peak: true);
-                    if (request.CuttingMotors) await TrySetCuttersAsync(true, peak: true);
-                    double? liftTarget = null;
-                    if (request.Lift && !_nodesWindow.IsStressActuatorGroupSuppressed("LIFT"))
-                    {
-                        liftTarget = liftTargets[(phaseIndex + 2) % liftTargets.Length];
-                        await _robot.SetLiftHeightAsync((int)liftTarget.Value);
-                    }
-                    var sustained = stage.Stage == "SUSTAINED LOAD";
-                    var loadEvent = sustained ? "SUSTAINED LOAD" : "COMBINED PEAK";
-                    var loadDuration = sustained ? request.SustainedLoadSeconds : request.PeakDurationSeconds;
-                    _nodesWindow.RecordStressCommand(loadEvent,
-                        $"wheel={peakTarget:0}% · cutters={(request.CuttingMotors ? "ON" : "OFF")} · lift={(liftTarget?.ToString("0") ?? "OFF")} · duration={loadDuration}s",
-                        100, request.Wheels ? peakTarget : null, request.CuttingMotors ? 100 : null, liftTarget);
-                    var peakEnd = DateTimeOffset.Now.AddSeconds(loadDuration);
-                    while (DateTimeOffset.Now < peakEnd && DateTimeOffset.Now - startedAt < request.Duration)
-                    {
-                        CheckSafety();
-                        var peakElapsed = DateTimeOffset.Now - startedAt;
-                        UpdateStage(peakElapsed);
-                        _nodesWindow.UpdateStressProgress(peakElapsed, request.Duration, 100, 0,
-                            sustained ? "SUSTAINED HIGH LOAD" : "COMBINED LOAD PEAK");
-                        await Task.Delay(500, token);
-                    }
-                    nextPeakAt = DateTimeOffset.Now.AddSeconds(random.Next(request.PeakIntervalMinSeconds,
-                        request.PeakIntervalMaxSeconds + 1));
-                    phaseIndex++;
-                    continue;
-                }
-
+                // One bounded command window per phase; no hidden randomized peak loop.
                 if (elapsed.TotalSeconds >= phaseIndex * 7 || phaseIndex == 0)
                 {
                     var plan = LubaLinkInspector.Services.BenchStressPlanner.At(elapsed, request.Duration, phaseIndex,
@@ -2290,12 +2233,6 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                         request.PeakLoadEnabled);
                     if (request.Wheels)
                     {
-                        if (phaseIndex > 0 && phaseIndex % 6 == 0)
-                        {
-                            await TrySetWheelsAsync(0);
-                            await Task.Delay(900, token);
-                            CheckSafety();
-                        }
                         await TrySetWheelsAsync(plan.WheelPercent);
                     }
                     if (request.CuttingMotors)
@@ -2314,7 +2251,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 await Task.Delay(500, token);
             }
             await SafeStopStressActuatorsAsync();
-            _nodesWindow.UpdateStressStageProgress(request.Duration, request.Duration, "COMPLETE", 8, "—");
+            _nodesWindow.UpdateStressStageProgress(request.Duration, request.Duration, "COMPLETE", 6, "—");
             await _nodesWindow.CompleteStressTestAsync(false, "Заданная длительность завершена.");
         }
         catch (OperationCanceledException)

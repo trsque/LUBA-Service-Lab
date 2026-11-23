@@ -3129,13 +3129,21 @@
                                     <TextBlock Margin="0,2,0,0" Foreground="#F9BE4B" FontSize="11" Text="BENCH ONLY  ·  АВАРИЙНЫЕ ЗАЩИТЫ АКТИВНЫ"/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="ВРЕМЯ · МИН" VerticalAlignment="Center" Foreground="#A9C6DD" Margin="0,0,7,0"/>
+                                    <ComboBox x:Name="StressDurationComboBox" Width="96" SelectedIndex="0" Margin="0,0,5,0">
+                                        <ComboBoxItem Tag="5" Content="5"/><ComboBoxItem Tag="10" Content="10"/>
+                                        <ComboBoxItem Tag="15" Content="15"/><ComboBoxItem Tag="20" Content="20"/>
+                                        <ComboBoxItem Tag="25" Content="25"/><ComboBoxItem Tag="30" Content="30"/>
+                                        <ComboBoxItem Tag="custom" Content="Вручную"/>
+                                    </ComboBox>
+                                    <TextBox x:Name="StressCustomMinutesBox" Width="48" Margin="0,0,12,0" Text="5" ToolTip="Время вручную, 1–180 минут"/>
                                     <Button x:Name="StartStressButton" Content="▶  ЗАПУСТИТЬ" Background="{StaticResource AccentBrush}" Click="StartStressButton_Click"/>
                                     <Button x:Name="StopStressButton" Content="■  ОСТАНОВИТЬ ТЕСТ" Background="{StaticResource ErrorBrush}" IsEnabled="False" Click="StopStressButton_Click"/>
                                 </StackPanel>
                             </Grid>
                         </Border>
 
-                        <Expander Header="Детали сценария, сводка и источники RX" IsExpanded="False" Margin="0,0,0,6">
+                        <Expander Header="СЛУЖЕБНЫЕ ДАННЫЕ И ИСТОЧНИКИ RX" IsExpanded="False" Margin="0,0,0,6" Visibility="Collapsed">
                         <StackPanel>
                         <Expander Header="Firmware PDT · подтверждённые источники телеметрии" IsExpanded="False" Margin="0,0,0,6">
                         <Border Background="#0D2134" BorderBrush="#355B7D" BorderThickness="1" CornerRadius="9" Padding="10">
@@ -3160,17 +3168,17 @@
                         </Expander>
 
                         <Expander Header="Этапы стендового сценария · подробности" IsExpanded="False" Margin="0,0,0,6">
-                        <GroupBox Header="СТЕНДОВЫЙ СЦЕНАРИЙ · 8 этапов" Margin="0,0,0,2">
+                        <GroupBox Header="СТЕНДОВЫЙ СЦЕНАРИЙ · 5 режимов" Margin="0,0,0,2">
                             <StackPanel Margin="4">
                                 <Grid Margin="0,0,0,5">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                     <TextBlock x:Name="StressStageNameText" FontSize="18" FontWeight="Bold" Text="PREPARE"/>
-                                    <TextBlock x:Name="StressStageCounterText" Grid.Column="1" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource MutedBrush}" Text="ЭТАП 1/8 · 0%"/>
+                                    <TextBlock x:Name="StressStageCounterText" Grid.Column="1" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource MutedBrush}" Text="ЭТАП 1/5 · 0%"/>
                                 </Grid>
                                 <controls:TelemetryProgressBar x:Name="StressStageProgressBar" Height="16" Minimum="0" Maximum="100" Value="0" Fill="{StaticResource AccentBrush}"/>
                                 <Grid Margin="0,6,0,0">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                    <TextBlock x:Name="StressStageLabelsText" FontSize="10.5" Foreground="{StaticResource MutedBrush}" Text="ПОДГОТОВКА  →  РАЗГОН  →  ПЕРЕМЕННАЯ  →  ПИКИ  →  ПРОГРЕВ  →  ПОВТОР  →  ОХЛАЖДЕНИЕ  →  РЕЗУЛЬТАТ" TextWrapping="Wrap"/>
+                                    <TextBlock x:Name="StressStageLabelsText" FontSize="10.5" Foreground="{StaticResource MutedBrush}" Text="РАЗГОН  →  СМЕНА СКОРОСТИ  →  ПОВТОРНЫЕ ПУСКИ  →  СОВМЕСТНАЯ НАГРУЗКА  →  ДЛИТЕЛЬНАЯ НАГРУЗКА" TextWrapping="Wrap"/>
                                     <TextBlock x:Name="StressNextStepText" Grid.Column="1" Margin="16,0,0,0" FontSize="12" Foreground="#8DC8FF" Text="NEXT: RAMP-UP"/>
                                 </Grid>
                             </StackPanel>
@@ -3183,20 +3191,12 @@
                         <Border Background="#17283A" BorderBrush="#38607D" BorderThickness="1" CornerRadius="7" Padding="7" Margin="0,0,0,6">
                             <TextBlock x:Name="StressLatestNoticeText" Text="Замечаний пока нет · при аномалии здесь появится описание и отметка времени" Foreground="#9CB0C9" TextWrapping="Wrap"/>
                         </Border>
-                        <Expander Header="⚙  Профиль нагрузки и защитные пределы" IsExpanded="False" Margin="0,0,0,10">
+                        <Expander Header="⚙  Защитные пределы и дополнительные настройки" IsExpanded="False" Margin="0,0,0,10" Visibility="Collapsed">
                             <StackPanel>
                         <Grid Margin="0,0,0,10">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="1.05*"/><ColumnDefinition Width="1.05*"/><ColumnDefinition Width="0.9*"/></Grid.ColumnDefinitions>
                             <GroupBox Header="Профиль теста" Margin="0,0,6,0">
                                 <StackPanel>
-                                    <WrapPanel>
-                                        <TextBlock VerticalAlignment="Center" Margin="0,0,8,0" Text="Длительность:"/>
-                                        <ComboBox x:Name="StressDurationComboBox" Width="110" SelectedIndex="0">
-                                            <ComboBoxItem Tag="5" Content="5 min"/><ComboBoxItem Tag="10" Content="10 min"/><ComboBoxItem Tag="15" Content="15 min"/>
-                                            <ComboBoxItem Tag="30" Content="30 min"/><ComboBoxItem Tag="60" Content="60 min"/><ComboBoxItem Tag="custom" Content="Другая"/>
-                                        </ComboBox>
-                                        <TextBox x:Name="StressCustomMinutesBox" Width="70" Margin="8,0,0,0" Text="5" ToolTip="Пользовательская длительность, минут"/>
-                                    </WrapPanel>
                                     <CheckBox x:Name="StressWheelsCheckBox" Margin="0,10,0,0" IsChecked="True" Content="Колёсные моторы"/>
                                     <CheckBox x:Name="StressCuttingCheckBox" Margin="0,5,0,0" IsChecked="True" Content="Ножевые моторы"/>
                                     <CheckBox x:Name="StressLiftCheckBox" Margin="0,5,0,0" IsChecked="True" Content="Подъём деки"/>
