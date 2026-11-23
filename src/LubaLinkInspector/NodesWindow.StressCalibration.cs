@@ -8,9 +8,7 @@ public partial class NodesWindow
     /// <summary>Read-only display of measured BMS deltas, never actuator feedback.</summary>
     public void SetStressCurrentCalibration(BenchCurrentEstimator? calibration)
     {
-        var limit = _activeStressRequest is { } request
-            ? ResolveStressBatteryCurrentLimit(request) : (double?)null;
-        StressOverview.SetCalibration(calibration, limit);
+        StressOverview.SetCalibration(calibration);
     }
 
     public void ShowStressCalibrationStage(string message)
