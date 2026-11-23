@@ -42,6 +42,36 @@ public sealed class BenchStressOverview : UserControl
     private readonly ColumnDefinition _cuttingSegmentColumn = new() { Width = new GridLength(0, GridUnitType.Star) };
     private readonly ColumnDefinition _otherSegmentColumn = new() { Width = new GridLength(100, GridUnitType.Star) };
     private readonly Border _otherSegment = new() { Background = Brush("#263B51") };
+    // High-contrast dark labels live directly ON the wheel/knife colour segments.
+    // Hide them when the rendered segment is too narrow; the legend still has details.
+    private readonly TextBlock _wheelSegmentLabel = new()
+    {
+        Foreground = System.Windows.Media.Brushes.Black,
+        FontWeight = FontWeights.Bold,
+        FontSize = 11,
+        HorizontalAlignment = HorizontalAlignment.Center,
+        VerticalAlignment = VerticalAlignment.Center,
+        TextTrimming = TextTrimming.CharacterEllipsis,
+        TextWrapping = TextWrapping.NoWrap,
+        Margin = new Thickness(4, 0, 4, 0),
+        Visibility = Visibility.Collapsed,
+        IsHitTestVisible = false
+    };
+    private readonly TextBlock _cuttingSegmentLabel = new()
+    {
+        Foreground = System.Windows.Media.Brushes.Black,
+        FontWeight = FontWeights.Bold,
+        FontSize = 11,
+        HorizontalAlignment = HorizontalAlignment.Center,
+        VerticalAlignment = VerticalAlignment.Center,
+        TextTrimming = TextTrimming.CharacterEllipsis,
+        TextWrapping = TextWrapping.NoWrap,
+        Margin = new Thickness(4, 0, 4, 0),
+        Visibility = Visibility.Collapsed,
+        IsHitTestVisible = false
+    };
+    private readonly Border _wheelSegment = new() { Background = Brush("#52CFFF") };
+    private readonly Border _cuttingSegment = new() { Background = Brush("#B9A1FF") };
     private readonly TelemetryProgressBar _liftBar = NewBar();
     private LubaLinkInspector.Services.BenchCurrentEstimator? _calibration;
     private readonly RealtimeChart _currentChart = new();
@@ -133,13 +163,15 @@ public sealed class BenchStressOverview : UserControl
         _distributionSegments.ColumnDefinitions.Add(_wheelSegmentColumn);
         _distributionSegments.ColumnDefinitions.Add(_cuttingSegmentColumn);
         _distributionSegments.ColumnDefinitions.Add(_otherSegmentColumn);
-        var wheelSegment = new Border { Background = Brush("#52CFFF") };
-        var cutterSegment = new Border { Background = Brush("#B9A1FF") };
-        Grid.SetColumn(wheelSegment, 0);
-        Grid.SetColumn(cutterSegment, 1);
+        _wheelSegment.Child = _wheelSegmentLabel;
+        _cuttingSegment.Child = _cuttingSegmentLabel;
+        _wheelSegment.SizeChanged += (_, _) => UpdateSegmentLabelVisibility();
+        _cuttingSegment.SizeChanged += (_, _) => UpdateSegmentLabelVisibility();
+        Grid.SetColumn(_wheelSegment, 0);
+        Grid.SetColumn(_cuttingSegment, 1);
         Grid.SetColumn(_otherSegment, 2);
-        _distributionSegments.Children.Add(wheelSegment);
-        _distributionSegments.Children.Add(cutterSegment);
+        _distributionSegments.Children.Add(_wheelSegment);
+        _distributionSegments.Children.Add(_cuttingSegment);
         _distributionSegments.Children.Add(_otherSegment);
 
         var distribution = new StackPanel();
@@ -269,6 +301,18 @@ public sealed class BenchStressOverview : UserControl
         card.Temp.Foreground = Ramp(temp, 0, 50);
     }
 
+    private void UpdateSegmentLabelVisibility()
+    {
+        // A relative percentage alone cannot guarantee legibility in a small window.
+        // Use actual rendered pixel width and preserve the full labels in the legend.
+        _wheelSegmentLabel.Visibility =
+            !string.IsNullOrEmpty(_wheelSegmentLabel.Text) && _wheelSegment.ActualWidth >= 100
+                ? Visibility.Visible : Visibility.Collapsed;
+        _cuttingSegmentLabel.Visibility =
+            !string.IsNullOrEmpty(_cuttingSegmentLabel.Text) && _cuttingSegment.ActualWidth >= 95
+                ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     private void UpdateDistribution(double? signedCurrent, double? wheelAmps, double? cutterAmps)
     {
         var budget = LubaLinkInspector.Services.BenchCurrentEstimator.Distribute(
@@ -281,6 +325,9 @@ public sealed class BenchStressOverview : UserControl
             _cuttingSegmentColumn.Width = new GridLength(0, GridUnitType.Star);
             _otherSegmentColumn.Width = new GridLength(100, GridUnitType.Star);
             _otherSegment.Background = Brush("#263B51");
+            _wheelSegmentLabel.Text = "";
+            _cuttingSegmentLabel.Text = "";
+            UpdateSegmentLabelVisibility();
             _distributionWheels.Text = "Колёса —";
             _distributionCutting.Text = "Ножи —";
             _distributionOther.Text = "Нет BMS разряда";
@@ -294,6 +341,13 @@ public sealed class BenchStressOverview : UserControl
         _cuttingSegmentColumn.Width = new GridLength(distribution.VisibleCuttingPercent, GridUnitType.Star);
         _otherSegmentColumn.Width = new GridLength(distribution.VisibleRemainderPercent, GridUnitType.Star);
         _otherSegment.Background = Brush("#64748B");
+        _wheelSegmentLabel.Text = distribution.WheelsAmps is not null && distribution.VisibleWheelsPercent >= 1
+            ? $"КОЛЁСА {distribution.WheelsPercent:0}%"
+            : "";
+        _cuttingSegmentLabel.Text = distribution.CuttingAmps is not null && distribution.VisibleCuttingPercent >= 1
+            ? $"НОЖИ {distribution.CuttingPercent:0}%"
+            : "";
+        UpdateSegmentLabelVisibility();
         _distributionWheels.Text = distribution.WheelsAmps is { } w
             ? $"Колёса ≈{w:0.00} A · {distribution.WheelsPercent:0.0}%"
             : "Колёса — нет калибровки";
