@@ -248,6 +248,7 @@ public partial class NodesWindow : Window
     private TimeSpan _autoMapDuration;
     private double _autoMapDistance;
     private bool _stressRecording;
+    private DateTimeOffset _lastStressUiRefreshAt = DateTimeOffset.MinValue;
     private StressTestRequest? _activeStressRequest;
     private DiagnosticRunRecord? _activeStressRun;
     private DateTimeOffset? _stressStartedAt;
@@ -5144,6 +5145,13 @@ public partial class NodesWindow : Window
                 }
                 break;
         }
+        if (_stressRecording && StressTestTab.IsSelected &&
+            (snapshot.Node is "wheel" or "wheel_extended" or "cutting" or "cutting_extended" or "lift" or "bms" or "imu" or "electronics") &&
+            DateTimeOffset.Now - _lastStressUiRefreshAt >= TimeSpan.FromMilliseconds(100))
+        {
+            _lastStressUiRefreshAt = DateTimeOffset.Now;
+            UpdateStressLiveDashboard();
+        }
         Touch(time);
     }
 
@@ -7103,6 +7111,7 @@ public partial class NodesWindow : Window
         if (_activeStressRun is null)
         {
             _stressRecording = false;
+            StressOverview.Reset();
             StartStressButton.IsEnabled = true;
             StopStressButton.IsEnabled = false;
             return;
@@ -7186,8 +7195,18 @@ public partial class NodesWindow : Window
         StressStateText.Foreground = (MediaBrush)FindResource(aborted || anomalyCount > 0 ? "WarnBrush" : "AccentBrush");
         StressStatusText.Text = aborted && details.Contains("COMM", StringComparison.OrdinalIgnoreCase)
             ? "Тест отменён. BLE-связь потеряна: локальные команды прекращены, физическое подтверждение остановки робота недоступно. Stress Session сохранена."
-            : "Активные команды теста прекращены. Графики и Stress Session сохранены.";
+            : "Активные команды теста прекращены. Показания очищены; Stress Session сохранена.";
         StressLoadText.Text = "0%";
+        StressOverview.Reset();
+        foreach (var chart in StressCharts()) chart.Clear();
+        foreach (var text in new[] { StressWheelLfLiveText, StressWheelRfLiveText,
+                     StressWheelLrLiveText, StressWheelRrLiveText,
+                     StressCuttingLeftLiveText, StressCuttingRightLiveText,
+                     StressLiftLiveText, StressBatteryLiveText, StressPowerLiveText,
+                     StressElectronicsLiveText, StressPositionLiveText,
+                     StressCommunicationLiveText, StressProfileLiveText,
+                     StressHealthLiveText, StressAuxLiveText, StressExtremesLiveText })
+            text.Text = "—";
         StartStressButton.IsEnabled = true;
         StopStressButton.IsEnabled = false;
         _activeStressRequest = null;
