@@ -34,17 +34,20 @@ public sealed class BenchStressOverview : UserControl
     private readonly TextBlock _liftValue = Label("— мм", 16, TextBrush, true);
     private readonly TextBlock _bmsValue = Label("Ток BMS — A", 13, TextBrush, true);
     private readonly TextBlock _calibrationStatus = Label("Калибровка BMS не выполнена", 10, Dim);
+    private readonly TextBlock _wheelGroupShare = Label("Колёса · доля BMS — · нет калибровки", 11, Dim);
+    private readonly TextBlock _cuttingGroupShare = Label("Ножи · доля BMS — · нет калибровки", 11, Dim);
+    private readonly TelemetryProgressBar _wheelGroupBar = NewBar();
+    private readonly TelemetryProgressBar _cuttingGroupBar = NewBar();
     private readonly TelemetryProgressBar _bmsBar = NewBar();
     private readonly TelemetryProgressBar _liftBar = NewBar();
     private LubaLinkInspector.Services.BenchCurrentEstimator? _calibration;
-    private double? _batteryCurrentLimit;
+    private const double BmsDisplayScaleAmps = 6.0; // UI scale only; no change to protective limits.
     private readonly RealtimeChart _currentChart = new();
     private readonly RealtimeChart _temperatureChart = new();
     private DateTimeOffset _lastChartAt = DateTimeOffset.MinValue;
 
-    private sealed record MotorCard(TextBlock Speed, TextBlock Current, TextBlock Temp, TextBlock Share,
-        TelemetryProgressBar SpeedBar, TelemetryProgressBar CurrentBar, TelemetryProgressBar TempBar,
-        TelemetryProgressBar ShareBar);
+    private sealed record MotorCard(TextBlock Speed, TextBlock Current, TextBlock Temp,
+        TelemetryProgressBar SpeedBar, TelemetryProgressBar CurrentBar, TelemetryProgressBar TempBar);
 
     public BenchStressOverview()
     {
@@ -62,11 +65,16 @@ public sealed class BenchStressOverview : UserControl
         AddMotor(wheelGrid, _wheels, "lb", "ЗАДНЕЕ ЛЕВОЕ", false);
         AddMotor(wheelGrid, _wheels, "rb", "ЗАДНЕЕ ПРАВОЕ", false);
         wheelColumn.Children.Add(wheelGrid);
+        var wheelSharePanel = new StackPanel { Margin = new Thickness(3, 7, 3, 0) };
+        wheelSharePanel.Children.Add(_wheelGroupShare);
+        _wheelGroupBar.Height = 10;
+        wheelSharePanel.Children.Add(_wheelGroupBar);
+        wheelColumn.Children.Add(Tile(wheelSharePanel));
         var bmsPanel = new StackPanel { Margin = new Thickness(3, 10, 3, 0) };
         bmsPanel.Children.Add(_bmsValue);
         _bmsBar.Height = 11;
         bmsPanel.Children.Add(_bmsBar);
-        bmsPanel.Children.Add(Label("Общий ток BMS · шкала от защитного лимита батареи", 10, Dim));
+        bmsPanel.Children.Add(Label("Общий ток BMS · шкала 0–6 А (только индикация)", 10, Dim));
         bmsPanel.Children.Add(_calibrationStatus);
         wheelColumn.Children.Add(Tile(bmsPanel));
         Put(columns, Tile(wheelColumn), 0);
@@ -75,6 +83,11 @@ public sealed class BenchStressOverview : UserControl
         cutters.Children.Add(Label("✦  НОЖИ И ПОДЪЁМ", 15, Brush("#B9A1FF"), true));
         AddMotor(cutters, _cutters, "l", "ЛЕВЫЙ НОЖ", true);
         AddMotor(cutters, _cutters, "r", "ПРАВЫЙ НОЖ", true);
+        var cuttingSharePanel = new StackPanel { Margin = new Thickness(3, 7, 3, 0) };
+        cuttingSharePanel.Children.Add(_cuttingGroupShare);
+        _cuttingGroupBar.Height = 10;
+        cuttingSharePanel.Children.Add(_cuttingGroupBar);
+        cutters.Children.Add(Tile(cuttingSharePanel));
         var lift = new StackPanel { Margin = new Thickness(3, 8, 3, 0) };
         var liftHeader = new Grid();
         liftHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -160,13 +173,11 @@ public sealed class BenchStressOverview : UserControl
         var speedBar = NewBar(); stack.Children.Add(speed); stack.Children.Add(speedBar);
         var current = Label("Ток — RAW", 11, Dim);
         var currentBar = NewBar(); currentBar.Height = 7; stack.Children.Add(current); stack.Children.Add(currentBar);
-        var share = Label("Доля BMS — · оценка", 11, Dim);
-        var shareBar = NewBar(); shareBar.Height = 9; stack.Children.Add(share); stack.Children.Add(shareBar);
         var temp = Label("Температура — °C", 11, Dim);
         var tempBar = NewBar(); tempBar.Height = 7; stack.Children.Add(temp); stack.Children.Add(tempBar);
         var card = Tile(stack); card.Padding = new Thickness(8, 4, 8, 4);
         card.Margin = new Thickness(2, 4, 2, 0); parent.Children.Add(card);
-        store[key] = new MotorCard(speed, current, temp, share, speedBar, currentBar, tempBar, shareBar);
+        store[key] = new MotorCard(speed, current, temp, speedBar, currentBar, tempBar);
     }
     private static Border Tile(UIElement child) => new() {
         Child = child, Background = Brush("#132A41"), BorderBrush = Brush("#315A77"),
@@ -197,22 +208,26 @@ public sealed class BenchStressOverview : UserControl
         bar.Value = pct;
         bar.Fill = Ramp(value, min, max);
     }
-    private static void Motor(MotorCard card, double? speed, double? current, double? temp,
-        bool cutter, double? estimatedAmps, double? totalBms)
+    private static void Motor(MotorCard card, double? speed, double? current, double? temp, bool cutter)
     {
         card.Speed.Text = cutter ? $"{Fmt(speed, "0")} RPM" : $"{Fmt(speed, "0.00")} м/с";
         card.Current.Text = $"Фаза {Fmt(current, "0.000")} RAW (не A)";
-        var pct = LubaLinkInspector.Services.BenchCurrentEstimator.SharePercent(estimatedAmps, totalBms);
-        card.Share.Text = pct is { } share
-            ? $"≈{estimatedAmps:0.00} A · {share:0.0}% BMS · ОЦЕНКА ГРУППЫ"
-            : "Доля BMS — · нет калибровки/разряда";
-        card.Share.Foreground = pct is null ? Dim : Green;
-        Animate(card.ShareBar, pct, 0, 100);
         card.Temp.Text = $"Температура {Fmt(temp, "0.0")} °C";
         Animate(card.SpeedBar, speed is null ? null : Math.Abs(speed.Value), 0, cutter ? 4000 : 1.2);
         Animate(card.CurrentBar, current is null ? null : Math.Abs(current.Value), 0, cutter ? 8 : 5);
         Animate(card.TempBar, temp, 0, 50);
         card.Temp.Foreground = Ramp(temp, 0, 50);
+    }
+
+    private static void ShowGroupShare(TextBlock label, TelemetryProgressBar bar,
+        string name, double? estimatedGroupAmps, double? signedBmsCurrent)
+    {
+        var percent = LubaLinkInspector.Services.BenchCurrentEstimator.SharePercent(estimatedGroupAmps, signedBmsCurrent);
+        label.Text = percent is { } share
+            ? $"{name} · ≈{estimatedGroupAmps:0.00} А · {share:0.1}% BMS · ОЦЕНКА ГРУППЫ"
+            : $"{name} · доля BMS — · нет калибровки/разряда";
+        label.Foreground = percent is null ? Dim : Green;
+        Animate(bar, percent, 0, 100);
     }
     private void Temperature(string key, double? value)
     {
@@ -221,10 +236,9 @@ public sealed class BenchStressOverview : UserControl
         display.Label.Foreground = Ramp(value, 0, 50);
         Animate(display.Bar, value, 0, 50);
     }
-    public void SetCalibration(LubaLinkInspector.Services.BenchCurrentEstimator? model, double? batteryCurrentLimit)
+    public void SetCalibration(LubaLinkInspector.Services.BenchCurrentEstimator? model)
     {
         _calibration = model;
-        _batteryCurrentLimit = batteryCurrentLimit is > 0 ? batteryCurrentLimit : null;
         _calibrationStatus.Text = model?.Status ?? "Калибровка BMS не выполнена";
     }
 
@@ -233,15 +247,18 @@ public sealed class BenchStressOverview : UserControl
         _bmsValue.Text = "Ток BMS — A";
         _calibrationStatus.Text = "Калибровка BMS не выполнена";
         _bmsBar.Value = 0;
+        _wheelGroupBar.Value = 0;
+        _cuttingGroupBar.Value = 0;
+        _wheelGroupShare.Text = "Колёса · доля BMS — · нет калибровки";
+        _cuttingGroupShare.Text = "Ножи · доля BMS — · нет калибровки";
         _liftBar.Value = 0;
         foreach (var card in _wheels.Values.Concat(_cutters.Values))
         {
             var cutter = _cutters.Values.Contains(card);
-            Motor(card, 0, null, null, cutter, null, null);
+            Motor(card, 0, null, null, cutter);
         }
         _liftValue.Text = "— мм";
         _calibration = null;
-        _batteryCurrentLimit = null;
         foreach (var key in _temps.Keys) Temperature(key, null);
         _currentChart.Clear();
         _temperatureChart.Clear();
@@ -252,24 +269,24 @@ public sealed class BenchStressOverview : UserControl
         _calibrationStatus.Text = _calibration?.Status ?? "Калибровка BMS не выполнена";
         var bmsDischarge = LubaLinkInspector.Services.BenchCurrentEstimator.DischargeAmps(s.BatteryCurrent);
         _bmsValue.Text = s.BatteryCurrent is { } signed
-            ? $"BMS {signed:+0.00;-0.00;0.00} A · РАЗРЯД {bmsDischarge?.ToString("0.00") ?? "—"} A · лимит {_batteryCurrentLimit?.ToString("0.0") ?? "—"} A"
+            ? $"BMS {signed:+0.00;-0.00;0.00} А · РАЗРЯД {bmsDischarge?.ToString("0.00") ?? "—"} А / 6 А шкала"
             : "Ток BMS — A · нет данных";
-        Animate(_bmsBar, bmsDischarge, 0, _batteryCurrentLimit is > 0 ? _batteryCurrentLimit.Value : 40);
+        Animate(_bmsBar, bmsDischarge, 0, BmsDisplayScaleAmps);
         foreach (var (key, card) in _wheels)
         {
             var speed = Find(s.Wheels, key + "WMSpe");
-            var commandSpeed = Math.Abs(s.WheelCommandPercent) / 100d * 1.2;
-            var estimated = _calibration?.WheelMotorAmps(commandSpeed > .05 ? commandSpeed : 0);
             Motor(card, speed, Find(s.Wheels, key + "WMCur"),
-                Find(s.Wheels, key + "WMTemp"), false, estimated, s.BatteryCurrent);
+                Find(s.Wheels, key + "WMTemp"), false);
         }
+        var commandSpeed = Math.Abs(s.WheelCommandPercent) / 100d * 1.2;
+        ShowGroupShare(_wheelGroupShare, _wheelGroupBar, "ВСЕ КОЛЁСА",
+            _calibration?.WheelGroupAmps(commandSpeed), s.BatteryCurrent);
         var leftCurrent = s.LeftKnifeRpm > 100 && s.LeftKnifeCurrentRaw is 0 ? null : s.LeftKnifeCurrentRaw;
         var rightCurrent = s.RightKnifeRpm > 100 && s.RightKnifeCurrentRaw is 0 ? null : s.RightKnifeCurrentRaw;
-        var knifeEstimate = _calibration?.CuttingMotorAmps(s.CuttingCommandOn);
-        Motor(_cutters["l"], s.LeftKnifeRpm, leftCurrent, Find(s.Cutting, "lKMTemp"), true,
-            knifeEstimate, s.BatteryCurrent);
-        Motor(_cutters["r"], s.RightKnifeRpm, rightCurrent, Find(s.Cutting, "rKMTemp"), true,
-            knifeEstimate, s.BatteryCurrent);
+        Motor(_cutters["l"], s.LeftKnifeRpm, leftCurrent, Find(s.Cutting, "lKMTemp"), true);
+        Motor(_cutters["r"], s.RightKnifeRpm, rightCurrent, Find(s.Cutting, "rKMTemp"), true);
+        ShowGroupShare(_cuttingGroupShare, _cuttingGroupBar, "ОБА НОЖА",
+            _calibration is null ? null : s.CuttingCommandOn ? _calibration.CuttingGroupAmps : 0, s.BatteryCurrent);
         _liftValue.Text = $"{Fmt(s.LiftHeightMm, "0.0")} мм";
         Animate(_liftBar, s.LiftHeightMm, 25, 70);
         Temperature("cpu", s.CpuTemp); Temperature("imu", s.ImuTemp);
