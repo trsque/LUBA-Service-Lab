@@ -30,9 +30,19 @@ assert overview.index('rightColumn.Children.Add(liftTile);') > overview.index('r
 assert overview.index("root.Children.Add(distributionTile)") > overview.index("root.Children.Add(columns)")
 assert overview.index("root.Children.Add(distributionTile)") < overview.index("root.Children.Add(graphs)")
 
-# Existing BMS settling/averaging logic must survive UI-only change.
-assert "windowEnd = windowStart.AddSeconds(5)" in runner
+# Require black labels inside the coloured motor-group bars, with a width-sensitive fallback to the legend.
+assert "Foreground = System.Windows.Media.Brushes.Black" in overview
+assert "КОЛЁСА {distribution.WheelsPercent:0}%" in overview
+assert "НОЖИ {distribution.CuttingPercent:0}%" in overview
+assert "UpdateSegmentLabelVisibility()" in overview
+assert "_wheelSegment.Child = _wheelSegmentLabel" in overview
+assert "_cuttingSegment.Child = _cuttingSegmentLabel" in overview
+assert "_wheelSegment.ActualWidth >= 100" in overview
+assert "_cuttingSegment.ActualWidth >= 95" in overview
+
+# Verify 10 seconds of fresh BMS samples after a 3-second settling window.
+assert "windowEnd = windowStart.AddSeconds(10)" in runner
 assert "settlingEnd = DateTimeOffset.Now.AddSeconds(3)" in runner
 assert runner.count("afterMotorStart: true") == 2
 assert "sampleAt >= windowStart" in runner and "values.Average()" in runner
-print("PASS: compact 3-column dashboard, right-hand lift, one stacked BMS bar and retained settled calibration")
+print("PASS: stacked BMS labels inside colour segments, 10 s averaging, 3 s settling and compact layout")
