@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - codex/parking-controls-fix-20261111
+      - feat/stress-current-calibration-v06180-20261123
     paths:
       - '.github/workflows/windows-build.yml'
       - 'src/**'
