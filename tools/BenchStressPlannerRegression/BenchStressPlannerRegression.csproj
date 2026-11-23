@@ -8,5 +8,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/LubaLinkInspector/Services/BenchStressPlanner.cs" Link="BenchStressPlanner.cs" />
+    <Compile Include="../../src/LubaLinkInspector/Services/BenchCurrentEstimator.cs" Link="BenchCurrentEstimator.cs" />
   </ItemGroup>
 </Project>
