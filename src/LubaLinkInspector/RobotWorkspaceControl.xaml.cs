@@ -2173,6 +2173,10 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             throw new InvalidOperationException("Нет свежей BMS-телеметрии. Дождитесь обновления батареи перед запуском.");
         if (_lastRobotSystemStatus is 3 or 4 or 5 or 7 or 8)
             throw new InvalidOperationException("Робот находится в рабочем/возвратном режиме. Сначала остановите штатную работу.");
+        if (_wheelsStartedByApp || _cuttersStartedByApp || _lastWheelSpeedAbs is > 0.05 || _lastCutterRpm is > 100)
+            throw new InvalidOperationException("Остановите все моторы перед стендовой калибровкой.");
+        if (_lastBmsChargeState is > 0 || _lastBmsCurrent is > 0.1)
+            throw new InvalidOperationException("Калибровка доступна только вне зарядки, при разряде BMS.");
 
         await StopDischargeLoadAsync();
         _stressTestCancellation = new CancellationTokenSource();
@@ -2180,6 +2184,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         var startedAt = DateTimeOffset.Now;
         var seed = unchecked((int)(startedAt.UtcTicks ^ _connectedRobotGeneration));
         _nodesWindow.BeginStressTest(request, _capture.CurrentPath);
+        var currentCalibration = new LubaLinkInspector.Services.BenchCurrentEstimator();
+        _nodesWindow.SetStressCurrentCalibration(currentCalibration);
         _nodesWindow.RecordStressCommand("SEED", seed.ToString(System.Globalization.CultureInfo.InvariantCulture), 0);
         if (request.Wheels)
             _nodesWindow.RecordStressCommand("PROFILE LIMITATION",
@@ -2358,6 +2364,32 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 throw new InvalidOperationException(diagnosticFault);
         }
 
+        // Read several DISTINCT fresh BMS samples, not the same cached value several times.
+        // Negative signed current is discharge in the verified robot BMS UI convention.
+        async Task<double> AverageFreshBmsAsync(string stage, int requiredSamples = 2)
+        {
+            var values = new List<double>();
+            var lastSample = _lastBmsSampleAt ?? DateTimeOffset.MinValue;
+            var deadline = DateTimeOffset.Now.AddSeconds(16);
+            _nodesWindow.ShowStressCalibrationStage(stage);
+            while (values.Count < requiredSamples && DateTimeOffset.Now < deadline)
+            {
+                CheckSafety();
+                if (_lastBmsSampleAt is { } sampleAt && sampleAt > lastSample &&
+                    _lastBmsCurrent is { } current && double.IsFinite(current))
+                {
+                    if (current > 0.1)
+                        throw new InvalidOperationException("BMS показывает зарядку во время калибровки.");
+                    lastSample = sampleAt;
+                    values.Add(current);
+                }
+                await Task.Delay(200, token);
+            }
+            if (values.Count < requiredSamples)
+                throw new InvalidOperationException($"BMS: недостаточно свежих замеров для {stage}.");
+            return values.Average();
+        }
+
         try
         {
             // Capture a short baseline before sending any actuator command.
@@ -2371,6 +2403,63 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 _nodesWindow.UpdateStressProgress(elapsed, request.Duration, 0, 0, "PREPARE · baseline telemetry");
                 await Task.Delay(500, token);
             }
+
+            // Pre-test BMS calibration. The verified PDT interface has only collective
+            // wheel and knife commands. Never present the resulting equal per-motor split
+            // as individually measured amperes.
+            var idleSigned = await AverageFreshBmsAsync("Покой BMS · 3 выборки", 3);
+            currentCalibration.SetIdle(idleSigned);
+            _nodesWindow.RecordStressCommand("CURRENT CAL BASELINE",
+                $"signed BMS {idleSigned:+0.000;-0.000;0.000} A · motors OFF", 0);
+
+            if (request.Wheels && !_nodesWindow.IsStressActuatorGroupSuppressed("WHEEL"))
+            {
+                var maxSpeed = request.MaximumWheelPercent / 100d * 1.2;
+                var wheelSpeeds = new[] { 0.30, 0.60, 0.90, maxSpeed }
+                    .Where(speed => speed <= maxSpeed + 0.001)
+                    .Distinct()
+                    .OrderBy(speed => speed);
+                foreach (var speed in wheelSpeeds)
+                {
+                    CheckSafety();
+                    _nodesWindow.ShowStressCalibrationStage($"Колёсная группа · {speed:0.00} м/с");
+                    await TrySetWheelsAsync(speed / 1.2 * 100);
+                    if (!wheelsRunning || _nodesWindow.IsStressActuatorGroupSuppressed("WHEEL")) break;
+                    var observedCommandSpeed = Math.Abs(currentWheelPercent) / 100d * 1.2;
+                    var signedCurrent = await AverageFreshBmsAsync($"Колёса {observedCommandSpeed:0.00} м/с");
+                    currentCalibration.AddWheelGroup(observedCommandSpeed, signedCurrent);
+                    _nodesWindow.RecordStressCommand("CURRENT CAL WHEELS",
+                        $"speed {observedCommandSpeed:0.00} m/s · group delta {currentCalibration.WheelGroupAmps(observedCommandSpeed):0.000} A BMS · estimated per wheel only", CalculateLoad());
+                    await TrySetWheelsAsync(0);
+                    await Task.Delay(550, token);
+                }
+                await TrySetWheelsAsync(0);
+            }
+            if (request.CuttingMotors && !_nodesWindow.IsStressActuatorGroupSuppressed("CUTTING"))
+            {
+                CheckSafety();
+                _nodesWindow.ShowStressCalibrationStage("Ножи · групповое потребление");
+                await TrySetCuttersAsync(true);
+                if (cuttersRunning && !_nodesWindow.IsStressActuatorGroupSuppressed("CUTTING"))
+                {
+                    var signedCurrent = await AverageFreshBmsAsync("Оба ножа · BMS");
+                    currentCalibration.SetCuttingGroup(signedCurrent);
+                    _nodesWindow.RecordStressCommand("CURRENT CAL CUTTING",
+                        $"group delta {currentCalibration.CuttingGroupAmps:0.000} A BMS · NOT separate knives", CalculateLoad());
+                }
+                await TrySetCuttersAsync(false);
+            }
+            currentCalibration.SetStatus(currentCalibration.HasSamples
+                ? "ОЦЕНКА: только группы; 4 колеса и 2 ножа распределены поровну"
+                : "Недостаточно замеров для оценки моторных токов");
+            _nodesWindow.RecordStressCommand("CURRENT CAL COMPLETE", currentCalibration.Status, 0);
+            wheelsRunning = false;
+            cuttersRunning = false;
+            currentWheelPercent = 0;
+            currentWheelDirection = 0;
+            currentCutterPercent = 0;
+            startedAt = DateTimeOffset.Now;
+            _nodesWindow.MarkStressMainLoadStarted();
 
             // No early shared "StartDischargeLoad": each group is commanded independently,
             // so a recoverable group fault cannot abort an otherwise healthy workshop session.
