@@ -6727,6 +6727,8 @@ public partial class NodesWindow : Window
         StressAnomaliesList.Items.Clear();
         StressSummaryText.Text = "Stress Session записывается…";
         StressTimerText.Text = $"00:00 / {DurationTextFormatter.Format(request.Duration)}";
+        StressHeaderProgressText.Text = $"0% · 00:00 / {DurationTextFormatter.Format(request.Duration)}";
+        StressHeaderProgressBar.Value = 0;
         StressLoadText.Text = "0%";
         StressPeakText.Text = "#0";
         StressErrorText.Text = "0";
@@ -6800,6 +6802,9 @@ public partial class NodesWindow : Window
         if (!_stressRecording) return;
         _stressPeakCount = Math.Max(_stressPeakCount, peakCount);
         StressTimerText.Text = $"{DurationTextFormatter.Format(elapsed)} / {DurationTextFormatter.Format(total)}";
+        var completion = total.TotalSeconds <= 0 ? 0 : Math.Clamp(elapsed.TotalSeconds / total.TotalSeconds * 100, 0, 100);
+        StressHeaderProgressText.Text = $"{completion:0}% · {DurationTextFormatter.Format(elapsed)} / {DurationTextFormatter.Format(total)}";
+        StressHeaderProgressBar.Value = completion;
         StressLoadText.Text = $"{Math.Clamp(loadPercent, 0, 100):0}%";
         StressPeakText.Text = $"#{_stressPeakCount}";
         StressStatusText.Text = activePhase;
@@ -6911,7 +6916,9 @@ public partial class NodesWindow : Window
             CellT2: ResolveStoredTemperature(_latestBmsValues, "celltemperature_1"),
             BatteryCurrent: current,
             GroupStatus: _stressSuppressedGroups.Count == 0 ? null :
-                "Отключены группы: " + string.Join(", ", _stressSuppressedGroups.OrderBy(x => x))));
+                "Отключены группы: " + string.Join(", ", _stressSuppressedGroups.OrderBy(x => x)),
+            WheelCommandPercent: _stressWheelCommandPercent,
+            CuttingCommandOn: _stressCutterCommandPercent >= 40));
     }
 
     public void RecordStressCommand(string eventName, string details, double loadPercent,
