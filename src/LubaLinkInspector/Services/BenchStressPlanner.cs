@@ -29,25 +29,28 @@ public static class BenchStressPlanner
         if (ratio >= 1) return Make("COMPLETE", 6, "—", 0, false, false, false, "Завершён");
         if (ratio < .05)
             return Make("WARMUP", 1, "MAX LOAD", 55 + cycle % 3 * 15,
-                true, cycle % 3 == 0, false, "Короткий контролируемый разгон");
+                cycle % 6 < 4, cycle % 3 == 0, false, "Короткий контролируемый разгон");
 
         // The majority of the run keeps both motor groups on and the wheels near their selected limit.
         // A rare reverse interval stresses the drivetrain without rapid back-and-forth switching.
+        // 28 s ON / 14 s OFF at the executor's 7 s phase cadence. Cutter STOP
+        // and restart always use the existing verified group ON/OFF commands.
+        var cuttingDuty = cycle % 6 < 4;
         var variation = Variation(cycle) % 4;
         var speed = variation == 0 ? 76 : variation == 1 ? 88 : variation == 2 ? 96 : 100;
         var reverse = cycle > 0 && cycle % 11 == 8;
         if (reverse) speed = -Math.Max(72, speed - 10);
         if (ratio < .70)
             return Make("MAX LOAD", 2, "SPEED VARIATION", speed,
-                true, cycle % 3 == 0, true, "Высокая совместная нагрузка · редкие изменения скорости и направления");
+                cuttingDuty, cycle % 3 == 0, true, "Высокая совместная нагрузка · редкие изменения скорости и направления");
         if (ratio < .90)
             return Make("SPEED VARIATION", 3, "CONTROLLED REVERSE", speed,
-                true, cycle % 3 == 0, true, "Нерегулярные изменения скорости при постоянной нагрузке");
+                cuttingDuty, cycle % 3 == 0, true, "Нерегулярные изменения скорости при постоянной нагрузке");
         if (ratio < .98)
             return Make("CONTROLLED REVERSE", 4, "FINISH", speed,
-                true, cycle % 3 == 0, true, "Редкий реверс с остановкой перед сменой направления");
+                cuttingDuty, cycle % 3 == 0, true, "Редкий реверс с остановкой перед сменой направления");
         return Make("FINISH", 5, "COMPLETE", 75,
-            true, cycle % 3 == 0, false, "Завершение под тепловым контролем");
+            cuttingDuty, cycle % 3 == 0, false, "Завершение под тепловым контролем");
     }
 
     public static bool IsRecoverableMotorGroup(string subsystem) =>
