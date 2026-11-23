@@ -8,8 +8,10 @@ public static class BenchStressPlanner
     public readonly record struct Step(string Stage, int Index, string Next, double WheelPercent,
         bool CuttingEnabled, bool LiftCycle, double LiftFraction, bool AllowPeak, string Description);
 
-    private static readonly double[] SpeedTransitions = { 25, 70, 35, 100, 45, 80, 30, 90 };
     private static readonly double[] LiftFractions = { 0, .28, .70, 1, .60, .18 };
+
+    // Reproducible irregular load changes: a captured cycle number always yields the same plan.
+    private static int Variation(int cycle) => unchecked((int)((uint)cycle * 1103515245u + 12345u) & 0x7fffffff);
 
     public static Step At(TimeSpan elapsed, TimeSpan duration, int cycle,
         double maximumWheelPercent, bool wheels, bool cutters, bool lift, bool enablePeaks)
@@ -20,25 +22,32 @@ public static class BenchStressPlanner
         maximumWheelPercent = Math.Clamp(maximumWheelPercent, 0, 100);
         Step Make(string stage, int index, string next, double percent, bool cutting,
             bool moveLift, bool peak, string description) =>
-            new(stage, index, next, wheels ? Math.Clamp(percent, 0, maximumWheelPercent) : 0,
+            new(stage, index, next, wheels ? Math.Clamp(percent, -maximumWheelPercent, maximumWheelPercent) : 0,
                 cutters && cutting, lift && moveLift, LiftFractions[cycle % LiftFractions.Length],
                 enablePeaks && peak, description);
 
         if (ratio >= 1) return Make("COMPLETE", 6, "—", 0, false, false, false, "Завершён");
-        if (ratio < .20)
-            return Make("ACCEL / BRAKE", 1, "SPEED CHANGES", cycle % 4 == 3 ? 0 : 20 + (cycle % 4) * 23,
-                cycle % 4 != 3, cycle % 3 == 0, false, "Разгон и торможение");
-        if (ratio < .40)
-            return Make("SPEED CHANGES", 2, "REPEATED STARTS", SpeedTransitions[cycle % SpeedTransitions.Length],
-                cycle % 3 != 2, cycle % 3 == 0, false, "Быстрые переходы скорости без реверса");
-        if (ratio < .60)
-            return Make("REPEATED STARTS", 3, "COMBINED LOAD", cycle % 2 == 0 ? 0 : 70,
-                cycle % 2 != 0, cycle % 4 == 0, false, "Повторные пуски с паузой");
-        if (ratio < .80)
-            return Make("COMBINED LOAD", 4, "SUSTAINED LOAD", cycle % 3 == 0 ? 70 : 90,
-                true, cycle % 2 == 0, true, "Совместная нагрузка колёс, ножей и подъёма");
-        return Make("SUSTAINED LOAD", 5, "COMPLETE", 65,
-            true, cycle % 4 == 0, false, "Длительная нагрузка с тепловым контролем");
+        if (ratio < .05)
+            return Make("WARMUP", 1, "MAX LOAD", 55 + cycle % 3 * 15,
+                true, cycle % 3 == 0, false, "Короткий контролируемый разгон");
+
+        // The majority of the run keeps both motor groups on and the wheels near their selected limit.
+        // A rare reverse interval stresses the drivetrain without rapid back-and-forth switching.
+        var variation = Variation(cycle) % 4;
+        var speed = variation == 0 ? 76 : variation == 1 ? 88 : variation == 2 ? 96 : 100;
+        var reverse = cycle > 0 && cycle % 11 == 8;
+        if (reverse) speed = -Math.Max(72, speed - 10);
+        if (ratio < .70)
+            return Make("MAX LOAD", 2, "SPEED VARIATION", speed,
+                true, cycle % 3 == 0, true, "Высокая совместная нагрузка · редкие изменения скорости и направления");
+        if (ratio < .90)
+            return Make("SPEED VARIATION", 3, "CONTROLLED REVERSE", speed,
+                true, cycle % 3 == 0, true, "Нерегулярные изменения скорости при постоянной нагрузке");
+        if (ratio < .98)
+            return Make("CONTROLLED REVERSE", 4, "FINISH", speed,
+                true, cycle % 3 == 0, true, "Редкий реверс с остановкой перед сменой направления");
+        return Make("FINISH", 5, "COMPLETE", 75,
+            true, cycle % 3 == 0, false, "Завершение под тепловым контролем");
     }
 
     public static bool IsRecoverableMotorGroup(string subsystem) =>

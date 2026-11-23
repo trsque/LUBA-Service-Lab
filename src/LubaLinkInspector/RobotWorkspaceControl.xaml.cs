@@ -2194,6 +2194,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         var cuttersRunning = false;
         var wheelsRunning = false;
         var currentWheelPercent = 0d;
+        var currentWheelDirection = 0;
         var currentCutterPercent = 0d;
         var phaseIndex = 0;
         // Workshop-only plan: no lawn navigation, independent side commands or unverified knife RPM writes.
@@ -2218,10 +2219,23 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                     _wheelsStartedByApp = false;
                 }
                 currentWheelPercent = 0;
+                currentWheelDirection = 0;
                 _nodesWindow.RecordStressCommand("MOTOR STOP", "wheels=0%", CalculateLoad(), 0);
                 return;
             }
             var signedSpeed = Math.Clamp(limited / 100.0 * 1.2, 0.2, 1.2) * Math.Sign(percent == 0 ? 1 : percent);
+            var requestedDirection = Math.Sign(signedSpeed);
+            if (wheelsRunning && currentWheelDirection != 0 && requestedDirection != currentWheelDirection)
+            {
+                await _robot.StopWheelMotorsImmediatelyAsync();
+                wheelsRunning = false;
+                _wheelsStartedByApp = false;
+                currentWheelPercent = 0;
+                currentWheelDirection = 0;
+                _nodesWindow.RecordStressCommand("DIRECTION CHANGE", "wheels STOP · neutral dwell 1 s", CalculateLoad(), 0);
+                await Task.Delay(TimeSpan.FromSeconds(1), token);
+                CheckSafety();
+            }
             if (!wheelsRunning)
             {
                 await _robot.StartWheelMotorTestAsync(signedSpeed);
@@ -2230,6 +2244,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             }
             else await _robot.UpdateWheelMotorTestSpeedAsync(signedSpeed);
             currentWheelPercent = Math.CopySign(limited, percent);
+            currentWheelDirection = requestedDirection;
             _nodesWindow.SetWheelRunState(true, $"STRESS · wheels {currentWheelPercent:+0;-0;0}%");
             _nodesWindow.RecordStressCommand(peak ? "MOTOR PEAK" : "MOTOR LOAD",
                 $"wheel command {currentWheelPercent:+0;-0;0}% · speed command {signedSpeed:+0.00;-0.00;0.00}",
@@ -2282,6 +2297,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 wheelsRunning = false;
                 _wheelsStartedByApp = false;
                 currentWheelPercent = 0;
+                currentWheelDirection = 0;
                 _nodesWindow.SetWheelRunState(false, "STRESS · wheel group isolated");
             }
         }
