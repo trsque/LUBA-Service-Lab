@@ -81,4 +81,29 @@ Check(Math.Abs(BenchCurrentEstimator.SharePercent(2, -5)!.Value - 40) < 1e-6, "k
 Check(BenchCurrentEstimator.SharePercent(4, -3) is > 100, "percent must not be force-normalized");
 Check(BenchCurrentEstimator.SharePercent(1, 2.0) is null, "charging cannot be shown as discharge");
 Check(BenchCurrentEstimator.DischargeAmps(double.NaN) is null, "non-finite BMS sample accepted");
-Console.WriteLine("PASS: bounded 1.2 m/s, cutter duty cycling, signed BMS group estimator and safety policies");
+var stacked = BenchCurrentEstimator.Distribute(2.8, 1.4, -5.0);
+Check(stacked.HasValue, "stacked BMS distribution unavailable");
+Check(Math.Abs(stacked.Value.WheelsPercent - 56) < 1e-6, "wheel segment not actual BMS share");
+Check(Math.Abs(stacked.Value.CuttingPercent - 28) < 1e-6, "knife segment not actual BMS share");
+Check(Math.Abs(stacked.Value.RemainderPercent - 16) < 1e-6, "unallocated BMS percentage");
+Check(Math.Abs(stacked.Value.VisibleWheelsPercent +
+    stacked.Value.VisibleCuttingPercent + stacked.Value.VisibleRemainderPercent - 100) < 1e-6,
+    "stacked bar must occupy one full width");
+
+var overloaded = BenchCurrentEstimator.Distribute(4, 3, -5.0);
+Check(overloaded is { EstimatesExceedBms: true }, "overcommitted estimates must warn");
+Check(overloaded.Value.WheelsPercent == 80 && overloaded.Value.CuttingPercent == 60,
+    "percentages must not be normalized or hidden");
+Check(overloaded.Value.VisibleWheelsPercent == 80 &&
+    overloaded.Value.VisibleCuttingPercent == 20 &&
+    overloaded.Value.VisibleRemainderPercent == 0, "overbudget rendered bar must clip at 100");
+
+var unknown = BenchCurrentEstimator.Distribute(null, 1.5, -5.0);
+Check(unknown is { MissingCalibration: true }, "unknown motor group must not be invented");
+Check(unknown.Value.WheelsAmps is null && unknown.Value.RemainderPercent == 70,
+    "unknown group should be explicitly unallocated");
+Check(BenchCurrentEstimator.Distribute(1, 1, +3.0) is null,
+    "charging BMS must not be displayed as a distribution");
+Check(BenchCurrentEstimator.Distribute(1, 1, 0.0) is null,
+    "near-zero BMS cannot support meaningful motor percentages");
+Console.WriteLine("PASS: 1.2 m/s, cutter cycles, BMS group shares, stacked budgets and overload safety");
