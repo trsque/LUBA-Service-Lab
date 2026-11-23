@@ -32,22 +32,24 @@ public sealed class BenchStressOverview : UserControl
     private readonly Dictionary<string, MotorCard> _cutters = new();
     private readonly Dictionary<string, (TextBlock Label, TelemetryProgressBar Bar)> _temps = new();
     private readonly TextBlock _liftValue = Label("— мм", 16, TextBrush, true);
-    private readonly TextBlock _bmsValue = Label("Ток BMS — A", 13, TextBrush, true);
-    private readonly TextBlock _calibrationStatus = Label("Калибровка BMS не выполнена", 10, Dim);
-    private readonly TextBlock _wheelGroupShare = Label("Колёса · доля BMS — · нет калибровки", 11, Dim);
-    private readonly TextBlock _cuttingGroupShare = Label("Ножи · доля BMS — · нет калибровки", 11, Dim);
-    private readonly TelemetryProgressBar _wheelGroupBar = NewBar();
-    private readonly TelemetryProgressBar _cuttingGroupBar = NewBar();
-    private readonly TelemetryProgressBar _bmsBar = NewBar();
+    private readonly TextBlock _distributionTotal = Label("BMS — А", 16, TextBrush, true);
+    private readonly TextBlock _distributionWheels = Label("Колёса —", 11, Brush("#52CFFF"), true);
+    private readonly TextBlock _distributionCutting = Label("Ножи —", 11, Brush("#B9A1FF"), true);
+    private readonly TextBlock _distributionOther = Label("Нераспределено —", 11, Dim, true);
+    private readonly TextBlock _distributionNotice = Label("Ожидание BMS и калибровки групп", 10, Dim);
+    private readonly Grid _distributionSegments = new() { Height = 22, ClipToBounds = true };
+    private readonly ColumnDefinition _wheelSegmentColumn = new() { Width = new GridLength(0, GridUnitType.Star) };
+    private readonly ColumnDefinition _cuttingSegmentColumn = new() { Width = new GridLength(0, GridUnitType.Star) };
+    private readonly ColumnDefinition _otherSegmentColumn = new() { Width = new GridLength(100, GridUnitType.Star) };
+    private readonly Border _otherSegment = new() { Background = Brush("#263B51") };
     private readonly TelemetryProgressBar _liftBar = NewBar();
     private LubaLinkInspector.Services.BenchCurrentEstimator? _calibration;
-    private const double BmsDisplayScaleAmps = 6.0; // UI scale only; no change to protective limits.
     private readonly RealtimeChart _currentChart = new();
     private readonly RealtimeChart _temperatureChart = new();
     private DateTimeOffset _lastChartAt = DateTimeOffset.MinValue;
 
     private sealed record MotorCard(TextBlock Speed, TextBlock Current, TextBlock Temp,
-        TelemetryProgressBar SpeedBar, TelemetryProgressBar CurrentBar, TelemetryProgressBar TempBar);
+        TelemetryProgressBar SpeedBar);
 
     public BenchStressOverview()
     {
@@ -58,77 +60,112 @@ public sealed class BenchStressOverview : UserControl
         columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(.94, GridUnitType.Star) });
 
         var wheelColumn = new StackPanel();
-        wheelColumn.Children.Add(Label("◉  КОЛЁСНЫЕ МОТОРЫ", 15, Brush("#52CFFF"), true));
+        wheelColumn.Children.Add(Label("◉  КОЛЁСНЫЕ МОТОРЫ", 14, Brush("#52CFFF"), true));
         var wheelGrid = new UniformGrid { Columns = 2 };
         AddMotor(wheelGrid, _wheels, "lf", "ПЕРЕДНЕЕ ЛЕВОЕ", false);
         AddMotor(wheelGrid, _wheels, "rf", "ПЕРЕДНЕЕ ПРАВОЕ", false);
         AddMotor(wheelGrid, _wheels, "lb", "ЗАДНЕЕ ЛЕВОЕ", false);
         AddMotor(wheelGrid, _wheels, "rb", "ЗАДНЕЕ ПРАВОЕ", false);
         wheelColumn.Children.Add(wheelGrid);
-        var wheelSharePanel = new StackPanel { Margin = new Thickness(3, 7, 3, 0) };
-        wheelSharePanel.Children.Add(_wheelGroupShare);
-        _wheelGroupBar.Height = 10;
-        wheelSharePanel.Children.Add(_wheelGroupBar);
-        wheelColumn.Children.Add(Tile(wheelSharePanel));
-        var bmsPanel = new StackPanel { Margin = new Thickness(3, 10, 3, 0) };
-        bmsPanel.Children.Add(_bmsValue);
-        _bmsBar.Height = 11;
-        bmsPanel.Children.Add(_bmsBar);
-        bmsPanel.Children.Add(Label("Общий ток BMS · шкала 0–6 А (только индикация)", 10, Dim));
-        bmsPanel.Children.Add(_calibrationStatus);
-        wheelColumn.Children.Add(Tile(bmsPanel));
         Put(columns, Tile(wheelColumn), 0);
 
         var cutters = new StackPanel();
-        cutters.Children.Add(Label("✦  НОЖИ И ПОДЪЁМ", 15, Brush("#B9A1FF"), true));
-        AddMotor(cutters, _cutters, "l", "ЛЕВЫЙ НОЖ", true);
-        AddMotor(cutters, _cutters, "r", "ПРАВЫЙ НОЖ", true);
-        var cuttingSharePanel = new StackPanel { Margin = new Thickness(3, 7, 3, 0) };
-        cuttingSharePanel.Children.Add(_cuttingGroupShare);
-        _cuttingGroupBar.Height = 10;
-        cuttingSharePanel.Children.Add(_cuttingGroupBar);
-        cutters.Children.Add(Tile(cuttingSharePanel));
-        var lift = new StackPanel { Margin = new Thickness(3, 8, 3, 0) };
+        cutters.Children.Add(Label("✦  НОЖЕВЫЕ МОТОРЫ", 14, Brush("#B9A1FF"), true));
+        var cutterGrid = new UniformGrid { Columns = 2 };
+        AddMotor(cutterGrid, _cutters, "l", "ЛЕВЫЙ НОЖ", true);
+        AddMotor(cutterGrid, _cutters, "r", "ПРАВЫЙ НОЖ", true);
+        cutters.Children.Add(cutterGrid);
+        Put(columns, Tile(cutters), 1);
+
+        // Two-column temperature mini-cards save vertical room. The lift tile is
+        // immediately BELOW temperatures in the right-hand column.
+        var rightColumn = new StackPanel();
+        var temperatures = new StackPanel();
+        temperatures.Children.Add(Label("♨  ТЕМПЕРАТУРЫ", 14, Brush("#FFB76A"), true));
+        var temperatureGrid = new UniformGrid { Columns = 2 };
+        foreach (var (key, name) in new[] { ("cpu", "CPU"), ("imu", "IMU"),
+                     ("battery", "БАТАРЕЯ"), ("bq", "BQ"), ("mos", "MOS"),
+                     ("cell1", "CELL T1"), ("cell2", "CELL T2") })
+        {
+            var item = new StackPanel { Margin = new Thickness(3, 4, 3, 1) };
+            var line = new Grid();
+            line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            line.Children.Add(Label(name, 10, Dim, true));
+            var value = Label("— °C", 10, TextBrush, true);
+            Grid.SetColumn(value, 1);
+            line.Children.Add(value);
+            item.Children.Add(line);
+            var bar = NewBar(); bar.Height = 7;
+            item.Children.Add(bar);
+            temperatureGrid.Children.Add(item);
+            _temps[key] = (value, bar);
+        }
+        temperatures.Children.Add(temperatureGrid);
+        rightColumn.Children.Add(Tile(temperatures));
+
+        var lift = new StackPanel();
         var liftHeader = new Grid();
         liftHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         liftHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        liftHeader.Children.Add(Label("↕  ПОДЪЁМ · ФАКТИЧЕСКАЯ ВЫСОТА", 12, Amber, true));
+        liftHeader.Children.Add(Label("↕  ПОДЪЁМ · ФАКТ", 12, Amber, true));
         Grid.SetColumn(_liftValue, 1);
         liftHeader.Children.Add(_liftValue);
         lift.Children.Add(liftHeader);
-        _liftBar.Height = 13;
-        _liftBar.Margin = new Thickness(0, 7, 0, 4);
+        _liftBar.Height = 11;
+        _liftBar.Margin = new Thickness(0, 5, 0, 2);
         lift.Children.Add(_liftBar);
         var liftLimits = new Grid();
         liftLimits.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         liftLimits.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         liftLimits.Children.Add(Label("25 мм", 10, Dim));
-        var liftMax = Label("70 мм", 10, Dim);
-        Grid.SetColumn(liftMax, 1);
-        liftLimits.Children.Add(liftMax);
+        var maxHeight = Label("70 мм", 10, Dim);
+        Grid.SetColumn(maxHeight, 1);
+        liftLimits.Children.Add(maxHeight);
         lift.Children.Add(liftLimits);
-        cutters.Children.Add(Tile(lift));
-        Put(columns, Tile(cutters), 1);
-
-        var temperatures = new StackPanel();
-        temperatures.Children.Add(Label("♨  ТЕМПЕРАТУРЫ", 15, Brush("#FFB76A"), true));
-        foreach (var (key, name) in new[] { ("cpu", "CPU"), ("imu", "IMU"),
-                     ("battery", "БАТАРЕЯ"), ("bq", "BQ"), ("mos", "MOS"),
-                     ("cell1", "CELL T1"), ("cell2", "CELL T2") })
-        {
-            var line = new Grid { Margin = new Thickness(2, 7, 2, 0) };
-            line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            line.Children.Add(Label(name, 12, Dim, true));
-            var value = Label("— °C", 12, TextBrush, true);
-            Grid.SetColumn(value, 1); line.Children.Add(value);
-            temperatures.Children.Add(line);
-            var bar = NewBar(); bar.Height = 11;
-            temperatures.Children.Add(bar);
-            _temps[key] = (value, bar);
-        }
-        Put(columns, Tile(temperatures), 2);
+        var liftTile = Tile(lift);
+        liftTile.Margin = new Thickness(2, 6, 2, 0);
+        rightColumn.Children.Add(liftTile);
+        Put(columns, rightColumn, 2);
         root.Children.Add(columns);
+
+        // A single full-width stacked 100% BMS strip, not three separate bars.
+        _distributionSegments.ColumnDefinitions.Add(_wheelSegmentColumn);
+        _distributionSegments.ColumnDefinitions.Add(_cuttingSegmentColumn);
+        _distributionSegments.ColumnDefinitions.Add(_otherSegmentColumn);
+        var wheelSegment = new Border { Background = Brush("#52CFFF") };
+        var cutterSegment = new Border { Background = Brush("#B9A1FF") };
+        Grid.SetColumn(wheelSegment, 0);
+        Grid.SetColumn(cutterSegment, 1);
+        Grid.SetColumn(_otherSegment, 2);
+        _distributionSegments.Children.Add(wheelSegment);
+        _distributionSegments.Children.Add(cutterSegment);
+        _distributionSegments.Children.Add(_otherSegment);
+
+        var distribution = new StackPanel();
+        var distributionHeading = new Grid();
+        distributionHeading.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        distributionHeading.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        distributionHeading.Children.Add(Label("РАСПРЕДЕЛЕНИЕ ТОКА BMS · 100% = ТЕКУЩИЙ РАЗРЯД", 13, TextBrush, true));
+        Grid.SetColumn(_distributionTotal, 1);
+        distributionHeading.Children.Add(_distributionTotal);
+        distribution.Children.Add(distributionHeading);
+        var segmentFrame = new Border {
+            Child = _distributionSegments, Height = 22, Background = Brush("#263B51"),
+            BorderBrush = Brush("#385975"), BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(5), ClipToBounds = true,
+            Margin = new Thickness(0, 7, 0, 5)
+        };
+        distribution.Children.Add(segmentFrame);
+        var legend = new WrapPanel();
+        legend.Children.Add(LegendItem(_distributionWheels, Brush("#52CFFF")));
+        legend.Children.Add(LegendItem(_distributionCutting, Brush("#B9A1FF")));
+        legend.Children.Add(LegendItem(_distributionOther, Brush("#64748B")));
+        distribution.Children.Add(legend);
+        distribution.Children.Add(_distributionNotice);
+        var distributionTile = Tile(distribution);
+        distributionTile.Margin = new Thickness(2, 7, 2, 0);
+        root.Children.Add(distributionTile);
 
         var graphs = new Grid { Margin = new Thickness(0, 7, 0, 0) };
         graphs.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -167,17 +204,32 @@ public sealed class BenchStressOverview : UserControl
     private static void AddMotor(System.Windows.Controls.Panel parent, Dictionary<string, MotorCard> store,
         string key, string name, bool cutter)
     {
-        var stack = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
-        stack.Children.Add(Label(name, 11, cutter ? Brush("#B9A1FF") : Brush("#52CFFF"), true));
-        var speed = Label(cutter ? "RPM —" : "— м/с", 14, TextBrush, true);
-        var speedBar = NewBar(); stack.Children.Add(speed); stack.Children.Add(speedBar);
-        var current = Label("Ток — RAW", 11, Dim);
-        var currentBar = NewBar(); currentBar.Height = 7; stack.Children.Add(current); stack.Children.Add(currentBar);
-        var temp = Label("Температура — °C", 11, Dim);
-        var tempBar = NewBar(); tempBar.Height = 7; stack.Children.Add(temp); stack.Children.Add(tempBar);
-        var card = Tile(stack); card.Padding = new Thickness(8, 4, 8, 4);
-        card.Margin = new Thickness(2, 4, 2, 0); parent.Children.Add(card);
-        store[key] = new MotorCard(speed, current, temp, speedBar, currentBar, tempBar);
+        var stack = new StackPanel();
+        stack.Children.Add(Label(name, 10, cutter ? Brush("#B9A1FF") : Brush("#52CFFF"), true));
+        var speed = Label(cutter ? "RPM —" : "— м/с", 13, TextBrush, true);
+        var speedBar = NewBar(); speedBar.Height = 7;
+        stack.Children.Add(speed);
+        stack.Children.Add(speedBar);
+        var current = Label("Фаза — RAW", 10, Dim);
+        stack.Children.Add(current);
+        var temp = Label("T — °C", 10, Dim);
+        stack.Children.Add(temp);
+        var card = Tile(stack); card.Padding = new Thickness(6, 3, 6, 3);
+        card.Margin = new Thickness(2, 3, 2, 0);
+        parent.Children.Add(card);
+        store[key] = new MotorCard(speed, current, temp, speedBar);
+    }
+    private static StackPanel LegendItem(TextBlock value, Brush color)
+    {
+        var line = new StackPanel {
+            Orientation = Orientation.Horizontal, Margin = new Thickness(2, 2, 22, 3)
+        };
+        line.Children.Add(new Border {
+            Width = 10, Height = 10, Background = color,
+            CornerRadius = new CornerRadius(2), Margin = new Thickness(0, 2, 5, 0)
+        });
+        line.Children.Add(value);
+        return line;
     }
     private static Border Tile(UIElement child) => new() {
         Child = child, Background = Brush("#132A41"), BorderBrush = Brush("#315A77"),
@@ -211,24 +263,63 @@ public sealed class BenchStressOverview : UserControl
     private static void Motor(MotorCard card, double? speed, double? current, double? temp, bool cutter)
     {
         card.Speed.Text = cutter ? $"{Fmt(speed, "0")} RPM" : $"{Fmt(speed, "0.00")} м/с";
-        card.Current.Text = $"Фаза {Fmt(current, "0.000")} RAW (не A)";
-        card.Temp.Text = $"Температура {Fmt(temp, "0.0")} °C";
+        card.Current.Text = $"Фаза {Fmt(current, "0.000")} RAW";
+        card.Temp.Text = $"T {Fmt(temp, "0.0")} °C";
         Animate(card.SpeedBar, speed is null ? null : Math.Abs(speed.Value), 0, cutter ? 4000 : 1.2);
-        Animate(card.CurrentBar, current is null ? null : Math.Abs(current.Value), 0, cutter ? 8 : 5);
-        Animate(card.TempBar, temp, 0, 50);
         card.Temp.Foreground = Ramp(temp, 0, 50);
     }
 
-    private static void ShowGroupShare(TextBlock label, TelemetryProgressBar bar,
-        string name, double? estimatedGroupAmps, double? signedBmsCurrent)
+    private void UpdateDistribution(double? signedCurrent, double? wheelAmps, double? cutterAmps)
     {
-        var percent = LubaLinkInspector.Services.BenchCurrentEstimator.SharePercent(estimatedGroupAmps, signedBmsCurrent);
-        label.Text = percent is { } share
-            ? $"{name} · ≈{estimatedGroupAmps:0.00} А · {share:0.1}% BMS · ОЦЕНКА ГРУППЫ"
-            : $"{name} · доля BMS — · нет калибровки/разряда";
-        label.Foreground = percent is null ? Dim : Green;
-        Animate(bar, percent, 0, 100);
+        var budget = LubaLinkInspector.Services.BenchCurrentEstimator.Distribute(
+            wheelAmps, cutterAmps, signedCurrent);
+
+        if (budget is not { } distribution)
+        {
+            _distributionTotal.Text = "BMS — A";
+            _wheelSegmentColumn.Width = new GridLength(0, GridUnitType.Star);
+            _cuttingSegmentColumn.Width = new GridLength(0, GridUnitType.Star);
+            _otherSegmentColumn.Width = new GridLength(100, GridUnitType.Star);
+            _otherSegment.Background = Brush("#263B51");
+            _distributionWheels.Text = "Колёса —";
+            _distributionCutting.Text = "Ножи —";
+            _distributionOther.Text = "Нет BMS разряда";
+            _distributionNotice.Text = "Для распределения нужен свежий BMS-ток разряда и результаты калибровки";
+            _distributionNotice.Foreground = Dim;
+            return;
+        }
+
+        _distributionTotal.Text = $"{distribution.TotalAmps:0.00} A BMS";
+        _wheelSegmentColumn.Width = new GridLength(distribution.VisibleWheelsPercent, GridUnitType.Star);
+        _cuttingSegmentColumn.Width = new GridLength(distribution.VisibleCuttingPercent, GridUnitType.Star);
+        _otherSegmentColumn.Width = new GridLength(distribution.VisibleRemainderPercent, GridUnitType.Star);
+        _otherSegment.Background = Brush("#64748B");
+        _distributionWheels.Text = distribution.WheelsAmps is { } w
+            ? $"Колёса ≈{w:0.00} A · {distribution.WheelsPercent:0.0}%"
+            : "Колёса — нет калибровки";
+        _distributionCutting.Text = distribution.CuttingAmps is { } c
+            ? $"Ножи ≈{c:0.00} A · {distribution.CuttingPercent:0.0}%"
+            : "Ножи — нет калибровки";
+        _distributionOther.Text = distribution.MissingCalibration
+            ? $"Не распределено {distribution.RemainderPercent:0.0}%"
+            : $"Остальное {distribution.RemainderPercent:0.0}%";
+        if (distribution.EstimatesExceedBms)
+        {
+            _distributionNotice.Text = "⚠ Сумма оценок групп больше реального BMS. Сегменты обрезаны на 100%; проценты в легенде не изменены.";
+            _distributionNotice.Foreground = Red;
+        }
+        else if (distribution.MissingCalibration)
+        {
+            _distributionNotice.Text = "Часть групп не откалибрована — серый сегмент означает нераспределённое потребление.";
+            _distributionNotice.Foreground = Amber;
+        }
+        else
+        {
+            _distributionNotice.Text = "Колёса и ножи — расчётная нагрузка групп · серый — остаток BMS · оценки не применяются для защит.";
+            _distributionNotice.Foreground = Dim;
+        }
     }
+
     private void Temperature(string key, double? value)
     {
         var display = _temps[key];
@@ -239,18 +330,12 @@ public sealed class BenchStressOverview : UserControl
     public void SetCalibration(LubaLinkInspector.Services.BenchCurrentEstimator? model)
     {
         _calibration = model;
-        _calibrationStatus.Text = model?.Status ?? "Калибровка BMS не выполнена";
+        // Distribution displays unknown groups explicitly until calibration completes.
     }
 
     public void Reset()
     {
-        _bmsValue.Text = "Ток BMS — A";
-        _calibrationStatus.Text = "Калибровка BMS не выполнена";
-        _bmsBar.Value = 0;
-        _wheelGroupBar.Value = 0;
-        _cuttingGroupBar.Value = 0;
-        _wheelGroupShare.Text = "Колёса · доля BMS — · нет калибровки";
-        _cuttingGroupShare.Text = "Ножи · доля BMS — · нет калибровки";
+        UpdateDistribution(null, null, null);
         _liftBar.Value = 0;
         foreach (var card in _wheels.Values.Concat(_cutters.Values))
         {
@@ -266,27 +351,21 @@ public sealed class BenchStressOverview : UserControl
     }
     public void Refresh(Snapshot s)
     {
-        _calibrationStatus.Text = _calibration?.Status ?? "Калибровка BMS не выполнена";
-        var bmsDischarge = LubaLinkInspector.Services.BenchCurrentEstimator.DischargeAmps(s.BatteryCurrent);
-        _bmsValue.Text = s.BatteryCurrent is { } signed
-            ? $"BMS {signed:+0.00;-0.00;0.00} А · РАЗРЯД {bmsDischarge?.ToString("0.00") ?? "—"} А / 6 А шкала"
-            : "Ток BMS — A · нет данных";
-        Animate(_bmsBar, bmsDischarge, 0, BmsDisplayScaleAmps);
+        var commandSpeed = Math.Abs(s.WheelCommandPercent) / 100d * 1.2;
+        var wheelEstimate = _calibration?.WheelGroupAmps(commandSpeed);
+        var knifeEstimate = _calibration is null ? null :
+            s.CuttingCommandOn ? _calibration.CuttingGroupAmps : (double?)0;
+        UpdateDistribution(s.BatteryCurrent, wheelEstimate, knifeEstimate);
         foreach (var (key, card) in _wheels)
         {
             var speed = Find(s.Wheels, key + "WMSpe");
             Motor(card, speed, Find(s.Wheels, key + "WMCur"),
                 Find(s.Wheels, key + "WMTemp"), false);
         }
-        var commandSpeed = Math.Abs(s.WheelCommandPercent) / 100d * 1.2;
-        ShowGroupShare(_wheelGroupShare, _wheelGroupBar, "ВСЕ КОЛЁСА",
-            _calibration?.WheelGroupAmps(commandSpeed), s.BatteryCurrent);
         var leftCurrent = s.LeftKnifeRpm > 100 && s.LeftKnifeCurrentRaw is 0 ? null : s.LeftKnifeCurrentRaw;
         var rightCurrent = s.RightKnifeRpm > 100 && s.RightKnifeCurrentRaw is 0 ? null : s.RightKnifeCurrentRaw;
         Motor(_cutters["l"], s.LeftKnifeRpm, leftCurrent, Find(s.Cutting, "lKMTemp"), true);
         Motor(_cutters["r"], s.RightKnifeRpm, rightCurrent, Find(s.Cutting, "rKMTemp"), true);
-        ShowGroupShare(_cuttingGroupShare, _cuttingGroupBar, "ОБА НОЖА",
-            _calibration is null ? null : s.CuttingCommandOn ? _calibration.CuttingGroupAmps : 0, s.BatteryCurrent);
         _liftValue.Text = $"{Fmt(s.LiftHeightMm, "0.0")} мм";
         Animate(_liftBar, s.LiftHeightMm, 25, 70);
         Temperature("cpu", s.CpuTemp); Temperature("imu", s.ImuTemp);
