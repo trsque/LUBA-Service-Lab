@@ -2368,10 +2368,10 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 throw new InvalidOperationException(diagnosticFault);
         }
 
-        // A real five-second observation window, never just the first 2 BMS packets.
+        // A full ten-second observation window, never just the first 2 BMS packets.
         // After each motor group starts, allow a three-second mechanical/electrical
         // settling period before opening that window. Only DISTINCT fresh RX values
-        // received within the window count. Negative BMS current means discharge.
+        // received within the 10 s window count. Negative BMS current means discharge.
         async Task<double> AverageFreshBmsAsync(string stage, bool afterMotorStart = false)
         {
             if (afterMotorStart)
@@ -2388,9 +2388,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             const int minimumDistinctSamples = 2;
             var values = new List<double>();
             var windowStart = DateTimeOffset.Now;
-            var windowEnd = windowStart.AddSeconds(5);
+            var windowEnd = windowStart.AddSeconds(10);
             var lastSample = _lastBmsCurrentSampleAt ?? DateTimeOffset.MinValue;
-            _nodesWindow.ShowStressCalibrationStage(stage + " · средний ток за 5 с");
+            _nodesWindow.ShowStressCalibrationStage(stage + " · средний ток за 10 с");
             while (DateTimeOffset.Now < windowEnd)
             {
                 CheckSafety();
@@ -2407,7 +2407,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             }
             if (values.Count < minimumDistinctSamples)
                 throw new InvalidOperationException(
-                    $"BMS: за 5 с получено только {values.Count} свежих замеров ({stage}). Калибровка отменена.");
+                    $"BMS: за 10 с получено только {values.Count} свежих замеров ({stage}). Калибровка отменена.");
             return values.Average();
         }
 
@@ -2450,7 +2450,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                         $"Колёса {observedCommandSpeed:0.00} м/с", afterMotorStart: true);
                     currentCalibration.AddWheelGroup(observedCommandSpeed, signedCurrent);
                     _nodesWindow.RecordStressCommand("CURRENT CAL WHEELS",
-                        $"speed {observedCommandSpeed:0.00} m/s · 3 s settling + 5 s average · GROUP delta {currentCalibration.WheelGroupAmps(observedCommandSpeed):0.000} A BMS", CalculateLoad());
+                        $"speed {observedCommandSpeed:0.00} m/s · 3 s settling + 10 s average · GROUP delta {currentCalibration.WheelGroupAmps(observedCommandSpeed):0.000} A BMS", CalculateLoad());
                     await TrySetWheelsAsync(0);
                     await Task.Delay(550, token);
                 }
@@ -2466,12 +2466,12 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                     var signedCurrent = await AverageFreshBmsAsync("Оба ножа · BMS", afterMotorStart: true);
                     currentCalibration.SetCuttingGroup(signedCurrent);
                     _nodesWindow.RecordStressCommand("CURRENT CAL CUTTING",
-                        $"both cutters · 3 s settling + 5 s average · GROUP delta {currentCalibration.CuttingGroupAmps:0.000} A BMS", CalculateLoad());
+                        $"both cutters · 3 s settling + 10 s average · GROUP delta {currentCalibration.CuttingGroupAmps:0.000} A BMS", CalculateLoad());
                 }
                 await TrySetCuttersAsync(false);
             }
             currentCalibration.SetStatus(currentCalibration.HasSamples
-                ? "ОЦЕНКА BMS: колёсная и ножевая группы · пауза 3 с, среднее 5 с"
+                ? "ОЦЕНКА BMS: колёсная и ножевая группы · пауза 3 с, среднее 10 с"
                 : "Недостаточно замеров для оценки групповых токов");
             _nodesWindow.RecordStressCommand("CURRENT CAL COMPLETE", currentCalibration.Status, 0);
             wheelsRunning = false;
