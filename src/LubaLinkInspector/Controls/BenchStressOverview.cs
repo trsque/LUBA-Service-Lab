@@ -33,6 +33,7 @@ public sealed class BenchStressOverview : UserControl
     private readonly Dictionary<string, (TextBlock Label, TelemetryProgressBar Bar)> _temps = new();
     private readonly TextBlock _liftValue = Label("— мм", 16, TextBrush, true);
     private readonly TextBlock _bmsValue = Label("Ток BMS — A", 13, TextBrush, true);
+    private readonly TextBlock _calibrationStatus = Label("Калибровка BMS не выполнена", 10, Dim);
     private readonly TelemetryProgressBar _bmsBar = NewBar();
     private readonly TelemetryProgressBar _liftBar = NewBar();
     private LubaLinkInspector.Services.BenchCurrentEstimator? _calibration;
@@ -66,6 +67,7 @@ public sealed class BenchStressOverview : UserControl
         _bmsBar.Height = 11;
         bmsPanel.Children.Add(_bmsBar);
         bmsPanel.Children.Add(Label("Общий ток BMS · шкала от защитного лимита батареи", 10, Dim));
+        bmsPanel.Children.Add(_calibrationStatus);
         wheelColumn.Children.Add(Tile(bmsPanel));
         Put(columns, Tile(wheelColumn), 0);
 
@@ -223,11 +225,13 @@ public sealed class BenchStressOverview : UserControl
     {
         _calibration = model;
         _batteryCurrentLimit = batteryCurrentLimit is > 0 ? batteryCurrentLimit : null;
+        _calibrationStatus.Text = model?.Status ?? "Калибровка BMS не выполнена";
     }
 
     public void Reset()
     {
         _bmsValue.Text = "Ток BMS — A";
+        _calibrationStatus.Text = "Калибровка BMS не выполнена";
         _bmsBar.Value = 0;
         _liftBar.Value = 0;
         foreach (var card in _wheels.Values.Concat(_cutters.Values))
@@ -245,6 +249,7 @@ public sealed class BenchStressOverview : UserControl
     }
     public void Refresh(Snapshot s)
     {
+        _calibrationStatus.Text = _calibration?.Status ?? "Калибровка BMS не выполнена";
         var bmsDischarge = LubaLinkInspector.Services.BenchCurrentEstimator.DischargeAmps(s.BatteryCurrent);
         _bmsValue.Text = s.BatteryCurrent is { } signed
             ? $"BMS {signed:+0.00;-0.00;0.00} A · РАЗРЯД {bmsDischarge?.ToString("0.00") ?? "—"} A · лимит {_batteryCurrentLimit?.ToString("0.0") ?? "—"} A"
