@@ -160,7 +160,7 @@ public sealed class BenchStressOverview : UserControl
         var stack = new StackPanel(); stack.Children.Add(Label(title, 13, TextBrush, true));
         stack.Children.Add(chart); return Tile(stack);
     }
-    private static void AddMotor(Panel parent, Dictionary<string, MotorCard> store,
+    private static void AddMotor(System.Windows.Controls.Panel parent, Dictionary<string, MotorCard> store,
         string key, string name, bool cutter)
     {
         var stack = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
