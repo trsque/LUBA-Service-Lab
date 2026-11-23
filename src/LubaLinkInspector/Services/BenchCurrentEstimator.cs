@@ -8,7 +8,7 @@ namespace LubaLinkInspector.Services;
 /// Estimates additional *battery-side* current of verified actuator groups from
 /// signed BMS readings. These are NOT measured individual motor currents.
 /// The verified PDT API controls all four wheels together and both knives together.
-/// Group current is split equally for UI only; never use estimates for safety limits.
+/// Only group-level current is displayed; never use estimates for safety limits.
 /// </summary>
 public sealed class BenchCurrentEstimator
 {
@@ -78,16 +78,10 @@ public sealed class BenchCurrentEstimator
         return points[^1].Value;
     }
 
-    public double? WheelMotorAmps(double speedMetersPerSecond) =>
-        WheelGroupAmps(speedMetersPerSecond) is { } group ? group / 4 : null;
-
-    public double? CuttingMotorAmps(bool enabled) =>
-        !enabled ? 0 : CuttingGroupAmps is { } group ? group / 2 : null;
-
-    public static double? SharePercent(double? estimatedMotorAmps, double? signedBmsAmps)
+    public static double? SharePercent(double? estimatedGroupAmps, double? signedBmsAmps)
     {
         var discharge = DischargeAmps(signedBmsAmps);
-        if (estimatedMotorAmps is not { } amps || !double.IsFinite(amps) || discharge is null) return null;
+        if (estimatedGroupAmps is not { } amps || !double.IsFinite(amps) || discharge is null) return null;
         if (amps == 0) return 0;
         if (discharge < 0.15) return null;
         return Math.Max(0, amps / discharge.Value * 100);
