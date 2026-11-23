@@ -62,8 +62,8 @@ public sealed class BenchCurrentEstimator
 
     public double? WheelGroupAmps(double speedMetersPerSecond)
     {
-        if (Math.Abs(speedMetersPerSecond) < 0.05) return 0;
         if (_wheelGroupBySpeed.Count == 0) return null;
+        if (Math.Abs(speedMetersPerSecond) < 0.05) return 0;
         var speed = Math.Abs(speedMetersPerSecond);
         var points = _wheelGroupBySpeed.ToArray();
         if (speed <= points[0].Key) return points[0].Value * speed / points[0].Key;
