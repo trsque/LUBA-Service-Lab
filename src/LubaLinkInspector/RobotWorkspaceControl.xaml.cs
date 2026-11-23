@@ -241,6 +241,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private bool _wheelsStartedByApp;
     private bool _highSpeedTelemetry;
     private double? _lastBmsCurrent;
+    private DateTimeOffset? _lastBmsCurrentSampleAt;
     private double? _lastBmsChargeState;
     private double? _lastBmsLevel;
     private DateTimeOffset? _lastBmsSampleAt;
@@ -1400,6 +1401,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _lastRobotReportedSocAt = null;
         _lastBmsLevel = null;
         _lastBmsCurrent = null;
+        _lastBmsCurrentSampleAt = null;
         _lastBmsChargeState = null;
         _lastBmsSampleAt = null;
         _lastStationTemperature = null;
@@ -1468,6 +1470,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _lastRobotReportedSocAt = null;
         _lastBmsLevel = null;
         _lastBmsCurrent = null;
+        _lastBmsCurrentSampleAt = null;
         _lastBmsChargeState = null;
         _lastBmsSampleAt = null;
         _lastStationTemperature = null;
@@ -2169,8 +2172,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             throw new InvalidOperationException("Stress Test уже выполняется.");
         if (!_robot.IsConnected)
             throw new InvalidOperationException("Сначала подключитесь к роботу.");
-        if (_lastBmsSampleAt is null || DateTimeOffset.Now - _lastBmsSampleAt.Value > TimeSpan.FromSeconds(10))
-            throw new InvalidOperationException("Нет свежей BMS-телеметрии. Дождитесь обновления батареи перед запуском.");
+        if (_lastBmsSampleAt is null || DateTimeOffset.Now - _lastBmsSampleAt.Value > TimeSpan.FromSeconds(10) ||
+            _lastBmsCurrentSampleAt is null || DateTimeOffset.Now - _lastBmsCurrentSampleAt.Value > TimeSpan.FromSeconds(10))
+            throw new InvalidOperationException("Нет свежих измерений тока BMS. Дождитесь обновления батареи перед запуском.");
         if (_lastRobotSystemStatus is 3 or 4 or 5 or 7 or 8)
             throw new InvalidOperationException("Робот находится в рабочем/возвратном режиме. Сначала остановите штатную работу.");
         if (_wheelsStartedByApp || _cuttersStartedByApp || _lastWheelSpeedAbs is > 0.05 || _lastCutterRpm is > 100)
@@ -2369,13 +2373,13 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         async Task<double> AverageFreshBmsAsync(string stage, int requiredSamples = 2)
         {
             var values = new List<double>();
-            var lastSample = _lastBmsSampleAt ?? DateTimeOffset.MinValue;
+            var lastSample = _lastBmsCurrentSampleAt ?? DateTimeOffset.MinValue;
             var deadline = DateTimeOffset.Now.AddSeconds(16);
             _nodesWindow.ShowStressCalibrationStage(stage);
             while (values.Count < requiredSamples && DateTimeOffset.Now < deadline)
             {
                 CheckSafety();
-                if (_lastBmsSampleAt is { } sampleAt && sampleAt > lastSample &&
+                if (_lastBmsCurrentSampleAt is { } sampleAt && sampleAt > lastSample &&
                     _lastBmsCurrent is { } current && double.IsFinite(current))
                 {
                     if (current > 0.1)
@@ -5162,6 +5166,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 RobotStateText.Text.StartsWith("Код ", StringComparison.Ordinal))
                 RobotStateText.Text = "Зарядка (по BMS)";
             _lastBmsCurrent = current;
+            _lastBmsCurrentSampleAt = time;
             UpdateCurrentStateHeader(RobotStateText.Text);
         }
 
