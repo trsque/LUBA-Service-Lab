@@ -87,8 +87,9 @@ public sealed class BenchCurrentEstimator
     public static double? SharePercent(double? estimatedMotorAmps, double? signedBmsAmps)
     {
         var discharge = DischargeAmps(signedBmsAmps);
-        if (estimatedMotorAmps is not { } amps || !double.IsFinite(amps) ||
-            discharge is null || discharge < 0.15) return null;
+        if (estimatedMotorAmps is not { } amps || !double.IsFinite(amps) || discharge is null) return null;
+        if (amps == 0) return 0;
+        if (discharge < 0.15) return null;
         return Math.Max(0, amps / discharge.Value * 100);
     }
 }
