@@ -72,12 +72,13 @@ estimate.SetIdle(-0.4);
 estimate.AddWheelGroup(0.3, -1.2); // +0.8 A for four-wheel group
 estimate.AddWheelGroup(1.2, -4.4); // +4.0 A for four-wheel group
 estimate.SetCuttingGroup(-2.4);   // +2.0 A for both knives
-Check(Math.Abs(estimate.WheelMotorAmps(0.3)!.Value - 0.2) < 1e-6, "low speed group split");
-Check(Math.Abs(estimate.WheelMotorAmps(1.2)!.Value - 1.0) < 1e-6, "full speed group split");
-Check(Math.Abs(estimate.WheelMotorAmps(0.75)!.Value - 0.6) < 1e-6, "speed interpolation");
-Check(Math.Abs(estimate.CuttingMotorAmps(true)!.Value - 1.0) < 1e-6, "knife group split");
-Check(estimate.CuttingMotorAmps(false) == 0, "stopped knife must have zero estimate");
-Check(BenchCurrentEstimator.SharePercent(1, -4.4) is > 22 and < 23, "BMS share calculation");
+Check(Math.Abs(estimate.WheelGroupAmps(0.3)!.Value - 0.8) < 1e-6, "low speed wheel group");
+Check(Math.Abs(estimate.WheelGroupAmps(1.2)!.Value - 4.0) < 1e-6, "full speed wheel group");
+Check(Math.Abs(estimate.WheelGroupAmps(0.75)!.Value - 2.4) < 1e-6, "wheel speed interpolation");
+Check(Math.Abs(estimate.CuttingGroupAmps!.Value - 2.0) < 1e-6, "combined knife group");
+Check(Math.Abs(BenchCurrentEstimator.SharePercent(4, -5)!.Value - 80) < 1e-6, "wheel group BMS share");
+Check(Math.Abs(BenchCurrentEstimator.SharePercent(2, -5)!.Value - 40) < 1e-6, "knife group BMS share");
+Check(BenchCurrentEstimator.SharePercent(4, -3) is > 100, "percent must not be force-normalized");
 Check(BenchCurrentEstimator.SharePercent(1, 2.0) is null, "charging cannot be shown as discharge");
 Check(BenchCurrentEstimator.DischargeAmps(double.NaN) is null, "non-finite BMS sample accepted");
 Console.WriteLine("PASS: bounded 1.2 m/s, cutter duty cycling, signed BMS group estimator and safety policies");
