@@ -6,6 +6,7 @@ on:
     branches:
       - codex/parking-controls-fix-20261111
       - feat/stress-current-calibration-v06180-20261123
+      - feat/stress-group-bms-v06181-20261123
     paths:
       - '.github/workflows/windows-build.yml'
       - 'src/**'
@@ -51,6 +52,9 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
+
+      - name: Verify group BMS dashboard and settled averaging
+        run: python tools/verify_stress_group_ui.py
 
       - name: Verify protocol and safety guardrails
         run: python tools/verify_protocol.py
