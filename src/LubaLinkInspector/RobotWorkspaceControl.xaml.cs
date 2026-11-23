@@ -2368,29 +2368,46 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 throw new InvalidOperationException(diagnosticFault);
         }
 
-        // Read several DISTINCT fresh BMS samples, not the same cached value several times.
-        // Negative signed current is discharge in the verified robot BMS UI convention.
-        async Task<double> AverageFreshBmsAsync(string stage, int requiredSamples = 2)
+        // A real five-second observation window, never just the first 2 BMS packets.
+        // After each motor group starts, allow a three-second mechanical/electrical
+        // settling period before opening that window. Only DISTINCT fresh RX values
+        // received within the window count. Negative BMS current means discharge.
+        async Task<double> AverageFreshBmsAsync(string stage, bool afterMotorStart = false)
         {
+            if (afterMotorStart)
+            {
+                _nodesWindow.ShowStressCalibrationStage(stage + " · стабилизация 3 с");
+                var settlingEnd = DateTimeOffset.Now.AddSeconds(3);
+                while (DateTimeOffset.Now < settlingEnd)
+                {
+                    CheckSafety();
+                    await Task.Delay(150, token);
+                }
+            }
+
+            const int minimumDistinctSamples = 2;
             var values = new List<double>();
+            var windowStart = DateTimeOffset.Now;
+            var windowEnd = windowStart.AddSeconds(5);
             var lastSample = _lastBmsCurrentSampleAt ?? DateTimeOffset.MinValue;
-            var deadline = DateTimeOffset.Now.AddSeconds(16);
-            _nodesWindow.ShowStressCalibrationStage(stage);
-            while (values.Count < requiredSamples && DateTimeOffset.Now < deadline)
+            _nodesWindow.ShowStressCalibrationStage(stage + " · средний ток за 5 с");
+            while (DateTimeOffset.Now < windowEnd)
             {
                 CheckSafety();
                 if (_lastBmsCurrentSampleAt is { } sampleAt && sampleAt > lastSample &&
+                    sampleAt >= windowStart &&
                     _lastBmsCurrent is { } current && double.IsFinite(current))
                 {
-                    if (current > 0.1)
+                    if (current > 0.1 || _lastBmsChargeState is > 0)
                         throw new InvalidOperationException("BMS показывает зарядку во время калибровки.");
                     lastSample = sampleAt;
                     values.Add(current);
                 }
-                await Task.Delay(200, token);
+                await Task.Delay(150, token);
             }
-            if (values.Count < requiredSamples)
-                throw new InvalidOperationException($"BMS: недостаточно свежих замеров для {stage}.");
+            if (values.Count < minimumDistinctSamples)
+                throw new InvalidOperationException(
+                    $"BMS: за 5 с получено только {values.Count} свежих замеров ({stage}). Калибровка отменена.");
             return values.Average();
         }
 
@@ -2408,10 +2425,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 await Task.Delay(500, token);
             }
 
-            // Pre-test BMS calibration. The verified PDT interface has only collective
-            // wheel and knife commands. Never present the resulting equal per-motor split
-            // as individually measured amperes.
-            var idleSigned = await AverageFreshBmsAsync("Покой BMS · 3 выборки", 3);
+            // The verified PDT commands operate all four wheels / both cutters as groups.
+            // The BMS delta belongs ONLY to the corresponding group, never one motor.
+            var idleSigned = await AverageFreshBmsAsync("Покой BMS");
             currentCalibration.SetIdle(idleSigned);
             _nodesWindow.RecordStressCommand("CURRENT CAL BASELINE",
                 $"signed BMS {idleSigned:+0.000;-0.000;0.000} A · motors OFF", 0);
@@ -2430,10 +2446,11 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                     await TrySetWheelsAsync(speed / 1.2 * 100);
                     if (!wheelsRunning || _nodesWindow.IsStressActuatorGroupSuppressed("WHEEL")) break;
                     var observedCommandSpeed = Math.Abs(currentWheelPercent) / 100d * 1.2;
-                    var signedCurrent = await AverageFreshBmsAsync($"Колёса {observedCommandSpeed:0.00} м/с");
+                    var signedCurrent = await AverageFreshBmsAsync(
+                        $"Колёса {observedCommandSpeed:0.00} м/с", afterMotorStart: true);
                     currentCalibration.AddWheelGroup(observedCommandSpeed, signedCurrent);
                     _nodesWindow.RecordStressCommand("CURRENT CAL WHEELS",
-                        $"speed {observedCommandSpeed:0.00} m/s · group delta {currentCalibration.WheelGroupAmps(observedCommandSpeed):0.000} A BMS · estimated per wheel only", CalculateLoad());
+                        $"speed {observedCommandSpeed:0.00} m/s · 3 s settling + 5 s average · GROUP delta {currentCalibration.WheelGroupAmps(observedCommandSpeed):0.000} A BMS", CalculateLoad());
                     await TrySetWheelsAsync(0);
                     await Task.Delay(550, token);
                 }
@@ -2446,16 +2463,16 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 await TrySetCuttersAsync(true);
                 if (cuttersRunning && !_nodesWindow.IsStressActuatorGroupSuppressed("CUTTING"))
                 {
-                    var signedCurrent = await AverageFreshBmsAsync("Оба ножа · BMS");
+                    var signedCurrent = await AverageFreshBmsAsync("Оба ножа · BMS", afterMotorStart: true);
                     currentCalibration.SetCuttingGroup(signedCurrent);
                     _nodesWindow.RecordStressCommand("CURRENT CAL CUTTING",
-                        $"group delta {currentCalibration.CuttingGroupAmps:0.000} A BMS · NOT separate knives", CalculateLoad());
+                        $"both cutters · 3 s settling + 5 s average · GROUP delta {currentCalibration.CuttingGroupAmps:0.000} A BMS", CalculateLoad());
                 }
                 await TrySetCuttersAsync(false);
             }
             currentCalibration.SetStatus(currentCalibration.HasSamples
-                ? "ОЦЕНКА: только группы; 4 колеса и 2 ножа распределены поровну"
-                : "Недостаточно замеров для оценки моторных токов");
+                ? "ОЦЕНКА BMS: колёсная и ножевая группы · пауза 3 с, среднее 5 с"
+                : "Недостаточно замеров для оценки групповых токов");
             _nodesWindow.RecordStressCommand("CURRENT CAL COMPLETE", currentCalibration.Status, 0);
             wheelsRunning = false;
             cuttersRunning = false;
