@@ -78,6 +78,38 @@ public sealed class BenchCurrentEstimator
         return points[^1].Value;
     }
 
+    /// <summary>
+    /// One visual budget of actual BMS discharge. Group amplitudes are estimates from
+    /// separately verified group commands; a missing group remains unallocated, not
+    /// silently reported as electronics. Never use this display model for safety.
+    /// </summary>
+    public readonly record struct GroupDistribution(
+        double TotalAmps, double? WheelsAmps, double? CuttingAmps,
+        double WheelsPercent, double CuttingPercent, double RemainderPercent,
+        double VisibleWheelsPercent, double VisibleCuttingPercent, double VisibleRemainderPercent,
+        bool MissingCalibration, bool EstimatesExceedBms);
+
+    public static GroupDistribution? Distribute(
+        double? wheelGroupAmps, double? cuttingGroupAmps, double? signedBmsAmps)
+    {
+        var discharge = DischargeAmps(signedBmsAmps);
+        if (discharge is null || discharge.Value < 0.15) return null;
+        var wheels = wheelGroupAmps is { } w && double.IsFinite(w) && w >= 0 ? w : (double?)null;
+        var cutting = cuttingGroupAmps is { } c && double.IsFinite(c) && c >= 0 ? c : (double?)null;
+        var wPct = wheels.GetValueOrDefault() / discharge.Value * 100;
+        var cPct = cutting.GetValueOrDefault() / discharge.Value * 100;
+        var remaining = Math.Max(0, 100 - wPct - cPct);
+
+        // Drawing is clipped at 100% *without* changing actual displayed percentages.
+        // If estimates exceed the measured BMS total, show a visible warning.
+        var drawnWheels = Math.Min(100, wPct);
+        var drawnCutting = Math.Min(100 - drawnWheels, cPct);
+        var drawnRemaining = Math.Max(0, 100 - drawnWheels - drawnCutting);
+        return new GroupDistribution(discharge.Value, wheels, cutting,
+            wPct, cPct, remaining, drawnWheels, drawnCutting, drawnRemaining,
+            wheels is null || cutting is null, wPct + cPct > 100.01);
+    }
+
     public static double? SharePercent(double? estimatedGroupAmps, double? signedBmsAmps)
     {
         var discharge = DischargeAmps(signedBmsAmps);
