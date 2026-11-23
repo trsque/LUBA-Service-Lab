@@ -49,12 +49,12 @@ public sealed class BenchStressOverview : UserControl
         Foreground = System.Windows.Media.Brushes.Black,
         FontWeight = FontWeights.Bold,
         FontSize = 11,
-        HorizontalAlignment = HorizontalAlignment.Center,
-        VerticalAlignment = VerticalAlignment.Center,
-        TextTrimming = TextTrimming.CharacterEllipsis,
-        TextWrapping = TextWrapping.NoWrap,
+        HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+        VerticalAlignment = System.Windows.VerticalAlignment.Center,
+        TextTrimming = System.Windows.TextTrimming.CharacterEllipsis,
+        TextWrapping = System.Windows.TextWrapping.NoWrap,
         Margin = new Thickness(4, 0, 4, 0),
-        Visibility = Visibility.Collapsed,
+        Visibility = System.Windows.Visibility.Collapsed,
         IsHitTestVisible = false
     };
     private readonly TextBlock _cuttingSegmentLabel = new()
@@ -62,12 +62,12 @@ public sealed class BenchStressOverview : UserControl
         Foreground = System.Windows.Media.Brushes.Black,
         FontWeight = FontWeights.Bold,
         FontSize = 11,
-        HorizontalAlignment = HorizontalAlignment.Center,
-        VerticalAlignment = VerticalAlignment.Center,
-        TextTrimming = TextTrimming.CharacterEllipsis,
-        TextWrapping = TextWrapping.NoWrap,
+        HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+        VerticalAlignment = System.Windows.VerticalAlignment.Center,
+        TextTrimming = System.Windows.TextTrimming.CharacterEllipsis,
+        TextWrapping = System.Windows.TextWrapping.NoWrap,
         Margin = new Thickness(4, 0, 4, 0),
-        Visibility = Visibility.Collapsed,
+        Visibility = System.Windows.Visibility.Collapsed,
         IsHitTestVisible = false
     };
     private readonly Border _wheelSegment = new() { Background = Brush("#52CFFF") };
