@@ -15,13 +15,95 @@
             <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                 <TextBlock VerticalAlignment="Center" FontWeight="Bold" FontSize="17" Text="Device Name" Margin="0,0,12,0"/>
-                <TextBox x:Name="DeviceNameBox" Grid.Column="1" MinWidth="320" ToolTip="Точное имя робота, например LUBA-XXXX" KeyDown="DeviceNameBox_KeyDown"/>
+                <Grid Grid.Column="1" MinWidth="320">
+                    <TextBox x:Name="DeviceNameBox" MinWidth="320"
+                             ToolTip="Вводи имя для подсказок. Щёлкни пустое поле, чтобы увидеть историю и подключённого робота."
+                             PreviewKeyDown="DeviceNameBox_PreviewKeyDown"
+                             TextChanged="DeviceNameBox_TextChanged"
+                             GotKeyboardFocus="DeviceNameBox_GotKeyboardFocus"
+                             PreviewMouseLeftButtonDown="DeviceNameBox_PreviewMouseLeftButtonDown"/>
+                    <Popup x:Name="DeviceSuggestionsPopup" AllowsTransparency="True"
+                           Placement="Bottom" PopupAnimation="Fade" StaysOpen="False"
+                           PlacementTarget="{Binding ElementName=DeviceNameBox}">
+                        <Border Width="{Binding ActualWidth, ElementName=DeviceNameBox}"
+                                MinWidth="320" Background="#101D31"
+                                BorderBrush="#477C9F" BorderThickness="1" CornerRadius="0,0,7,7">
+                            <ListBox x:Name="DeviceSuggestionsList" Background="#101D31"
+                                     Foreground="#F2F6FC" BorderThickness="0" MaxHeight="310"
+                                     HorizontalContentAlignment="Stretch"
+                                     ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                     PreviewMouseLeftButtonUp="DeviceSuggestionsList_PreviewMouseLeftButtonUp"
+                                     PreviewKeyDown="DeviceSuggestionsList_PreviewKeyDown">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="4,3" MinHeight="30">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold"
+                                                       Foreground="#F2F6FC" VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding ContextLabel}"
+                                                       FontSize="10"
+                                                       VerticalAlignment="Center" Margin="14,0,3,0">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="#91ADC5"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsConnectedRobot}" Value="True">
+                                                                <Setter Property="Foreground" Value="#91F4C3"/>
+                                                                <Setter Property="FontWeight" Value="Bold"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="Padding" Value="7,5"/>
+                                        <Setter Property="Foreground" Value="#F2F6FC"/>
+                                        <Setter Property="Background" Value="#101D31"/>
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="ListBoxItem">
+                                                    <Border x:Name="SuggestionRow" Background="{TemplateBinding Background}"
+                                                            Padding="{TemplateBinding Padding}">
+                                                        <ContentPresenter HorizontalAlignment="Stretch"/>
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <DataTrigger Binding="{Binding IsConnectedRobot}" Value="True">
+                                                            <Setter TargetName="SuggestionRow" Property="Background" Value="#165A50"/>
+                                                        </DataTrigger>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter TargetName="SuggestionRow" Property="Background" Value="#28516A"/>
+                                                        </Trigger>
+                                                        <Trigger Property="IsSelected" Value="True">
+                                                            <Setter TargetName="SuggestionRow" Property="Background" Value="#286B77"/>
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                            </ListBox>
+                        </Border>
+                    </Popup>
+                </Grid>
                 <Button x:Name="SearchButton" Grid.Column="2" Content="Найти / обновить" Click="SearchButton_Click"/>
             </Grid>
         </Border>
         <TextBlock x:Name="StatusText" Grid.Row="1" Margin="4,10" Foreground="#9CB0C9" TextWrapping="Wrap"
                    Text="Введите точный Device Name. Удалённый поиск не меняет текущего BLE-робота."/>
-        <DataGrid x:Name="RobotDataGrid" Grid.Row="2" RowHeight="42"
+        <TabControl Grid.Row="2" Margin="0,2,0,0" Background="#0B182A"
+                    BorderBrush="#355575" Foreground="#F2F6FC">
+            <TabItem Header="Общая информация">
+        <DataGrid x:Name="RobotDataGrid" RowHeight="42"
                   EnableColumnVirtualization="True" ScrollViewer.CanContentScroll="True">
             <DataGrid.Columns>
                 <DataGridTextColumn Header="Поле" Binding="{Binding Key}" Width="280"/>
@@ -38,5 +120,29 @@
                 </DataGridTemplateColumn>
             </DataGrid.Columns>
         </DataGrid>
+            </TabItem>
+            <TabItem Header="Ошибки">
+                <Grid Margin="8">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                    <TextBlock x:Name="ErrorStatusText" Text="Ошибка ещё не запрашивалась."
+                               Margin="4,7,4,10" Foreground="#9CB0C9" TextWrapping="Wrap"/>
+                    <DataGrid x:Name="RobotErrorGrid" Grid.Row="1" ColumnHeaderHeight="38"
+                              EnableColumnVirtualization="True" ScrollViewer.CanContentScroll="True">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Код" Binding="{Binding Code}" Width="82"/>
+                            <DataGridTextColumn Header="Дата и время (локальное)" Binding="{Binding LocalTimeText}" Width="190"/>
+                            <DataGridTemplateColumn Header="Описание" Width="*">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Description}" TextWrapping="Wrap"
+                                                   Margin="7,5" VerticalAlignment="Center"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+        </TabControl>
     </Grid>
 </Window>

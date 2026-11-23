@@ -59,7 +59,7 @@ public static class MammotionCloudErrorTime
 
         // Convert only timestamps that explicitly supply an offset or Z.
         var hasTimeZone = value.EndsWith("Z", StringComparison.OrdinalIgnoreCase) ||
-            System.Text.RegularExpressions.Regex.IsMatch(value, @"[+-]\\d{2}:?\\d{2}$");
+            System.Text.RegularExpressions.Regex.IsMatch(value, @"[+-]\d{2}:?\d{2}$");
         if (!hasTimeZone) return null;
         return DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture,
             DateTimeStyles.AllowWhiteSpaces, out var parsed) ? parsed.ToLocalTime() : null;

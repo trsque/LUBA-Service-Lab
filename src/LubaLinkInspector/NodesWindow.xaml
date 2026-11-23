@@ -43,26 +43,18 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <Style x:Key="ErrorFilterItemStyle" TargetType="{x:Type ComboBoxItem}">
-            <Setter Property="Background" Value="#FFFFFF"/>
-            <Setter Property="Foreground" Value="#111111"/>
+        <Style x:Key="ErrorFilterItemStyle" TargetType="{x:Type ComboBoxItem}"
+               BasedOn="{StaticResource {x:Type ComboBoxItem}}">
+            <Setter Property="Background" Value="#101D31"/>
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
             <Setter Property="Padding" Value="10,8"/>
             <Setter Property="FontSize" Value="15"/>
-            <Style.Triggers>
-                <Trigger Property="IsHighlighted" Value="True">
-                    <Setter Property="Background" Value="#D9E8F6"/>
-                    <Setter Property="Foreground" Value="#000000"/>
-                </Trigger>
-                <Trigger Property="IsSelected" Value="True">
-                    <Setter Property="Background" Value="#C8EBDD"/>
-                    <Setter Property="Foreground" Value="#000000"/>
-                </Trigger>
-            </Style.Triggers>
         </Style>
-        <Style x:Key="ErrorFilterComboStyle" TargetType="{x:Type ComboBox}">
-            <Setter Property="Background" Value="#F4F4F4"/>
-            <Setter Property="Foreground" Value="#111111"/>
-            <Setter Property="BorderBrush" Value="#7C8EA4"/>
+        <Style x:Key="ErrorFilterComboStyle" TargetType="{x:Type ComboBox}"
+               BasedOn="{StaticResource {x:Type ComboBox}}">
+            <Setter Property="Background" Value="#0A1424"/>
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+            <Setter Property="BorderBrush" Value="#355575"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="FontSize" Value="15"/>
             <Setter Property="Height" Value="40"/>
@@ -3466,14 +3458,24 @@
                     <Border Background="#10273A" BorderBrush="{StaticResource WarnBrush}"
                             BorderThickness="1" CornerRadius="9" Padding="12" Margin="0,0,0,8">
                         <Grid>
-                            <StackPanel>
-                                <TextBlock FontSize="20" FontWeight="Bold" Text="История ошибок из памяти подключённого робота" />
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                <TextBlock FontSize="20" FontWeight="Bold"
+                                           Text="История ошибок · Mammotion Service (облако)"/>
                                 <TextBlock x:Name="RobotErrorHistoryStatusText" Margin="0,5,0,0"
                                            Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
-                                           Text="Подключитесь к роботу. История будет прочитана автоматически." />
+                                           Text="Подключите робота по BLE и нажмите «Получить с сервера». Данные поступают из Mammotion Service." />
                             </StackPanel>
-                            <Button HorizontalAlignment="Right" Content="Повторить чтение"
-                                    Background="{StaticResource WarnBrush}" Click="ErrorHistoryButton_Click" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="Текущий BLE-робот" Foreground="{StaticResource MutedBrush}"
+                                           VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                <Button Content="Получить с сервера" Padding="12,7"
+                                        Background="{StaticResource WarnBrush}"
+                                        Click="ErrorHistoryButton_Click"/>
+                            </StackPanel>
                         </Grid>
                     </Border>
                     <UniformGrid Grid.Row="1" Columns="6" Margin="0,0,0,8">
@@ -3536,7 +3538,7 @@
                                   Style="{StaticResource ErrorFilterComboStyle}" ItemContainerStyle="{StaticResource ErrorFilterItemStyle}"/>
                         <ComboBox x:Name="ErrorSeverityFilterBox" Grid.Column="2" Margin="0,0,10,0" SelectionChanged="ErrorFilter_Changed"
                                   Style="{StaticResource ErrorFilterComboStyle}" ItemContainerStyle="{StaticResource ErrorFilterItemStyle}">
-                            <ComboBoxItem Content="Все события" IsSelected="True" Foreground="#111111" Background="#FFFFFF"/><ComboBoxItem Content="Критические" Foreground="#111111" Background="#FFFFFF"/><ComboBoxItem Content="Краши / рестарты" Foreground="#111111" Background="#FFFFFF"/><ComboBoxItem Content="Время не распознано" Foreground="#111111" Background="#FFFFFF"/>
+                            <ComboBoxItem Content="Все события" IsSelected="True" Foreground="{StaticResource TextBrush}" Background="#101D31"/><ComboBoxItem Content="Критические" Foreground="{StaticResource TextBrush}" Background="#101D31"/><ComboBoxItem Content="Краши / рестарты" Foreground="{StaticResource TextBrush}" Background="#101D31"/><ComboBoxItem Content="Время не распознано" Foreground="{StaticResource TextBrush}" Background="#101D31"/>
                         </ComboBox>
                         <Button Grid.Column="4" Content="Сбросить фильтры" Style="{StaticResource SecondaryButtonStyle}" Padding="16,7" Click="ResetErrorFilters_Click"/>
                     </Grid>

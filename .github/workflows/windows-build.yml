@@ -5,7 +5,6 @@ on:
   push:
     branches:
       - codex/parking-controls-fix-20261111
-      - feat/testing-endtask-route-20261120
     paths:
       - '.github/workflows/windows-build.yml'
       - 'src/**'
@@ -22,6 +21,12 @@ on:
 
 permissions:
   contents: read
+
+# New experimental commits must not be overwritten by an older, still-running
+# release job uploading an EXE under the same vX.Y.Z-test tag.
+concurrency:
+  group: luba-windows-release-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -63,6 +68,12 @@ jobs:
       - name: Verify MamoSuite 2.10 service integration
         run: python tools/verify_mamosuite_210.py
 
+      - name: Verify remote cloud error history and zero BLE request regression
+        run: python tools/verify_cloud_error_history_integration.py
+
+      - name: Verify remote Device Name suggestions
+        run: python tools/verify_remote_name_history_ui.py
+
       - name: Regression test — RTK FIX stability and stale telemetry
         run: dotnet run --project tools/RtkStabilityRegression/RtkStabilityRegression.csproj --configuration Release
 
@@ -78,6 +89,9 @@ jobs:
 
       - name: Regression test — Mammotion Kit cloud error history decoder
         run: dotnet run --project tools/CloudErrorHistoryRegression/CloudErrorHistoryRegression.csproj --configuration Release
+
+      - name: Regression test — remote Device Name persistence and ranking
+        run: dotnet run --project tools/RemoteRobotNameHistoryRegression/RemoteRobotNameHistoryRegression.csproj --configuration Release
 
       - name: Regression test — first-cycle parking dock and return states
         run: dotnet run --project tools/ParkingStateRegression/ParkingStateRegression.csproj --configuration Release

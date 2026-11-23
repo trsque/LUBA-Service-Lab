@@ -22,6 +22,8 @@ jobs:
         run: dotnet run --project tools/TaskEndRegression/TaskEndRegression.csproj --configuration Release
       - name: Mammotion Kit SERVER ERROR HISTORY regression
         run: dotnet run --project tools/CloudErrorHistoryRegression/CloudErrorHistoryRegression.csproj --configuration Release
+      - name: Remote Device Name history and autocomplete regression
+        run: dotnet run --project tools/RemoteRobotNameHistoryRegression/RemoteRobotNameHistoryRegression.csproj --configuration Release
       - name: Windows WPF compilation
         run: dotnet build src/LubaLinkInspector/LubaLinkInspector.csproj --configuration Release -p:Platform=x64
       - name: Static protocol and UI guardrails
@@ -29,3 +31,5 @@ jobs:
           python tools/verify_protocol.py
           python tools/verify_ui_architecture.py
           python tools/verify_motor_presence.py
+          python tools/verify_cloud_error_history_integration.py
+          python tools/verify_remote_name_history_ui.py
