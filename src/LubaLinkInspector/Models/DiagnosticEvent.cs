@@ -256,7 +256,8 @@ public sealed record RobotErrorHistorySnapshot(
     int? FormatVersion,
     IReadOnlyList<long> RawValues,
     int? TotalEventCounter = null,
-    int? BufferLength = null);
+    int? BufferLength = null,
+    string SourceLabel = "Robot memory");
 
 public enum SafeDiagnosticCommand
 {

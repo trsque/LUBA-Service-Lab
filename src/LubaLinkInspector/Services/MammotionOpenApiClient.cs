@@ -67,6 +67,7 @@ public sealed class MammotionServiceClient : IDisposable
     private const string ServiceBase = "https://api-asp.mammotion.com";
     private const string TokenPath = "/oauth2/token";
     private const string DeviceDetailPath = "/aftersale/repair-tools/device/detail";
+    private const string CloudErrorReportPath = "/aftersale/repair-tools/report";
     private const string DeviceIdentityPath = "/aftersale/repair-tools/device/identity";
     private const string DeviceWarrantyPath = "/aftersale/repair-tools/device/warranty";
     private const string DeviceActiveTimePath = "/aftersale/repair-tools/device/active-time";
@@ -264,6 +265,26 @@ public sealed class MammotionServiceClient : IDisposable
         var profile = new MammotionRemoteRobotProfile(deviceName, values);
         RemoteProfileCache[NormalizeDeviceName(deviceName)] = profile;
         return profile;
+    }
+
+    /// <summary>
+    /// Mammotion Kit Device Info > Error Code > Inquiry.
+    /// Read-only POST verified in the archived Kit; does not require local BLE.
+    /// Never use the generic endpoint probe for /report, since that path
+    /// is intentionally catalog-only in the broad MamoSuite endpoint list.
+    /// </summary>
+    public async Task<MammotionCloudErrorHistory> GetCloudErrorHistoryAsync(
+        string exactDeviceName, CancellationToken token = default)
+    {
+        var deviceName = exactDeviceName?.Trim() ?? "";
+        if (deviceName.Length is < 5 or > 64 ||
+            !deviceName.All(character => char.IsAsciiLetterOrDigit(character) || character is '-' or '_'))
+            throw new ArgumentException("Device Name: ожидается имя робота (например Luba-VSQ8RAPK).",
+                nameof(exactDeviceName));
+
+        var body = new Dictionary<string, object?> { ["deviceName"] = deviceName };
+        using var document = await SendServiceRequestAsync(CloudErrorReportPath, body, token);
+        return MammotionCloudErrorHistoryParser.Parse(deviceName, document.RootElement);
     }
 
     public async Task<MamoSuiteEndpointProbeResult> ProbeMamoSuiteReadEndpointAsync(
@@ -485,9 +506,9 @@ public sealed class MammotionServiceClient : IDisposable
     private static bool IsAuthenticationFailure(HttpStatusCode status, JsonElement root)
     {
         if (status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) return true;
-        var code = FindText(root, "code", "status") ?? string.Empty;
+        var code = FindEnvelopeText(root, "code", "status") ?? string.Empty;
         if (code is "401" or "403" or "100401" or "100403") return true;
-        var message = FindText(root, "msg", "message", "error_description", "error") ?? string.Empty;
+        var message = FindEnvelopeText(root, "msg", "message", "error_description", "error") ?? string.Empty;
         return message.Contains("authentication", StringComparison.OrdinalIgnoreCase) ||
                message.Contains("unauthorized", StringComparison.OrdinalIgnoreCase) ||
                message.Contains("access token", StringComparison.OrdinalIgnoreCase) ||
@@ -507,15 +528,17 @@ public sealed class MammotionServiceClient : IDisposable
 
     private static bool IsSuccessful(JsonElement root)
     {
-        var codeText = FindText(root, "code");
+        // Error-history rows also contain `code`. Only the top-level server
+        // envelope code determines success, independent of JSON key order.
+        var codeText = FindEnvelopeText(root, "code");
         if (string.IsNullOrWhiteSpace(codeText)) return true;
         return codeText is "0" or "200" or "SUCCESS" || codeText.Equals("ok", StringComparison.OrdinalIgnoreCase);
     }
 
     private static string BuildServerError(string operation, HttpStatusCode status, JsonElement root)
     {
-        var code = FindText(root, "code") ?? ((int)status).ToString(CultureInfo.InvariantCulture);
-        var message = FindText(root, "msg", "message", "error_description", "error") ?? "ошибка сервера";
+        var code = FindEnvelopeText(root, "code") ?? ((int)status).ToString(CultureInfo.InvariantCulture);
+        var message = FindEnvelopeText(root, "msg", "message", "error_description", "error") ?? "ошибка сервера";
         return $"{operation}: code={Limit(code, 40)} · {Limit(message, 300)}";
     }
 
@@ -563,6 +586,18 @@ public sealed class MammotionServiceClient : IDisposable
                 if (root.ValueKind is JsonValueKind.Object or JsonValueKind.Array &&
                     FindText(root, name) is { Length: > 0 } value)
                     return value;
+        return null;
+    }
+
+    private static string? FindEnvelopeText(JsonElement root, params string[] names)
+    {
+        if (root.ValueKind != JsonValueKind.Object) return null;
+        foreach (var name in names)
+            foreach (var property in root.EnumerateObject())
+                if (property.Name.Equals(name, StringComparison.OrdinalIgnoreCase) &&
+                    property.Value.ValueKind is JsonValueKind.String or JsonValueKind.Number or
+                        JsonValueKind.True or JsonValueKind.False)
+                    return property.Value.ToString();
         return null;
     }
 

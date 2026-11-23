@@ -1,0 +1,31 @@
+name: TESTING END TASK — isolated Windows validation
+
+on:
+  push:
+    branches: [feat/testing-endtask-route-20261120]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: END TASK regression and OEM TX comparison
+        run: dotnet run --project tools/TaskEndRegression/TaskEndRegression.csproj --configuration Release
+      - name: Mammotion Kit SERVER ERROR HISTORY regression
+        run: dotnet run --project tools/CloudErrorHistoryRegression/CloudErrorHistoryRegression.csproj --configuration Release
+      - name: Windows WPF compilation
+        run: dotnet build src/LubaLinkInspector/LubaLinkInspector.csproj --configuration Release -p:Platform=x64
+      - name: Static protocol and UI guardrails
+        run: |
+          python tools/verify_protocol.py
+          python tools/verify_ui_architecture.py
+          python tools/verify_motor_presence.py

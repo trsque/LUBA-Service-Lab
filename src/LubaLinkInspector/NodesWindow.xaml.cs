@@ -382,7 +382,8 @@ public partial class NodesWindow : Window
     public event Func<string, CancellationToken, Task<MamoSuiteEndpointProbeResult>>? MamoSuiteEndpointProbeRequested;
     public event Func<Task>? ConnectCheckingRequested;
     public event Func<Task>? QuickMotorLinksRequested;
-    public event Func<CancellationToken, Task<string>>? ElectronicsEndTaskRequested;
+    public event Func<TaskEndTestingOptions, IProgress<string>, CancellationToken, Task<string>>? TestingEndTaskRequested;
+    public event Func<string, CancellationToken, Task<MammotionCloudErrorHistory>>? TestingCloudErrorHistoryRequested;
     public event Func<AutoMapRunRequest, Task>? StartAutoMapRunRequested;
     public event Func<Task>? StopAutoMapRunRequested;
     public event Func<AutoMapRunVariant, Task>? ResetAutoMapRunRequested;
@@ -1234,44 +1235,122 @@ public partial class NodesWindow : Window
         finally { QuickMotorLinkCheckButton.IsEnabled = true; }
     }
 
-    private async void ElectronicsEndTaskButton_Click(object sender, RoutedEventArgs e)
+    private async void TestingCloudInquiryButton_Click(object sender, RoutedEventArgs e)
     {
-        if (ElectronicsEndTaskRequested is null)
+        if (TestingCloudErrorHistoryRequested is null)
         {
-            ElectronicsEndTaskStatusText.Text = "Нет обработчика команды END TASK.";
+            TestingCloudHistoryStatusText.Text = "NO HANDLER · серверный клиент не подключён.";
             return;
         }
-        var answer = MessageBox.Show(WpfApplication.Current.MainWindow ?? this,
-            "Отменить текущее задание выбранного подключённого робота?\n\n" +
-            "Это может безвозвратно сбросить прогресс текущей работы. " +
-            "Для обычного задания отправляется штатный END TASK; " +
-            "для подтверждённой ПАУЗЫ автокартирования используется MamoSuite Auto Map Run → Reset.\n" +
-            "Приложение проверит новый статус после команды. " +
-            "STOP и PARK — другие действия. Продолжить?",
-            "END TASK · подтверждение оператора",
-            MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
-        if (answer != MessageBoxResult.Yes) return;
+        var name = TestingCloudDeviceNameBox.Text.Trim();
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            TestingCloudHistoryStatusText.Text = "Введите Device Name робота (например Luba-VSQ8RAPK).";
+            return;
+        }
 
-        ElectronicsEndTaskButton.IsEnabled = false;
-        ElectronicsEndTaskStatusText.Text = "Проверяю свежий статус → отправляю команду → подтверждаю завершение по двум новым RX…";
-        ElectronicsEndTaskStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(50));
+        TestingCloudInquiryButton.IsEnabled = false;
+        TestingCloudDeviceNameBox.IsEnabled = false;
+        TestingCloudHistoryGrid.ItemsSource = null; // never mix rows from different robots
+        TestingCloudHistoryStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
+        TestingCloudHistoryStatusText.Text = $"INQUIRY · читаю историю ошибок {name} из Mammotion Service…";
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(32));
         try
         {
-            var text = await ElectronicsEndTaskRequested(timeout.Token);
-            ElectronicsEndTaskStatusText.Text = text;
-            ElectronicsEndTaskStatusText.Foreground = (MediaBrush)FindResource(
-                text.StartsWith("TASK ENDED", StringComparison.Ordinal) ? "AccentBrush" : "WarnBrush");
+            var history = await TestingCloudErrorHistoryRequested(name, timeout.Token);
+            if (!history.DeviceName.Equals(name, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Сервер вернул историю другого Device Name.");
+            TestingCloudHistoryGrid.ItemsSource = history.Entries;
+            TestingCloudHistoryStatusText.Foreground = (MediaBrush)FindResource("AccentBrush");
+            TestingCloudHistoryStatusText.Text = $"COMPLETE · {history.DeviceName}: " +
+                $"{history.Entries.Count} записей · сервер {history.RetrievedAt:yyyy-MM-dd HH:mm:ss} · source Mammotion Kit";
+        }
+        catch (OperationCanceledException)
+        {
+            TestingCloudHistoryStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
+            TestingCloudHistoryStatusText.Text = "TIMEOUT · серверный запрос прерван, история не подтверждена.";
         }
         catch (Exception error)
         {
-            ElectronicsEndTaskStatusText.Text = $"END TASK ERROR · {error.Message}";
-            ElectronicsEndTaskStatusText.Foreground = (MediaBrush)FindResource("ErrorBrush");
+            TestingCloudHistoryStatusText.Foreground = (MediaBrush)FindResource("ErrorBrush");
+            TestingCloudHistoryStatusText.Text = "INQUIRY FAILED · " + error.Message;
         }
         finally
         {
-            ElectronicsEndTaskButton.IsEnabled = true;
+            TestingCloudInquiryButton.IsEnabled = true;
+            TestingCloudDeviceNameBox.IsEnabled = true;
         }
+    }
+
+    private TaskEndTestingOptions SelectedTaskEndTestingOptions() =>
+        new(
+            TestingEndTaskModeComboBox.SelectedIndex switch
+            {
+                1 => TaskEndTestingMode.NavigationEnd,
+                2 => TaskEndTestingMode.PausedAutoMapReset,
+                _ => TaskEndTestingMode.Automatic
+            },
+            TestingEndTaskRouteComboBox.SelectedIndex == 1
+                ? TaskEndTestingReceiver.LegacyMain1
+                : TaskEndTestingReceiver.Navigation17,
+            TestingAutoMapVariantComboBox.SelectedIndex == 1 ? 16 : 2);
+
+    private async void TestingEndTaskButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (TestingEndTaskRequested is null)
+        {
+            TestingEndTaskStatusText.Text = "Нет обработчика END TASK TESTING.";
+            return;
+        }
+        var options = SelectedTaskEndTestingOptions();
+        var confirmed = MessageBox.Show(WpfApplication.Current.MainWindow ?? this,
+            "Отменить текущее задание на выбранном подключённом роботе?\n\n" +
+            $"Режим: {options.Mode}; маршрут: {options.Receiver}; AutoMap: {options.ResetVariant}.\n" +
+            "Задание и его прогресс могут быть потеряны. Команда не является аварийным STOP.\n" +
+            "Выполнить ОДНУ команду и записать TX/RX?",
+            "TESTING · END TASK", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+        if (confirmed != MessageBoxResult.Yes) return;
+
+        TestingEndTaskButton.IsEnabled = false;
+        TestingEndTaskStatusText.Text = "RUNNING · PRE/TX/ACK/STATE";
+        TestingEndTaskTraceText.Text = "";
+        TestingEndTaskStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(65));
+        var trace = new Progress<string>(line =>
+        {
+            TestingEndTaskTraceText.AppendText(line + Environment.NewLine);
+            TestingEndTaskTraceText.ScrollToEnd();
+        });
+        try
+        {
+            var result = await TestingEndTaskRequested(options, trace, timeout.Token);
+            TestingEndTaskStatusText.Text = result;
+            TestingEndTaskStatusText.Foreground = (MediaBrush)FindResource(
+                result.StartsWith("TASK ENDED", StringComparison.Ordinal) ? "AccentBrush" : "WarnBrush");
+            TestingEndTaskTraceText.AppendText("FINAL · " + result + Environment.NewLine);
+        }
+        catch (Exception exception)
+        {
+            TestingEndTaskStatusText.Text = "TEST ERROR · " + exception.Message;
+            TestingEndTaskStatusText.Foreground = (MediaBrush)FindResource("ErrorBrush");
+            TestingEndTaskTraceText.AppendText("ERROR · " + exception + Environment.NewLine);
+        }
+        finally { TestingEndTaskButton.IsEnabled = true; }
+    }
+
+    private void TestingCopyTraceButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (!string.IsNullOrWhiteSpace(TestingEndTaskTraceText.Text))
+            TestingTraceClipboard.Copy(TestingEndTaskTraceText.Text);
+    }
+
+    private void TestingCompareMamoSuiteButton_Click(object sender, RoutedEventArgs e)
+    {
+        var compared = TaskEndFrameInspector.Compare(TestingMamoSuiteTxBox.Text,
+            SelectedTaskEndTestingOptions().Receiver);
+        TestingMamoSuiteComparisonText.Text = compared;
+        TestingMamoSuiteComparisonText.Foreground = (MediaBrush)FindResource(
+            compared.StartsWith("MATCH", StringComparison.Ordinal) ? "AccentBrush" : "WarnBrush");
     }
 
     private async void RunConnectCheckingButton_Click(object sender, RoutedEventArgs e) =>
@@ -3559,6 +3638,7 @@ public partial class NodesWindow : Window
             "tests" => NodeTabs.Items[1],
             "monitor" or "power" => NodeTabs.Items[1],
             "complex" => ComplexTestsTab,
+            "testing" => TestingLabTab,
             "stress" => StressTestTab,
             "charging" => ChargingTestTab,
             "discharge" => DischargeTestTab,
@@ -7878,7 +7958,9 @@ public partial class NodesWindow : Window
             ? designCapacity.ToString("0", CultureInfo.InvariantCulture) : "—";
         var remaining = dischargeCapacity?.MeasuredRemainingCapacityMah is { } measuredCapacity
             ? measuredCapacity.ToString("0", CultureInfo.InvariantCulture) : "—";
-        DischargeSocGauge.DisplayText = $"{design} / {remaining} mAh";
+        // Show the remaining BMS capacity before the design capacity inside the battery.
+        DischargeSocGauge.DisplayText = $"{remaining} / {design} mAh";
+        DischargeSocGauge.ToolTip = "Остаточная / номинальная ёмкость, mAh";
         DischargeRateText.Text = run.DischargeRateText == "—"
             ? "Разряд — %/ч" : $"Разряд {run.DischargeRateText}";
         DischargeCapacityLossText.Text = EstimateCapacityDischargeRateMahPerHour(samples) is { } rate
@@ -8531,6 +8613,12 @@ public partial class NodesWindow : Window
     {
         if (!string.IsNullOrWhiteSpace(robotName)) _robotName = robotName.Trim();
         ConnectedRobotText.Text = _robotName;
+        // Pre-fill only while the operator has not supplied a different lookup name.
+        // Server history must remain usable even without an active BLE connection.
+        if (TestingCloudDeviceNameBox is not null &&
+            string.IsNullOrWhiteSpace(TestingCloudDeviceNameBox.Text) &&
+            _robotName.Contains('-', StringComparison.Ordinal))
+            TestingCloudDeviceNameBox.Text = _robotName;
         LoadWarranty();
     }
 
@@ -9815,6 +9903,7 @@ public partial class NodesWindow : Window
         {
             "monitor" => NodeTabs.Items[1],
             "complex" => ComplexTestsTab,
+            "testing" => TestingLabTab,
             "stress" => StressTestTab,
             "charging" => ChargingTestTab,
             "discharge" => DischargeTestTab,
