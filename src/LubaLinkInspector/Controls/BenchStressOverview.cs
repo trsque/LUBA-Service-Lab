@@ -18,6 +18,7 @@ public sealed class BenchStressOverview : UserControl
     public sealed record Snapshot(DateTimeOffset Timestamp, string Stage, double ProgressPercent,
         TimeSpan Elapsed, TimeSpan Total, double LoadIndex, int AnomalyCount,
         IReadOnlyDictionary<string, double> Wheels, IReadOnlyDictionary<string, double> Cutting,
+        IReadOnlyDictionary<string, double> DirectMotorCurrentsAmps,
         double? LeftKnifeRpm, double? RightKnifeRpm, double? LeftKnifeCurrentRaw,
         double? RightKnifeCurrentRaw, double? LiftHeightMm, double? CpuTemp, double? ImuTemp,
         double? BatteryTemp, double? BqTemp, double? MosTemp, double? CellT1, double? CellT2,
@@ -32,11 +33,19 @@ public sealed class BenchStressOverview : UserControl
     private readonly Dictionary<string, MotorCard> _cutters = new();
     private readonly Dictionary<string, (TextBlock Label, TelemetryProgressBar Bar)> _temps = new();
     private readonly TextBlock _liftValue = Label("— мм", 16, TextBrush, true);
-    private readonly TextBlock _distributionTotal = Label("BMS — А", 16, TextBrush, true);
-    private readonly TextBlock _distributionWheels = Label("Колёса —", 11, Brush("#52CFFF"), true);
-    private readonly TextBlock _distributionCutting = Label("Ножи —", 11, Brush("#B9A1FF"), true);
-    private readonly TextBlock _distributionOther = Label("Нераспределено —", 11, Dim, true);
-    private readonly TextBlock _distributionNotice = Label("Ожидание BMS и калибровки групп", 10, Dim);
+    private readonly TextBlock _otherSegmentLabel = new()
+    {
+        Foreground = System.Windows.Media.Brushes.Black,
+        FontWeight = FontWeights.Bold,
+        FontSize = 9,
+        HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+        VerticalAlignment = System.Windows.VerticalAlignment.Center,
+        TextTrimming = System.Windows.TextTrimming.CharacterEllipsis,
+        TextWrapping = System.Windows.TextWrapping.NoWrap,
+        Margin = new Thickness(2, 0, 2, 0),
+        Visibility = System.Windows.Visibility.Collapsed,
+        IsHitTestVisible = false
+    };
     private readonly Grid _distributionSegments = new() { Height = 22, ClipToBounds = true };
     private readonly ColumnDefinition _wheelSegmentColumn = new() { Width = new GridLength(0, GridUnitType.Star) };
     private readonly ColumnDefinition _cuttingSegmentColumn = new() { Width = new GridLength(0, GridUnitType.Star) };
@@ -48,12 +57,12 @@ public sealed class BenchStressOverview : UserControl
     {
         Foreground = System.Windows.Media.Brushes.Black,
         FontWeight = FontWeights.Bold,
-        FontSize = 11,
+        FontSize = 9,
         HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
         VerticalAlignment = System.Windows.VerticalAlignment.Center,
         TextTrimming = System.Windows.TextTrimming.CharacterEllipsis,
         TextWrapping = System.Windows.TextWrapping.NoWrap,
-        Margin = new Thickness(4, 0, 4, 0),
+        Margin = new Thickness(2, 0, 2, 0),
         Visibility = System.Windows.Visibility.Collapsed,
         IsHitTestVisible = false
     };
@@ -85,12 +94,12 @@ public sealed class BenchStressOverview : UserControl
     {
         var root = new StackPanel();
         var columns = new Grid();
-        columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.22, GridUnitType.Star) });
-        columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.05, GridUnitType.Star) });
-        columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(.94, GridUnitType.Star) });
+        columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.18, GridUnitType.Star) });
+        columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.02, GridUnitType.Star) });
+        columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(.96, GridUnitType.Star) });
 
         var wheelColumn = new StackPanel();
-        wheelColumn.Children.Add(Label("◉  КОЛЁСНЫЕ МОТОРЫ", 14, Brush("#52CFFF"), true));
+        wheelColumn.Children.Add(Label("◉  КОЛЁСНЫЕ МОТОРЫ", 12, Brush("#52CFFF"), true));
         var wheelGrid = new UniformGrid { Columns = 2 };
         AddMotor(wheelGrid, _wheels, "lf", "ПЕРЕДНЕЕ ЛЕВОЕ", false);
         AddMotor(wheelGrid, _wheels, "rf", "ПЕРЕДНЕЕ ПРАВОЕ", false);
@@ -100,73 +109,75 @@ public sealed class BenchStressOverview : UserControl
         Put(columns, Tile(wheelColumn), 0);
 
         var cutters = new StackPanel();
-        cutters.Children.Add(Label("✦  НОЖЕВЫЕ МОТОРЫ", 14, Brush("#B9A1FF"), true));
+        cutters.Children.Add(Label("✦  НОЖЕВЫЕ МОТОРЫ", 12, Brush("#B9A1FF"), true));
         var cutterGrid = new UniformGrid { Columns = 2 };
         AddMotor(cutterGrid, _cutters, "l", "ЛЕВЫЙ НОЖ", true);
         AddMotor(cutterGrid, _cutters, "r", "ПРАВЫЙ НОЖ", true);
         cutters.Children.Add(cutterGrid);
+
+        // Lift is back directly under the cutter cards, keeping all three main blocks
+        // in one compact row without increasing the temperature column height.
+        var lift = new StackPanel();
+        var liftHeader = new Grid();
+        liftHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        liftHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        liftHeader.Children.Add(Label("↕  ПОДЪЁМ", 11, Amber, true));
+        Grid.SetColumn(_liftValue, 1);
+        liftHeader.Children.Add(_liftValue);
+        lift.Children.Add(liftHeader);
+        _liftBar.Height = 8;
+        _liftBar.Margin = new Thickness(0, 3, 0, 1);
+        lift.Children.Add(_liftBar);
+        var liftLimits = new Grid();
+        liftLimits.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        liftLimits.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        liftLimits.Children.Add(Label("25 мм", 9, Dim));
+        var maxHeight = Label("70 мм", 9, Dim);
+        Grid.SetColumn(maxHeight, 1);
+        liftLimits.Children.Add(maxHeight);
+        lift.Children.Add(liftLimits);
+        var liftTile = Tile(lift);
+        liftTile.Padding = new Thickness(6, 4, 6, 4);
+        liftTile.Margin = new Thickness(2, 4, 2, 0);
+        cutters.Children.Add(liftTile);
         Put(columns, Tile(cutters), 1);
 
-        // Two-column temperature mini-cards save vertical room. The lift tile is
-        // immediately BELOW temperatures in the right-hand column.
-        var rightColumn = new StackPanel();
         var temperatures = new StackPanel();
-        temperatures.Children.Add(Label("♨  ТЕМПЕРАТУРЫ", 14, Brush("#FFB76A"), true));
+        temperatures.Children.Add(Label("♨  ТЕМПЕРАТУРЫ", 12, Brush("#FFB76A"), true));
         var temperatureGrid = new UniformGrid { Columns = 2 };
         foreach (var (key, name) in new[] { ("cpu", "CPU"), ("imu", "IMU"),
                      ("battery", "БАТАРЕЯ"), ("bq", "BQ"), ("mos", "MOS"),
                      ("cell1", "CELL T1"), ("cell2", "CELL T2") })
         {
-            var item = new StackPanel { Margin = new Thickness(3, 4, 3, 1) };
+            var item = new StackPanel { Margin = new Thickness(2, 2, 2, 0) };
             var line = new Grid();
             line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            line.Children.Add(Label(name, 10, Dim, true));
-            var value = Label("— °C", 10, TextBrush, true);
+            line.Children.Add(Label(name, 9, Dim, true));
+            var value = Label("— °C", 9, TextBrush, true);
             Grid.SetColumn(value, 1);
             line.Children.Add(value);
             item.Children.Add(line);
-            var bar = NewBar(); bar.Height = 7;
+            var bar = NewBar(); bar.Height = 5;
             item.Children.Add(bar);
             temperatureGrid.Children.Add(item);
             _temps[key] = (value, bar);
         }
         temperatures.Children.Add(temperatureGrid);
-        rightColumn.Children.Add(Tile(temperatures));
-
-        var lift = new StackPanel();
-        var liftHeader = new Grid();
-        liftHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        liftHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        liftHeader.Children.Add(Label("↕  ПОДЪЁМ · ФАКТ", 12, Amber, true));
-        Grid.SetColumn(_liftValue, 1);
-        liftHeader.Children.Add(_liftValue);
-        lift.Children.Add(liftHeader);
-        _liftBar.Height = 11;
-        _liftBar.Margin = new Thickness(0, 5, 0, 2);
-        lift.Children.Add(_liftBar);
-        var liftLimits = new Grid();
-        liftLimits.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        liftLimits.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        liftLimits.Children.Add(Label("25 мм", 10, Dim));
-        var maxHeight = Label("70 мм", 10, Dim);
-        Grid.SetColumn(maxHeight, 1);
-        liftLimits.Children.Add(maxHeight);
-        lift.Children.Add(liftLimits);
-        var liftTile = Tile(lift);
-        liftTile.Margin = new Thickness(2, 6, 2, 0);
-        rightColumn.Children.Add(liftTile);
-        Put(columns, rightColumn, 2);
+        Put(columns, Tile(temperatures), 2);
         root.Children.Add(columns);
 
-        // A single full-width stacked 100% BMS strip, not three separate bars.
+        // One cumulative BMS bar. All labels live inside their own coloured segments.
+        _distributionSegments.Height = 26;
         _distributionSegments.ColumnDefinitions.Add(_wheelSegmentColumn);
         _distributionSegments.ColumnDefinitions.Add(_cuttingSegmentColumn);
         _distributionSegments.ColumnDefinitions.Add(_otherSegmentColumn);
         _wheelSegment.Child = _wheelSegmentLabel;
         _cuttingSegment.Child = _cuttingSegmentLabel;
+        _otherSegment.Child = _otherSegmentLabel;
         _wheelSegment.SizeChanged += (_, _) => UpdateSegmentLabelVisibility();
         _cuttingSegment.SizeChanged += (_, _) => UpdateSegmentLabelVisibility();
+        _otherSegment.SizeChanged += (_, _) => UpdateSegmentLabelVisibility();
         Grid.SetColumn(_wheelSegment, 0);
         Grid.SetColumn(_cuttingSegment, 1);
         Grid.SetColumn(_otherSegment, 2);
@@ -175,46 +186,36 @@ public sealed class BenchStressOverview : UserControl
         _distributionSegments.Children.Add(_otherSegment);
 
         var distribution = new StackPanel();
-        var distributionHeading = new Grid();
-        distributionHeading.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        distributionHeading.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        distributionHeading.Children.Add(Label("РАСПРЕДЕЛЕНИЕ ТОКА BMS · 100% = ТЕКУЩИЙ РАЗРЯД", 13, TextBrush, true));
-        Grid.SetColumn(_distributionTotal, 1);
-        distributionHeading.Children.Add(_distributionTotal);
-        distribution.Children.Add(distributionHeading);
         var segmentFrame = new Border {
-            Child = _distributionSegments, Height = 22, Background = Brush("#263B51"),
+            Child = _distributionSegments, Height = 26, Background = Brush("#263B51"),
             BorderBrush = Brush("#385975"), BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(5), ClipToBounds = true,
-            Margin = new Thickness(0, 7, 0, 5)
+            CornerRadius = new CornerRadius(5), ClipToBounds = true
         };
         distribution.Children.Add(segmentFrame);
-        var legend = new WrapPanel();
-        legend.Children.Add(LegendItem(_distributionWheels, Brush("#52CFFF")));
-        legend.Children.Add(LegendItem(_distributionCutting, Brush("#B9A1FF")));
-        legend.Children.Add(LegendItem(_distributionOther, Brush("#64748B")));
-        distribution.Children.Add(legend);
-        distribution.Children.Add(_distributionNotice);
         var distributionTile = Tile(distribution);
-        distributionTile.Margin = new Thickness(2, 7, 2, 0);
+        distributionTile.Padding = new Thickness(6, 5, 6, 5);
+        distributionTile.Margin = new Thickness(2, 6, 2, 0);
         root.Children.Add(distributionTile);
 
-        var graphs = new Grid { Margin = new Thickness(0, 7, 0, 0) };
+        var graphs = new Grid { Margin = new Thickness(0, 6, 0, 0) };
         graphs.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         graphs.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        SetupChart(_currentChart, "A / RAW", new[] {
-            Series("bms", "BMS · A", "#FFFFFF"), Series("lf", "LF · RAW", "#52CFFF"),
-            Series("rf", "RF · RAW", "#3EE0A3"), Series("lb", "LR · RAW", "#FFC35A"),
-            Series("rb", "RR · RAW", "#FF9670"), Series("knife_l", "Нож L · RAW", "#AF95FF"),
-            Series("knife_r", "Нож R · RAW", "#F276BA") });
+        SetupChart(_currentChart, "A", new[] {
+            Series("bms", "BMS", "#FFFFFF", "A"),
+            Series("lf", "LF", "#52CFFF", "A"), Series("rf", "RF", "#3EE0A3", "A"),
+            Series("lb", "LR", "#FFC35A", "A"), Series("rb", "RR", "#FF9670", "A"),
+            Series("knife_l", "Нож L", "#AF95FF", "A"), Series("knife_r", "Нож R", "#F276BA", "A") });
         SetupChart(_temperatureChart, "°C", new[] {
             Series("cpu", "CPU", "#52CFFF"), Series("imu", "IMU", "#AF95FF"),
             Series("battery", "Батарея", "#3EE0A3"), Series("bq", "BQ", "#FFC35A"),
             Series("mos", "MOS", "#FF9670"), Series("cell1", "T1", "#F276BA"),
-            Series("cell2", "T2", "#FFFFFF") });
+            Series("cell2", "T2", "#FFFFFF"),
+            Series("wheel_lf", "Колесо LF", "#39C6B3"), Series("wheel_rf", "Колесо RF", "#378FE6"),
+            Series("wheel_lr", "Колесо LR", "#D89528"), Series("wheel_rr", "Колесо RR", "#B462CA"),
+            Series("cutter_l", "Нож L", "#7DD3FC"), Series("cutter_r", "Нож R", "#F472B6") });
         _temperatureChart.FixedMinimum = 0;
-        _temperatureChart.FixedMaximum = 50;
-        Put(graphs, ChartTile("ТОКИ · BMS A / МОТОРЫ RAW", _currentChart), 0);
+        _temperatureChart.FixedMaximum = 90;
+        Put(graphs, ChartTile("ТОК · A", _currentChart), 0);
         Put(graphs, ChartTile("ТЕМПЕРАТУРЫ · °C", _temperatureChart), 1);
         root.Children.Add(graphs);
         Content = root;
@@ -226,7 +227,8 @@ public sealed class BenchStressOverview : UserControl
     {
         chart.Unit = unit; chart.CompactMode = false; chart.ShowStatistics = false;
         chart.ShowLatestValueLabels = false; chart.ShowHiddenSeriesInLegend = false;
-        chart.PreferredStandardHeight = 205; chart.Height = 205; chart.Configure(series);
+        chart.LegendAtBottom = true;
+        chart.PreferredStandardHeight = 190; chart.Height = 190; chart.Configure(series);
     }
     private static Border ChartTile(string title, RealtimeChart chart)
     {
@@ -242,12 +244,12 @@ public sealed class BenchStressOverview : UserControl
         var speedBar = NewBar(); speedBar.Height = 7;
         stack.Children.Add(speed);
         stack.Children.Add(speedBar);
-        var current = Label("Фаза — RAW", 10, Dim);
+        var current = Label("Ток —", 9, Dim);
         stack.Children.Add(current);
-        var temp = Label("T — °C", 10, Dim);
+        var temp = Label("T — °C", 9, Dim);
         stack.Children.Add(temp);
-        var card = Tile(stack); card.Padding = new Thickness(6, 3, 6, 3);
-        card.Margin = new Thickness(2, 3, 2, 0);
+        var card = Tile(stack); card.Padding = new Thickness(5, 2, 5, 2);
+        card.Margin = new Thickness(2, 2, 2, 0);
         parent.Children.Add(card);
         store[key] = new MotorCard(speed, current, temp, speedBar);
     }
@@ -266,7 +268,7 @@ public sealed class BenchStressOverview : UserControl
     private static Border Tile(UIElement child) => new() {
         Child = child, Background = Brush("#132A41"), BorderBrush = Brush("#315A77"),
         BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9),
-        Padding = new Thickness(9), Margin = new Thickness(2, 0, 2, 0) };
+        Padding = new Thickness(6), Margin = new Thickness(2, 0, 2, 0) };
     private static void Put(Grid grid, UIElement child, int col) { Grid.SetColumn(child, col); grid.Children.Add(child); }
     private static TextBlock Label(string text, double size, Brush foreground, bool bold = false) => new() {
         Text = text, FontSize = size, Foreground = foreground,
