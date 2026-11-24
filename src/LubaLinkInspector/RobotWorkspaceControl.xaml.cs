@@ -2448,9 +2448,18 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                     var observedCommandSpeed = Math.Abs(currentWheelPercent) / 100d * 1.2;
                     var signedCurrent = await AverageFreshBmsAsync(
                         $"Колёса {observedCommandSpeed:0.00} м/с", afterMotorStart: true);
-                    currentCalibration.AddWheelGroup(observedCommandSpeed, signedCurrent);
+                    var directWheelCurrents = _nodesWindow.GetStressDirectMotorCurrents();
+                    double? directLeft = directWheelCurrents.TryGetValue("wheel_left", out var leftSideAmps)
+                        ? leftSideAmps : null;
+                    double? directRight = directWheelCurrents.TryGetValue("wheel_right", out var rightSideAmps)
+                        ? rightSideAmps : null;
+                    currentCalibration.AddWheelGroup(observedCommandSpeed, signedCurrent,
+                        directLeft, directRight);
                     _nodesWindow.RecordStressCommand("CURRENT CAL WHEELS",
-                        $"speed {observedCommandSpeed:0.00} m/s · 3 s settling + 10 s average · GROUP delta {currentCalibration.WheelGroupAmps(observedCommandSpeed):0.000} A BMS", CalculateLoad());
+                        $"speed {observedCommandSpeed:0.00} m/s · 3 s settling + 10 s average · " +
+                        $"direct side A L/R {directLeft?.ToString("0.000", CultureInfo.InvariantCulture) ?? "N/A"}/" +
+                        $"{directRight?.ToString("0.000", CultureInfo.InvariantCulture) ?? "N/A"} · " +
+                        $"BMS fallback group {currentCalibration.WheelBmsGroupAmps(observedCommandSpeed):0.000} A", CalculateLoad());
                     await TrySetWheelsAsync(0);
                     await Task.Delay(550, token);
                 }
@@ -2464,9 +2473,17 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 if (cuttersRunning && !_nodesWindow.IsStressActuatorGroupSuppressed("CUTTING"))
                 {
                     var signedCurrent = await AverageFreshBmsAsync("Оба ножа · BMS", afterMotorStart: true);
-                    currentCalibration.SetCuttingGroup(signedCurrent);
+                    var directKnifeCurrents = _nodesWindow.GetStressDirectMotorCurrents();
+                    double? directLeft = directKnifeCurrents.TryGetValue("knife_left", out var leftKnifeAmps)
+                        ? leftKnifeAmps : null;
+                    double? directRight = directKnifeCurrents.TryGetValue("knife_right", out var rightKnifeAmps)
+                        ? rightKnifeAmps : null;
+                    currentCalibration.SetCuttingGroup(signedCurrent, directLeft, directRight);
                     _nodesWindow.RecordStressCommand("CURRENT CAL CUTTING",
-                        $"both cutters · 3 s settling + 10 s average · GROUP delta {currentCalibration.CuttingGroupAmps:0.000} A BMS", CalculateLoad());
+                        $"both cutters · 3 s settling + 10 s average · direct A L/R " +
+                        $"{directLeft?.ToString("0.000", CultureInfo.InvariantCulture) ?? "N/A"}/" +
+                        $"{directRight?.ToString("0.000", CultureInfo.InvariantCulture) ?? "N/A"} · " +
+                        $"BMS fallback group {currentCalibration.CuttingGroupAmps:0.000} A", CalculateLoad());
                 }
                 await TrySetCuttersAsync(false);
             }
