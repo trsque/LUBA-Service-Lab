@@ -4891,8 +4891,8 @@ public partial class NodesWindow : Window
                 RefreshMotorSelfChecks(time);
                 if (_stressRecording)
                 {
-                    var stressWheelExtendedValues = new Dictionary<string, double>(
-                        snapshot.Values, StringComparer.OrdinalIgnoreCase);
+                    var stressWheelExtendedValues = snapshot.Values.ToDictionary(
+                        item => item.Key, item => item.Value, StringComparer.OrdinalIgnoreCase);
                     foreach (var key in new[] { "lWMExtCur", "rWMExtCur" })
                         if (stressWheelExtendedValues.TryGetValue(key, out var currentAmps))
                             stressWheelExtendedValues[key] = ToConsumptionCurrent(currentAmps);
@@ -4966,8 +4966,8 @@ public partial class NodesWindow : Window
                 CuttingUnifiedChart.AddSample(time, extendedCuttingValues);
                 if (_stressRecording)
                 {
-                    var stressCuttingChartValues = new Dictionary<string, double>(
-                        extendedCuttingValues, StringComparer.OrdinalIgnoreCase);
+                    var stressCuttingChartValues = extendedCuttingValues.ToDictionary(
+                        item => item.Key, item => item.Value, StringComparer.OrdinalIgnoreCase);
                     foreach (var key in new[] { "lKMExtCur", "rKMExtCur" })
                         if (stressCuttingChartValues.TryGetValue(key, out var currentAmps))
                             stressCuttingChartValues[key] = ToConsumptionCurrent(currentAmps);
