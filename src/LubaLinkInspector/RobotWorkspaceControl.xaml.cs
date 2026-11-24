@@ -2494,7 +2494,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                         $"both cutters · 3 s settling + 10 s average · direct A L/R " +
                         $"{(directLeft is { } dl ? (-Math.Abs(dl)).ToString("0.000", CultureInfo.InvariantCulture) : "N/A")}/" +
                         $"{(directRight is { } dr ? (-Math.Abs(dr)).ToString("0.000", CultureInfo.InvariantCulture) : "N/A")} · " +
-                        $"BMS fallback group {-currentCalibration.CuttingGroupAmps!.Value:0.000} A", CalculateLoad());
+                        $"BMS fallback group {-currentCalibration.CuttingBmsGroupAmps!.Value:0.000} A", CalculateLoad());
                 }
                 await TrySetCuttersAsync(false);
             }
