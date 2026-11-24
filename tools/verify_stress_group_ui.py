@@ -37,6 +37,7 @@ assert 'Series("cutter_r", "Нож R"' in overview
 
 # Fresh direct A channels are preferred; zero/near-zero values fall back to BMS group deltas.
 assert 'DirectCurrentThresholdAmps = 0.05' in estimator
+assert 'live.HasValue ? DirectAmps(live) : calibrated' in estimator
 assert 'WheelMotorCurrent(' in estimator and 'CuttingMotorCurrent(' in estimator
 assert 'WheelGroupAmps(double speedMetersPerSecond' in estimator
 assert 'CuttingGroupAmpsFor(' in estimator
