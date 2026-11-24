@@ -301,7 +301,7 @@ public sealed class BenchStressOverview : UserControl
         card.Speed.Text = cutter ? $"{Fmt(speed, "0")} RPM" : $"{Fmt(speed, "0.00")} м/с";
         card.Current.Text = current is { } reading
             ? $"{(reading.IsDirect ? "" : "≈ ")}Ток {-Math.Abs(reading.Amps):0.00} A"
-            : "Ток —";
+            : "Ток — A";
         card.Temp.Text = $"T {Fmt(temp, "0.0")} °C";
         Animate(card.SpeedBar, speed is null ? null : Math.Abs(speed.Value), 0, cutter ? 4000 : 1.2);
         card.Temp.Foreground = Ramp(temp, 0, 50);
