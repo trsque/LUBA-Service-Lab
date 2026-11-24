@@ -294,10 +294,14 @@ public sealed class BenchStressOverview : UserControl
         bar.Value = pct;
         bar.Fill = Ramp(value, min, max);
     }
-    private static void Motor(MotorCard card, double? speed, double? current, double? temp, bool cutter)
+    private static void Motor(MotorCard card, double? speed,
+        LubaLinkInspector.Services.BenchCurrentEstimator.MotorCurrentValue? current,
+        double? temp, bool cutter)
     {
         card.Speed.Text = cutter ? $"{Fmt(speed, "0")} RPM" : $"{Fmt(speed, "0.00")} м/с";
-        card.Current.Text = $"Фаза {Fmt(current, "0.000")} RAW";
+        card.Current.Text = current is { } reading
+            ? $"{(reading.IsDirect ? "" : "≈ ")}Ток {-Math.Abs(reading.Amps):0.00} A"
+            : "Ток —";
         card.Temp.Text = $"T {Fmt(temp, "0.0")} °C";
         Animate(card.SpeedBar, speed is null ? null : Math.Abs(speed.Value), 0, cutter ? 4000 : 1.2);
         card.Temp.Foreground = Ramp(temp, 0, 50);
@@ -305,13 +309,15 @@ public sealed class BenchStressOverview : UserControl
 
     private void UpdateSegmentLabelVisibility()
     {
-        // A relative percentage alone cannot guarantee legibility in a small window.
-        // Use actual rendered pixel width and preserve the full labels in the legend.
+        // Labels are shown ONLY inside their own segment; narrow segments remain unlabelled.
         _wheelSegmentLabel.Visibility =
-            !string.IsNullOrEmpty(_wheelSegmentLabel.Text) && _wheelSegment.ActualWidth >= 100
+            !string.IsNullOrEmpty(_wheelSegmentLabel.Text) && _wheelSegment.ActualWidth >= 118
                 ? Visibility.Visible : Visibility.Collapsed;
         _cuttingSegmentLabel.Visibility =
-            !string.IsNullOrEmpty(_cuttingSegmentLabel.Text) && _cuttingSegment.ActualWidth >= 95
+            !string.IsNullOrEmpty(_cuttingSegmentLabel.Text) && _cuttingSegment.ActualWidth >= 112
+                ? Visibility.Visible : Visibility.Collapsed;
+        _otherSegmentLabel.Visibility =
+            !string.IsNullOrEmpty(_otherSegmentLabel.Text) && _otherSegment.ActualWidth >= 112
                 ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -322,58 +328,32 @@ public sealed class BenchStressOverview : UserControl
 
         if (budget is not { } distribution)
         {
-            _distributionTotal.Text = "BMS — A";
             _wheelSegmentColumn.Width = new GridLength(0, GridUnitType.Star);
             _cuttingSegmentColumn.Width = new GridLength(0, GridUnitType.Star);
             _otherSegmentColumn.Width = new GridLength(100, GridUnitType.Star);
             _otherSegment.Background = Brush("#263B51");
             _wheelSegmentLabel.Text = "";
             _cuttingSegmentLabel.Text = "";
+            _otherSegmentLabel.Text = "";
             UpdateSegmentLabelVisibility();
-            _distributionWheels.Text = "Колёса —";
-            _distributionCutting.Text = "Ножи —";
-            _distributionOther.Text = "Нет BMS разряда";
-            _distributionNotice.Text = "Для распределения нужен свежий BMS-ток разряда и результаты калибровки";
-            _distributionNotice.Foreground = Dim;
             return;
         }
 
-        _distributionTotal.Text = $"{distribution.TotalAmps:0.00} A BMS";
         _wheelSegmentColumn.Width = new GridLength(distribution.VisibleWheelsPercent, GridUnitType.Star);
         _cuttingSegmentColumn.Width = new GridLength(distribution.VisibleCuttingPercent, GridUnitType.Star);
         _otherSegmentColumn.Width = new GridLength(distribution.VisibleRemainderPercent, GridUnitType.Star);
         _otherSegment.Background = Brush("#64748B");
-        _wheelSegmentLabel.Text = distribution.WheelsAmps is not null && distribution.VisibleWheelsPercent >= 1
-            ? $"КОЛЁСА {distribution.WheelsPercent:0}%"
+        _wheelSegmentLabel.Text = distribution.WheelsAmps is { } wheels && distribution.VisibleWheelsPercent >= 1
+            ? $"КОЛЁСА {-Math.Abs(wheels):0.00} A · {distribution.WheelsPercent:0}%"
             : "";
-        _cuttingSegmentLabel.Text = distribution.CuttingAmps is not null && distribution.VisibleCuttingPercent >= 1
-            ? $"НОЖИ {distribution.CuttingPercent:0}%"
+        _cuttingSegmentLabel.Text = distribution.CuttingAmps is { } cutters && distribution.VisibleCuttingPercent >= 1
+            ? $"НОЖИ {-Math.Abs(cutters):0.00} A · {distribution.CuttingPercent:0}%"
+            : "";
+        var remainingAmps = distribution.TotalAmps * distribution.RemainderPercent / 100d;
+        _otherSegmentLabel.Text = distribution.RemainderPercent >= 1
+            ? $"ОСТАТОК {-remainingAmps:0.00} A · {distribution.RemainderPercent:0}%"
             : "";
         UpdateSegmentLabelVisibility();
-        _distributionWheels.Text = distribution.WheelsAmps is { } w
-            ? $"Колёса ≈{w:0.00} A · {distribution.WheelsPercent:0.0}%"
-            : "Колёса — нет калибровки";
-        _distributionCutting.Text = distribution.CuttingAmps is { } c
-            ? $"Ножи ≈{c:0.00} A · {distribution.CuttingPercent:0.0}%"
-            : "Ножи — нет калибровки";
-        _distributionOther.Text = distribution.MissingCalibration
-            ? $"Не распределено {distribution.RemainderPercent:0.0}%"
-            : $"Остальное {distribution.RemainderPercent:0.0}%";
-        if (distribution.EstimatesExceedBms)
-        {
-            _distributionNotice.Text = "⚠ Сумма оценок групп больше реального BMS. Сегменты обрезаны на 100%; проценты в легенде не изменены.";
-            _distributionNotice.Foreground = Red;
-        }
-        else if (distribution.MissingCalibration)
-        {
-            _distributionNotice.Text = "Часть групп не откалибрована — серый сегмент означает нераспределённое потребление.";
-            _distributionNotice.Foreground = Amber;
-        }
-        else
-        {
-            _distributionNotice.Text = "Колёса и ножи — расчётная нагрузка групп · серый — остаток BMS · оценки не применяются для защит.";
-            _distributionNotice.Foreground = Dim;
-        }
     }
 
     private void Temperature(string key, double? value)
@@ -408,20 +388,37 @@ public sealed class BenchStressOverview : UserControl
     public void Refresh(Snapshot s)
     {
         var commandSpeed = Math.Abs(s.WheelCommandPercent) / 100d * 1.2;
-        var wheelEstimate = _calibration?.WheelGroupAmps(commandSpeed);
-        var knifeEstimate = _calibration is null ? null :
-            s.CuttingCommandOn ? _calibration.CuttingGroupAmps : (double?)0;
-        UpdateDistribution(s.BatteryCurrent, wheelEstimate, knifeEstimate);
+        var directWheelLeft = Find(s.DirectMotorCurrentsAmps, "wheel_left");
+        var directWheelRight = Find(s.DirectMotorCurrentsAmps, "wheel_right");
+        var directKnifeLeft = Find(s.DirectMotorCurrentsAmps, "knife_left");
+        var directKnifeRight = Find(s.DirectMotorCurrentsAmps, "knife_right");
+
+        var wheelGroupAmps = _calibration?.WheelGroupAmps(
+            commandSpeed, directWheelLeft, directWheelRight);
+        var knifeGroupAmps = !s.CuttingCommandOn ? 0 :
+            _calibration?.CuttingGroupAmpsFor(directKnifeLeft, directKnifeRight);
+        UpdateDistribution(s.BatteryCurrent, wheelGroupAmps, knifeGroupAmps);
+
+        var wheelCurrents = new Dictionary<string,
+            LubaLinkInspector.Services.BenchCurrentEstimator.MotorCurrentValue?>(StringComparer.OrdinalIgnoreCase);
         foreach (var (key, card) in _wheels)
         {
             var speed = Find(s.Wheels, key + "WMSpe");
-            Motor(card, speed, Find(s.Wheels, key + "WMCur"),
-                Find(s.Wheels, key + "WMTemp"), false);
+            var current = _calibration?.WheelMotorCurrent(
+                key, commandSpeed, directWheelLeft, directWheelRight);
+            wheelCurrents[key] = current;
+            Motor(card, speed, current, Find(s.Wheels, key + "WMTemp"), false);
         }
-        var leftCurrent = s.LeftKnifeRpm > 100 && s.LeftKnifeCurrentRaw is 0 ? null : s.LeftKnifeCurrentRaw;
-        var rightCurrent = s.RightKnifeRpm > 100 && s.RightKnifeCurrentRaw is 0 ? null : s.RightKnifeCurrentRaw;
+
+        var leftCurrent = !s.CuttingCommandOn
+            ? new LubaLinkInspector.Services.BenchCurrentEstimator.MotorCurrentValue(0, false)
+            : _calibration?.CuttingMotorCurrent(true, directKnifeLeft, directKnifeRight);
+        var rightCurrent = !s.CuttingCommandOn
+            ? new LubaLinkInspector.Services.BenchCurrentEstimator.MotorCurrentValue(0, false)
+            : _calibration?.CuttingMotorCurrent(false, directKnifeLeft, directKnifeRight);
         Motor(_cutters["l"], s.LeftKnifeRpm, leftCurrent, Find(s.Cutting, "lKMTemp"), true);
         Motor(_cutters["r"], s.RightKnifeRpm, rightCurrent, Find(s.Cutting, "rKMTemp"), true);
+
         _liftValue.Text = $"{Fmt(s.LiftHeightMm, "0.0")} мм";
         Animate(_liftBar, s.LiftHeightMm, 25, 70);
         Temperature("cpu", s.CpuTemp); Temperature("imu", s.ImuTemp);
@@ -429,17 +426,22 @@ public sealed class BenchStressOverview : UserControl
         Temperature("mos", s.MosTemp); Temperature("cell1", s.CellT1); Temperature("cell2", s.CellT2);
         if (s.Timestamp - _lastChartAt < TimeSpan.FromMilliseconds(200)) return;
         _lastChartAt = s.Timestamp;
+
         var currents = new Dictionary<string, double>();
-        if (s.BatteryCurrent is { } bms) currents["bms"] = bms;
-        foreach (var key in _wheels.Keys)
-            if (Find(s.Wheels, key + "WMCur") is { } n) currents[key] = n;
-        if (leftCurrent is { } left) currents["knife_l"] = left;
-        if (rightCurrent is { } right) currents["knife_r"] = right;
+        if (s.BatteryCurrent is { } bms && bms < -0.01) currents["bms"] = -Math.Abs(bms);
+        foreach (var (key, value) in wheelCurrents)
+            if (value is { } motorCurrent) currents[key] = -Math.Abs(motorCurrent.Amps);
+        if (leftCurrent is { } left) currents["knife_l"] = -Math.Abs(left.Amps);
+        if (rightCurrent is { } right) currents["knife_r"] = -Math.Abs(right.Amps);
         if (currents.Count > 0) _currentChart.AddSample(s.Timestamp, currents);
+
         var temps = new Dictionary<string, double>();
         foreach (var (key, value) in new[] { ("cpu", s.CpuTemp), ("imu", s.ImuTemp),
             ("battery", s.BatteryTemp), ("bq", s.BqTemp), ("mos", s.MosTemp),
-            ("cell1", s.CellT1), ("cell2", s.CellT2) })
+            ("cell1", s.CellT1), ("cell2", s.CellT2),
+            ("wheel_lf", Find(s.Wheels, "lfWMTemp")), ("wheel_rf", Find(s.Wheels, "rfWMTemp")),
+            ("wheel_lr", Find(s.Wheels, "lbWMTemp")), ("wheel_rr", Find(s.Wheels, "rbWMTemp")),
+            ("cutter_l", Find(s.Cutting, "lKMTemp")), ("cutter_r", Find(s.Cutting, "rKMTemp")) })
             if (value is { } n) temps[key] = n;
         if (temps.Count > 0) _temperatureChart.AddSample(s.Timestamp, temps);
     }
