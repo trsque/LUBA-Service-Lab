@@ -74,8 +74,8 @@ public partial class NodesWindow
     }
 
     /// <summary>
-    /// Fresh, verified extended controller currents in amperes only. Zero/near-zero
-    /// channels are treated as unavailable so the stress estimator can use its BMS fallback.
+    /// Fresh extended controller currents in amperes only. Fresh zero/near-zero values
+    /// are retained as sentinels so the estimator rejects them and uses BMS fallback.
     /// WMCur/KMCur phase telemetry is deliberately excluded because it is RAW, not A.
     /// </summary>
     public IReadOnlyDictionary<string, double> GetStressDirectMotorCurrents()
@@ -89,7 +89,7 @@ public partial class NodesWindow
         {
             if (receivedAt is not { } rx || now - rx > TimeSpan.FromSeconds(3) ||
                 !source.TryGetValue(sourceKey, out var current) ||
-                !double.IsFinite(current) || Math.Abs(current) < 0.05)
+                !double.IsFinite(current))
                 return;
             target[resultKey] = Math.Abs(current);
         }
