@@ -4883,6 +4883,7 @@ public partial class NodesWindow : Window
                 break;
             case "wheel_extended":
                 _lastWheelExtendedTelemetryAt = time;
+                CaptureStressDirectMotorCurrentSample("wheel_extended", snapshot.Values);
                 CaptureDashboardWheelFields(snapshot.Values, time);
                 foreach (var item in snapshot.Values) _latestWheelValues[item.Key] = item.Value;
                 WheelUnifiedChart.AddSample(time, snapshot.Values);
@@ -4943,6 +4944,7 @@ public partial class NodesWindow : Window
                 break;
             case "cutting_extended":
                 _lastCutterExtendedTelemetryAt = time;
+                CaptureStressDirectMotorCurrentSample("cutting_extended", snapshot.Values);
                 CaptureDashboardCutterFields(snapshot.Values, time);
                 var normalizedCuttingValues = NormalizeCuttingTelemetry(snapshot.Values);
                 if (normalizedCuttingValues.TryGetValue("lKMExtSpe", out var leftExtendedRpm) && !normalizedCuttingValues.ContainsKey("lKMSpe"))
