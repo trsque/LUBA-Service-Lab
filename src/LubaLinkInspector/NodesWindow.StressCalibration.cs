@@ -12,6 +12,8 @@ public partial class NodesWindow
     private IReadOnlyDictionary<string, double> _lastStressCalibratedDirectMotorCurrents =
         new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
     private bool _stressDirectCurrentSampling;
+    private DateTimeOffset? _lastWheelLeftDirectCurrentAt;
+    private DateTimeOffset? _lastWheelRightDirectCurrentAt;
 
     public void BeginStressDirectMotorCurrentSampling()
     {
@@ -20,8 +22,16 @@ public partial class NodesWindow
     }
 
     /// <summary>Collects fresh extended amp values only during the settled 10-second calibration window.</summary>
-    public void CaptureStressDirectMotorCurrentSample(string node, IReadOnlyDictionary<string, double> values)
+    public void CaptureStressDirectMotorCurrentSample(string node,
+        IReadOnlyDictionary<string, double> values, DateTimeOffset receivedAt)
     {
+        if (node.Equals("wheel_extended", StringComparison.OrdinalIgnoreCase))
+        {
+            if (values.TryGetValue("lWMExtCur", out var left) && double.IsFinite(left))
+                _lastWheelLeftDirectCurrentAt = receivedAt;
+            if (values.TryGetValue("rWMExtCur", out var right) && double.IsFinite(right))
+                _lastWheelRightDirectCurrentAt = receivedAt;
+        }
         if (!_stressDirectCurrentSampling) return;
         var channels = node switch
         {
@@ -84,12 +94,10 @@ public partial class NodesWindow
             target[resultKey] = Math.Abs(current);
         }
 
-        if (_lastWheelExtendedTelemetryAt is { } wheelAt &&
-            now - wheelAt <= TimeSpan.FromSeconds(3))
-        {
-            Add(_latestWheelValues, "lWMExtCur", "wheel_left", wheelAt, now, result);
-            Add(_latestWheelValues, "rWMExtCur", "wheel_right", wheelAt, now, result);
-        }
+        Add(_latestWheelValues, "lWMExtCur", "wheel_left",
+            _lastWheelLeftDirectCurrentAt, now, result);
+        Add(_latestWheelValues, "rWMExtCur", "wheel_right",
+            _lastWheelRightDirectCurrentAt, now, result);
 
         Add(_latestCuttingValues, "lKMExtCur", "knife_left",
             DashboardCutterFieldAt("lKMExtCur"), now, result);
