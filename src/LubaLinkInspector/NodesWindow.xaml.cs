@@ -6856,21 +6856,32 @@ public partial class NodesWindow : Window
     {
         var speed = SignedWheelSpeed(prefix);
         var temp = TryTemperature(_latestWheelValues, prefix + "WMTemp");
+        var sideKey = prefix is "lf" or "lb" ? "lWMExtCur" : "rWMExtCur";
+        var sideCurrent = FiniteValue(_latestWheelValues, sideKey);
+        var current = sideCurrent is { } side && Math.Abs(side) >= 0.05 &&
+                      _lastWheelExtendedTelemetryAt is { } rx &&
+                      DateTimeOffset.Now - rx <= TimeSpan.FromSeconds(3)
+            ? ToConsumptionCurrent(Math.Abs(side) / 2d) : (double?)null;
         TrackStressRange($"wheel_{prefix}_speed", Math.Abs(speed));
+        TrackStressRange($"wheel_{prefix}_current", current is null ? null : Math.Abs(current.Value));
         TrackStressRange($"wheel_{prefix}_temp", temp);
-        return $"{label} · CMD {_stressWheelCommandPercent:+0;-0;0}%\nSpeed {speed:+0.00;-0.00;0.00} m/s · {StressRange($"wheel_{prefix}_speed", "0.00", "m/s")}\nCurrent N/A (transport unresolved)\nTemp {(temp is null ? "—" : temp.Value.ToString("0.0", CultureInfo.InvariantCulture) + " °C")} · {StressRange($"wheel_{prefix}_temp", "0.0", "°C")}";
+        return $"{label} · CMD {_stressWheelCommandPercent:+0;-0;0}%\nSpeed {speed:+0.00;-0.00;0.00} m/s · {StressRange($"wheel_{prefix}_speed", "0.00", "m/s")}\nТок {(current is null ? "— A" : $"{current.Value:0.00} A")} · {StressRange($"wheel_{prefix}_current", "0.00", "A")}\nTemp {(temp is null ? "—" : temp.Value.ToString("0.0", CultureInfo.InvariantCulture) + " °C")} · {StressRange($"wheel_{prefix}_temp", "0.0", "°C")}";
     }
 
     private string StressCutterCard(bool left)
     {
         var prefix = left ? "l" : "r";
         var rpm = left ? _leftCutterSignedRpm : _rightCutterSignedRpm;
-        var current = left ? _calculatedLeftCutterCurrent : _calculatedRightCutterCurrent;
+        var receivedAt = DashboardCutterFieldAt(prefix + "KMExtCur");
+        var direct = FiniteValue(_latestCuttingValues, prefix + "KMExtCur");
+        var current = direct is { } amps && Math.Abs(amps) >= 0.05 &&
+                      receivedAt is { } rx && DateTimeOffset.Now - rx <= TimeSpan.FromSeconds(3)
+            ? ToConsumptionCurrent(Math.Abs(amps)) : (double?)null;
         var temp = TryTemperature(_latestCuttingValues, prefix + "KMTemp");
         TrackStressRange($"cutter_{prefix}_rpm", Math.Abs(rpm));
         TrackStressRange($"cutter_{prefix}_current", current is null ? null : Math.Abs(current.Value));
         TrackStressRange($"cutter_{prefix}_temp", temp);
-        return $"CMD {(_stressCutterCommandPercent >= 40 ? "ON" : "OFF")}\nRPM {rpm:+0;-0;0} · {StressRange($"cutter_{prefix}_rpm", "0", "rpm")}\nPhase {(current is null ? "N/A" : current.Value.ToString("+0.000;-0.000;0.000", CultureInfo.InvariantCulture) + " A")} · {StressRange($"cutter_{prefix}_current", "0.00", "A")}\nTemp {(temp is null ? "—" : temp.Value.ToString("0.0", CultureInfo.InvariantCulture) + " °C")} · {StressRange($"cutter_{prefix}_temp", "0.0", "°C")}";
+        return $"CMD {(_stressCutterCommandPercent >= 40 ? "ON" : "OFF")}\nRPM {rpm:+0;-0;0} · {StressRange($"cutter_{prefix}_rpm", "0", "rpm")}\nТок {(current is null ? "— A" : $"{current.Value:0.00} A")} · {StressRange($"cutter_{prefix}_current", "0.00", "A")}\nTemp {(temp is null ? "—" : temp.Value.ToString("0.0", CultureInfo.InvariantCulture) + " °C")} · {StressRange($"cutter_{prefix}_temp", "0.0", "°C")}";
     }
 
     private void UpdateStressLiveDashboard()
@@ -6904,11 +6915,12 @@ public partial class NodesWindow : Window
         StressCuttingRightLiveText.Text = StressCutterCard(false);
         var liftTemp = TryTemperature(_latestLiftValues, "liftTemperature");
         var liftDirectCurrent = FiniteValue(_latestLiftValues, "extendedCurrent");
-        var liftShownCurrent = liftDirectCurrent is { } ldc && Math.Abs(ldc) > 0.01 ? ldc : _estimatedLiftCurrent;
+        var liftShownCurrent = ToConsumptionCurrent(
+            liftDirectCurrent is { } ldc && Math.Abs(ldc) > 0.01 ? ldc : _estimatedLiftCurrent);
         var liftCurrentSource = liftDirectCurrent is { } lds && Math.Abs(lds) > 0.01 ? "direct" : "оценка";
         TrackStressRange("lift_height", _lastLiftHeight);
         TrackStressRange("lift_current", Math.Abs(liftShownCurrent));
-        StressLiftLiveText.Text = $"Target {(_lastLiftCommandTarget?.ToString(CultureInfo.InvariantCulture) ?? "—")} mm\nActual {(_lastLiftHeight?.ToString("0.0", CultureInfo.InvariantCulture) ?? "—")} mm\nState {_liftDirection}\nCurrent {liftShownCurrent:0.00} A ({liftCurrentSource}) · T {TemperatureText(liftTemp)}";
+        StressLiftLiveText.Text = $"Target {(_lastLiftCommandTarget?.ToString(CultureInfo.InvariantCulture) ?? "—")} mm\nActual {(_lastLiftHeight?.ToString("0.0", CultureInfo.InvariantCulture) ?? "—")} mm\nState {_liftDirection}\nТок {liftShownCurrent:0.00} A ({liftCurrentSource}) · T {TemperatureText(liftTemp)}";
         StressCommunicationLiveText.Text = $"BLE {(_lastMonitorBluetoothRssi is null ? "—" : _lastMonitorBluetoothRssi.Value.ToString("0", CultureInfo.InvariantCulture) + " dBm")}\nWi-Fi {(_lastMonitorWifiRssi is null ? "—" : _lastMonitorWifiRssi.Value.ToString("0", CultureInfo.InvariantCulture) + " dBm")}\n4G {(_lastMonitorCellularRssi is null ? "—" : _lastMonitorCellularRssi.Value.ToString("0", CultureInfo.InvariantCulture) + " dBm")}\nLoRa {(_liveLoraClientNumber ?? "—")}";
         StressProfileLiveText.Text = $"Stage {Math.Min(_stressStageIndex, 5)}/5 · {_stressStage}\nWheel CMD {_stressWheelCommandPercent:+0;-0;0}%\nCutting {(_stressCutterCommandPercent >= 40 ? "ON" : "OFF")}";
         StressHealthLiveText.Text = $"Errors {_stressErrorEventCount} · Resets {_stressResetCount}\nAnomalies {_stressAnomalyKeys.Count}\nRPM drops {_stressRpmDropCount} · Sags {_stressVoltageSagCount}\nComm loss {_stressCommunicationLossCount}";
