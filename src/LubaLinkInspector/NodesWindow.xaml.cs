@@ -6947,8 +6947,8 @@ public partial class NodesWindow : Window
         var liftTemp = TryTemperature(_latestLiftValues, "liftTemperature");
         var liftDirectCurrent = FiniteValue(_latestLiftValues, "extendedCurrent");
         var liftShownCurrent = ToConsumptionCurrent(
-            liftDirectCurrent is { } ldc && Math.Abs(ldc) > 0.01 ? ldc : _estimatedLiftCurrent);
-        var liftCurrentSource = liftDirectCurrent is { } lds && Math.Abs(lds) > 0.01 ? "direct" : "оценка";
+            liftDirectCurrent is { } ldc && Math.Abs(ldc) >= 0.05 ? ldc : _estimatedLiftCurrent);
+        var liftCurrentSource = liftDirectCurrent is { } lds && Math.Abs(lds) >= 0.05 ? "direct" : "оценка";
         TrackStressRange("lift_height", _lastLiftHeight);
         TrackStressRange("lift_current", Math.Abs(liftShownCurrent));
         StressLiftLiveText.Text = $"Target {(_lastLiftCommandTarget?.ToString(CultureInfo.InvariantCulture) ?? "—")} mm\nActual {(_lastLiftHeight?.ToString("0.0", CultureInfo.InvariantCulture) ?? "—")} mm\nState {_liftDirection}\nТок {liftShownCurrent:0.00} A ({liftCurrentSource}) · T {TemperatureText(liftTemp)}";
