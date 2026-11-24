@@ -6345,15 +6345,13 @@ public partial class NodesWindow : Window
         if (StartStressTestRequested is null) return;
         try
         {
-            var minutes = 5d;
-            if (StressDurationComboBox.SelectedItem is System.Windows.Controls.ComboBoxItem selected &&
-                selected.Tag is string tag && !string.Equals(tag, "custom", StringComparison.OrdinalIgnoreCase))
-                double.TryParse(tag, NumberStyles.Float, CultureInfo.InvariantCulture, out minutes);
-            else if (!double.TryParse(StressCustomMinutesBox.Text.Trim().Replace(',', '.'), NumberStyles.Float,
-                         CultureInfo.InvariantCulture, out minutes))
-                throw new InvalidOperationException("Введите корректную длительность Stress Test в минутах.");
-            if (minutes <= 0 || minutes > 180)
-                throw new InvalidOperationException("Длительность должна быть от 1 до 180 минут.");
+            var minutes = 10d;
+            if (StressDurationComboBox.SelectedItem is not System.Windows.Controls.ComboBoxItem selected ||
+                selected.Tag is not string tag ||
+                !double.TryParse(tag, NumberStyles.Float, CultureInfo.InvariantCulture, out minutes))
+                throw new InvalidOperationException("Выберите длительность стресс-теста.");
+            if (!new[] { 10d, 20d, 30d, 40d, 50d, 60d, 90d, 120d }.Contains(minutes))
+                throw new InvalidOperationException("Допустимая длительность: 10–60 минут с шагом 10, затем 90 или 120 минут.");
 
             int ParseSeconds(System.Windows.Controls.TextBox box, string label, int minimum, int maximum)
             {
@@ -6893,7 +6891,7 @@ public partial class NodesWindow : Window
         StressExtremesLiveText.Text = $"V {StressRange("battery_voltage", "0.00", "V")}\nI MAX {_stressSessionMaximums.GetValueOrDefault("battery_current_abs"):0.00} A\nP MAX {_stressSessionMaximums.GetValueOrDefault("power_abs"):0} W\nAnomalies {_stressAnomalyKeys.Count}";
 
         var elapsed = DateTimeOffset.Now - (_stressStartedAt ?? DateTimeOffset.Now);
-        var total = _activeStressRequest?.Duration ?? TimeSpan.FromMinutes(5);
+        var total = _activeStressRequest?.Duration ?? TimeSpan.FromMinutes(10);
         StressOverview.Refresh(new LubaLinkInspector.Controls.BenchStressOverview.Snapshot(
             Timestamp: DateTimeOffset.Now,
             Stage: _stressStage,
