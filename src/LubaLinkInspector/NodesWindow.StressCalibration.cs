@@ -36,8 +36,8 @@ public partial class NodesWindow
         if (_lastWheelExtendedTelemetryAt is { } wheelAt &&
             now - wheelAt <= TimeSpan.FromSeconds(3))
         {
-            Add(_latestWheelValues, "lWMExtCur", wheelAt, wheelAt, now, result);
-            Add(_latestWheelValues, "rWMExtCur", wheelAt, wheelAt, now, result);
+            Add(_latestWheelValues, "lWMExtCur", "wheel_left", wheelAt, now, result);
+            Add(_latestWheelValues, "rWMExtCur", "wheel_right", wheelAt, now, result);
         }
 
         Add(_latestCuttingValues, "lKMExtCur", "knife_left",
