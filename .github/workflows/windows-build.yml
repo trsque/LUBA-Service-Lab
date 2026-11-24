@@ -9,6 +9,7 @@ on:
       - feat/stress-group-bms-v06181-20261123
       - feat/stress-stacked-bms-v06182-20261123
       - feat/stress-bms-10sec-inner-labels-v06183-20261123
+      - feat/stress-current-duration-layout-v06184-20261124
     paths:
       - '.github/workflows/windows-build.yml'
       - 'src/**'
