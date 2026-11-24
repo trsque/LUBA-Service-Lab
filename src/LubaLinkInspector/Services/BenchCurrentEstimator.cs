@@ -5,20 +5,37 @@ using System.Linq;
 namespace LubaLinkInspector.Services;
 
 /// <summary>
-/// Estimates additional *battery-side* current of verified actuator groups from
-/// signed BMS readings. These are NOT measured individual motor currents.
-/// The verified PDT API controls all four wheels together and both knives together.
-/// Only group-level current is displayed; never use estimates for safety limits.
+/// Resolves signed motor-current display values without relabelling raw phase telemetry as amperes.
+/// Verified extended controller channels are already in A; missing/near-zero channels fall back
+/// to a battery-side BMS group calibration. Wheel controller channels are side totals, so the
+/// per-wheel value is an explicit equal split across the two wheels on that side.
+/// These display estimates never drive safety limits.
 /// </summary>
 public sealed class BenchCurrentEstimator
 {
+    private const double DirectCurrentThresholdAmps = 0.05;
     private readonly SortedDictionary<double, double> _wheelGroupBySpeed = new();
+    private readonly SortedDictionary<double, WheelDirectSample> _wheelDirectBySpeed = new();
+
+    private double? _cuttingGroupBmsAmps;
+    private double? _cuttingLeftDirectAmps;
+    private double? _cuttingRightDirectAmps;
+
+    private readonly record struct WheelDirectSample(double? LeftSideAmps, double? RightSideAmps);
+
+    public readonly record struct MotorCurrentValue(double Amps, bool IsDirect);
+
     public double? IdleDischargeAmps { get; private set; }
-    public double? CuttingGroupAmps { get; private set; }
+    /// <summary>Direct group sum when both channels exist; otherwise the BMS-calibrated group.</summary>
+    public double? CuttingGroupAmps =>
+        _cuttingLeftDirectAmps is { } left && _cuttingRightDirectAmps is { } right
+            ? left + right : _cuttingGroupBmsAmps;
     public string Status { get; private set; } = "Калибровка не выполнена";
 
     public IReadOnlyDictionary<double, double> WheelGroupSamples => _wheelGroupBySpeed;
-    public bool HasSamples => _wheelGroupBySpeed.Count > 0 || CuttingGroupAmps.HasValue;
+    public bool HasSamples => _wheelGroupBySpeed.Count > 0 || _cuttingGroupBmsAmps.HasValue ||
+                              _wheelDirectBySpeed.Count > 0 ||
+                              _cuttingLeftDirectAmps.HasValue || _cuttingRightDirectAmps.HasValue;
 
     // Robot BMS convention in this connection: negative = discharge, positive = charge.
     // Do not turn charging current into an apparent discharge measurement.
@@ -26,12 +43,19 @@ public sealed class BenchCurrentEstimator
         signedBmsAmps is { } current && double.IsFinite(current) && current <= 0.1
             ? Math.Max(0, -current) : null;
 
+    private static double? DirectAmps(double? value) =>
+        value is { } amps && double.IsFinite(amps) && Math.Abs(amps) >= DirectCurrentThresholdAmps
+            ? Math.Abs(amps) : null;
+
     public void SetIdle(double signedBmsAmps)
     {
         IdleDischargeAmps = DischargeAmps(signedBmsAmps)
             ?? throw new ArgumentException("BMS is charging or reading is invalid.", nameof(signedBmsAmps));
         _wheelGroupBySpeed.Clear();
-        CuttingGroupAmps = null;
+        _wheelDirectBySpeed.Clear();
+        _cuttingGroupBmsAmps = null;
+        _cuttingLeftDirectAmps = null;
+        _cuttingRightDirectAmps = null;
         Status = $"Покой: {IdleDischargeAmps.Value:0.00} A BMS";
     }
 
@@ -44,44 +68,129 @@ public sealed class BenchCurrentEstimator
         return Math.Max(0, demand - IdleDischargeAmps.Value);
     }
 
-    public void AddWheelGroup(double speedMetersPerSecond, double signedBmsAmps)
+    /// <param name="directLeftSideAmps">Fresh extended left drive-controller current in A, if non-zero.</param>
+    /// <param name="directRightSideAmps">Fresh extended right drive-controller current in A, if non-zero.</param>
+    public void AddWheelGroup(double speedMetersPerSecond, double signedBmsAmps,
+        double? directLeftSideAmps = null, double? directRightSideAmps = null)
     {
         if (!double.IsFinite(speedMetersPerSecond) || speedMetersPerSecond is < 0.2 or > 1.2)
             throw new ArgumentOutOfRangeException(nameof(speedMetersPerSecond));
-        _wheelGroupBySpeed[Math.Round(Math.Abs(speedMetersPerSecond), 3)] = Delta(signedBmsAmps);
-        Status = $"Колёса: {_wheelGroupBySpeed.Count} скоростей откалибровано";
+        var speed = Math.Round(Math.Abs(speedMetersPerSecond), 3);
+        _wheelGroupBySpeed[speed] = Delta(signedBmsAmps);
+        _wheelDirectBySpeed[speed] = new WheelDirectSample(
+            DirectAmps(directLeftSideAmps), DirectAmps(directRightSideAmps));
+        Status = $"Колёса: {_wheelGroupBySpeed.Count} скоростей · прямые каналы и BMS fallback";
     }
 
-    public void SetCuttingGroup(double signedBmsAmps)
+    /// <param name="directLeftAmps">Fresh extended left knife current in A, if non-zero.</param>
+    /// <param name="directRightAmps">Fresh extended right knife current in A, if non-zero.</param>
+    public void SetCuttingGroup(double signedBmsAmps,
+        double? directLeftAmps = null, double? directRightAmps = null)
     {
-        CuttingGroupAmps = Delta(signedBmsAmps);
-        Status = "Группы колёс и ножей: калибровка завершена (оценка)";
+        _cuttingGroupBmsAmps = Delta(signedBmsAmps);
+        _cuttingLeftDirectAmps = DirectAmps(directLeftAmps);
+        _cuttingRightDirectAmps = DirectAmps(directRightAmps);
+        Status = _cuttingLeftDirectAmps.HasValue && _cuttingRightDirectAmps.HasValue
+            ? "Ножи: прямые токи L/R в A"
+            : "Ножи: прямые каналы + BMS fallback для отсутствующих";
     }
 
     public void SetStatus(string status) => Status = status;
 
-    public double? WheelGroupAmps(double speedMetersPerSecond)
+    private static double? Interpolate(SortedDictionary<double, double> points, double speed)
     {
-        if (_wheelGroupBySpeed.Count == 0) return null;
-        if (Math.Abs(speedMetersPerSecond) < 0.05) return 0;
-        var speed = Math.Abs(speedMetersPerSecond);
-        var points = _wheelGroupBySpeed.ToArray();
-        if (speed <= points[0].Key) return points[0].Value * speed / points[0].Key;
-        for (var i = 1; i < points.Length; i++)
+        if (points.Count == 0) return null;
+        if (speed < 0.05) return 0;
+        var samples = points.ToArray();
+        if (speed <= samples[0].Key) return samples[0].Value * speed / samples[0].Key;
+        for (var index = 1; index < samples.Length; index++)
         {
-            if (speed > points[i].Key) continue;
-            var lower = points[i - 1]; var upper = points[i];
+            if (speed > samples[index].Key) continue;
+            var lower = samples[index - 1];
+            var upper = samples[index];
             var fraction = (speed - lower.Key) / (upper.Key - lower.Key);
             return lower.Value + fraction * (upper.Value - lower.Value);
         }
         // Never extrapolate above the highest calibrated motor speed.
-        return points[^1].Value;
+        return samples[^1].Value;
+    }
+
+    private double? InterpolateWheelDirect(double speed, bool left)
+    {
+        var points = new SortedDictionary<double, double>();
+        foreach (var (sampleSpeed, sample) in _wheelDirectBySpeed)
+        {
+            var value = left ? sample.LeftSideAmps : sample.RightSideAmps;
+            if (value is { } amps) points[sampleSpeed] = amps;
+        }
+        return Interpolate(points, speed);
+    }
+
+    public double? WheelBmsGroupAmps(double speedMetersPerSecond) =>
+        Interpolate(_wheelGroupBySpeed, Math.Abs(speedMetersPerSecond));
+
+    public double? WheelGroupAmps(double speedMetersPerSecond,
+        double? liveLeftSideAmps = null, double? liveRightSideAmps = null)
+    {
+        var speed = Math.Abs(speedMetersPerSecond);
+        if (speed < 0.05) return 0;
+        var left = DirectAmps(liveLeftSideAmps) ?? InterpolateWheelDirect(speed, true);
+        var right = DirectAmps(liveRightSideAmps) ?? InterpolateWheelDirect(speed, false);
+        // Only use the direct total when BOTH controller channels are present.
+        // A single side must not masquerade as the complete four-wheel group.
+        return left.HasValue && right.HasValue ? left.Value + right.Value : WheelBmsGroupAmps(speed);
+    }
+
+    public MotorCurrentValue? WheelMotorCurrent(string wheelPrefix, double speedMetersPerSecond,
+        double? liveLeftSideAmps = null, double? liveRightSideAmps = null)
+    {
+        var speed = Math.Abs(speedMetersPerSecond);
+        if (speed < 0.05) return new MotorCurrentValue(0, false);
+        var left = DirectAmps(liveLeftSideAmps) ?? InterpolateWheelDirect(speed, true);
+        var right = DirectAmps(liveRightSideAmps) ?? InterpolateWheelDirect(speed, false);
+        var isLeftWheel = wheelPrefix.Equals("lf", StringComparison.OrdinalIgnoreCase) ||
+                          wheelPrefix.Equals("lb", StringComparison.OrdinalIgnoreCase);
+        var ownSide = isLeftWheel ? left : right;
+        if (ownSide is { } sideAmps)
+            return new MotorCurrentValue(sideAmps / 2d, false); // side channel split over front/rear wheels
+
+        var bmsGroup = WheelBmsGroupAmps(speed);
+        if (bmsGroup is not { } groupAmps) return null;
+        var otherSide = isLeftWheel ? right : left;
+        var residual = otherSide is { } knownSide
+            ? Math.Max(0, groupAmps - knownSide)
+            : groupAmps;
+        return new MotorCurrentValue(residual / (otherSide.HasValue ? 2d : 4d), false);
+    }
+
+    public double? CuttingGroupAmpsFor(double? liveLeftAmps = null, double? liveRightAmps = null)
+    {
+        var left = DirectAmps(liveLeftAmps) ?? _cuttingLeftDirectAmps;
+        var right = DirectAmps(liveRightAmps) ?? _cuttingRightDirectAmps;
+        return left.HasValue && right.HasValue
+            ? left.Value + right.Value
+            : _cuttingGroupBmsAmps;
+    }
+
+    public MotorCurrentValue? CuttingMotorCurrent(bool leftMotor,
+        double? liveLeftAmps = null, double? liveRightAmps = null)
+    {
+        var left = DirectAmps(liveLeftAmps) ?? _cuttingLeftDirectAmps;
+        var right = DirectAmps(liveRightAmps) ?? _cuttingRightDirectAmps;
+        var own = leftMotor ? left : right;
+        if (own is { } direct) return new MotorCurrentValue(direct, true);
+
+        if (_cuttingGroupBmsAmps is not { } groupAmps) return null;
+        var other = leftMotor ? right : left;
+        return new MotorCurrentValue(other is { } known
+            ? Math.Max(0, groupAmps - known)
+            : groupAmps / 2d, false);
     }
 
     /// <summary>
-    /// One visual budget of actual BMS discharge. Group amplitudes are estimates from
-    /// separately verified group commands; a missing group remains unallocated, not
-    /// silently reported as electronics. Never use this display model for safety.
+    /// One visual budget of actual BMS discharge. Group amplitudes are direct controller
+    /// totals when both verified channels are available, otherwise BMS group estimates.
+    /// Never use this display model for safety.
     /// </summary>
     public readonly record struct GroupDistribution(
         double TotalAmps, double? WheelsAmps, double? CuttingAmps,
@@ -100,8 +209,7 @@ public sealed class BenchCurrentEstimator
         var cPct = cutting.GetValueOrDefault() / discharge.Value * 100;
         var remaining = Math.Max(0, 100 - wPct - cPct);
 
-        // Drawing is clipped at 100% *without* changing actual displayed percentages.
-        // If estimates exceed the measured BMS total, show a visible warning.
+        // Drawing is clipped at 100% without changing the displayed percentages.
         var drawnWheels = Math.Min(100, wPct);
         var drawnCutting = Math.Min(100 - drawnWheels, cPct);
         var drawnRemaining = Math.Max(0, 100 - drawnWheels - drawnCutting);
