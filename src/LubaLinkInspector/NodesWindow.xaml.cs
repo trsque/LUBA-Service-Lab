@@ -2996,8 +2996,9 @@ public partial class NodesWindow : Window
             Series("lift_target", "Target", "#FFB648", "мм", scaleGroup: "stress-lift-height", scaleMinimum: 25, scaleMaximum: 70, trackLabel: "HEIGHT"),
             Series("height", "Actual", "#45D49D", "мм", scaleGroup: "stress-lift-height", scaleMinimum: 25, scaleMaximum: 70, trackLabel: "HEIGHT"),
             Series("movement_state", "Movement", "#E879F9", null, false, ChartSeriesRenderMode.Step, true, scaleGroup: "stress-lift-state", scaleMinimum: -1, scaleMaximum: 1, trackLabel: "STATE"),
-            Series("current", "Current", "#5CA9FF", "A", scaleGroup: "stress-lift-current", trackLabel: "CURRENT"),
-            Series("extendedCurrent", "Direct current", "#7DD3FC", "A", scaleGroup: "stress-lift-current", trackLabel: "CURRENT"),
+            Series("current", "130/43 phase current · RAW", "#5CA9FF", "RAW", scaleGroup: "stress-lift-current", trackLabel: "RAW"),
+            Series("extendedCurrent", "Ток · прямой", "#7DD3FC", "A", scaleGroup: "stress-lift-current", trackLabel: "ТОК"),
+            Series("liftEstimatedCurrent", "Ток · оценка", "#B4F06A", "A", scaleGroup: "stress-lift-current", trackLabel: "ТОК"),
             Series("liftTemperature", "Temperature", "#FFB648", "°C", scaleGroup: "stress-lift-temp", scaleMinimum: 0, scaleMaximum: 100, trackLabel: "TEMPERATURE"),
             Series("liftMosTemperature", "MOS temperature", "#E879F9", "°C", scaleGroup: "stress-lift-temp", scaleMinimum: 0, scaleMaximum: 100, trackLabel: "TEMPERATURE"),
             Series("liftVoltage", "Voltage", "#38BDF8", "V", scaleGroup: "stress-lift-voltage", trackLabel: "ELECTRICAL"),
@@ -3007,6 +3008,7 @@ public partial class NodesWindow : Window
             Series("liftStatus", "Status", "#8294AA", null, false, ChartSeriesRenderMode.Step, true, scaleGroup: "stress-lift-state", trackLabel: "STATE"),
             Series("liftError", "Error", "#FF6B77", null, false, ChartSeriesRenderMode.Step, true, scaleGroup: "stress-lift-error", trackLabel: "ERROR"),
             Series("liftErrorHigh", "Error high", "#E879F9", null, false, ChartSeriesRenderMode.Step, true, scaleGroup: "stress-lift-error", trackLabel: "ERROR"));
+        StressLiftChart.SetSeriesVisible("current", false);
         StressElectronicsChart.CursorGroup = "stress-test";
         StressElectronicsChart.MultiTrackMode = true;
         StressElectronicsChart.ShowStatistics = false;
@@ -5023,6 +5025,15 @@ public partial class NodesWindow : Window
                     var stressLiftValues = new Dictionary<string, double>(snapshot.Values, StringComparer.OrdinalIgnoreCase);
                     if (_lastLiftCommandTarget is { } target) stressLiftValues["lift_target"] = target;
                     stressLiftValues["movement_state"] = _liftDirection == "Поднимается" ? 1 : _liftDirection == "Опускается" ? -1 : 0;
+                    if (stressLiftValues.TryGetValue("extendedCurrent", out var directLiftCurrent))
+                    {
+                        stressLiftValues["extendedCurrent"] = ToConsumptionCurrent(directLiftCurrent);
+                        stressLiftValues.Remove("liftEstimatedCurrent");
+                    }
+                    else
+                    {
+                        stressLiftValues["liftEstimatedCurrent"] = ToConsumptionCurrent(_estimatedLiftCurrent);
+                    }
                     StressLiftChart.AddSample(time, stressLiftValues);
                     ObserveStressMotorTemperatures("LIFT", stressLiftValues, time, "Temperature");
                 }
