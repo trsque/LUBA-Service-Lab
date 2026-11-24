@@ -24,7 +24,7 @@ assert "Foreground = System.Windows.Media.Brushes.Black" in overview
 assert "_otherSegment.Child = _otherSegmentLabel" in overview
 assert "_otherSegment.ActualWidth >= 112" in overview
 assert "RAW" not in overview
-assert 'Ток {-Math.Abs(reading.Amps):0.00} A' in overview
+assert '0 : -Math.Abs(reading.Amps)):0.00} A' in overview
 
 # Compact top row: lift is beneath cutters, not beneath temperatures.
 assert 'var wheelGrid = new UniformGrid { Columns = 2 }' in overview
@@ -32,8 +32,9 @@ assert 'var cutterGrid = new UniformGrid { Columns = 2 }' in overview
 assert 'var temperatureGrid = new UniformGrid { Columns = 2 }' in overview
 assert 'cutters.Children.Add(liftTile);' in overview
 assert 'rightColumn.Children.Add(liftTile);' not in overview
-assert 'Series("wheel_lf", "Колесо LF"' in overview
-assert 'Series("cutter_r", "Нож R"' in overview
+assert 'Series("lf",' in overview
+assert 'Series("knife_r", "Нож R"' in overview
+assert 'Series("lift", "Подъём"' in overview
 
 # Fresh direct A channels are preferred; zero/near-zero values fall back to BMS group deltas.
 assert 'DirectCurrentThresholdAmps = 0.05' in estimator
