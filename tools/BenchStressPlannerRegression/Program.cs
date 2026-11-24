@@ -92,6 +92,10 @@ Check(Math.Abs(directLf.Amps - 0.85) < 1e-6 && !directLf.IsDirect,
     "left side controller current must be split across two wheels");
 Check(Math.Abs(directRf.Amps - 1.3) < 1e-6 && !directRf.IsDirect,
     "right side controller current must be split across two wheels");
+var liveZeroWheel = direct.WheelMotorCurrent("lf", 1.2, 0.0, 2.6)
+    ?? throw new Exception("live zero wheel channel should use BMS fallback");
+Check(!liveZeroWheel.IsDirect && Math.Abs(liveZeroWheel.Amps - 0.7) < 1e-6,
+    "fresh near-zero channel must not reuse stale direct calibration");
 
 var partialWheels = new BenchCurrentEstimator();
 partialWheels.SetIdle(-0.4);
@@ -120,6 +124,10 @@ Check(directKnifeLeft.IsDirect && Math.Abs(directKnifeLeft.Amps - 0.7) < 1e-6,
     "left knife direct amp channel not preferred");
 Check(directKnifeRight.IsDirect && Math.Abs(directKnifeRight.Amps - 1.1) < 1e-6,
     "right knife direct amp channel not preferred");
+var liveZeroKnife = directKnives.CuttingMotorCurrent(true, 0.0, 1.1)
+    ?? throw new Exception("live zero knife channel should use BMS fallback");
+Check(!liveZeroKnife.IsDirect && Math.Abs(liveZeroKnife.Amps - 0.9) < 1e-6,
+    "fresh near-zero knife channel must use calibrated residual");
 
 var partialKnives = new BenchCurrentEstimator();
 partialKnives.SetIdle(-0.4);
