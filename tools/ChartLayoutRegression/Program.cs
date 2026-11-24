@@ -16,10 +16,11 @@ internal static class Program
         RenderChart(124.07666666666667, 105, compact: false);
         RenderChart(80, 72, compact: true);
         RenderChart(160, 105, compact: true);
-        Console.WriteLine("PASS: narrow dashboard charts render with actual RX samples.");
+        RenderChart(720, 250, compact: false, legendAtBottom: true);
+        Console.WriteLine("PASS: narrow dashboard charts and bottom-legend stress chart render with actual RX samples.");
     }
 
-    private static void RenderChart(double width, double height, bool compact)
+    private static void RenderChart(double width, double height, bool compact, bool legendAtBottom = false)
     {
         var chart = new RealtimeChart
         {
@@ -31,6 +32,7 @@ internal static class Program
             ShowLatestValueLabels = false,
             ShowPeakValueLabels = false,
             ShowHiddenSeriesInLegend = false,
+            LegendAtBottom = legendAtBottom,
         };
         chart.Configure(new RealtimeSeriesDefinition(
             "dashboard_bms_voltage", "BMS V", Color.FromRgb(69, 212, 157), "V"));
