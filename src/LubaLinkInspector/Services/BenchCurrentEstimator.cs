@@ -47,6 +47,11 @@ public sealed class BenchCurrentEstimator
         value is { } amps && double.IsFinite(amps) && Math.Abs(amps) >= DirectCurrentThresholdAmps
             ? Math.Abs(amps) : null;
 
+    // A present live zero/near-zero value explicitly means "channel unavailable now";
+    // do not silently reuse an older calibrated direct value for that channel.
+    private static double? ResolveDirect(double? live, double? calibrated) =>
+        live.HasValue ? DirectAmps(live) : calibrated;
+
     public void SetIdle(double signedBmsAmps)
     {
         IdleDischargeAmps = DischargeAmps(signedBmsAmps)
@@ -151,8 +156,8 @@ public sealed class BenchCurrentEstimator
     {
         var speed = Math.Abs(speedMetersPerSecond);
         if (speed < 0.05) return 0;
-        var left = DirectAmps(liveLeftSideAmps) ?? InterpolateWheelDirect(speed, true);
-        var right = DirectAmps(liveRightSideAmps) ?? InterpolateWheelDirect(speed, false);
+        var left = ResolveDirect(liveLeftSideAmps, InterpolateWheelDirect(speed, true));
+        var right = ResolveDirect(liveRightSideAmps, InterpolateWheelDirect(speed, false));
         // Only use the direct total when BOTH controller channels are present.
         // A single side must not masquerade as the complete four-wheel group.
         return left.HasValue && right.HasValue ? left.Value + right.Value : WheelBmsGroupAmps(speed);
@@ -182,8 +187,8 @@ public sealed class BenchCurrentEstimator
 
     public double? CuttingGroupAmpsFor(double? liveLeftAmps = null, double? liveRightAmps = null)
     {
-        var left = DirectAmps(liveLeftAmps) ?? _cuttingLeftDirectAmps;
-        var right = DirectAmps(liveRightAmps) ?? _cuttingRightDirectAmps;
+        var left = ResolveDirect(liveLeftAmps, _cuttingLeftDirectAmps);
+        var right = ResolveDirect(liveRightAmps, _cuttingRightDirectAmps);
         return left.HasValue && right.HasValue
             ? left.Value + right.Value
             : _cuttingGroupBmsAmps;
