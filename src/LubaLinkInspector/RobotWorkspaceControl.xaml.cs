@@ -2386,30 +2386,40 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 }
             }
 
-            const int minimumDistinctSamples = 2;
-            var values = new List<double>();
-            var windowStart = DateTimeOffset.Now;
-            var windowEnd = windowStart.AddSeconds(10);
-            var lastSample = _lastBmsCurrentSampleAt ?? DateTimeOffset.MinValue;
-            _nodesWindow.ShowStressCalibrationStage(stage + " · средний ток за 10 с");
-            while (DateTimeOffset.Now < windowEnd)
+            if (afterMotorStart)
+                _nodesWindow.BeginStressDirectMotorCurrentSampling();
+            try
             {
-                CheckSafety();
-                if (_lastBmsCurrentSampleAt is { } sampleAt && sampleAt > lastSample &&
-                    sampleAt >= windowStart &&
-                    _lastBmsCurrent is { } current && double.IsFinite(current))
+                const int minimumDistinctSamples = 2;
+                var values = new List<double>();
+                var windowStart = DateTimeOffset.Now;
+                var windowEnd = windowStart.AddSeconds(10);
+                var lastSample = _lastBmsCurrentSampleAt ?? DateTimeOffset.MinValue;
+                _nodesWindow.ShowStressCalibrationStage(stage + " · средний ток за 10 с");
+                while (DateTimeOffset.Now < windowEnd)
                 {
-                    if (current > 0.1 || _lastBmsChargeState is > 0)
-                        throw new InvalidOperationException("BMS показывает зарядку во время калибровки.");
-                    lastSample = sampleAt;
-                    values.Add(current);
+                    CheckSafety();
+                    if (_lastBmsCurrentSampleAt is { } sampleAt && sampleAt > lastSample &&
+                        sampleAt >= windowStart &&
+                        _lastBmsCurrent is { } current && double.IsFinite(current))
+                    {
+                        if (current > 0.1 || _lastBmsChargeState is > 0)
+                            throw new InvalidOperationException("BMS показывает зарядку во время калибровки.");
+                        lastSample = sampleAt;
+                        values.Add(current);
+                    }
+                    await Task.Delay(150, token);
                 }
-                await Task.Delay(150, token);
+                if (values.Count < minimumDistinctSamples)
+                    throw new InvalidOperationException(
+                        $"BMS: за 10 с получено только {values.Count} свежих замеров ({stage}). Калибровка отменена.");
+                return values.Average();
             }
-            if (values.Count < minimumDistinctSamples)
-                throw new InvalidOperationException(
-                    $"BMS: за 10 с получено только {values.Count} свежих замеров ({stage}). Калибровка отменена.");
-            return values.Average();
+            finally
+            {
+                if (afterMotorStart)
+                    _nodesWindow.EndStressDirectMotorCurrentSampling();
+            }
         }
 
         try
