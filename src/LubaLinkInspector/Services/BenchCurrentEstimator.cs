@@ -117,13 +117,30 @@ public sealed class BenchCurrentEstimator
 
     private double? InterpolateWheelDirect(double speed, bool left)
     {
-        var points = new SortedDictionary<double, double>();
-        foreach (var (sampleSpeed, sample) in _wheelDirectBySpeed)
+        if (_wheelDirectBySpeed.Count == 0) return null;
+        if (speed < 0.05) return 0;
+        var samples = _wheelDirectBySpeed.ToArray();
+        double? Value(WheelDirectSample sample) =>
+            left ? sample.LeftSideAmps : sample.RightSideAmps;
+
+        if (speed <= samples[0].Key)
         {
-            var value = left ? sample.LeftSideAmps : sample.RightSideAmps;
-            if (value is { } amps) points[sampleSpeed] = amps;
+            var first = Value(samples[0].Value);
+            return first is { } amps ? amps * speed / samples[0].Key : null;
         }
-        return Interpolate(points, speed);
+        for (var index = 1; index < samples.Length; index++)
+        {
+            if (speed > samples[index].Key) continue;
+            var lower = Value(samples[index - 1].Value);
+            var upper = Value(samples[index].Value);
+            // A missing/near-zero channel at either bracketing calibration speed is
+            // intentionally left unavailable so that this motor falls back to BMS.
+            if (lower is not { } lowerAmps || upper is not { } upperAmps) return null;
+            var fraction = (speed - samples[index - 1].Key) /
+                           (samples[index].Key - samples[index - 1].Key);
+            return lowerAmps + fraction * (upperAmps - lowerAmps);
+        }
+        return Value(samples[^1].Value);
     }
 
     public double? WheelBmsGroupAmps(double speedMetersPerSecond) =>
