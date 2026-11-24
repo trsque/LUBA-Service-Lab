@@ -168,8 +168,8 @@ public sealed class BenchCurrentEstimator
     {
         var speed = Math.Abs(speedMetersPerSecond);
         if (speed < 0.05) return new MotorCurrentValue(0, false);
-        var left = DirectAmps(liveLeftSideAmps) ?? InterpolateWheelDirect(speed, true);
-        var right = DirectAmps(liveRightSideAmps) ?? InterpolateWheelDirect(speed, false);
+        var left = ResolveDirect(liveLeftSideAmps, InterpolateWheelDirect(speed, true));
+        var right = ResolveDirect(liveRightSideAmps, InterpolateWheelDirect(speed, false));
         var isLeftWheel = wheelPrefix.Equals("lf", StringComparison.OrdinalIgnoreCase) ||
                           wheelPrefix.Equals("lb", StringComparison.OrdinalIgnoreCase);
         var ownSide = isLeftWheel ? left : right;
@@ -197,8 +197,8 @@ public sealed class BenchCurrentEstimator
     public MotorCurrentValue? CuttingMotorCurrent(bool leftMotor,
         double? liveLeftAmps = null, double? liveRightAmps = null)
     {
-        var left = DirectAmps(liveLeftAmps) ?? _cuttingLeftDirectAmps;
-        var right = DirectAmps(liveRightAmps) ?? _cuttingRightDirectAmps;
+        var left = ResolveDirect(liveLeftAmps, _cuttingLeftDirectAmps);
+        var right = ResolveDirect(liveRightAmps, _cuttingRightDirectAmps);
         var own = leftMotor ? left : right;
         if (own is { } direct) return new MotorCurrentValue(direct, true);
 
