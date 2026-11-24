@@ -81,16 +81,16 @@ Check(Math.Abs(estimate.CuttingGroupAmps!.Value - 2.0) < 1e-6, "combined knife g
 var direct = new BenchCurrentEstimator();
 direct.SetIdle(-0.4);
 direct.AddWheelGroup(0.3, -1.2, 0.6, 0.8);
-direct.AddWheelGroup(1.2, -4.4, 1.6, 2.4);
-Check(Math.Abs(direct.WheelGroupAmps(1.2)!.Value - 4.0) < 1e-6,
+direct.AddWheelGroup(1.2, -4.4, 1.7, 2.6);
+Check(Math.Abs(direct.WheelGroupAmps(1.2)!.Value - 4.3) < 1e-6,
     "both direct wheel-side amp channels should replace BMS estimate");
 var directLf = direct.WheelMotorCurrent("lf", 1.2)
     ?? throw new Exception("left wheel direct-side current missing");
 var directRf = direct.WheelMotorCurrent("rf", 1.2)
     ?? throw new Exception("right wheel direct-side current missing");
-Check(Math.Abs(directLf.Amps - 0.8) < 1e-6 && !directLf.IsDirect,
+Check(Math.Abs(directLf.Amps - 0.85) < 1e-6 && !directLf.IsDirect,
     "left side controller current must be split across two wheels");
-Check(Math.Abs(directRf.Amps - 1.2) < 1e-6 && !directRf.IsDirect,
+Check(Math.Abs(directRf.Amps - 1.3) < 1e-6 && !directRf.IsDirect,
     "right side controller current must be split across two wheels");
 
 var partialWheels = new BenchCurrentEstimator();
