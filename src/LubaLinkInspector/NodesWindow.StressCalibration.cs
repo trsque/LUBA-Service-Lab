@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using LubaLinkInspector.Services;
 
 namespace LubaLinkInspector;
@@ -9,6 +10,41 @@ public partial class NodesWindow
     public void SetStressCurrentCalibration(BenchCurrentEstimator? calibration)
     {
         StressOverview.SetCalibration(calibration);
+    }
+
+    /// <summary>
+    /// Fresh, verified extended controller currents in amperes only. Zero/near-zero
+    /// channels are treated as unavailable so the stress estimator can use its BMS fallback.
+    /// WMCur/KMCur phase telemetry is deliberately excluded because it is RAW, not A.
+    /// </summary>
+    public IReadOnlyDictionary<string, double> GetStressDirectMotorCurrents()
+    {
+        var result = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        var now = DateTimeOffset.Now;
+
+        static void Add(IReadOnlyDictionary<string, double> source, string sourceKey,
+            string resultKey, DateTimeOffset? receivedAt, DateTimeOffset now,
+            IDictionary<string, double> target)
+        {
+            if (receivedAt is not { } rx || now - rx > TimeSpan.FromSeconds(3) ||
+                !source.TryGetValue(sourceKey, out var current) ||
+                !double.IsFinite(current) || Math.Abs(current) < 0.05)
+                return;
+            target[resultKey] = Math.Abs(current);
+        }
+
+        if (_lastWheelExtendedTelemetryAt is { } wheelAt &&
+            now - wheelAt <= TimeSpan.FromSeconds(3))
+        {
+            Add(_latestWheelValues, "lWMExtCur", wheelAt, wheelAt, now, result);
+            Add(_latestWheelValues, "rWMExtCur", wheelAt, wheelAt, now, result);
+        }
+
+        Add(_latestCuttingValues, "lKMExtCur", "knife_left",
+            DashboardCutterFieldAt("lKMExtCur"), now, result);
+        Add(_latestCuttingValues, "rKMExtCur", "knife_right",
+            DashboardCutterFieldAt("rKMExtCur"), now, result);
+        return result;
     }
 
     public void ShowStressCalibrationStage(string message)
