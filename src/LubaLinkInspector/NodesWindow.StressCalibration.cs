@@ -9,6 +9,8 @@ public partial class NodesWindow
 {
     private readonly Dictionary<string, List<double>> _stressDirectCurrentSamples =
         new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, DateTimeOffset> _stressDirectCurrentSampleAt =
+        new(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyDictionary<string, double> _lastStressCalibratedDirectMotorCurrents =
         new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
     private bool _stressDirectCurrentSampling;
@@ -18,6 +20,7 @@ public partial class NodesWindow
     public void BeginStressDirectMotorCurrentSampling()
     {
         _stressDirectCurrentSamples.Clear();
+        _stressDirectCurrentSampleAt.Clear();
         _stressDirectCurrentSampling = true;
     }
 
@@ -44,6 +47,10 @@ public partial class NodesWindow
             if (!values.TryGetValue(source, out var current) ||
                 !double.IsFinite(current) || Math.Abs(current) < 0.05)
                 continue;
+            if (_stressDirectCurrentSampleAt.TryGetValue(target, out var lastAt) &&
+                receivedAt <= lastAt)
+                continue;
+            _stressDirectCurrentSampleAt[target] = receivedAt;
             if (!_stressDirectCurrentSamples.TryGetValue(target, out var samples))
                 _stressDirectCurrentSamples[target] = samples = new List<double>();
             samples.Add(Math.Abs(current));
