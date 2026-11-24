@@ -5025,13 +5025,15 @@ public partial class NodesWindow : Window
                     var stressLiftValues = new Dictionary<string, double>(snapshot.Values, StringComparer.OrdinalIgnoreCase);
                     if (_lastLiftCommandTarget is { } target) stressLiftValues["lift_target"] = target;
                     stressLiftValues["movement_state"] = _liftDirection == "Поднимается" ? 1 : _liftDirection == "Опускается" ? -1 : 0;
-                    if (stressLiftValues.TryGetValue("extendedCurrent", out var directLiftCurrent))
+                    if (stressLiftValues.TryGetValue("extendedCurrent", out var directLiftCurrent) &&
+                        Math.Abs(directLiftCurrent) >= 0.05)
                     {
                         stressLiftValues["extendedCurrent"] = ToConsumptionCurrent(directLiftCurrent);
                         stressLiftValues.Remove("liftEstimatedCurrent");
                     }
                     else
                     {
+                        stressLiftValues.Remove("extendedCurrent");
                         stressLiftValues["liftEstimatedCurrent"] = ToConsumptionCurrent(_estimatedLiftCurrent);
                     }
                     StressLiftChart.AddSample(time, stressLiftValues);
