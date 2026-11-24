@@ -19,8 +19,8 @@ public sealed class BenchStressOverview : UserControl
         TimeSpan Elapsed, TimeSpan Total, double LoadIndex, int AnomalyCount,
         IReadOnlyDictionary<string, double> Wheels, IReadOnlyDictionary<string, double> Cutting,
         IReadOnlyDictionary<string, double> DirectMotorCurrentsAmps,
-        double? LeftKnifeRpm, double? RightKnifeRpm, double? LeftKnifeCurrentRaw,
-        double? RightKnifeCurrentRaw, double? LiftHeightMm, double? CpuTemp, double? ImuTemp,
+        double? LeftKnifeRpm, double? RightKnifeRpm, double? LiftHeightMm,
+        double? CpuTemp, double? ImuTemp,
         double? BatteryTemp, double? BqTemp, double? MosTemp, double? CellT1, double? CellT2,
         double? BatteryCurrent, string? GroupStatus, double WheelCommandPercent, bool CuttingCommandOn);
 
@@ -70,7 +70,7 @@ public sealed class BenchStressOverview : UserControl
     {
         Foreground = System.Windows.Media.Brushes.Black,
         FontWeight = FontWeights.Bold,
-        FontSize = 11,
+        FontSize = 9,
         HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
         VerticalAlignment = System.Windows.VerticalAlignment.Center,
         TextTrimming = System.Windows.TextTrimming.CharacterEllipsis,
@@ -221,8 +221,8 @@ public sealed class BenchStressOverview : UserControl
         Content = root;
     }
 
-    private static RealtimeSeriesDefinition Series(string key, string name, string color) =>
-        new(key, name, ColorOf(color));
+    private static RealtimeSeriesDefinition Series(string key, string name, string color, string? unit = null) =>
+        new(key, name, ColorOf(color), unit);
     private static void SetupChart(RealtimeChart chart, string unit, RealtimeSeriesDefinition[] series)
     {
         chart.Unit = unit; chart.CompactMode = false; chart.ShowStatistics = false;
