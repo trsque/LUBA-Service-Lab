@@ -61,7 +61,7 @@ public sealed class BenchCurrentEstimator
         _cuttingGroupBmsAmps = null;
         _cuttingLeftDirectAmps = null;
         _cuttingRightDirectAmps = null;
-        Status = $"Покой: {IdleDischargeAmps.Value:0.00} A BMS";
+        Status = $"Покой: {-IdleDischargeAmps.Value:0.00} A BMS";
     }
 
     private double Delta(double signedBmsAmps)
