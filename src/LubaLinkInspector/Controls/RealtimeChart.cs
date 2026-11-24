@@ -147,6 +147,8 @@ public sealed class RealtimeChart : FrameworkElement
     /// <summary>Compact RX-only sparkline for dashboard cards; suppress full chart axes and interaction.</summary>
     public bool CompactMode { get; set; }
     public bool ShowHiddenSeriesInLegend { get; set; } = true;
+    /// <summary>Places the interactive series legend below the plot instead of above it.</summary>
+    public bool LegendAtBottom { get; set; }
     /// <summary>Draws each scale group as a separate horizontal track on one common time axis.</summary>
     public bool MultiTrackMode { get; set; }
     /// <summary>Writes values beside samples aligned with visible time-label marks.</summary>
@@ -465,8 +467,10 @@ public sealed class RealtimeChart : FrameworkElement
                     legendSeries.Any(item => item.IsState && !item.Key.Contains("rtk_status", StringComparison.OrdinalIgnoreCase)) ? 1 : 0)
             : 0;
         var legendHeight = Math.Max(35, 14 + EstimateLegendRows(legendSeries, width) * 19 + stateLegendRows * 18);
-        _plotArea = new Rect(98, legendHeight, Math.Max(width - (hasRightAxis ? 170 : 120), 1),
-            Math.Max(height - legendHeight - 38, 1));
+        var plotTop = LegendAtBottom ? 12 : legendHeight;
+        var plotBottomReserve = LegendAtBottom ? legendHeight + 38 : 38;
+        _plotArea = new Rect(98, plotTop, Math.Max(width - (hasRightAxis ? 170 : 120), 1),
+            Math.Max(height - plotTop - plotBottomReserve, 1));
         var nonEmptySeries = _series.Select(item => _samples[item.Key]).Where(points => points.Count > 0).ToArray();
         if (nonEmptySeries.Length == 0)
         {
@@ -1432,7 +1436,7 @@ public sealed class RealtimeChart : FrameworkElement
     private void DrawLegend(DrawingContext dc, IReadOnlyList<RealtimeSeriesDefinition> series)
     {
         var x = 14d;
-        var y = 10d;
+        var y = LegendAtBottom ? _plotArea.Bottom + 27 : 10d;
         foreach (var definition in series)
         {
             var visible = VisibleSamples(definition.Key);
