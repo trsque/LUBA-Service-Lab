@@ -32,7 +32,7 @@ public sealed class BenchStressOverview : UserControl
     private readonly Dictionary<string, MotorCard> _wheels = new();
     private readonly Dictionary<string, MotorCard> _cutters = new();
     private readonly Dictionary<string, (TextBlock Label, TelemetryProgressBar Bar)> _temps = new();
-    private readonly TextBlock _liftValue = Label("— мм", 16, TextBrush, true);
+    private readonly TextBlock _liftValue = Label("— мм", 12, TextBrush, true);
     private readonly TextBlock _otherSegmentLabel = new()
     {
         Foreground = System.Windows.Media.Brushes.White,
@@ -52,7 +52,7 @@ public sealed class BenchStressOverview : UserControl
     private readonly ColumnDefinition _otherSegmentColumn = new() { Width = new GridLength(100, GridUnitType.Star) };
     private readonly Border _otherSegment = new() { Background = Brush("#263B51") };
     // High-contrast dark labels live directly ON the wheel/knife colour segments.
-    // Hide them when the rendered segment is too narrow; the legend still has details.
+    // Hide them when the rendered segment is too narrow; no external labels are added.
     private readonly TextBlock _wheelSegmentLabel = new()
     {
         Foreground = System.Windows.Media.Brushes.Black,
