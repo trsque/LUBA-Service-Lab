@@ -2459,7 +2459,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                     var observedCommandSpeed = Math.Abs(currentWheelPercent) / 100d * 1.2;
                     var signedCurrent = await AverageFreshBmsAsync(
                         $"Колёса {observedCommandSpeed:0.00} м/с", afterMotorStart: true);
-                    var directWheelCurrents = _nodesWindow.GetStressDirectMotorCurrents();
+                    var directWheelCurrents = _nodesWindow.GetStressCalibratedDirectMotorCurrents();
                     double? directLeft = directWheelCurrents.TryGetValue("wheel_left", out var leftSideAmps)
                         ? leftSideAmps : null;
                     double? directRight = directWheelCurrents.TryGetValue("wheel_right", out var rightSideAmps)
@@ -2484,7 +2484,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 if (cuttersRunning && !_nodesWindow.IsStressActuatorGroupSuppressed("CUTTING"))
                 {
                     var signedCurrent = await AverageFreshBmsAsync("Оба ножа · BMS", afterMotorStart: true);
-                    var directKnifeCurrents = _nodesWindow.GetStressDirectMotorCurrents();
+                    var directKnifeCurrents = _nodesWindow.GetStressCalibratedDirectMotorCurrents();
                     double? directLeft = directKnifeCurrents.TryGetValue("knife_left", out var leftKnifeAmps)
                         ? leftKnifeAmps : null;
                     double? directRight = directKnifeCurrents.TryGetValue("knife_right", out var rightKnifeAmps)
