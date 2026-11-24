@@ -35,7 +35,7 @@ public sealed class BenchStressOverview : UserControl
     private readonly TextBlock _liftValue = Label("— мм", 16, TextBrush, true);
     private readonly TextBlock _otherSegmentLabel = new()
     {
-        Foreground = System.Windows.Media.Brushes.Black,
+        Foreground = System.Windows.Media.Brushes.White,
         FontWeight = FontWeights.Bold,
         FontSize = 9,
         HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
