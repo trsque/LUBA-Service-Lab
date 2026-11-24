@@ -4889,7 +4889,16 @@ public partial class NodesWindow : Window
                 RefreshFirmwareWheelDetails();
                 RefreshWheelCards();
                 RefreshMotorSelfChecks(time);
-                if (_stressRecording) RecordStressTelemetryFrame(time, "wheel_extended", snapshot.Values);
+                if (_stressRecording)
+                {
+                    var stressWheelExtendedValues = new Dictionary<string, double>(
+                        snapshot.Values, StringComparer.OrdinalIgnoreCase);
+                    foreach (var key in new[] { "lWMExtCur", "rWMExtCur" })
+                        if (stressWheelExtendedValues.TryGetValue(key, out var currentAmps))
+                            stressWheelExtendedValues[key] = ToConsumptionCurrent(currentAmps);
+                    StressWheelChart.AddSample(time, stressWheelExtendedValues);
+                    RecordStressTelemetryFrame(time, "wheel_extended", snapshot.Values);
+                }
                 break;
             case "cutting":
                 CaptureDashboardCutterFields(snapshot.Values, time);
@@ -4957,7 +4966,12 @@ public partial class NodesWindow : Window
                 CuttingUnifiedChart.AddSample(time, extendedCuttingValues);
                 if (_stressRecording)
                 {
-                    StressCuttingChart.AddSample(time, extendedCuttingValues);
+                    var stressCuttingChartValues = new Dictionary<string, double>(
+                        extendedCuttingValues, StringComparer.OrdinalIgnoreCase);
+                    foreach (var key in new[] { "lKMExtCur", "rKMExtCur" })
+                        if (stressCuttingChartValues.TryGetValue(key, out var currentAmps))
+                            stressCuttingChartValues[key] = ToConsumptionCurrent(currentAmps);
+                    StressCuttingChart.AddSample(time, stressCuttingChartValues);
                     RecordStressTelemetryFrame(time, "cutting_stress", extendedCuttingValues);
                     var cutterMotors = new[] { ("l", "LEFT"), ("r", "RIGHT") };
                     ObserveStressMotorMismatch("CUTTING", extendedCuttingValues, time, _stressCutterCommandPercent,
