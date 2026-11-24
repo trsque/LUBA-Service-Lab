@@ -30,6 +30,7 @@ public sealed class BenchCurrentEstimator
     public double? CuttingGroupAmps =>
         _cuttingLeftDirectAmps is { } left && _cuttingRightDirectAmps is { } right
             ? left + right : _cuttingGroupBmsAmps;
+    public double? CuttingBmsGroupAmps => _cuttingGroupBmsAmps;
     public string Status { get; private set; } = "Калибровка не выполнена";
 
     public IReadOnlyDictionary<double, double> WheelGroupSamples => _wheelGroupBySpeed;
