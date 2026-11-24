@@ -3200,18 +3200,21 @@
                                     <ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Margin="2,0,18,0" VerticalAlignment="Center">
-                                    <TextBlock x:Name="StressHeaderProgressText" FontWeight="SemiBold" Foreground="#3EE0A3" FontSize="12" Text="0% · 00:00 / 05:00"/>
+                                    <TextBlock x:Name="StressHeaderProgressText" FontWeight="SemiBold" Foreground="#3EE0A3" FontSize="12" Text="0% · 00:00 / 10:00"/>
                                     <controls:TelemetryProgressBar x:Name="StressHeaderProgressBar" Height="12" Minimum="0" Maximum="100" Value="0" Fill="{StaticResource AccentBrush}" Margin="0,4,0,0"/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                     <TextBlock Text="ВРЕМЯ · МИН" VerticalAlignment="Center" Foreground="#A9C6DD" Margin="0,0,7,0"/>
-                                    <ComboBox x:Name="StressDurationComboBox" Width="96" SelectedIndex="0" Margin="0,0,5,0">
-                                        <ComboBoxItem Tag="5" Content="5"/><ComboBoxItem Tag="10" Content="10"/>
-                                        <ComboBoxItem Tag="15" Content="15"/><ComboBoxItem Tag="20" Content="20"/>
-                                        <ComboBoxItem Tag="25" Content="25"/><ComboBoxItem Tag="30" Content="30"/>
-                                        <ComboBoxItem Tag="custom" Content="Вручную"/>
+                                    <ComboBox x:Name="StressDurationComboBox" Width="76" SelectedIndex="0" Margin="0,0,12,0">
+                                        <ComboBoxItem Tag="10" Content="10"/>
+                                        <ComboBoxItem Tag="20" Content="20"/>
+                                        <ComboBoxItem Tag="30" Content="30"/>
+                                        <ComboBoxItem Tag="40" Content="40"/>
+                                        <ComboBoxItem Tag="50" Content="50"/>
+                                        <ComboBoxItem Tag="60" Content="60"/>
+                                        <ComboBoxItem Tag="90" Content="90"/>
+                                        <ComboBoxItem Tag="120" Content="120"/>
                                     </ComboBox>
-                                    <TextBox x:Name="StressCustomMinutesBox" Width="48" Margin="0,0,12,0" Text="5" ToolTip="Время вручную, 1–180 минут"/>
                                     <Button x:Name="StartStressButton" Content="▶  ЗАПУСТИТЬ" Background="{StaticResource AccentBrush}" Click="StartStressButton_Click"/>
                                     <Button x:Name="StopStressButton" Content="■  ОСТАНОВИТЬ ТЕСТ" Background="{StaticResource ErrorBrush}" IsEnabled="False" Click="StopStressButton_Click"/>
                                 </StackPanel>
@@ -3233,7 +3236,7 @@
 
                         <Expander Header="Сводные цифровые показатели" IsExpanded="False" Margin="0,0,0,8">
                         <UniformGrid Columns="6" Margin="0,0,0,8">
-                            <Border Style="{StaticResource MetricCard}"><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="ВРЕМЯ"/><TextBlock x:Name="StressTimerText" Style="{StaticResource MetricValue}" Text="00:00 / 05:00"/></StackPanel></Border>
+                            <Border Style="{StaticResource MetricCard}"><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="ВРЕМЯ"/><TextBlock x:Name="StressTimerText" Style="{StaticResource MetricValue}" Text="00:00 / 10:00"/></StackPanel></Border>
                             <Border Style="{StaticResource MetricCard}" ToolTip="UI-index нагрузки: wheel command + cutting command + lift activity + battery power. Не является физической величиной."><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="LIVE LOAD"/><TextBlock x:Name="StressLoadText" Style="{StaticResource MetricValue}" Text="0%"/></StackPanel></Border>
                             <Border Style="{StaticResource MetricCard}"><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="PEAK"/><TextBlock x:Name="StressPeakText" Style="{StaticResource MetricValue}" Text="#0"/></StackPanel></Border>
                             <Border Style="{StaticResource MetricCard}"><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="ОШИБКИ"/><TextBlock x:Name="StressErrorText" Style="{StaticResource MetricValue}" Text="0"/></StackPanel></Border>
