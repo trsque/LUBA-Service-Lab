@@ -20,7 +20,8 @@ public sealed class BenchStressOverview : UserControl
         IReadOnlyDictionary<string, double> Wheels, IReadOnlyDictionary<string, double> Cutting,
         IReadOnlyDictionary<string, double> DirectMotorCurrentsAmps,
         double? LeftKnifeRpm, double? RightKnifeRpm, double? LiftHeightMm,
-        double? LiftDirectAmps, bool LiftMoving,
+        double? LiftDirectAmps, bool LiftMoving, double? LiftRawCurrent,
+        bool WheelTelemetryFresh, bool CuttingTelemetryFresh,
         double? CpuTemp, double? ImuTemp,
         double? BatteryTemp, double? BqTemp, double? MosTemp, double? CellT1, double? CellT2,
         double? BatteryCurrent, string? GroupStatus, double WheelCommandPercent, bool CuttingCommandOn);
@@ -33,8 +34,8 @@ public sealed class BenchStressOverview : UserControl
     private readonly Dictionary<string, MotorCard> _wheels = new();
     private readonly Dictionary<string, MotorCard> _cutters = new();
     private readonly Dictionary<string, (TextBlock Label, TelemetryProgressBar Bar)> _temps = new();
-    private readonly TextBlock _liftValue = Label("— мм", 12, TextBrush, true);
-    private readonly TextBlock _liftCurrent = Label("Ток — A", 9, Dim);
+    private readonly TextBlock _liftValue = Label("— мм", 16, TextBrush, true);
+    private readonly TextBlock _liftCurrent = Label("Ток — A", 13, Dim);
     private readonly TextBlock _otherSegmentLabel = new()
     {
         Foreground = System.Windows.Media.Brushes.White,
@@ -156,8 +157,8 @@ public sealed class BenchStressOverview : UserControl
             var line = new Grid();
             line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            line.Children.Add(Label(name, 9, Dim, true));
-            var value = Label("— °C", 9, TextBrush, true);
+            line.Children.Add(Label(name, 12, Dim, true));
+            var value = Label("— °C", 13, TextBrush, true);
             Grid.SetColumn(value, 1);
             line.Children.Add(value);
             item.Children.Add(line);
@@ -231,28 +232,33 @@ public sealed class BenchStressOverview : UserControl
     {
         chart.Unit = unit; chart.CompactMode = false; chart.ShowStatistics = false;
         chart.ShowLatestValueLabels = false; chart.ShowHiddenSeriesInLegend = false;
-        chart.LegendAtBottom = true;
+        chart.LegendAtSide = true;
         chart.HoverOnlyControls = true;
         chart.HideScaleBoundaryLabels = true;
-        chart.PreferredStandardHeight = 190; chart.Height = 190; chart.Configure(series);
+        chart.PreferredStandardHeight = 255; chart.MinHeight = 255; chart.Configure(series);
     }
     private static Border ChartTile(string title, RealtimeChart chart)
     {
-        var stack = new StackPanel(); stack.Children.Add(Label(title, 13, TextBrush, true));
-        stack.Children.Add(chart); return Tile(stack);
+        var panel = new DockPanel();
+        var heading = Label(title, 15, TextBrush, true);
+        DockPanel.SetDock(heading, Dock.Top);
+        panel.Children.Add(heading);
+        panel.Children.Add(chart);
+        return Tile(panel);
     }
     private static void AddMotor(System.Windows.Controls.Panel parent, Dictionary<string, MotorCard> store,
         string key, string name, bool cutter)
     {
         var stack = new StackPanel();
-        stack.Children.Add(Label(name, 10, cutter ? Brush("#B9A1FF") : Brush("#52CFFF"), true));
-        var speed = Label(cutter ? "RPM —" : "— м/с", 13, TextBrush, true);
+        stack.Children.Add(Label(name, 12, cutter ? Brush("#B9A1FF") : Brush("#52CFFF"), true));
+        var speed = Label(cutter ? "RPM —" : "— м/с", 17, TextBrush, true);
         var speedBar = NewBar(); speedBar.Height = 7;
         stack.Children.Add(speed);
         stack.Children.Add(speedBar);
-        var current = Label("Ток —", 9, Dim);
+        var current = Label("Ток —", 13, Dim);
+        current.TextWrapping = TextWrapping.Wrap;
         stack.Children.Add(current);
-        var temp = Label("T — °C", 9, Dim);
+        var temp = Label("T — °C", 12, Dim);
         stack.Children.Add(temp);
         var card = Tile(stack); card.Padding = new Thickness(5, 2, 5, 2);
         card.Margin = new Thickness(2, 2, 2, 0);
@@ -302,25 +308,27 @@ public sealed class BenchStressOverview : UserControl
     }
     private static void Motor(MotorCard card, double? speed,
         LubaLinkInspector.Services.BenchCurrentEstimator.MotorCurrentValue? current,
-        double? temp, bool cutter)
+        double? temp, bool cutter, double? rawCurrent = null)
     {
         card.Speed.Text = cutter ? $"{Fmt(speed, "0")} RPM" : $"{Fmt(speed, "0.00")} м/с";
-        UpdateCurrent(card.Current, current);
+        UpdateCurrent(card.Current, current, rawCurrent);
         card.Temp.Text = $"T {Fmt(temp, "0.0")} °C";
         Animate(card.SpeedBar, speed is null ? null : Math.Abs(speed.Value), 0, cutter ? 4000 : 1.2);
         card.Temp.Foreground = Ramp(temp, 0, 50);
     }
 
     private static void UpdateCurrent(TextBlock display,
-        LubaLinkInspector.Services.BenchCurrentEstimator.MotorCurrentValue? current)
+        LubaLinkInspector.Services.BenchCurrentEstimator.MotorCurrentValue? current, double? rawCurrent = null)
     {
         var currentText = current is { } reading
             ? $"{(reading.IsDirect ? "" : "≈ ")}Ток {(Math.Abs(reading.Amps) < 0.005 ? 0 : -Math.Abs(reading.Amps)):0.00} A"
             : "Ток — A";
+        if (rawCurrent is { } raw && double.IsFinite(raw) && current is not { IsDirect: true })
+            currentText = current is null ? $"Ток {raw:0.00} RAW" : $"{currentText} · {raw:0.00} RAW";
         if (display.Text != currentText)
         {
             display.Text = currentText;
-            display.BeginAnimation(UIElement.OpacityProperty, current is null ? null :
+            display.BeginAnimation(UIElement.OpacityProperty, current is null && rawCurrent is null ? null :
                 new DoubleAnimation(0.65, 1, new Duration(TimeSpan.FromMilliseconds(180)))
                 { FillBehavior = FillBehavior.Stop });
         }
@@ -441,7 +449,8 @@ public sealed class BenchStressOverview : UserControl
                 current = new(Math.Max(0, wheelDelta - knownSide) / (knownSide > 0 ? 2 : 4), false);
             }
             wheelCurrents[key] = current;
-            Motor(card, speed, current, Find(s.Wheels, key + "WMTemp"), false);
+            Motor(card, speed, current, Find(s.Wheels, key + "WMTemp"), false,
+                s.WheelTelemetryFresh ? Find(s.Wheels, key + "WMCur") : null);
         }
 
         var leftCurrent = !s.CuttingCommandOn
@@ -459,15 +468,17 @@ public sealed class BenchStressOverview : UserControl
                 rightCurrent = new(leftCurrent is { IsDirect: true } leftReading
                     ? Math.Max(0, knifeDelta - leftReading.Amps) : knifeDelta / 2, false);
         }
-        Motor(_cutters["l"], s.LeftKnifeRpm, leftCurrent, Find(s.Cutting, "lKMTemp"), true);
-        Motor(_cutters["r"], s.RightKnifeRpm, rightCurrent, Find(s.Cutting, "rKMTemp"), true);
+        Motor(_cutters["l"], s.LeftKnifeRpm, leftCurrent, Find(s.Cutting, "lKMTemp"), true,
+            s.CuttingTelemetryFresh ? Find(s.Cutting, "lKMCur") : null);
+        Motor(_cutters["r"], s.RightKnifeRpm, rightCurrent, Find(s.Cutting, "rKMTemp"), true,
+            s.CuttingTelemetryFresh ? Find(s.Cutting, "rKMCur") : null);
 
         _liftValue.Text = $"{Fmt(s.LiftHeightMm, "0.0")} мм";
         var liftCurrent = _calibration?.LiftMotorCurrent(s.LiftDirectAmps, s.LiftMoving);
         if (liftCurrent is null && s.LiftMoving && commandSpeed < 0.05 &&
             !s.CuttingCommandOn && previewDelta is { } liftDelta)
             liftCurrent = new(liftDelta, false);
-        UpdateCurrent(_liftCurrent, liftCurrent);
+        UpdateCurrent(_liftCurrent, liftCurrent, s.LiftRawCurrent);
         Animate(_liftBar, s.LiftHeightMm, 25, 70);
         Temperature("cpu", s.CpuTemp); Temperature("imu", s.ImuTemp);
         Temperature("battery", s.BatteryTemp); Temperature("bq", s.BqTemp);

@@ -5743,16 +5743,21 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
                 AutoPollStatusText.Text = "Живая телеметрия выполняется…";
                 _nodesWindow.SetAutoPollStatus("Живая телеметрия выполняется…");
+                var stressBmsPriority = _stressTestCancellation is not null && mode != BleWorkloadMode.Archive;
                 try
                 {
-                    if (chargePriority)
+                    if (chargePriority || stressBmsPriority)
                     {
                         // BMS first during charging. One serialized loop prevents
                         // overlapping TX; TX does not imply a real RX telemetry sample.
                         if (DateTimeOffset.Now >= nextBmsPoll)
                         {
-                            await _robot.RequestAutomaticBmsPollAsync(cancellationToken);
-                            nextBmsPoll = DateTimeOffset.Now + profile.BmsInterval;
+                            var bmsAge = DateTimeOffset.Now - (_lastBmsSampleAt ?? DateTimeOffset.MinValue);
+                            if (stressBmsPriority && bmsAge >= TimeSpan.FromSeconds(3))
+                                CaptureUiMarker("STRESS BMS RETRY", $"last valid RX age={bmsAge.TotalSeconds:0.0}s");
+                            await _robot.RequestAutomaticBmsPollAsync(cancellationToken, stressBmsPriority);
+                            nextBmsPoll = DateTimeOffset.Now + (stressBmsPriority && bmsAge >= TimeSpan.FromSeconds(3)
+                                ? TimeSpan.FromMilliseconds(750) : profile.BmsInterval);
                         }
                         await _robot.RequestFastTelemetryPollAsync(cancellationToken, true);
                     }

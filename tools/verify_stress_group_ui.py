@@ -23,7 +23,8 @@ assert 'НОЖИ {distribution.CuttingPercent:0}% · {-Math.Abs(cutters):0.00} A
 assert "Foreground = System.Windows.Media.Brushes.Black" in overview
 assert "_otherSegment.Child = _otherSegmentLabel" in overview
 assert "_otherSegment.ActualWidth >= 112" in overview
-assert "RAW" not in overview
+assert 'Ток {raw:0.00} RAW' in overview
+assert 'currents["lift"] = -Math.Abs(lift.Amps)' in overview
 assert '0 : -Math.Abs(reading.Amps)):0.00} A' in overview
 
 # Compact top row: lift is beneath cutters, not beneath temperatures.
@@ -68,7 +69,8 @@ assert 'Series("lWMExtCur", "Ток · левая сторона"' in nodes
 assert 'public bool LegendAtBottom { get; set; }' in chart
 assert 'var plotTop = LegendAtBottom ? 12 : legendHeight' in chart
 assert 'var y = LegendAtBottom ? _plotArea.Bottom + 27 : 10d' in chart
-assert 'chart.LegendAtBottom = true' in overview
+assert 'chart.LegendAtSide = true' in overview
+assert 'chart.HoverOnlyControls = true' in overview
 assert 'StressWheelChart.LegendAtBottom = true' in nodes
 assert 'StressCuttingChart.LegendAtBottom = true' in nodes
 assert 'legendAtBottom: true' in chart_test

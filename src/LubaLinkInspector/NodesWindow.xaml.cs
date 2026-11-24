@@ -6983,6 +6983,13 @@ public partial class NodesWindow : Window
             LiftMoving: _lastLiftAt is { } heightRx &&
                 DateTimeOffset.Now - heightRx <= TimeSpan.FromSeconds(2) &&
                 _liftDirection is "Поднимается" or "Опускается",
+            LiftRawCurrent: _lastLiftAt is { } liftSampleAt &&
+                DateTimeOffset.Now - liftSampleAt <= TimeSpan.FromSeconds(2)
+                ? FiniteValue(_latestLiftValues, "current") : null,
+            WheelTelemetryFresh: _lastWheelTelemetryAt is { } wheelSampleAt &&
+                DateTimeOffset.Now - wheelSampleAt <= TimeSpan.FromSeconds(2),
+            CuttingTelemetryFresh: _lastCutterSampleAt is { } cutterSampleAt &&
+                DateTimeOffset.Now - cutterSampleAt <= TimeSpan.FromSeconds(2),
             CpuTemp: _lastCpuTemperature, ImuTemp: _lastImuTemperature,
             BatteryTemp: _lastBatteryTemperature,
             BqTemp: ResolveStoredTemperature(_latestBmsValues, "bq_temperature"),

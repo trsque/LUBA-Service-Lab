@@ -149,6 +149,7 @@ public sealed class RealtimeChart : FrameworkElement
     public bool ShowHiddenSeriesInLegend { get; set; } = true;
     /// <summary>Places the interactive series legend below the plot instead of above it.</summary>
     public bool LegendAtBottom { get; set; }
+    public bool LegendAtSide { get; set; }
     public bool HoverOnlyControls { get; set; }
     public bool HideScaleBoundaryLabels { get; set; }
     /// <summary>Draws each scale group as a separate horizontal track on one common time axis.</summary>
@@ -472,7 +473,13 @@ public sealed class RealtimeChart : FrameworkElement
         var legendHeight = Math.Max(35, 14 + EstimateLegendRows(legendSeries, width) * 19 + stateLegendRows * 18);
         var plotTop = LegendAtBottom ? 12 : legendHeight;
         var plotBottomReserve = LegendAtBottom ? legendHeight + 38 : 38;
-        _plotArea = new Rect(98, plotTop, Math.Max(width - (hasRightAxis ? 170 : 120), 1),
+        var sideReserve = LegendAtSide ? Math.Min(165, width * 0.32) : 0;
+        if (LegendAtSide)
+        {
+            plotTop = 12;
+            plotBottomReserve = 29;
+        }
+        _plotArea = new Rect(98, plotTop, Math.Max(width - (hasRightAxis ? 170 : 120) - sideReserve, 1),
             Math.Max(height - plotTop - plotBottomReserve, 1));
         var nonEmptySeries = _series.Select(item => _samples[item.Key]).Where(points => points.Count > 0).ToArray();
         if (nonEmptySeries.Length == 0)
@@ -1447,6 +1454,11 @@ public sealed class RealtimeChart : FrameworkElement
         if (HoverOnlyControls && !IsMouseOver) return;
         var x = 14d;
         var y = LegendAtBottom ? _plotArea.Bottom + 27 : 10d;
+        if (LegendAtSide)
+        {
+            x = _plotArea.Right + 10;
+            y = 42;
+        }
         foreach (var definition in series)
         {
             var visible = VisibleSamples(definition.Key);
@@ -1464,12 +1476,25 @@ public sealed class RealtimeChart : FrameworkElement
             var enabled = IsSeriesVisible(definition.Key);
             var text = $"{(enabled ? "●" : "○")} {definition.Label}: {(enabled ? value + stats : "скрыто")}";
             var estimatedWidth = Math.Max(120, text.Length * 6.7);
-            if (x + estimatedWidth > ActualWidth - 18 && x > 14) { x = 14; y += 19; }
+            if (!LegendAtSide && x + estimatedWidth > ActualWidth - 18 && x > 14) { x = 14; y += 19; }
             var color = !enabled ? MediaColor.FromRgb(105, 126, 151) :
                 latest is not null ? ValueColor(definition, latest.Value) : definition.Color;
-            DrawText(dc, text, 12, new WpfPoint(x, y), color);
-            _legendHitAreas[definition.Key] = new Rect(x - 3, y - 3, estimatedWidth, 19);
-            x += estimatedWidth;
+            if (LegendAtSide)
+            {
+                var available = Math.Max(0, ActualWidth - x - 5);
+                if (available == 0 || y + 15 > ActualHeight) break;
+                dc.PushClip(new RectangleGeometry(new Rect(x, y, available, 15)));
+                DrawText(dc, text, 11, new WpfPoint(x, y), color);
+                dc.Pop();
+                _legendHitAreas[definition.Key] = new Rect(x, y, available, 15);
+                y += 15;
+            }
+            else
+            {
+                DrawText(dc, text, 12, new WpfPoint(x, y), color);
+                _legendHitAreas[definition.Key] = new Rect(x - 3, y - 3, estimatedWidth, 19);
+                x += estimatedWidth;
+            }
         }
         if (series.Any(item => item.IsState))
         {

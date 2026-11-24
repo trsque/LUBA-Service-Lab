@@ -1340,7 +1340,7 @@ public sealed class BleRobotClient : IAsyncDisposable
         }
     }
 
-    public async Task RequestAutomaticBmsPollAsync(CancellationToken cancellationToken)
+    public async Task RequestAutomaticBmsPollAsync(CancellationToken cancellationToken, bool stressPriority = false)
     {
         await _operationGate.WaitAsync(cancellationToken);
         try
@@ -1348,8 +1348,10 @@ public sealed class BleRobotClient : IAsyncDisposable
             // The live loop needs only the lightweight standard battery report.
             // Extended PDT/BMS and LiDAR queries remain available on demand and must not
             // block motor telemetry every second.
-            await SendBackgroundPayloadAsync(LubaProtocol.CreateRegularBatteryRequest(NextSequence()),
-                "Быстрый запрос батареи / SOC", "poll:battery:regular", cancellationToken);
+            await SendPayloadAsync(LubaProtocol.CreateRegularBatteryRequest(NextSequence()),
+                stressPriority ? "Стресс-тест · приоритетный опрос BMS" : "Быстрый запрос батареи / SOC",
+                priority: stressPriority ? BleTxPriority.Service : BleTxPriority.Background,
+                deduplicationKey: "poll:battery:regular", cancellationToken: cancellationToken);
         }
         finally
         {
