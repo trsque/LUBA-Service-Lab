@@ -6,6 +6,56 @@ namespace LubaLinkInspector;
 
 public partial class NodesWindow
 {
+    private readonly Dictionary<string, List<double>> _stressDirectCurrentSamples =
+        new(StringComparer.OrdinalIgnoreCase);
+    private IReadOnlyDictionary<string, double> _lastStressCalibratedDirectMotorCurrents =
+        new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+    private bool _stressDirectCurrentSampling;
+
+    public void BeginStressDirectMotorCurrentSampling()
+    {
+        _stressDirectCurrentSamples.Clear();
+        _stressDirectCurrentSampling = true;
+    }
+
+    /// <summary>Collects fresh extended amp values only during the settled 10-second calibration window.</summary>
+    public void CaptureStressDirectMotorCurrentSample(string node, IReadOnlyDictionary<string, double> values)
+    {
+        if (!_stressDirectCurrentSampling) return;
+        var channels = node switch
+        {
+            "wheel_extended" => new[] { ("lWMExtCur", "wheel_left"), ("rWMExtCur", "wheel_right") },
+            "cutting_extended" => new[] { ("lKMExtCur", "knife_left"), ("rKMExtCur", "knife_right") },
+            _ => Array.Empty<(string Source, string Target)>()
+        };
+        foreach (var (source, target) in channels)
+        {
+            if (!values.TryGetValue(source, out var current) ||
+                !double.IsFinite(current) || Math.Abs(current) < 0.05)
+                continue;
+            if (!_stressDirectCurrentSamples.TryGetValue(target, out var samples))
+                _stressDirectCurrentSamples[target] = samples = new List<double>();
+            samples.Add(Math.Abs(current));
+        }
+    }
+
+    public void EndStressDirectMotorCurrentSampling()
+    {
+        _stressDirectCurrentSampling = false;
+        var averaged = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (key, samples) in _stressDirectCurrentSamples)
+        {
+            // At least two distinct telemetry frames are required; a single stale or transient
+            // value is not enough to classify a channel as a usable direct amp source.
+            if (samples.Count >= 2)
+                averaged[key] = samples.Sum() / samples.Count;
+        }
+        _lastStressCalibratedDirectMotorCurrents = averaged;
+    }
+
+    public IReadOnlyDictionary<string, double> GetStressCalibratedDirectMotorCurrents() =>
+        _lastStressCalibratedDirectMotorCurrents;
+
     /// <summary>Read-only display of measured BMS deltas, never actuator feedback.</summary>
     public void SetStressCurrentCalibration(BenchCurrentEstimator? calibration)
     {
