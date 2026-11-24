@@ -2877,6 +2877,7 @@ public partial class NodesWindow : Window
         StressPowerChart.MultiTrackMode = true;
         StressPowerChart.ShowStatistics = false;
         StressPowerChart.ShowHiddenSeriesInLegend = false;
+        StressPowerChart.LegendAtBottom = true;
         StressPowerChart.Configure(
             Series("voltage", "Battery Voltage", "#45D49D", "V", scaleGroup: "stress-voltage", scaleMinimum: 18, scaleMaximum: 26, trackLabel: "POWER"),
             Series("current", "Battery Current", "#5CA9FF", "A", scaleGroup: "stress-current", trackLabel: "POWER"),
@@ -2900,6 +2901,8 @@ public partial class NodesWindow : Window
         StressWheelChart.CursorGroup = "stress-test";
         StressWheelChart.MultiTrackMode = true;
         StressWheelChart.ShowStatistics = false;
+        StressWheelChart.ShowHiddenSeriesInLegend = false;
+        StressWheelChart.LegendAtBottom = true;
         StressWheelChart.Configure(
             Series("wheel_command", "Command", "#FFB648", "%", scaleGroup: "stress-wheel-command", scaleMinimum: -100, scaleMaximum: 100, trackLabel: "COMMAND"),
             Series("lfWMSpe", "LF speed", "#45D49D", "м/с", scaleGroup: "stress-wheel-speed", trackLabel: "SPEED"),
@@ -2920,8 +2923,8 @@ public partial class NodesWindow : Window
             Series("rfWMPhaseCur", "RF phase current", "#BAE6FD", "RAW", scaleGroup: "stress-wheel-phase-current", trackLabel: "PHASE CURRENT"),
             Series("lbWMPhaseCur", "LR phase current", "#FDE68A", "RAW", scaleGroup: "stress-wheel-phase-current", trackLabel: "PHASE CURRENT"),
             Series("rbWMPhaseCur", "RR phase current", "#F5D0FE", "RAW", scaleGroup: "stress-wheel-phase-current", trackLabel: "PHASE CURRENT"),
-            Series("lWMExtCur", "Drive L current", "#14B8A6", "A", scaleGroup: "stress-drive-current", trackLabel: "DRIVE CONTROLLERS"),
-            Series("rWMExtCur", "Drive R current", "#0EA5E9", "A", scaleGroup: "stress-drive-current", trackLabel: "DRIVE CONTROLLERS"),
+            Series("lWMExtCur", "Ток · левая сторона", "#14B8A6", "A", scaleGroup: "stress-drive-current", trackLabel: "ТОК"),
+            Series("rWMExtCur", "Ток · правая сторона", "#0EA5E9", "A", scaleGroup: "stress-drive-current", trackLabel: "ТОК"),
             Series("lWMExtRpm", "Drive L RPM", "#8BE0BB", "rpm", scaleGroup: "stress-drive-rpm", trackLabel: "DRIVE RPM"),
             Series("rWMExtRpm", "Drive R RPM", "#8DC8FF", "rpm", scaleGroup: "stress-drive-rpm", trackLabel: "DRIVE RPM"),
             Series("lWMTargetRpm", "Drive L target", "#B4F06A", "rpm", scaleGroup: "stress-drive-rpm", trackLabel: "DRIVE RPM"),
@@ -2951,14 +2954,16 @@ public partial class NodesWindow : Window
         StressCuttingChart.CursorGroup = "stress-test";
         StressCuttingChart.MultiTrackMode = true;
         StressCuttingChart.ShowStatistics = false;
+        StressCuttingChart.ShowHiddenSeriesInLegend = false;
+        StressCuttingChart.LegendAtBottom = true;
         StressCuttingChart.Configure(
             Series("cutting_command", "Command", "#FFB648", "%", scaleGroup: "stress-cutter-command", scaleMinimum: 0, scaleMaximum: 100, trackLabel: "COMMAND"),
             Series("lKMSpe", "Left RPM", "#45D49D", "rpm", scaleGroup: "stress-cutter-rpm", scaleMinimum: 0, scaleMaximum: 3000, plotAbsoluteValue: true, trackLabel: "RPM"),
             Series("rKMSpe", "Right RPM", "#5CA9FF", "rpm", scaleGroup: "stress-cutter-rpm", scaleMinimum: 0, scaleMaximum: 3000, plotAbsoluteValue: true, trackLabel: "RPM"),
             Series("lKMCur", "Left MotorPhaseCurrent", "#45D49D", "RAW", scaleGroup: "stress-cutter-current", trackLabel: "PHASE CURRENT"),
             Series("rKMCur", "Right MotorPhaseCurrent", "#5CA9FF", "RAW", scaleGroup: "stress-cutter-current", trackLabel: "PHASE CURRENT"),
-            Series("lKMExtCur", "Left current · extended", "#14B8A6", "A", scaleGroup: "stress-cutter-current", trackLabel: "CURRENT"),
-            Series("rKMExtCur", "Right current · extended", "#0EA5E9", "A", scaleGroup: "stress-cutter-current", trackLabel: "CURRENT"),
+            Series("lKMExtCur", "Ток · левый нож", "#14B8A6", "A", scaleGroup: "stress-cutter-current", trackLabel: "ТОК"),
+            Series("rKMExtCur", "Ток · правый нож", "#0EA5E9", "A", scaleGroup: "stress-cutter-current", trackLabel: "ТОК"),
             Series("lKMPhaseCur", "Left phase current", "#99F6E4", "RAW", scaleGroup: "stress-cutter-phase-current", trackLabel: "PHASE CURRENT"),
             Series("rKMPhaseCur", "Right phase current", "#BAE6FD", "RAW", scaleGroup: "stress-cutter-phase-current", trackLabel: "PHASE CURRENT"),
             Series("lKMTargetSpe", "Left target RPM", "#B4F06A", "rpm", scaleGroup: "stress-cutter-target-rpm", trackLabel: "TARGET RPM"),
@@ -2980,11 +2985,13 @@ public partial class NodesWindow : Window
         foreach (var key in new[] { "lfWMCur", "rfWMCur", "lbWMCur", "rbWMCur", "lfWMEstCur", "rfWMEstCur", "lbWMEstCur", "rbWMEstCur",
                      "lfWMPhaseCur", "rfWMPhaseCur", "lbWMPhaseCur", "rbWMPhaseCur" })
             StressWheelChart.SetSeriesVisible(key, false);
-        foreach (var key in new[] { "lKMExtCur", "rKMExtCur", "lKMPhaseCur", "rKMPhaseCur" })
+        foreach (var key in new[] { "lKMCur", "rKMCur", "lKMPhaseCur", "rKMPhaseCur" })
             StressCuttingChart.SetSeriesVisible(key, false);
         StressLiftChart.CursorGroup = "stress-test";
         StressLiftChart.MultiTrackMode = true;
         StressLiftChart.ShowStatistics = false;
+        StressLiftChart.ShowHiddenSeriesInLegend = false;
+        StressLiftChart.LegendAtBottom = true;
         StressLiftChart.Configure(
             Series("lift_target", "Target", "#FFB648", "мм", scaleGroup: "stress-lift-height", scaleMinimum: 25, scaleMaximum: 70, trackLabel: "HEIGHT"),
             Series("height", "Actual", "#45D49D", "мм", scaleGroup: "stress-lift-height", scaleMinimum: 25, scaleMaximum: 70, trackLabel: "HEIGHT"),
@@ -3003,6 +3010,8 @@ public partial class NodesWindow : Window
         StressElectronicsChart.CursorGroup = "stress-test";
         StressElectronicsChart.MultiTrackMode = true;
         StressElectronicsChart.ShowStatistics = false;
+        StressElectronicsChart.ShowHiddenSeriesInLegend = false;
+        StressElectronicsChart.LegendAtBottom = true;
         StressElectronicsChart.Configure(
             Series("cpu_temperature", "CPU / X3", "#FFB648", "°C", scaleGroup: "stress-electronics-temp", scaleMinimum: 0, scaleMaximum: 100, trackLabel: "TEMPERATURE"),
             Series("mcu_temperature", "MCU / SoC", "#5CA9FF", "°C", scaleGroup: "stress-electronics-temp", scaleMinimum: 0, scaleMaximum: 100, trackLabel: "TEMPERATURE"),
@@ -3033,6 +3042,8 @@ public partial class NodesWindow : Window
         StressPositioningChart.CursorGroup = "stress-test";
         StressPositioningChart.MultiTrackMode = true;
         StressPositioningChart.ShowStatistics = false;
+        StressPositioningChart.ShowHiddenSeriesInLegend = false;
+        StressPositioningChart.LegendAtBottom = true;
         StressPositioningChart.Configure(
             Series("rtk_status", "GNSS robot", "#45D49D", null, false, ChartSeriesRenderMode.Step, true, scaleGroup: "stress-position-state", trackLabel: "STATES"),
             Series("rtk_link", "RTK corrections", "#5CA9FF", null, false, ChartSeriesRenderMode.Step, true, scaleGroup: "stress-position-state", trackLabel: "STATES"),
