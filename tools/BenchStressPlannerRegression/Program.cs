@@ -76,6 +76,60 @@ Check(Math.Abs(estimate.WheelGroupAmps(0.3)!.Value - 0.8) < 1e-6, "low speed whe
 Check(Math.Abs(estimate.WheelGroupAmps(1.2)!.Value - 4.0) < 1e-6, "full speed wheel group");
 Check(Math.Abs(estimate.WheelGroupAmps(0.75)!.Value - 2.4) < 1e-6, "wheel speed interpolation");
 Check(Math.Abs(estimate.CuttingGroupAmps!.Value - 2.0) < 1e-6, "combined knife group");
+
+// Direct amp channels take precedence; missing/near-zero channels use BMS group calibration.
+var direct = new BenchCurrentEstimator();
+direct.SetIdle(-0.4);
+direct.AddWheelGroup(0.3, -1.2, 0.6, 0.8);
+direct.AddWheelGroup(1.2, -4.4, 1.6, 2.4);
+Check(Math.Abs(direct.WheelGroupAmps(1.2)!.Value - 4.0) < 1e-6,
+    "both direct wheel-side amp channels should replace BMS estimate");
+var directLf = direct.WheelMotorCurrent("lf", 1.2)
+    ?? throw new Exception("left wheel direct-side current missing");
+var directRf = direct.WheelMotorCurrent("rf", 1.2)
+    ?? throw new Exception("right wheel direct-side current missing");
+Check(Math.Abs(directLf.Amps - 0.8) < 1e-6 && !directLf.IsDirect,
+    "left side controller current must be split across two wheels");
+Check(Math.Abs(directRf.Amps - 1.2) < 1e-6 && !directRf.IsDirect,
+    "right side controller current must be split across two wheels");
+
+var partialWheels = new BenchCurrentEstimator();
+partialWheels.SetIdle(-0.4);
+partialWheels.AddWheelGroup(1.2, -4.4, 0.0, 1.2);
+Check(Math.Abs(partialWheels.WheelGroupAmps(1.2)!.Value - 4.0) < 1e-6,
+    "one missing side must retain full BMS group fallback");
+var missingLeft = partialWheels.WheelMotorCurrent("lf", 1.2)
+    ?? throw new Exception("missing wheel side did not receive BMS fallback");
+var knownRight = partialWheels.WheelMotorCurrent("rf", 1.2)
+    ?? throw new Exception("known wheel side current missing");
+Check(Math.Abs(missingLeft.Amps - 1.4) < 1e-6,
+    "missing left side should receive calibrated residual");
+Check(Math.Abs(knownRight.Amps - 0.6) < 1e-6,
+    "known right side should use direct controller current");
+
+var directKnives = new BenchCurrentEstimator();
+directKnives.SetIdle(-0.4);
+directKnives.SetCuttingGroup(-2.4, 0.7, 1.1);
+Check(Math.Abs(directKnives.CuttingGroupAmps!.Value - 1.8) < 1e-6,
+    "both direct knife currents should replace BMS group estimate");
+var directKnifeLeft = directKnives.CuttingMotorCurrent(true)
+    ?? throw new Exception("direct left knife current missing");
+var directKnifeRight = directKnives.CuttingMotorCurrent(false)
+    ?? throw new Exception("direct right knife current missing");
+Check(directKnifeLeft.IsDirect && Math.Abs(directKnifeLeft.Amps - 0.7) < 1e-6,
+    "left knife direct amp channel not preferred");
+Check(directKnifeRight.IsDirect && Math.Abs(directKnifeRight.Amps - 1.1) < 1e-6,
+    "right knife direct amp channel not preferred");
+
+var partialKnives = new BenchCurrentEstimator();
+partialKnives.SetIdle(-0.4);
+partialKnives.SetCuttingGroup(-2.4, 0.8, 0.01);
+Check(Math.Abs(partialKnives.CuttingGroupAmps!.Value - 2.0) < 1e-6,
+    "near-zero knife channel must fall back to BMS group total");
+var fallbackKnife = partialKnives.CuttingMotorCurrent(false)
+    ?? throw new Exception("missing knife did not receive BMS fallback");
+Check(!fallbackKnife.IsDirect && Math.Abs(fallbackKnife.Amps - 1.2) < 1e-6,
+    "missing knife should receive calibrated residual");
 Check(Math.Abs(BenchCurrentEstimator.SharePercent(4, -5)!.Value - 80) < 1e-6, "wheel group BMS share");
 Check(Math.Abs(BenchCurrentEstimator.SharePercent(2, -5)!.Value - 40) < 1e-6, "knife group BMS share");
 Check(BenchCurrentEstimator.SharePercent(4, -3) is > 100, "percent must not be force-normalized");
