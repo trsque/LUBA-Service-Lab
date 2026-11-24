@@ -9,7 +9,7 @@ Experimental Windows x64 test release. Hardware validation on a guarded workshop
 
 ## Motor-current display and calibration
 - Visible motor cards and the overview current chart now show **negative consumption values in A**, without RAW labels.
-- Prefer fresh verified extended current channels when their absolute value is at least **0.05 A**:
+- Prefer verified extended current channels averaged across the same settled **10-second window** (at least two fresh telemetry frames, absolute current at least **0.05 A**):
   - Left/right drive controller channels: `lWMExtCur` / `rWMExtCur`.
   - Left/right cutter channels: `lKMExtCur` / `rKMExtCur`.
 - If a direct channel is missing, stale or near zero, use the corresponding BMS group calibration captured after **3 seconds settling + 10 seconds averaging**.
