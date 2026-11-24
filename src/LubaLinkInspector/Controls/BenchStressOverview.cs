@@ -344,14 +344,14 @@ public sealed class BenchStressOverview : UserControl
         _otherSegmentColumn.Width = new GridLength(distribution.VisibleRemainderPercent, GridUnitType.Star);
         _otherSegment.Background = Brush("#64748B");
         _wheelSegmentLabel.Text = distribution.WheelsAmps is { } wheels && distribution.VisibleWheelsPercent >= 1
-            ? $"КОЛЁСА {-Math.Abs(wheels):0.00} A · {distribution.WheelsPercent:0}%"
+            ? $"КОЛЁСА {distribution.WheelsPercent:0}% · {-Math.Abs(wheels):0.00} A"
             : "";
         _cuttingSegmentLabel.Text = distribution.CuttingAmps is { } cutters && distribution.VisibleCuttingPercent >= 1
-            ? $"НОЖИ {-Math.Abs(cutters):0.00} A · {distribution.CuttingPercent:0}%"
+            ? $"НОЖИ {distribution.CuttingPercent:0}% · {-Math.Abs(cutters):0.00} A"
             : "";
         var remainingAmps = distribution.TotalAmps * distribution.RemainderPercent / 100d;
         _otherSegmentLabel.Text = distribution.RemainderPercent >= 1
-            ? $"ОСТАТОК {-remainingAmps:0.00} A · {distribution.RemainderPercent:0}%"
+            ? $"ОСТАТОК {distribution.RemainderPercent:0}% · {-remainingAmps:0.00} A"
             : "";
         UpdateSegmentLabelVisibility();
     }
