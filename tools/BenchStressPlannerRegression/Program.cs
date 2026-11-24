@@ -170,4 +170,15 @@ Check(BenchCurrentEstimator.Distribute(1, 1, +3.0) is null,
     "charging BMS must not be displayed as a distribution");
 Check(BenchCurrentEstimator.Distribute(1, 1, 0.0) is null,
     "near-zero BMS cannot support meaningful motor percentages");
-Console.WriteLine("PASS: 1.2 m/s, cutter cycles, BMS group shares, stacked budgets and overload safety");
+var independentSources = new BenchCurrentEstimator();
+independentSources.SetIdle(-0.5);
+independentSources.AddWheelGroup(1.2, -2.5);
+independentSources.SetCuttingGroup(null, 0.45, 0.5);
+Check(independentSources.CuttingMotorCurrent(true) is { IsDirect: true, Amps: 0.45 } &&
+    independentSources.CuttingBmsGroupAmps is null, "wheel fallback must not force knife fallback");
+independentSources.SetLiftBmsSample(-1.25);
+Check(independentSources.LiftMotorCurrent(null, true) is { IsDirect: false, Amps: 0.75 } &&
+    independentSources.LiftMotorCurrent(null, false) is null &&
+    independentSources.LiftMotorCurrent(0.4, true) is { IsDirect: true, Amps: 0.4 },
+    "lift estimate is available only in motion; fresh direct channel wins");
+Console.WriteLine("PASS: stress planner, independent current sources, BMS budgets and lift fallback");

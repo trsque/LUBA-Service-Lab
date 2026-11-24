@@ -303,6 +303,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private bool _isShuttingDown;
     private double? _lastLiftHeightMm;
     private DateTimeOffset? _lastLiftHeightAt;
+    private (DateTimeOffset At, double Amps)? _stressLiftDirect;
     private double _lastLiftSpeedMmPerSecond;
     private List<(DateTimeOffset Time, int? Rtk, int? Vio, int? Gps, int? L2)>? _positioningTestSamples;
     private readonly System.Windows.Threading.DispatcherTimer _connectionHealthTimer = new()
@@ -2422,6 +2423,43 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             }
         }
 
+        async Task ConfirmCalibrationStopAsync(bool wheels, DateTimeOffset requestedAt)
+        {
+            var deadline = System.Diagnostics.Stopwatch.StartNew();
+            while (deadline.Elapsed < TimeSpan.FromSeconds(8))
+            {
+                CheckSafety();
+                if (wheels
+                    ? _lastWheelSampleAt > requestedAt && _lastWheelSpeedAbs is >= 0 and <= 0.02
+                    : _lastCutterSampleAt > requestedAt && _lastCutterRpm is >= 0 and <= 100)
+                    return;
+                await Task.Delay(150, token);
+            }
+            throw new InvalidOperationException(wheels
+                ? "Калибровка: не подтверждена остановка колёс."
+                : "Калибровка: не подтверждена остановка ножей.");
+        }
+
+        async Task<IReadOnlyDictionary<string, double>> ProbeDirectCurrentAsync(string stage)
+        {
+            _nodesWindow.ShowStressCalibrationStage(stage + " · прямой ток, 5 с");
+            _nodesWindow.BeginStressDirectMotorCurrentSampling();
+            try
+            {
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                while (clock.Elapsed < TimeSpan.FromSeconds(5))
+                {
+                    CheckSafety();
+                    await Task.Delay(150, token);
+                }
+            }
+            finally
+            {
+                _nodesWindow.EndStressDirectMotorCurrentSampling();
+            }
+            return _nodesWindow.GetStressCalibratedDirectMotorCurrents();
+        }
+
         try
         {
             // Capture a short baseline before sending any actuator command.
@@ -2446,12 +2484,31 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             if (request.Wheels && !_nodesWindow.IsStressActuatorGroupSuppressed("WHEEL"))
             {
                 var maxSpeed = request.MaximumWheelPercent / 100d * 1.2;
+                CheckSafety();
+                await TrySetWheelsAsync(request.MaximumWheelPercent);
+                var directWheelsAvailable = false;
+                if (wheelsRunning && !_nodesWindow.IsStressActuatorGroupSuppressed("WHEEL"))
+                {
+                    var direct = await ProbeDirectCurrentAsync("Колёса");
+                    double? left = direct.TryGetValue("wheel_left", out var leftAmps) ? leftAmps : null;
+                    double? right = direct.TryGetValue("wheel_right", out var rightAmps) ? rightAmps : null;
+                    directWheelsAvailable = left.HasValue && right.HasValue;
+                    if (directWheelsAvailable)
+                        currentCalibration.AddWheelGroup(Math.Abs(currentWheelPercent) / 100d * 1.2,
+                            null, left, right);
+                    _nodesWindow.RecordStressCommand("CURRENT PROBE WHEELS",
+                        $"L/R direct A: {left?.ToString("0.000") ?? "N/A"}/{right?.ToString("0.000") ?? "N/A"}",
+                        CalculateLoad());
+                }
+                await TrySetWheelsAsync(0);
+                await ConfirmCalibrationStopAsync(true, DateTimeOffset.Now);
                 var wheelSpeeds = new[] { 0.30, 0.60, 0.90, maxSpeed }
                     .Where(speed => speed <= maxSpeed + 0.001)
                     .Distinct()
                     .OrderBy(speed => speed);
                 foreach (var speed in wheelSpeeds)
                 {
+                    if (directWheelsAvailable) break;
                     CheckSafety();
                     _nodesWindow.ShowStressCalibrationStage($"Колёсная группа · {speed:0.00} м/с");
                     await TrySetWheelsAsync(speed / 1.2 * 100);
@@ -2472,7 +2529,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                         $"{(directRight is { } dr ? (-Math.Abs(dr)).ToString("0.000", CultureInfo.InvariantCulture) : "N/A")} · " +
                         $"BMS fallback group {-currentCalibration.WheelBmsGroupAmps(observedCommandSpeed)!.Value:0.000} A", CalculateLoad());
                     await TrySetWheelsAsync(0);
-                    await Task.Delay(550, token);
+                    await ConfirmCalibrationStopAsync(true, DateTimeOffset.Now);
                 }
                 await TrySetWheelsAsync(0);
             }
@@ -2483,20 +2540,66 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 await TrySetCuttersAsync(true);
                 if (cuttersRunning && !_nodesWindow.IsStressActuatorGroupSuppressed("CUTTING"))
                 {
-                    var signedCurrent = await AverageFreshBmsAsync("Оба ножа · BMS", afterMotorStart: true);
-                    var directKnifeCurrents = _nodesWindow.GetStressCalibratedDirectMotorCurrents();
+                    var directKnifeCurrents = await ProbeDirectCurrentAsync("Ножи");
                     double? directLeft = directKnifeCurrents.TryGetValue("knife_left", out var leftKnifeAmps)
                         ? leftKnifeAmps : null;
                     double? directRight = directKnifeCurrents.TryGetValue("knife_right", out var rightKnifeAmps)
                         ? rightKnifeAmps : null;
+                    double? signedCurrent = directLeft.HasValue && directRight.HasValue ? null
+                        : await AverageFreshBmsAsync("Оба ножа · BMS", afterMotorStart: true);
                     currentCalibration.SetCuttingGroup(signedCurrent, directLeft, directRight);
                     _nodesWindow.RecordStressCommand("CURRENT CAL CUTTING",
-                        $"both cutters · 3 s settling + 10 s average · direct A L/R " +
+                        $"both cutters · direct probe 5 s · direct A L/R " +
                         $"{(directLeft is { } dl ? (-Math.Abs(dl)).ToString("0.000", CultureInfo.InvariantCulture) : "N/A")}/" +
                         $"{(directRight is { } dr ? (-Math.Abs(dr)).ToString("0.000", CultureInfo.InvariantCulture) : "N/A")} · " +
-                        $"BMS fallback group {-currentCalibration.CuttingBmsGroupAmps!.Value:0.000} A", CalculateLoad());
+                        $"BMS fallback group {(-currentCalibration.CuttingBmsGroupAmps)?.ToString("0.000") ?? "not needed"} A", CalculateLoad());
                 }
                 await TrySetCuttersAsync(false);
+                await ConfirmCalibrationStopAsync(false, DateTimeOffset.Now);
+            }
+            if (request.Lift && !_nodesWindow.IsStressActuatorGroupSuppressed("LIFT"))
+            {
+                CheckSafety();
+                if (_lastLiftHeightMm is not { } startHeight ||
+                    _lastLiftHeightAt is not { } heightAt ||
+                    DateTimeOffset.Now - heightAt > TimeSpan.FromSeconds(3) ||
+                    startHeight < _liftMinimum - 1 || startHeight > _liftMaximum + 1)
+                    throw new InvalidOperationException("Калибровка подъёма: нет свежего положения в рабочем диапазоне.");
+                var target = startHeight < (_liftMinimum + _liftMaximum) / 2d ? _liftMaximum : _liftMinimum;
+                _nodesWindow.ShowStressCalibrationStage("Подъём · проверка тока в движении");
+                var commandAt = DateTimeOffset.Now;
+                var lastBmsAt = commandAt;
+                var bmsSamples = new List<double>();
+                var hasDirect = false;
+                var reached = false;
+                await _robot.SetLiftHeightAsync(target);
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                while (clock.Elapsed < TimeSpan.FromSeconds(8))
+                {
+                    CheckSafety();
+                    reached = _lastLiftHeightAt > commandAt &&
+                        _lastLiftHeightMm is { } height && Math.Abs(height - target) <= 1;
+                    if (_stressLiftDirect is { } direct && direct.At > commandAt &&
+                        Math.Abs(direct.Amps) >= 0.05 && !reached)
+                        hasDirect = true;
+                    if (reached) break;
+                    if (_lastLiftHeightAt is { } motionAt && motionAt > commandAt &&
+                        DateTimeOffset.Now - motionAt < TimeSpan.FromSeconds(1) &&
+                        Math.Abs(_lastLiftSpeedMmPerSecond) >= 0.2 &&
+                        _lastBmsCurrentSampleAt is { } sampleAt && sampleAt > lastBmsAt &&
+                        _lastBmsCurrent is { } amps && double.IsFinite(amps) && amps <= 0.1)
+                    {
+                        lastBmsAt = sampleAt;
+                        bmsSamples.Add(amps);
+                    }
+                    await Task.Delay(100, token);
+                }
+                if (!reached)
+                    throw new InvalidOperationException("Калибровка подъёма: целевое положение не подтверждено.");
+                if (!hasDirect && bmsSamples.Count >= 2)
+                    currentCalibration.SetLiftBmsSample(bmsSamples.Average());
+                _nodesWindow.RecordStressCommand("CURRENT CAL LIFT",
+                    hasDirect ? "прямой ток" : bmsSamples.Count >= 2 ? "оценка BMS в движении" : "нет данных", 0);
             }
             currentCalibration.SetStatus(currentCalibration.HasSamples
                 ? "ОЦЕНКА BMS: колёсная и ножевая группы · пауза 3 с, среднее 10 с"
@@ -5387,6 +5490,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 UpdateCurrentStateHeader(RobotStateText.Text);
                 break;
             case "lift":
+            case "lift_extended":
+                if (snapshot.Value("extendedCurrent") is { } liftAmps && double.IsFinite(liftAmps))
+                    _stressLiftDirect = (time, liftAmps);
                 if (snapshot.Value("height") is { } height)
                     UpdateObservedLiftHeight(height, time);
                 break;

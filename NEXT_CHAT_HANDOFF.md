@@ -476,3 +476,11 @@ VFPM98 capture `Luba-VSVFPM98_20261113_094555.jsonl`: в 09:48:33 PDT status=`no
 
 Ветка PR #77 содержит merge последней ветки NO WORK / PR #78 (`019d808`) поверх v0.61.77. Версия 0.61.78 включает облачную историю ошибок из фактического EXE v0.61.76, все последующие изменения поиска Device Name и новый Stress Test. Проверить GitHub Actions и prerelease `v0.61.78-test`, затем полевые проверки.
 
+## Stress-test current-source follow-up
+
+The calibration now probes wheels and cutters independently for five seconds, falls
+back to isolated BMS measurements for missing channels, and waits for fresh stop
+telemetry before switching actuator groups. Lift calibration uses one bounded
+position move and records BMS fallback only with at least two fresh motion samples.
+Verify stop confirmation and the lift calibration on the service bench before release.
+

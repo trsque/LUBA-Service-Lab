@@ -84,6 +84,7 @@ public partial class NodesWindow : Window
     private double? _lastSpinUpSeconds;
     private double? _lastLiftHeight;
     private DateTimeOffset? _lastLiftAt;
+    private DateTimeOffset? _lastStressLiftCurrentAt;
     private DateTimeOffset? _liftMovementStartedAt;
     private string _liftDirection = "Остановлен";
     private double? _lastLiftTravelSeconds;
@@ -5018,6 +5019,7 @@ public partial class NodesWindow : Window
                 if (_stressRecording) RecordStressTelemetryFrame(time, "imu", snapshot.Values);
                 break;
             case "lift":
+                if (snapshot.Value("extendedCurrent") is not null) _lastStressLiftCurrentAt = time;
                 PulseFreshness(MonitorSchemeLiftText, "lift-fresh", time);
                 SetConnectionCheck(CheckAs5600Dot, CheckAs5600Text,
                     snapshot.Value("height") is null ? null : true,
@@ -5047,6 +5049,7 @@ public partial class NodesWindow : Window
                 AddLiftMonitorSample(snapshot, time);
                 break;
             case "lift_extended":
+                if (snapshot.Value("extendedCurrent") is not null) _lastStressLiftCurrentAt = time;
                 ApplyExtendedLiftTelemetry(snapshot, time);
                 RefreshFirmwareLiftDetails();
                 if (_stressRecording)
@@ -6975,6 +6978,11 @@ public partial class NodesWindow : Window
             LeftKnifeRpm: FiniteValue(_latestCuttingValues, "lKMSpe"),
             RightKnifeRpm: FiniteValue(_latestCuttingValues, "rKMSpe"),
             LiftHeightMm: _lastLiftHeight,
+            LiftDirectAmps: _lastStressLiftCurrentAt is { } liftRx &&
+                DateTimeOffset.Now - liftRx <= TimeSpan.FromSeconds(2) ? liftDirectCurrent : null,
+            LiftMoving: _lastLiftAt is { } heightRx &&
+                DateTimeOffset.Now - heightRx <= TimeSpan.FromSeconds(2) &&
+                _liftDirection is "Поднимается" or "Опускается",
             CpuTemp: _lastCpuTemperature, ImuTemp: _lastImuTemperature,
             BatteryTemp: _lastBatteryTemperature,
             BqTemp: ResolveStoredTemperature(_latestBmsValues, "bq_temperature"),
@@ -8960,6 +8968,7 @@ public partial class NodesWindow : Window
         _estimatedWheelCurrent = _estimatedLeftCutterCurrent = _estimatedRightCutterCurrent = _estimatedLiftCurrent = 0;
         _lastLiftHeight = null;
         _lastLiftAt = null;
+        _lastStressLiftCurrentAt = null;
         _liftMovementStartedAt = null;
         _liftDirection = "Остановлен";
         _lastLiftTravelSeconds = null;

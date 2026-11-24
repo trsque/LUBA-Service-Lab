@@ -20,6 +20,7 @@ public sealed class BenchStressOverview : UserControl
         IReadOnlyDictionary<string, double> Wheels, IReadOnlyDictionary<string, double> Cutting,
         IReadOnlyDictionary<string, double> DirectMotorCurrentsAmps,
         double? LeftKnifeRpm, double? RightKnifeRpm, double? LiftHeightMm,
+        double? LiftDirectAmps, bool LiftMoving,
         double? CpuTemp, double? ImuTemp,
         double? BatteryTemp, double? BqTemp, double? MosTemp, double? CellT1, double? CellT2,
         double? BatteryCurrent, string? GroupStatus, double WheelCommandPercent, bool CuttingCommandOn);
@@ -33,6 +34,7 @@ public sealed class BenchStressOverview : UserControl
     private readonly Dictionary<string, MotorCard> _cutters = new();
     private readonly Dictionary<string, (TextBlock Label, TelemetryProgressBar Bar)> _temps = new();
     private readonly TextBlock _liftValue = Label("— мм", 12, TextBrush, true);
+    private readonly TextBlock _liftCurrent = Label("Ток — A", 9, Dim);
     private readonly TextBlock _otherSegmentLabel = new()
     {
         Foreground = System.Windows.Media.Brushes.White,
@@ -125,6 +127,7 @@ public sealed class BenchStressOverview : UserControl
         Grid.SetColumn(_liftValue, 1);
         liftHeader.Children.Add(_liftValue);
         lift.Children.Add(liftHeader);
+        lift.Children.Add(_liftCurrent);
         _liftBar.Height = 8;
         _liftBar.Margin = new Thickness(0, 3, 0, 1);
         lift.Children.Add(_liftBar);
@@ -204,7 +207,8 @@ public sealed class BenchStressOverview : UserControl
             Series("bms", "BMS", "#FFFFFF", "A"),
             Series("lf", "LF", "#52CFFF", "A"), Series("rf", "RF", "#3EE0A3", "A"),
             Series("lb", "LR", "#FFC35A", "A"), Series("rb", "RR", "#FF9670", "A"),
-            Series("knife_l", "Нож L", "#AF95FF", "A"), Series("knife_r", "Нож R", "#F276BA", "A") });
+            Series("knife_l", "Нож L", "#AF95FF", "A"), Series("knife_r", "Нож R", "#F276BA", "A"),
+            Series("lift", "Подъём", "#FFBA75", "A") });
         SetupChart(_temperatureChart, "°C", new[] {
             Series("cpu", "CPU", "#52CFFF"), Series("imu", "IMU", "#AF95FF"),
             Series("battery", "Батарея", "#3EE0A3"), Series("bq", "BQ", "#FFC35A"),
@@ -228,6 +232,8 @@ public sealed class BenchStressOverview : UserControl
         chart.Unit = unit; chart.CompactMode = false; chart.ShowStatistics = false;
         chart.ShowLatestValueLabels = false; chart.ShowHiddenSeriesInLegend = false;
         chart.LegendAtBottom = true;
+        chart.HoverOnlyControls = true;
+        chart.HideScaleBoundaryLabels = true;
         chart.PreferredStandardHeight = 190; chart.Height = 190; chart.Configure(series);
     }
     private static Border ChartTile(string title, RealtimeChart chart)
@@ -299,12 +305,28 @@ public sealed class BenchStressOverview : UserControl
         double? temp, bool cutter)
     {
         card.Speed.Text = cutter ? $"{Fmt(speed, "0")} RPM" : $"{Fmt(speed, "0.00")} м/с";
-        card.Current.Text = current is { } reading
-            ? $"{(reading.IsDirect ? "" : "≈ ")}Ток {-Math.Abs(reading.Amps):0.00} A"
-            : "Ток — A";
+        UpdateCurrent(card.Current, current);
         card.Temp.Text = $"T {Fmt(temp, "0.0")} °C";
         Animate(card.SpeedBar, speed is null ? null : Math.Abs(speed.Value), 0, cutter ? 4000 : 1.2);
         card.Temp.Foreground = Ramp(temp, 0, 50);
+    }
+
+    private static void UpdateCurrent(TextBlock display,
+        LubaLinkInspector.Services.BenchCurrentEstimator.MotorCurrentValue? current)
+    {
+        var currentText = current is { } reading
+            ? $"{(reading.IsDirect ? "" : "≈ ")}Ток {(Math.Abs(reading.Amps) < 0.005 ? 0 : -Math.Abs(reading.Amps)):0.00} A"
+            : "Ток — A";
+        if (display.Text != currentText)
+        {
+            display.Text = currentText;
+            display.BeginAnimation(UIElement.OpacityProperty, current is null ? null :
+                new DoubleAnimation(0.65, 1, new Duration(TimeSpan.FromMilliseconds(180)))
+                { FillBehavior = FillBehavior.Stop });
+        }
+        display.Foreground = current is { } source
+            ? Brush(source.IsDirect ? "#46DFAD" : "#FF7783")
+            : Dim;
     }
 
     private void UpdateSegmentLabelVisibility()
@@ -379,6 +401,7 @@ public sealed class BenchStressOverview : UserControl
             Motor(card, 0, null, null, cutter);
         }
         _liftValue.Text = "— мм";
+        UpdateCurrent(_liftCurrent, null);
         _calibration = null;
         foreach (var key in _temps.Keys) Temperature(key, null);
         _currentChart.Clear();
@@ -392,6 +415,10 @@ public sealed class BenchStressOverview : UserControl
         var directWheelRight = Find(s.DirectMotorCurrentsAmps, "wheel_right");
         var directKnifeLeft = Find(s.DirectMotorCurrentsAmps, "knife_left");
         var directKnifeRight = Find(s.DirectMotorCurrentsAmps, "knife_right");
+        var calibrating = string.Equals(s.Stage, "CALIBRATION", StringComparison.OrdinalIgnoreCase);
+        var previewDelta = calibrating && _calibration?.IdleDischargeAmps is { } idle &&
+            LubaLinkInspector.Services.BenchCurrentEstimator.DischargeAmps(s.BatteryCurrent) is { } live
+            ? Math.Max(0, live - idle) : (double?)null;
 
         var wheelGroupAmps = _calibration?.WheelGroupAmps(
             commandSpeed, directWheelLeft, directWheelRight);
@@ -406,20 +433,41 @@ public sealed class BenchStressOverview : UserControl
             var speed = Find(s.Wheels, key + "WMSpe");
             var current = _calibration?.WheelMotorCurrent(
                 key, commandSpeed, directWheelLeft, directWheelRight);
+            if (calibrating && commandSpeed >= 0.05 && !s.CuttingCommandOn &&
+                current is null && previewDelta is { } wheelDelta)
+            {
+                var otherSide = key is "lf" or "lb" ? directWheelRight : directWheelLeft;
+                var knownSide = otherSide is { } side && Math.Abs(side) >= 0.05 ? Math.Abs(side) : 0;
+                current = new(Math.Max(0, wheelDelta - knownSide) / (knownSide > 0 ? 2 : 4), false);
+            }
             wheelCurrents[key] = current;
             Motor(card, speed, current, Find(s.Wheels, key + "WMTemp"), false);
         }
 
         var leftCurrent = !s.CuttingCommandOn
-            ? new LubaLinkInspector.Services.BenchCurrentEstimator.MotorCurrentValue(0, false)
+            ? null
             : _calibration?.CuttingMotorCurrent(true, directKnifeLeft, directKnifeRight);
         var rightCurrent = !s.CuttingCommandOn
-            ? new LubaLinkInspector.Services.BenchCurrentEstimator.MotorCurrentValue(0, false)
+            ? null
             : _calibration?.CuttingMotorCurrent(false, directKnifeLeft, directKnifeRight);
+        if (s.CuttingCommandOn && commandSpeed < 0.05 && previewDelta is { } knifeDelta)
+        {
+            if (leftCurrent is null)
+                leftCurrent = new(rightCurrent is { IsDirect: true } rightReading
+                    ? Math.Max(0, knifeDelta - rightReading.Amps) : knifeDelta / 2, false);
+            if (rightCurrent is null)
+                rightCurrent = new(leftCurrent is { IsDirect: true } leftReading
+                    ? Math.Max(0, knifeDelta - leftReading.Amps) : knifeDelta / 2, false);
+        }
         Motor(_cutters["l"], s.LeftKnifeRpm, leftCurrent, Find(s.Cutting, "lKMTemp"), true);
         Motor(_cutters["r"], s.RightKnifeRpm, rightCurrent, Find(s.Cutting, "rKMTemp"), true);
 
         _liftValue.Text = $"{Fmt(s.LiftHeightMm, "0.0")} мм";
+        var liftCurrent = _calibration?.LiftMotorCurrent(s.LiftDirectAmps, s.LiftMoving);
+        if (liftCurrent is null && s.LiftMoving && commandSpeed < 0.05 &&
+            !s.CuttingCommandOn && previewDelta is { } liftDelta)
+            liftCurrent = new(liftDelta, false);
+        UpdateCurrent(_liftCurrent, liftCurrent);
         Animate(_liftBar, s.LiftHeightMm, 25, 70);
         Temperature("cpu", s.CpuTemp); Temperature("imu", s.ImuTemp);
         Temperature("battery", s.BatteryTemp); Temperature("bq", s.BqTemp);
@@ -433,6 +481,7 @@ public sealed class BenchStressOverview : UserControl
             if (value is { } motorCurrent) currents[key] = -Math.Abs(motorCurrent.Amps);
         if (leftCurrent is { } left) currents["knife_l"] = -Math.Abs(left.Amps);
         if (rightCurrent is { } right) currents["knife_r"] = -Math.Abs(right.Amps);
+        if (liftCurrent is { } lift) currents["lift"] = -Math.Abs(lift.Amps);
         if (currents.Count > 0) _currentChart.AddSample(s.Timestamp, currents);
 
         var temps = new Dictionary<string, double>();

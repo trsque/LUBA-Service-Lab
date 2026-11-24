@@ -26,6 +26,11 @@ public sealed class BenchCurrentEstimator
     public readonly record struct MotorCurrentValue(double Amps, bool IsDirect);
 
     public double? IdleDischargeAmps { get; private set; }
+    private double? _liftBmsAmps;
+    public void SetLiftBmsSample(double signedBmsAmps) => _liftBmsAmps = Delta(signedBmsAmps);
+    public MotorCurrentValue? LiftMotorCurrent(double? direct, bool moving) =>
+        DirectAmps(direct) is { } measured ? new(measured, true) :
+        moving && _liftBmsAmps is { } estimated ? new(estimated, false) : null;
     /// <summary>Direct group sum when both channels exist; otherwise the BMS-calibrated group.</summary>
     public double? CuttingGroupAmps =>
         _cuttingLeftDirectAmps is { } left && _cuttingRightDirectAmps is { } right
@@ -62,6 +67,7 @@ public sealed class BenchCurrentEstimator
         _cuttingGroupBmsAmps = null;
         _cuttingLeftDirectAmps = null;
         _cuttingRightDirectAmps = null;
+        _liftBmsAmps = null;
         Status = $"Покой: {-IdleDischargeAmps.Value:0.00} A BMS";
     }
 
@@ -76,13 +82,13 @@ public sealed class BenchCurrentEstimator
 
     /// <param name="directLeftSideAmps">Fresh extended left drive-controller current in A, if non-zero.</param>
     /// <param name="directRightSideAmps">Fresh extended right drive-controller current in A, if non-zero.</param>
-    public void AddWheelGroup(double speedMetersPerSecond, double signedBmsAmps,
+    public void AddWheelGroup(double speedMetersPerSecond, double? signedBmsAmps,
         double? directLeftSideAmps = null, double? directRightSideAmps = null)
     {
         if (!double.IsFinite(speedMetersPerSecond) || speedMetersPerSecond is < 0.2 or > 1.2)
             throw new ArgumentOutOfRangeException(nameof(speedMetersPerSecond));
         var speed = Math.Round(Math.Abs(speedMetersPerSecond), 3);
-        _wheelGroupBySpeed[speed] = Delta(signedBmsAmps);
+        if (signedBmsAmps is { } bms) _wheelGroupBySpeed[speed] = Delta(bms);
         _wheelDirectBySpeed[speed] = new WheelDirectSample(
             DirectAmps(directLeftSideAmps), DirectAmps(directRightSideAmps));
         Status = $"Колёса: {_wheelGroupBySpeed.Count} скоростей · прямые каналы и BMS fallback";
@@ -90,10 +96,10 @@ public sealed class BenchCurrentEstimator
 
     /// <param name="directLeftAmps">Fresh extended left knife current in A, if non-zero.</param>
     /// <param name="directRightAmps">Fresh extended right knife current in A, if non-zero.</param>
-    public void SetCuttingGroup(double signedBmsAmps,
+    public void SetCuttingGroup(double? signedBmsAmps,
         double? directLeftAmps = null, double? directRightAmps = null)
     {
-        _cuttingGroupBmsAmps = Delta(signedBmsAmps);
+        _cuttingGroupBmsAmps = signedBmsAmps is { } bms ? Delta(bms) : null;
         _cuttingLeftDirectAmps = DirectAmps(directLeftAmps);
         _cuttingRightDirectAmps = DirectAmps(directRightAmps);
         Status = _cuttingLeftDirectAmps.HasValue && _cuttingRightDirectAmps.HasValue

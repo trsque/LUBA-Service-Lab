@@ -149,6 +149,8 @@ public sealed class RealtimeChart : FrameworkElement
     public bool ShowHiddenSeriesInLegend { get; set; } = true;
     /// <summary>Places the interactive series legend below the plot instead of above it.</summary>
     public bool LegendAtBottom { get; set; }
+    public bool HoverOnlyControls { get; set; }
+    public bool HideScaleBoundaryLabels { get; set; }
     /// <summary>Draws each scale group as a separate horizontal track on one common time axis.</summary>
     public bool MultiTrackMode { get; set; }
     /// <summary>Writes values beside samples aligned with visible time-label marks.</summary>
@@ -186,6 +188,7 @@ public sealed class RealtimeChart : FrameworkElement
         Focusable = true;
         SnapsToDevicePixels = true;
         MouseMove += OnMouseMove;
+        MouseEnter += (_, _) => { if (HoverOnlyControls) InvalidateVisual(); };
         MouseWheel += OnMouseWheel;
         MouseLeftButtonDown += OnMouseLeftButtonDown;
         MouseLeave += (_, _) =>
@@ -579,6 +582,11 @@ public sealed class RealtimeChart : FrameworkElement
 
     private void DrawClearButton(DrawingContext dc, bool enabled)
     {
+        if (HoverOnlyControls && !IsMouseOver)
+        {
+            _clearButtonArea = Rect.Empty;
+            return;
+        }
         const double width = 92;
         const double height = 26;
         _clearButtonArea = new Rect(Math.Max(8, ActualWidth - width - 10), 7, width, height);
@@ -1096,6 +1104,7 @@ public sealed class RealtimeChart : FrameworkElement
 
     private void DrawScaleBoundaries(DrawingContext dc, AxisScale scale, Rect area)
     {
+        if (HideScaleBoundaryLabels) return;
         var color = MediaColor.FromArgb(145, 103, 126, 153);
         var pen = new WpfPen(new SolidColorBrush(color), 1) { DashStyle = DashStyles.Dash };
         dc.DrawLine(pen, new WpfPoint(area.Left, area.Top), new WpfPoint(area.Right, area.Top));
@@ -1435,6 +1444,7 @@ public sealed class RealtimeChart : FrameworkElement
 
     private void DrawLegend(DrawingContext dc, IReadOnlyList<RealtimeSeriesDefinition> series)
     {
+        if (HoverOnlyControls && !IsMouseOver) return;
         var x = 14d;
         var y = LegendAtBottom ? _plotArea.Bottom + 27 : 10d;
         foreach (var definition in series)
