@@ -4920,6 +4920,9 @@ public partial class NodesWindow : Window
                         ["lKMSpe"] = _leftCutterSignedRpm,
                         ["rKMSpe"] = _rightCutterSignedRpm
                     };
+                    // Extended amp channels are sampled only from their own fresh RX branch below.
+                    stressCuttingValues.Remove("lKMExtCur");
+                    stressCuttingValues.Remove("rKMExtCur");
                     StressCuttingChart.AddSample(time, stressCuttingValues);
                     RecordStressTelemetryFrame(time, "cutting_stress", stressCuttingValues);
                     var cutterMotors = new[] { ("l", "LEFT"), ("r", "RIGHT") };
@@ -5044,6 +5047,21 @@ public partial class NodesWindow : Window
             case "lift_extended":
                 ApplyExtendedLiftTelemetry(snapshot, time);
                 RefreshFirmwareLiftDetails();
+                if (_stressRecording)
+                {
+                    var stressLiftExtendedValues = snapshot.Values.ToDictionary(
+                        item => item.Key, item => item.Value, StringComparer.OrdinalIgnoreCase);
+                    if (stressLiftExtendedValues.TryGetValue("extendedCurrent", out var directCurrent) &&
+                        Math.Abs(directCurrent) >= 0.05)
+                        stressLiftExtendedValues["extendedCurrent"] = ToConsumptionCurrent(directCurrent);
+                    else
+                    {
+                        stressLiftExtendedValues.Remove("extendedCurrent");
+                        stressLiftExtendedValues["liftEstimatedCurrent"] = ToConsumptionCurrent(_estimatedLiftCurrent);
+                    }
+                    StressLiftChart.AddSample(time, stressLiftExtendedValues);
+                    RecordStressTelemetryFrame(time, "lift_extended", snapshot.Values);
+                }
                 break;
             case "rtk_pdt":
             case "rtk_agc":
