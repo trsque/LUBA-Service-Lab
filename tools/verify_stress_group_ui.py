@@ -41,6 +41,13 @@ assert 'WheelMotorCurrent(' in estimator and 'CuttingMotorCurrent(' in estimator
 assert 'WheelGroupAmps(double speedMetersPerSecond' in estimator
 assert 'CuttingGroupAmpsFor(' in estimator
 assert 'GetStressDirectMotorCurrents()' in calibration
+assert 'GetStressCalibratedDirectMotorCurrents()' in calibration
+assert 'BeginStressDirectMotorCurrentSampling()' in runner
+assert 'EndStressDirectMotorCurrentSampling()' in runner
+assert 'GetStressCalibratedDirectMotorCurrents()' in runner
+assert 'CaptureStressDirectMotorCurrentSample("wheel_extended"' in nodes
+assert 'CaptureStressDirectMotorCurrentSample("cutting_extended"' in nodes
+assert 'samples.Count >= 2' in calibration
 assert 'Math.Abs(current) < 0.05' in calibration
 assert 'WMCur/KMCur phase telemetry is deliberately excluded' in calibration
 assert 'directWheelCurrents.TryGetValue("wheel_left"' in runner
