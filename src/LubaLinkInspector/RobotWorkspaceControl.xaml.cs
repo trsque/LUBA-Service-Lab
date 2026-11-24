@@ -2468,9 +2468,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                         directLeft, directRight);
                     _nodesWindow.RecordStressCommand("CURRENT CAL WHEELS",
                         $"speed {observedCommandSpeed:0.00} m/s · 3 s settling + 10 s average · " +
-                        $"direct side A L/R {directLeft?.ToString("0.000", CultureInfo.InvariantCulture) ?? "N/A"}/" +
-                        $"{directRight?.ToString("0.000", CultureInfo.InvariantCulture) ?? "N/A"} · " +
-                        $"BMS fallback group {currentCalibration.WheelBmsGroupAmps(observedCommandSpeed):0.000} A", CalculateLoad());
+                        $"direct side A L/R {(directLeft is { } dl ? (-Math.Abs(dl)).ToString("0.000", CultureInfo.InvariantCulture) : "N/A")}/" +
+                        $"{(directRight is { } dr ? (-Math.Abs(dr)).ToString("0.000", CultureInfo.InvariantCulture) : "N/A")} · " +
+                        $"BMS fallback group {-currentCalibration.WheelBmsGroupAmps(observedCommandSpeed)!.Value:0.000} A", CalculateLoad());
                     await TrySetWheelsAsync(0);
                     await Task.Delay(550, token);
                 }
@@ -2492,9 +2492,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                     currentCalibration.SetCuttingGroup(signedCurrent, directLeft, directRight);
                     _nodesWindow.RecordStressCommand("CURRENT CAL CUTTING",
                         $"both cutters · 3 s settling + 10 s average · direct A L/R " +
-                        $"{directLeft?.ToString("0.000", CultureInfo.InvariantCulture) ?? "N/A"}/" +
-                        $"{directRight?.ToString("0.000", CultureInfo.InvariantCulture) ?? "N/A"} · " +
-                        $"BMS fallback group {currentCalibration.CuttingGroupAmps:0.000} A", CalculateLoad());
+                        $"{(directLeft is { } dl ? (-Math.Abs(dl)).ToString("0.000", CultureInfo.InvariantCulture) : "N/A")}/" +
+                        $"{(directRight is { } dr ? (-Math.Abs(dr)).ToString("0.000", CultureInfo.InvariantCulture) : "N/A")} · " +
+                        $"BMS fallback group {-currentCalibration.CuttingGroupAmps!.Value:0.000} A", CalculateLoad());
                 }
                 await TrySetCuttersAsync(false);
             }
