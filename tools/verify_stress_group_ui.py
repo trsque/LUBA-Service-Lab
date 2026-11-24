@@ -49,6 +49,7 @@ assert 'GetStressCalibratedDirectMotorCurrents()' in runner
 assert 'CaptureStressDirectMotorCurrentSample("wheel_extended"' in nodes
 assert 'CaptureStressDirectMotorCurrentSample("cutting_extended"' in nodes
 assert 'samples.Count >= 2' in calibration
+assert 'receivedAt <= lastAt' in calibration
 assert 'Math.Abs(current) < 0.05' in calibration
 assert 'WMCur/KMCur phase telemetry is deliberately excluded' in calibration
 assert 'directWheelCurrents.TryGetValue("wheel_left"' in runner
