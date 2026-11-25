@@ -39,6 +39,7 @@ public sealed class BleRobotClient : IAsyncDisposable
     private TaskCompletionSource<BmsSnapshot>? _detailedBmsWaiter;
     private string? _detailedBmsExpectedSessionId;
     private bool _detailedBmsTransportUnavailable;
+    private DateTimeOffset _nextDetailedBmsRetryAt;
     private readonly SemaphoreSlim _agcGate = new(1, 1);
     private readonly Channel<IncomingPayload> _incomingPayloads = Channel.CreateUnbounded<IncomingPayload>(new UnboundedChannelOptions
     {
@@ -1374,17 +1375,20 @@ public sealed class BleRobotClient : IAsyncDisposable
         }
     }
 
-    public async Task RequestAutomaticDetailedBmsPollAsync(CancellationToken cancellationToken)
+    public async Task RequestAutomaticDetailedBmsPollAsync(CancellationToken cancellationToken, bool allowIdleRetry = false)
     {
         if (_parkingNavigationActive) return;
         // Live VA captures contain type-53 TX but no authoritative detailed BMS RX.
         // Once that transport is unavailable, stop repeating it in the background.
-        if (_detailedBmsTransportUnavailable) return;
+        var retry = _detailedBmsTransportUnavailable && allowIdleRetry &&
+            _profile.Generation >= 3 && DateTimeOffset.Now >= _nextDetailedBmsRetryAt;
+        if (_detailedBmsTransportUnavailable && !retry) return;
         await _operationGate.WaitAsync(cancellationToken);
         try
         {
             if (_parkingNavigationActive) return;
-            await RequestBmsDiagnosticCoreAsync(cancellationToken, forceDetailedProbe: false,
+            if (retry) _nextDetailedBmsRetryAt = DateTimeOffset.Now.AddMinutes(1);
+            await RequestBmsDiagnosticCoreAsync(cancellationToken, forceDetailedProbe: retry,
                 priority: BleTxPriority.Background);
         }
         finally
@@ -2360,6 +2364,7 @@ public sealed class BleRobotClient : IAsyncDisposable
                 }
 
                 _detailedBmsTransportUnavailable = true;
+                _nextDetailedBmsRetryAt = DateTimeOffset.Now.AddMinutes(1);
                 StateChanged?.Invoke(
                     "LUBA 3: PDT_INFO 53 отправлен, но подробный RX не получен; " +
                     (forceDetailedProbe ? "ручной повтор с Kit seqs=1 также без ответа; " : "") +

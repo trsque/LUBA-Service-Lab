@@ -21,7 +21,7 @@ public sealed class BenchStressOverview : UserControl
         IReadOnlyDictionary<string, double> DirectMotorCurrentsAmps,
         double? LeftKnifeRpm, double? RightKnifeRpm, double? LiftHeightMm,
         double? LiftDirectAmps, bool LiftMoving, double? LiftRawCurrent,
-        bool WheelTelemetryFresh, bool CuttingTelemetryFresh,
+        bool WheelTelemetryFresh, bool CuttingTelemetryFresh, bool UseChassisSpeed,
         double? CpuTemp, double? ImuTemp,
         double? BatteryTemp, double? BqTemp, double? MosTemp, double? CellT1, double? CellT2,
         double? BatteryCurrent, double? BatteryVoltage, string? GroupStatus, double WheelCommandPercent, bool CuttingCommandOn);
@@ -505,7 +505,9 @@ public sealed class BenchStressOverview : UserControl
             LubaLinkInspector.Services.BenchCurrentEstimator.MotorCurrentValue?>(StringComparer.OrdinalIgnoreCase);
         foreach (var (key, card) in _wheels)
         {
-            var speed = Find(s.Wheels, key + "WMSpe");
+            var speed = s.WheelTelemetryFresh
+                ? Find(s.Wheels, s.UseChassisSpeed ? "WLine" : key + "WMSpe") : null;
+            card.Speed.ToolTip = s.UseChassisSpeed ? "WLine — общая скорость робота, не индивидуальная скорость колеса." : null;
             var current = _calibration?.WheelMotorCurrent(
                 key, commandSpeed, directWheelLeft, directWheelRight);
             if (calibrating && commandSpeed >= 0.05 && !s.CuttingCommandOn &&
@@ -519,6 +521,7 @@ public sealed class BenchStressOverview : UserControl
             wheelCurrents[key] = UsesRaw(key) ? null : current;
             Motor(card, speed, wheelCurrents[key], Find(s.Wheels, key + "WMTemp"), false,
                 UsesRaw(key) || calibrating ? rawWheel : null);
+            if (s.UseChassisSpeed && speed is not null) card.Speed.Text += " · WLine";
         }
 
         var leftCurrent = !s.CuttingCommandOn
@@ -555,14 +558,27 @@ public sealed class BenchStressOverview : UserControl
             var known = readings.Where(x => x.HasValue && double.IsFinite(x.Value)).Select(x => Math.Abs(x!.Value)).ToArray();
             return known.Length == 0 ? null : known.Sum();
         }
-        double? ForBudget(string key, double? measured, double? phase) => UsesRaw(key) ? phase : measured;
-        var budgetWheel = SumKnown(wheelCurrents.Select(entry => ForBudget(entry.Key, entry.Value?.Amps,
-            s.WheelTelemetryFresh ? Find(s.Wheels, entry.Key + "WMCur") : null)));
-        var budgetCutters = SumKnown(new[] {
-            ForBudget("knife_l", leftCurrent?.Amps, s.CuttingTelemetryFresh ? Find(s.Cutting, "lKMCur") : null),
-            ForBudget("knife_r", rightCurrent?.Amps, s.CuttingTelemetryFresh ? Find(s.Cutting, "rKMCur") : null) });
-        UpdateDistribution(s.BatteryCurrent, budgetWheel, budgetCutters,
-            ForBudget("lift", liftCurrent?.Amps, s.LiftRawCurrent), s.BatteryVoltage,
+        double? ForBudget(string key, double? measured, double? phase, bool phaseOnly) =>
+            phaseOnly ? UsesRaw(key) ? phase : null : UsesRaw(key) ? null : measured;
+        double? Wheels(bool phaseOnly) => SumKnown(wheelCurrents.Select(entry => ForBudget(entry.Key, entry.Value?.Amps,
+            s.WheelTelemetryFresh ? Find(s.Wheels, entry.Key + "WMCur") : null, phaseOnly)));
+        double? Cutters(bool phaseOnly) => SumKnown(new[] {
+            ForBudget("knife_l", leftCurrent?.Amps, s.CuttingTelemetryFresh ? Find(s.Cutting, "lKMCur") : null, phaseOnly),
+            ForBudget("knife_r", rightCurrent?.Amps, s.CuttingTelemetryFresh ? Find(s.Cutting, "rKMCur") : null, phaseOnly) });
+        var measuredWheels = Wheels(false);
+        var measuredCutters = Cutters(false);
+        var measuredLift = ForBudget("lift", liftCurrent?.Amps, s.LiftRawCurrent, false);
+        var weightWheels = Wheels(true);
+        var weightCutters = Cutters(true);
+        var weightLift = ForBudget("lift", liftCurrent?.Amps, s.LiftRawCurrent, true);
+        var totalWeight = (weightWheels ?? 0) + (weightCutters ?? 0) + Math.Abs(weightLift ?? 0);
+        var measuredTotal = (measuredWheels ?? 0) + (measuredCutters ?? 0) + (measuredLift ?? 0);
+        var available = Math.Max(0, (LubaLinkInspector.Services.BenchCurrentEstimator.DischargeAmps(s.BatteryCurrent) ?? 0)
+            - measuredTotal - (_calibration?.IdleDischargeAmps ?? 0));
+        double? Allocate(double? measured, double? weight) => weight is { } w && totalWeight > 0
+            ? (measured ?? 0) + available * Math.Abs(w) / totalWeight : measured;
+        UpdateDistribution(s.BatteryCurrent, Allocate(measuredWheels, weightWheels),
+            Allocate(measuredCutters, weightCutters), Allocate(measuredLift, weightLift), s.BatteryVoltage,
             new[] { "lf", "rf", "lb", "rb", "knife_l", "knife_r", "lift" }.Any(UsesRaw));
         Animate(_liftBar, s.LiftHeightMm, 25, 70);
         Temperature("cpu", s.CpuTemp); Temperature("imu", s.ImuTemp);

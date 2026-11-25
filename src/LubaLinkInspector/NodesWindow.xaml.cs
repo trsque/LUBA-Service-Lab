@@ -78,6 +78,7 @@ public partial class NodesWindow : Window
     private readonly Dictionary<string, DateTimeOffset> _lastCutterNodeSamples = new(StringComparer.OrdinalIgnoreCase);
     private WheelMotorValidationSnapshot? _lastWheelActiveValidation;
     private DateTimeOffset? _lastBmsTelemetryAt;
+    private (double Voltage, double Current, DateTimeOffset At)? _stressPowerPair;
     private double _cutterRunSeconds;
     private double _leftStartPeak;
     private double _rightStartPeak;
@@ -4601,6 +4602,9 @@ public partial class NodesWindow : Window
             MarkElectronicsModuleLive("PDT_BMS", "BMS · напряжение / заряд / ток RX", time);
         _lastBmsTelemetryAt = time;
         var currentBmsFields = ToNumeric(snapshot.Values);
+        if (FiniteValue(currentBmsFields, "voltage") is { } pairedVoltage &&
+            pairedVoltage > 0 && FiniteValue(currentBmsFields, "current") is { } pairedCurrent)
+            _stressPowerPair = (pairedVoltage, pairedCurrent, time);
         foreach (var field in new[] { "voltage", "current", "level", "bq_temperature", "mos_temperature" })
             if (currentBmsFields.TryGetValue(field, out var measurement) && double.IsFinite(measurement))
                 _dashboardBmsFieldRx[field] = time;
@@ -6992,14 +6996,17 @@ public partial class NodesWindow : Window
                 DateTimeOffset.Now - wheelSampleAt <= TimeSpan.FromSeconds(2),
             CuttingTelemetryFresh: _lastCutterSampleAt is { } cutterSampleAt &&
                 DateTimeOffset.Now - cutterSampleAt <= TimeSpan.FromSeconds(2),
+            UseChassisSpeed: _robotProfile.IsLuba3,
             CpuTemp: _lastCpuTemperature, ImuTemp: _lastImuTemperature,
             BatteryTemp: _lastBatteryTemperature,
             BqTemp: ResolveStoredTemperature(_latestBmsValues, "bq_temperature"),
             MosTemp: ResolveStoredTemperature(_latestBmsValues, "mos_temperature"),
             CellT1: ResolveStoredTemperature(_latestBmsValues, "celltemperature_0"),
             CellT2: ResolveStoredTemperature(_latestBmsValues, "celltemperature_1"),
-            BatteryCurrent: current,
-            BatteryVoltage: voltage,
+            BatteryCurrent: _stressPowerPair is { } powerPair &&
+                DateTimeOffset.Now - powerPair.At <= TimeSpan.FromSeconds(3) ? powerPair.Current : null,
+            BatteryVoltage: _stressPowerPair is { } voltagePair &&
+                DateTimeOffset.Now - voltagePair.At <= TimeSpan.FromSeconds(3) ? voltagePair.Voltage : null,
             GroupStatus: _stressSuppressedGroups.Count == 0 ? null :
                 "Отключены группы: " + string.Join(", ", _stressSuppressedGroups.OrderBy(x => x)),
             WheelCommandPercent: _stressWheelCommandPercent,
@@ -8964,6 +8971,7 @@ public partial class NodesWindow : Window
         _nativeWheelSelfCheckFault = false;
         _nativeCutterSelfCheckFault = false;
         _lastBmsTelemetryAt = null;
+        _stressPowerPair = null;
         _cutterRunSeconds = 0;
         _leftStartPeak = _rightStartPeak = 0;
         _lastSpinUpSeconds = null;

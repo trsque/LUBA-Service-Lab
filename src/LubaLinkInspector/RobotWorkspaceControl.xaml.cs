@@ -5927,7 +5927,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                     }
                     if (DateTimeOffset.Now >= nextDetailedBmsPoll)
                     {
-                        await _robot.RequestAutomaticDetailedBmsPollAsync(cancellationToken);
+                        await _robot.RequestAutomaticDetailedBmsPollAsync(cancellationToken,
+                            allowIdleRetry: !WorkspaceBusy && !_highSpeedTelemetry);
                         nextDetailedBmsPoll = DateTimeOffset.Now + profile.DetailedBmsInterval;
                     }
                     if (DateTimeOffset.Now >= nextSnapshotPoll)
