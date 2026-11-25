@@ -193,7 +193,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     {
         _ = _capture.AppendAsync(new DiagnosticEvent(DateTimeOffset.Now, "UI", summary, string.Empty, details));
         if (summary.StartsWith("BLE LINK", StringComparison.Ordinal) ||
-            summary.StartsWith("BLE RECONNECT", StringComparison.Ordinal))
+            summary.StartsWith("BLE RECONNECT", StringComparison.Ordinal) ||
+            summary.StartsWith("BLE IDLE", StringComparison.Ordinal) ||
+            summary.StartsWith("BLE FF02", StringComparison.Ordinal))
             _activeBmsDiscoveryCapture?.Note(summary + " · " + details);
     }
     private readonly LocalLogReceiver _logReceiver = new();
@@ -311,6 +313,21 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private const int TelemetryStaleReconnectSeconds = 8; // retain the active-test watchdog
     private const int IdleTransportStaleReconnectSeconds = 30;
     private const int IdleBleLossGraceSeconds = 3;
+    private const int IdleHeartbeatSeconds = 10;
+    private const int IdleFf02VerifySeconds = 8;
+    private long _idleBleGeneration = -1;
+    private DateTimeOffset _idleBleSince;
+    private DateTimeOffset? _idleObservedRaw;
+    private DateTimeOffset _nextIdleHeartbeatAt;
+    private DateTimeOffset? _idleFf02AttemptAt;
+    private int _idleProbesWithoutRx;
+    private CancellationTokenSource? _idleMaintenanceCancellation;
+    private bool _idleMaintenanceInProgress;
+    private bool CanMaintainIdleBle() => _connectedDevice is not null && _robot.IsConnected &&
+        !_reconnectInProgress && !_manualDisconnectInProgress && !_isShuttingDown &&
+        !BleSafetyCritical && !_prioritySystemDiagnosticPending && !_robot.IsErrorHistoryReadActive &&
+        _bleWorkload.CurrentMode != BleWorkloadMode.Archive &&
+        (!_bmsDiscoveryActive || _robot.DiscoveryRxWindowActive);
     private bool _bleWasEstablished;
     private DateTimeOffset? _bleLossSince;
     private bool BleSafetyCritical => WorkspaceBusy || _highSpeedTelemetry ||
@@ -1506,6 +1523,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private async Task DisconnectRobotAsync()
     {
         _manualDisconnectInProgress = true;
+        _idleMaintenanceCancellation?.Cancel();
+        _idleBleGeneration = -1;
         _bleWasEstablished = false;
         _bleLossSince = null;
         try
@@ -4220,6 +4239,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             return;
         }
         _bleLossSince = null;
+        _idleMaintenanceCancellation?.Cancel();
         CaptureUiMarker("BLE RECONNECT", $"force={forceTransportReset}; reason={reason}");
         _reconnectInProgress = true;
         _reconnectCancellation?.Cancel();
@@ -4478,6 +4498,120 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         }
     }
 
+    // Called from the existing 1 Hz workspace health tick. The same policy is
+    // enabled by default in every idle workspace, even when Auto Poll is off.
+    // Never inject repair/heartbeat traffic into motor, field, archive or history operations.
+    private void TickIdleBleSupervisor(DateTimeOffset now)
+    {
+        if (!CanMaintainIdleBle())
+        {
+            _idleMaintenanceCancellation?.Cancel();
+            return;
+        }
+        var generation = _robot.ConnectionGeneration;
+        var rawAt = _robot.LastRawFrameAt;
+        if (generation != _idleBleGeneration)
+        {
+            _idleBleGeneration = generation;
+            _idleBleSince = now;
+            _idleObservedRaw = rawAt;
+            _idleProbesWithoutRx = 0;
+            _idleFf02AttemptAt = null;
+            _nextIdleHeartbeatAt = now;
+        }
+        if (rawAt is { } received && (_idleObservedRaw is null || received > _idleObservedRaw.Value))
+        {
+            if (_idleFf02AttemptAt is not null || _idleProbesWithoutRx >= 2)
+                CaptureUiMarker("BLE FF02 RECOVERED", $"generation={generation}; actual RAW RX resumed");
+            _idleObservedRaw = received;
+            _idleProbesWithoutRx = 0;
+            _idleFf02AttemptAt = null;
+        }
+        if (_idleMaintenanceInProgress) return;
+
+        var silent = now - (rawAt ?? _idleBleSince);
+        var txAge = now - (_robot.LastSuccessfulWriteAt ?? _idleBleSince);
+        // A successful write alone proves nothing about the notification path.
+        if (_idleFf02AttemptAt is { } rearmAt &&
+            now - rearmAt >= TimeSpan.FromSeconds(IdleFf02VerifySeconds) &&
+            silent.TotalSeconds >= IdleTransportStaleReconnectSeconds &&
+            now - _lastWatchdogReconnectAt > TimeSpan.FromSeconds(60))
+        {
+            _lastWatchdogReconnectAt = now;
+            CaptureUiMarker("BLE FF02 RECOVERY FAILED", $"generation={generation}; raw silence={silent.TotalSeconds:0}s");
+            BeginAutomaticReconnect(true, $"Watchdog: transport silent {silent.TotalSeconds:0}s after FF02 re-arm");
+            return;
+        }
+        if (_idleFf02AttemptAt is null && _idleProbesWithoutRx >= 2 &&
+            silent.TotalSeconds >= 2 * IdleHeartbeatSeconds)
+        {
+            if (now >= _nextIdleHeartbeatAt)
+                _ = RunIdleBleMaintenanceAsync(true, generation, rawAt);
+            return;
+        }
+        // Normal polling already serves as keep-alive when traffic is healthy.
+        // If RX is silent, send an explicit read-only probe even when TX is frequent.
+        if (now >= _nextIdleHeartbeatAt &&
+            (txAge.TotalSeconds >= IdleHeartbeatSeconds || silent.TotalSeconds >= IdleHeartbeatSeconds))
+            _ = RunIdleBleMaintenanceAsync(false, generation, rawAt);
+    }
+
+    private async Task RunIdleBleMaintenanceAsync(bool rearm, long generation, DateTimeOffset? beforeRaw)
+    {
+        if (_idleMaintenanceInProgress || !CanMaintainIdleBle()) return;
+        _idleMaintenanceInProgress = true;
+        var cancellation = new CancellationTokenSource();
+        _idleMaintenanceCancellation = cancellation;
+        // A busy operation gate is not a failed probe; retry admission later.
+        _nextIdleHeartbeatAt = DateTimeOffset.UtcNow.AddSeconds(1);
+        try
+        {
+            var result = await _robot.TryIdleLinkMaintenanceAsync(rearm,
+                () => generation == _robot.ConnectionGeneration && CanMaintainIdleBle(), cancellation.Token);
+            if (generation != _robot.ConnectionGeneration || cancellation.IsCancellationRequested ||
+                _manualDisconnectInProgress || _isShuttingDown || result is null) return;
+            if (result.Outcome is BleTxOutcome.DroppedDuplicate or BleTxOutcome.DroppedQueueLimit or
+                BleTxOutcome.DroppedStale or BleTxOutcome.Cancelled) return;
+            RegisterIdleMaintenanceResult(rearm, generation, beforeRaw, result.Outcome.ToString());
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+        catch (Exception error)
+        {
+            if (generation == _robot.ConnectionGeneration && !cancellation.IsCancellationRequested &&
+                !_manualDisconnectInProgress && !_isShuttingDown)
+                RegisterIdleMaintenanceResult(rearm, generation, beforeRaw,
+                    $"{error.GetType().Name}: {error.Message}");
+        }
+        finally
+        {
+            if (ReferenceEquals(_idleMaintenanceCancellation, cancellation))
+                _idleMaintenanceCancellation = null;
+            cancellation.Dispose();
+            _idleMaintenanceInProgress = false;
+        }
+    }
+
+    private void RegisterIdleMaintenanceResult(bool rearm, long generation,
+        DateTimeOffset? beforeRaw, string outcome)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var currentRaw = _robot.LastRawFrameAt;
+        var rxArrived = currentRaw is { } current && (beforeRaw is null || current > beforeRaw.Value);
+        if (rearm)
+        {
+            _idleFf02AttemptAt = now;
+            _nextIdleHeartbeatAt = now; // verify with a fresh read-only query
+            CaptureUiMarker("BLE FF02 RE-ARM", $"generation={generation}; outcome={outcome}; verify actual RAW RX");
+        }
+        else
+        {
+            _nextIdleHeartbeatAt = now.AddSeconds(IdleHeartbeatSeconds);
+            if (rxArrived) _idleProbesWithoutRx = 0;
+            else _idleProbesWithoutRx++;
+            CaptureUiMarker("BLE IDLE KEEP-ALIVE", $"generation={generation}; outcome={outcome}; RX during TX={rxArrived}; pending no-RX probes={_idleProbesWithoutRx}");
+        }
+    }
+
     private void UpdateConnectionHealth()
     {
         if (!Dispatcher.CheckAccess())
@@ -4515,23 +4649,18 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             }
         }
         var rawAge = _robot.LastRawFrameAt is { } rawAt ? now - rawAt : (TimeSpan?)null;
-        var transportAge = age is null ? rawAge : rawAge is null ? age :
-            age.Value < rawAge.Value ? age : rawAge;
         var critical = BleSafetyCritical;
-        var watchdogAge = critical ? age : transportAge;
-        var watchdogLimit = critical ? TelemetryStaleReconnectSeconds : IdleTransportStaleReconnectSeconds;
-        var cooldown = critical ? 10 : 60;
-        // Discovery deliberately waits without polling. Do not close an established
-        // GATT session solely because an experimental read has not replied.
-        if (connected && (critical || !_bmsDiscoveryActive) &&
-            watchdogAge is { } stale && stale.TotalSeconds > watchdogLimit &&
+        // Preserve the original active-mode safety watchdog; idle uses the independent
+        // raw notification supervisor and staged recovery, never a decoded-RX-only reset.
+        if (connected && critical && age is { } stale && stale.TotalSeconds > TelemetryStaleReconnectSeconds &&
             !_reconnectInProgress && !_manualDisconnectInProgress && !_isShuttingDown &&
-            now - _lastWatchdogReconnectAt > TimeSpan.FromSeconds(cooldown))
+            now - _lastWatchdogReconnectAt > TimeSpan.FromSeconds(10))
         {
             _lastWatchdogReconnectAt = now;
             BeginAutomaticReconnect(true,
-                $"Watchdog: {(critical ? "active telemetry" : "transport")} silent {Math.Max(1, (int)stale.TotalSeconds)} s");
+                $"Watchdog: active telemetry silent {Math.Max(1, (int)stale.TotalSeconds)} s");
         }
+        TickIdleBleSupervisor(now);
         var fresh = connected && age is { TotalSeconds: <= 3 };
         var delayed = connected && age is { TotalSeconds: > 3 and <= 10 };
         if (!fresh)
@@ -4558,7 +4687,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         ConnectionHealthBorder.BorderBrush = brush;
         ConnectionHealthText.Text = !connected
             ? (_reconnectInProgress ? "Подключение" : "Отключён")
-            : _bmsDiscoveryActive && !critical ? "Discovery · RX" :
+            : !critical && rawAge is { TotalSeconds: > IdleHeartbeatSeconds } ?
+                (_idleFf02AttemptAt is null ? "BLE ON · RX нет" : "FF02 · восстановление RX") :
+              _bmsDiscoveryActive && !critical ? "Discovery · RX" :
               fresh || delayed ? "Подключён" : "Телеметрия задержана";
         LastPacketHeaderText.Text = age is null ? "Телеметрия: —" :
             age.Value.TotalSeconds < 1 ? "Телеметрия: сейчас" :
@@ -6259,6 +6390,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     {
         if (_isShuttingDown) return;
         _isShuttingDown = true;
+        _idleMaintenanceCancellation?.Cancel();
 
         _connectionHealthTimer.Stop();
         _telemetryUiTimer.Stop();

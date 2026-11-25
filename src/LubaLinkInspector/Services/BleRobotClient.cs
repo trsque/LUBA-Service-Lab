@@ -36,6 +36,18 @@ public sealed class BleRobotClient : IAsyncDisposable
     private readonly SemaphoreSlim _connectivityGate = new(1, 1);
     private long _connectionGeneration;
     private long _lastRawFrameUtcTicks;
+    private long _lastSuccessfulWriteUtcTicks;
+    private int _discoveryRxWindowActive;
+    public long ConnectionGeneration => Volatile.Read(ref _connectionGeneration);
+    public bool DiscoveryRxWindowActive => Volatile.Read(ref _discoveryRxWindowActive) != 0;
+    public DateTimeOffset? LastSuccessfulWriteAt
+    {
+        get
+        {
+            var ticks = Interlocked.Read(ref _lastSuccessfulWriteUtcTicks);
+            return ticks == 0 ? null : new DateTimeOffset(ticks, TimeSpan.Zero);
+        }
+    }
     public DateTimeOffset? LastRawFrameAt
     {
         get
@@ -350,6 +362,50 @@ public sealed class BleRobotClient : IAsyncDisposable
         throw new InvalidOperationException($"Не удалось включить FF02: {string.Join("; ", diagnostics)}.");
     }
 
+    /// <summary>
+    /// A single low-priority idle transport operation. Null means no operation was
+    /// admitted. No actuator command, no PDT transition, no CCCD disable/re-enable cycle.
+    /// </summary>
+    public async Task<BleTxProfile?> TryIdleLinkMaintenanceAsync(bool rearmFf02,
+        Func<bool> admission, CancellationToken token)
+    {
+        var generation = ConnectionGeneration;
+        bool Allowed() => !token.IsCancellationRequested && generation == ConnectionGeneration &&
+            IsConnected && !_readOnlyFieldMode && !_wheelTestActive && !_cuttingTestActive &&
+            !_autoMapRunActive && !_parkingNavigationActive && !IsErrorHistoryReadActive && admission();
+        if (!Allowed() || !await _operationGate.WaitAsync(0, token)) return null;
+        try
+        {
+            if (!Allowed() || _txScheduler.QueuedCount != 0) return null;
+            if (!rearmFf02)
+                return await SendPayloadAsync(LubaProtocol.CreateRegularBatteryRequest(NextSequence()),
+                    "BLE KEEP-ALIVE · 130/46", priority: BleTxPriority.Background,
+                    deduplicationKey: "idle:ble:heartbeat", cancellationToken: token);
+
+            // Keep the installed ValueChanged handler; rewrite the CCCD to the same
+            // Notify/Indicate state. Never write None (would deliberately lose RX).
+            var notify = _notifyCharacteristic;
+            if (notify is null) return null;
+            return await _txScheduler.ScheduleAsync("BLE FF02 · CCCD re-arm", BleTxPriority.Background,
+                async schedulerToken =>
+                {
+                    if (!Allowed() || !ReferenceEquals(notify, _notifyCharacteristic))
+                        throw new OperationCanceledException("Idle FF02 repair no longer admitted.", schedulerToken);
+                    var descriptor = (notify.CharacteristicProperties & GattCharacteristicProperties.Notify) != 0
+                        ? GattClientCharacteristicConfigurationDescriptorValue.Notify
+                        : GattClientCharacteristicConfigurationDescriptorValue.Indicate;
+                    using var limit = CancellationTokenSource.CreateLinkedTokenSource(schedulerToken, token);
+                    limit.CancelAfter(TimeSpan.FromSeconds(3));
+                    var status = await notify.WriteClientCharacteristicConfigurationDescriptorAsync(descriptor)
+                        .AsTask(limit.Token);
+                    if (status != GattCommunicationStatus.Success)
+                        throw new InvalidOperationException($"FF02 CCCD re-arm: {status}");
+                }, deduplicationKey: "idle:ble:ff02", maxQueueAge: TimeSpan.FromSeconds(1),
+                maxRetries: 0, cancellationToken: token);
+        }
+        finally { _operationGate.Release(); }
+    }
+
     public async Task ReconnectAsync()
     {
         if (_lastDeviceItem is null)
@@ -457,6 +513,7 @@ public sealed class BleRobotClient : IAsyncDisposable
     {
         Interlocked.Increment(ref _connectionGeneration);
         Interlocked.Exchange(ref _lastRawFrameUtcTicks, 0);
+        Interlocked.Exchange(ref _lastSuccessfulWriteUtcTicks, 0);
         if (IsConnected)
         {
             try
@@ -543,6 +600,7 @@ public sealed class BleRobotClient : IAsyncDisposable
     {
         Interlocked.Increment(ref _connectionGeneration);
         Interlocked.Exchange(ref _lastRawFrameUtcTicks, 0);
+        Interlocked.Exchange(ref _lastSuccessfulWriteUtcTicks, 0);
         _txScheduler.DropPendingBackground("GATT transport cleanup");
         if (_notifyCharacteristic is not null)
         {
@@ -2412,13 +2470,14 @@ public sealed class BleRobotClient : IAsyncDisposable
                 Note("DISCOVERY TX STOPPED · " + error.Message + " · no experimental retries");
             }
             var window = Stopwatch.StartNew();
-            var nextKeepAlive = TimeSpan.FromSeconds(10);
             var lastTick = TimeSpan.Zero;
             var connectedTime = TimeSpan.Zero;
+            var rxFreshTime = TimeSpan.Zero;
             var lastConnected = IsConnected;
             long lastGeneration = generation;
             string? previousState = null;
-            Note("RX + KEEP-ALIVE · 130/46 read every 10s when idle; no PDT retries");
+            Volatile.Write(ref _discoveryRxWindowActive, 1);
+            Note("RX + shared BLE supervisor · 130/46 idle heartbeat; FF02 recovery enabled; no PDT retries");
             while (window.Elapsed < TimeSpan.FromSeconds(seconds))
             {
                 token.ThrowIfCancellationRequested();
@@ -2431,7 +2490,11 @@ public sealed class BleRobotClient : IAsyncDisposable
                 var currentGeneration = Volatile.Read(ref _connectionGeneration);
                 var connected = IsConnected && !reconnecting();
                 if (lastConnected && connected && currentGeneration == lastGeneration)
+                {
                     connectedTime += elapsed - lastTick;
+                    if (LastRawFrameAt is { } lastRaw && DateTimeOffset.UtcNow - lastRaw <= TimeSpan.FromSeconds(10))
+                        rxFreshTime += elapsed - lastTick;
+                }
                 lastTick = elapsed;
                 lastConnected = connected;
                 if (currentGeneration != lastGeneration)
@@ -2446,46 +2509,25 @@ public sealed class BleRobotClient : IAsyncDisposable
                     releaseIsolation();
                     Note("ISOLATION RELEASED · " + unsafeReason + " · normal polling restored; keep-alive disabled");
                 }
-                // Read-only battery poll: already verified on HM442. Do not re-enter PDT,
-                // resend PDT53/2, or send anything while the transport is reconnecting.
-                if (!isolationReleased && connected && elapsed >= nextKeepAlive)
-                {
-                    nextKeepAlive = elapsed + TimeSpan.FromSeconds(10);
-                    if (sendBlocker() is null && SafetyBlocker() is null &&
-                        await _operationGate.WaitAsync(0, token))
-                    {
-                        try
-                        {
-                            if (SameRobot() && IsConnected && !reconnecting() &&
-                                SafetyBlocker() is null && sendBlocker() is null)
-                            {
-                                var sent = await SendPayloadAsync(
-                                    LubaProtocol.CreateRegularBatteryRequest(NextSequence()),
-                                    "BMS DISCOVERY · KEEP-ALIVE 130/46", cancellationToken: token);
-                                Note($"KEEP-ALIVE · generation={currentGeneration} · TX outcome={sent.Outcome}; detail={sent.Detail}");
-                            }
-                        }
-                        catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
-                        catch (Exception error) { Note("KEEP-ALIVE failed · " + error.Message); }
-                        finally { _operationGate.Release(); }
-                    }
-                }
+                // The workspace-level idle supervisor owns all heartbeat and FF02
+                // repair traffic, including Discovery. No duplicated probe loop here.
                 var state = !connected
                     ? "BLE interrupted / reconnecting · isolation retained unless safety requires release"
                     : isolationReleased ? "Passive RX (normal polling)"
-                    : "Isolated RX + Keep-Alive";
+                    : "Isolated RX + BLE supervisor";
                 if (state != previousState)
                 {
                     Note("RX STATE · " + state);
                     previousState = state;
                 }
-                Note($"{state} · generation={currentGeneration} · {Math.Max(0, seconds - window.Elapsed.TotalSeconds):0}s remaining · connected RX estimate={connectedTime.TotalSeconds:0}s · {capture.Summary}");
+                Note($"{state} · generation={currentGeneration} · {Math.Max(0, seconds - window.Elapsed.TotalSeconds):0}s remaining · connected estimate={connectedTime.TotalSeconds:0}s · fresh RAW estimate={rxFreshTime.TotalSeconds:0}s · {capture.Summary}");
                 await Task.Delay(1000, token);
             }
-            Note($"RX window end · connected RX estimate={connectedTime.TotalSeconds:0}s · {capture.Summary}");
+            Note($"RX window end · connected estimate={connectedTime.TotalSeconds:0}s · fresh RAW estimate={rxFreshTime.TotalSeconds:0}s · {capture.Summary}");
         }
         finally
         {
+            Volatile.Write(ref _discoveryRxWindowActive, 0);
             RawFrameReceived -= Raw;
             PacketReceived -= Packet;
             capture.Note("Listener detached; no charge settings or actuator commands sent.");
@@ -2958,6 +3000,9 @@ public sealed class BleRobotClient : IAsyncDisposable
             if (result.Status != GattCommunicationStatus.Success)
                 throw new InvalidOperationException($"BLE-запись не выполнена: {result.Status}" +
                     (result.ProtocolError is { } protocolError ? $" (ATT 0x{protocolError:X2})" : string.Empty) + ".");
+
+            if (generation == Volatile.Read(ref _connectionGeneration))
+                Interlocked.Exchange(ref _lastSuccessfulWriteUtcTicks, DateTimeOffset.UtcNow.UtcDateTime.Ticks);
 
             // The raw TX record is emitted only after a successful physical FF01 write.
             // Subscriber/UI failures are isolated so the scheduler never retries a command
