@@ -1,0 +1,3 @@
+# v0.61.96 — BMS Discovery export fix
+
+Crash report crash_20261125_140938_825.log confirms InvalidOperationException in Microsoft.Win32.CommonDialog.ShowDialog(Window owner), called from NodesWindow.BmsDiscoveryExport_Click outside try/catch. Replace dialog with automatic unique ZIP under AppPaths.In("Research", "BmsDiscovery"). Export a locked snapshot via existing capture.Export on a worker task, publish only after completed ZIP, protect duplicate clicks and handle errors locally. Separate persistent export status and Open ZIP folder button. No change to BLE or actuator safety. Windows CI and live validation pending.

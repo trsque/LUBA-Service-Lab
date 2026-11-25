@@ -437,17 +437,62 @@ public partial class NodesWindow : Window
     private void BmsDiscoveryStop_Click(object sender, RoutedEventArgs e) =>
         _bmsDiscoveryCancellation?.Cancel();
 
-    private void BmsDiscoveryExport_Click(object sender, RoutedEventArgs e)
+    private static string BmsDiscoveryExportDirectory => AppPaths.In("Research", "BmsDiscovery");
+    private bool _bmsDiscoveryExportBusy;
+
+    private async void BmsDiscoveryExport_Click(object sender, RoutedEventArgs e)
     {
-        if (_bmsDiscoveryCapture is not { } capture) return;
-        var dialog = new Microsoft.Win32.SaveFileDialog
+        if (_bmsDiscoveryExportBusy) return;
+        if (_bmsDiscoveryCapture is not { } capture)
         {
-            Filter = "Research ZIP (*.zip)|*.zip",
-            FileName = "LUBA3_BMS_Discovery_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".zip"
-        };
-        if (dialog.ShowDialog(this) != true) return;
-        try { capture.Export(dialog.FileName); BmsDiscoveryStatus.Text = "Exported: " + dialog.FileName; }
-        catch (Exception error) { BmsDiscoveryStatus.Text = "Export error: " + error.Message; }
+            BmsDiscoveryExportStatus.Text = "Нет данных: сначала запустите Discovery.";
+            return;
+        }
+        _bmsDiscoveryExportBusy = true;
+        BmsDiscoveryExportButton.IsEnabled = false;
+        string? staging = null;
+        try
+        {
+            var directory = BmsDiscoveryExportDirectory;
+            System.IO.Directory.CreateDirectory(directory);
+            var path = System.IO.Path.Combine(directory,
+                "LUBA3_BMS_Discovery_" + DateTime.Now.ToString("yyyyMMdd_HHmmss_fff") +
+                "_" + Guid.NewGuid().ToString("N")[..8] + ".zip");
+            staging = path + ".tmp";
+            var temporaryPath = staging;
+            BmsDiscoveryExportStatus.Text = "Сохраняю снимок захвата…";
+            await Task.Run(() =>
+            {
+                capture.Export(temporaryPath);
+                System.IO.File.Move(temporaryPath, path);
+            });
+            BmsDiscoveryExportStatus.Text = "ZIP сохранён: " + path;
+        }
+        catch (Exception error)
+        {
+            BmsDiscoveryExportStatus.Text = "Ошибка экспорта: " + error.Message;
+        }
+        finally
+        {
+            try { if (staging is not null && System.IO.File.Exists(staging)) System.IO.File.Delete(staging); }
+            catch (Exception) { /* Do not let cleanup errors terminate the UI. */ }
+            _bmsDiscoveryExportBusy = false;
+            BmsDiscoveryExportButton.IsEnabled = true;
+        }
+    }
+
+    private void BmsDiscoveryOpenFolder_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var directory = BmsDiscoveryExportDirectory;
+            System.IO.Directory.CreateDirectory(directory);
+            Process.Start(new ProcessStartInfo(directory) { UseShellExecute = true });
+        }
+        catch (Exception error)
+        {
+            BmsDiscoveryExportStatus.Text = "Не удалось открыть папку: " + error.Message;
+        }
     }
 
     public event Func<TaskEndTestingOptions, IProgress<string>, CancellationToken, Task<string>>? TestingEndTaskRequested;

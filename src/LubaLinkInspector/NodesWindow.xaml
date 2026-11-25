@@ -2078,9 +2078,11 @@
                                     <TextBox x:Name="BmsDiscoverySeconds" Text="900" Width="65" Margin="0,0,8,0"/>
                                     <Button x:Name="BmsDiscoveryStart" Content="START DISCOVERY" Click="BmsDiscoveryStart_Click" Padding="12,7" Margin="0,0,8,0"/>
                                     <Button x:Name="BmsDiscoveryStop" Content="STOP DISCOVERY" Click="BmsDiscoveryStop_Click" IsEnabled="False" Padding="12,7" Margin="0,0,8,0"/>
-                                    <Button Content="Export ZIP" Click="BmsDiscoveryExport_Click" Padding="12,7"/>
+                                    <Button x:Name="BmsDiscoveryExportButton" Content="Export ZIP" Click="BmsDiscoveryExport_Click" Padding="12,7" Margin="0,0,8,0"/>
+                                    <Button Content="Open ZIP folder" Click="BmsDiscoveryOpenFolder_Click" Padding="12,7"/>
                                 </WrapPanel>
                                 <TextBlock x:Name="BmsDiscoveryStatus" Text="Ready · live response not verified" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                                <TextBlock x:Name="BmsDiscoveryExportStatus" Text="ZIP сохраняется автоматически в LocalAppData / LUBA Service Lab / Research / BmsDiscovery." TextWrapping="Wrap" Margin="0,0,0,8"/>
                                 <TextBox x:Name="BmsDiscoveryTrace" Height="245" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/>
                                 <TextBlock Text="Отсутствующие параметры не заменяются нулями. Health state — RAW, не SOH %. Запоздалые ответы сохраняются отдельно. PDT54 и неизвестные команды исключены." TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0"/>
                             </StackPanel>
