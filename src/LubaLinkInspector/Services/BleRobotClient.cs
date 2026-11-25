@@ -119,6 +119,13 @@ public sealed class BleRobotClient : IAsyncDisposable
 
     public string? ConnectedName => _device?.Name;
     public bool IsHm442 => _profile.HardwareCode.Equals("HM442", StringComparison.OrdinalIgnoreCase);
+    // Retail model can be resolved before an explicit HM442 hardware report.
+    // LB2PL is the same confirmed VA family; exclude Mini, later generations and other HM profiles.
+    public bool SupportsBmsDiscovery => IsHm442 ||
+        (_profile.Generation == 3 && !_profile.IsMini &&
+         (_profile.HardwareCode.Equals("LB2PL", StringComparison.OrdinalIgnoreCase) ||
+          (_profile.HardwareCode.Equals("UNKNOWN", StringComparison.OrdinalIgnoreCase) &&
+           _profile.ProductName.StartsWith("LUBA 3", StringComparison.OrdinalIgnoreCase))));
     public RobotProfile Profile => _profile;
     public bool IsPdtModeActive => _pdtModeActive;
     public bool ReadOnlyFieldMode => _readOnlyFieldMode;
@@ -2278,7 +2285,7 @@ public sealed class BleRobotClient : IAsyncDisposable
         void Check()
         {
             token.ThrowIfCancellationRequested();
-            if (!IsConnected || generation != Volatile.Read(ref _connectionGeneration) || !IsHm442 ||
+            if (!IsConnected || generation != Volatile.Read(ref _connectionGeneration) || !SupportsBmsDiscovery ||
                 _wheelTestActive || _cuttingTestActive || _autoMapRunActive || _parkingNavigationActive ||
                 !safeIdle())
                 throw new InvalidOperationException("Discovery interrupted: connection/model/idle state changed.");

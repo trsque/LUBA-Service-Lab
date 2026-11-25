@@ -423,6 +423,7 @@ public partial class NodesWindow : Window
         catch (Exception error)
         {
             capture.Note("ERROR " + error.Message);
+            BmsDiscoveryTrace.AppendText("BLOCKED / ERROR · " + error.Message + Environment.NewLine);
             BmsDiscoveryStatus.Text = error.Message;
         }
         finally
@@ -1968,6 +1969,7 @@ public partial class NodesWindow : Window
 
     private async Task RunElectronicsFastProbeTickAsync()
     {
+        if (_bmsDiscoveryCancellation is not null) return;
         if (_electronicsFastProbeBusy || FirmwarePdtProbeRequested is null) return;
         var ultrasonic = UltrasonicAutoPollCheckBox.IsChecked == true;
         var bumper = FrontBumperAutoPollCheckBox.IsChecked == true;
@@ -2115,6 +2117,7 @@ public partial class NodesWindow : Window
 
     private async Task RunButtonsAutoPollAsync()
     {
+        if (_bmsDiscoveryCancellation is not null) return;
         if (_buttonsAutoPollBusy || ElectronicsButtonsAutoPollCheckBox.IsChecked != true ||
             MamoSuiteTestRequested is null) return;
         _buttonsAutoPollBusy = true;
@@ -2145,6 +2148,7 @@ public partial class NodesWindow : Window
 
     private async Task RunRainAutoPollAsync()
     {
+        if (_bmsDiscoveryCancellation is not null) return;
         if (_rainAutoPollBusy || RainAutoPollCheckBox.IsChecked != true || MamoSuiteTestRequested is null)
             return;
         _rainAutoPollBusy = true;

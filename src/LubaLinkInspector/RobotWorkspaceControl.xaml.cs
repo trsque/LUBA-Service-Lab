@@ -508,18 +508,62 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private async Task RunBmsDiscoveryFromTestingAsync(int channel, int seconds,
         BmsDiscoveryCapture capture, IProgress<string> progress, CancellationToken token)
     {
-        bool SafeIdle() => _robot.IsConnected && _robot.IsHm442 && !WorkspaceBusy &&
-            !_highSpeedTelemetry && !_parkingScenarioPolling && !_prioritySystemDiagnosticPending &&
-            _lastRobotSystemStatus is 11 or 15 or 19 &&
-            Math.Abs(_lastWheelSpeedAbs ?? 0) < 0.02 && Math.Abs(_lastCutterRpm ?? 0) < 100;
-        if (_bmsDiscoveryActive || !SafeIdle() ||
-            _lastSystemStatusAt is not { } fresh || DateTimeOffset.Now - fresh > TimeSpan.FromSeconds(15))
-            throw new InvalidOperationException("Discovery: требуется HM442, свежий статус READY/CHARGING/PAUSED и остановленные приводы.");
+        var generation = Interlocked.Read(ref _connectedRobotGeneration);
+        string? Blocker()
+        {
+            if (!_robot.IsConnected || generation != Interlocked.Read(ref _connectedRobotGeneration))
+                return "BLE disconnected / connection changed";
+            if (!_robot.SupportsBmsDiscovery)
+                return $"Unsupported profile: {_robot.Profile.ProductName} / {_robot.Profile.HardwareCode}";
+            if (WorkspaceBusy || _highSpeedTelemetry || _parkingScenarioPolling)
+                return "Another workshop / motor test is active";
+            var now = DateTimeOffset.Now;
+            if (_lastWheelSampleAt is { } wheelAt && now - wheelAt < TimeSpan.FromSeconds(10) &&
+                Math.Abs(_lastWheelSpeedAbs ?? 0) >= 0.02)
+                return $"Wheel motion detected: {_lastWheelSpeedAbs:0.000}";
+            if (_lastCutterSampleAt is { } cutterAt && now - cutterAt < TimeSpan.FromSeconds(10) &&
+                Math.Abs(_lastCutterRpm ?? 0) >= 100)
+                return $"Cutter motion detected: {_lastCutterRpm:0} rpm";
+            return null;
+        }
+        void Note(string line) { capture.Note(line); progress.Report(line); }
+        bool SafeIdle() => Blocker() is null && _lastRobotSystemStatus is 11 or 15 &&
+            !_robot.ReadOnlyFieldMode;
+        if (_bmsDiscoveryActive) throw new InvalidOperationException("Discovery already running.");
+        Note($"PROFILE · {_robot.Profile.ProductName} / {_robot.Profile.HardwareCode} · FW {FirmwareHeaderText.Text} · state={_lastRobotSystemStatus?.ToString() ?? "unknown"}");
+        if (Blocker() is { } initialBlocker) throw new InvalidOperationException(initialBlocker);
         _bmsDiscoveryActive = true;
         try
         {
-            progress.Report("Background polling paused · draining existing requests");
-            await Task.Delay(1000, token);
+            Note("Background polling paused · draining existing requests");
+            // An in-flight automatic diagnostic is transient contention, not a failed
+            // safety check. Pause new work and wait for the existing transaction.
+            var drainDeadline = DateTimeOffset.UtcNow.AddSeconds(45);
+            while (_prioritySystemDiagnosticPending || _robot.IsErrorHistoryReadActive)
+            {
+                token.ThrowIfCancellationRequested();
+                if (Blocker() is { } blocker) throw new InvalidOperationException(blocker);
+                if (DateTimeOffset.UtcNow >= drainDeadline)
+                    throw new InvalidOperationException("Preflight: existing diagnostic still busy; retry after it completes.");
+                await Task.Delay(250, token);
+            }
+            await Task.Delay(500, token);
+            var requestedAt = DateTimeOffset.Now;
+            Note("PREFLIGHT · requesting fresh DeviceWorkState");
+            await _robot.RequestTaskStateOnlyAsync(token);
+            for (var i = 0; i < 40 &&
+                 !(_lastSystemStatusAt is { } rx && rx >= requestedAt); i++)
+            {
+                token.ThrowIfCancellationRequested();
+                if (Blocker() is { } blocker) throw new InvalidOperationException(blocker);
+                await Task.Delay(250, token);
+            }
+            if (_lastSystemStatusAt is not { } fresh || fresh < requestedAt)
+                throw new InvalidOperationException("Preflight: no fresh DeviceWorkState RX after request; retry.");
+            Note($"PREFLIGHT RX · state={_lastRobotSystemStatus} · readOnly={_robot.ReadOnlyFieldMode} · wheel={_lastWheelSpeedAbs?.ToString("0.000") ?? "N/A"} · cutter={_lastCutterRpm?.ToString("0") ?? "N/A"}");
+            if (!SafeIdle())
+                throw new InvalidOperationException(Blocker() ??
+                    $"Preflight blocked: state={_lastRobotSystemStatus}, readOnly={_robot.ReadOnlyFieldMode}; requires READY(11) or CHARGING(15), no active job.");
             await _robot.RunBmsDiscoveryAsync(channel, seconds, capture, progress, SafeIdle, token);
         }
         finally
