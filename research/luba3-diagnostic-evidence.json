@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "updated": "2026-11-25",
+  "scope": "LUBA 3 HM442 battery and temperature diagnostics, offline evidence and existing live telemetry",
+  "provenance": {
+    "chat_title": "Разбор прошивки LUBA 3",
+    "chat_stages": [2, 3, 4, 5, 6],
+    "archive_findings": "reported_in_prior_chat_not_independently_rechecked_during_handoff",
+    "firmware": "2.3.35.12",
+    "application_baseline": "0.61.91-test",
+    "mamosuite": "2.13.1.0"
+  },
+  "evidence": [
+    {
+      "id": "live_battery_basic",
+      "status": "live_observed",
+      "fields": ["soc", "voltage", "current", "charge_state"],
+      "missing_live_fields": ["battery_temperature", "bq_temperature", "mos_temperature", "cell_temperatures", "cell_voltages"],
+      "samples_on_2026_11_25": 298
+    },
+    {
+      "id": "archive_bms",
+      "status": "archive_reported_verified",
+      "record_name": "record_bms_info_data",
+      "archive_record_id": "0x007E",
+      "payload_bytes": 42,
+      "byte_order": "little_endian",
+      "sample_count": 92,
+      "plausible_sample_count": 91,
+      "initialization_zero_records": 1,
+      "fields": [
+        {"name": "is_disconnect", "offset": 0, "type": "uint8", "unit": "raw"},
+        {"name": "show_level", "offset": 1, "type": "uint8", "unit": "percent"},
+        {"name": "raw_level", "offset": 2, "type": "uint8", "unit": "percent"},
+        {"name": "voltage", "offset": 3, "type": "float32", "unit": "V"},
+        {"name": "current", "offset": 7, "type": "float32", "unit": "A"},
+        {"name": "temperature", "offset": 11, "type": "int16", "unit": "degC"},
+        {"name": "bq_level", "offset": 13, "type": "uint8", "unit": "raw"},
+        {"name": "status", "offset": 14, "type": "uint16", "unit": "raw"},
+        {"name": "protect_info", "offset": 16, "type": "uint16", "unit": "raw"},
+        {"name": "cell_1_voltage", "offset": 18, "type": "float32", "unit": "V"},
+        {"name": "cell_2_voltage", "offset": 22, "type": "float32", "unit": "V"},
+        {"name": "cell_3_voltage", "offset": 26, "type": "float32", "unit": "V"},
+        {"name": "cell_4_voltage", "offset": 30, "type": "float32", "unit": "V"},
+        {"name": "cell_5_voltage", "offset": 34, "type": "float32", "unit": "V"},
+        {"name": "cell_6_voltage", "offset": 38, "type": "float32", "unit": "V"}
+      ],
+      "example": {
+        "show_soc_percent": 55,
+        "raw_soc_percent": 60,
+        "bq_level": 60,
+        "pack_voltage_v": 23.1,
+        "current_a": -0.64,
+        "temperature_c": 11,
+        "min_cell_v": 3.855,
+        "max_cell_v": 3.857,
+        "cell_delta_mv": 2
+      },
+      "limitations": "Archive layout only; not a live BLE request. Retain raw status words without assigning unverified bit meanings."
+    },
+    {
+      "id": "archive_chassis_battery_temperature",
+      "status": "archive_reported_verified",
+      "record_name": "chassis_external_state_record",
+      "sample_count": 72,
+      "comparison": {"2026-10-21": "17 degC", "2026-10-22": "11–12 degC"}
+    },
+    {
+      "id": "maintenance",
+      "status": "archive_reported_verified_and_decoder_exists",
+      "sample_count": 3195,
+      "cycles": {"first": 158, "last": 159, "initial_count": 33, "final_count": 3162},
+      "last_operating_hours": 396.66,
+      "last_distance_km": 568.43,
+      "unsupported_sentinel": 65535,
+      "application_sources": ["ProtocolDecoder.BatteryCycles", "_lastBatteryCycles", "cycle_times"]
+    },
+    {
+      "id": "datatrace_batteryinfo",
+      "status": "archive_log_only_partial",
+      "save_events": 83,
+      "file_creation_events": 26,
+      "header_bytes": 1556,
+      "original_record_files_available": false
+    },
+    {
+      "id": "archive_temperatures",
+      "status": "archive_reported_verified",
+      "sources": [
+        {"name": "Chassis Internal State", "count": 1647, "mcu_min_c": 14.3, "mcu_max_c": 50.78},
+        {"name": "monitor/temperature.log", "file_count": 17, "count": 35171, "fields": ["CPU", "BPU", "DDR"]},
+        {"name": "SC8815 Charging IC", "count": 38, "ntc_validated": false},
+        {"name": "Lift Motor", "count": 32666, "motor_temperature_zero_count": 32643, "mos_temperature_all_zero": true}
+      ],
+      "limitations": "Zeros and unavailable fields are not automatically valid temperature measurements."
+    },
+    {
+      "id": "archive_charging_diagnostics",
+      "status": "archive_reported_partial",
+      "sample_count": 47,
+      "unknown_observed_codes": [8, 67, 98]
+    }
+  ],
+  "open_questions": [
+    "Find confirmed supported live battery temperature and cell voltage data",
+    "Confirm BQ and MOS temperatures, lift temperature sensor presence, SOH and capacity units",
+    "Validate exported BatteryInfo record files offline",
+    "Improve freshness of IMU and CPU telemetry without delaying safety-related BLE traffic"
+  ],
+  "rules": [
+    "Never display archive records as live telemetry",
+    "Keep unconfirmed units, raw statuses and missing values distinct",
+    "Do not use motor phase-current estimates as measured battery consumption",
+    "Keep safety and actuator stop verification independent of diagnostic estimates"
+  ]
+}
