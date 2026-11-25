@@ -196,7 +196,8 @@ jobs:
           Write-Host "Verified WPF assembly version and EXE file version: $expected"
           Get-ChildItem 'artifacts/win-x64' | Select-Object Name, Length
 
-      # No Actions artifact: prior ZIP uploads exhausted artifact storage.
+      # Avoid routine Actions artifacts: prior ZIP uploads exhausted artifact storage.
+      # On release failure alone, attempt a short-retention recovery artifact.
       # Branch pushes publish a clearly marked test prerelease after verification.
       # Manual runs can still opt in to publishing.
       - name: Publish direct Windows EXE to GitHub Releases
@@ -211,19 +212,41 @@ jobs:
           $version = '${{ steps.version.outputs.version }}'
           $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { "v$version-test" }
           $isPreview = $env:GITHUB_REF_TYPE -ne 'tag'
-          & gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
-          if ($LASTEXITCODE -ne 0) {
-            $create = @('release','create',$tag,'--repo',$env:GITHUB_REPOSITORY,
-              '--title',"LUBA Service Lab $tag",'--target',$env:GITHUB_SHA)
-            if ($isPreview) {
-              $create += @('--prerelease','--notes',
-                'Windows x64 EXE · automated protocol/UI verification passed. Live robot validation is pending.')
-            } else {
-              $create += @('--generate-notes')
-            }
-            & gh @create
-            if ($LASTEXITCODE -ne 0) { throw "Could not create release $tag." }
+          $create = @('release','create',$tag,'--repo',$env:GITHUB_REPOSITORY,
+            '--title',"LUBA Service Lab $tag",'--target',$env:GITHUB_SHA)
+          if ($isPreview) {
+            $create += @('--prerelease','--notes',
+              'Windows x64 EXE · automated protocol/UI verification passed. Live robot validation is pending.')
+          } else {
+            $create += @('--generate-notes')
           }
-          & gh release upload $tag $exe --clobber --repo $env:GITHUB_REPOSITORY
-          if ($LASTEXITCODE -ne 0) { throw "Direct EXE upload failed." }
+          $releaseReady = $false
+          for ($attempt = 1; $attempt -le 5; $attempt++) {
+            & gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
+            if ($LASTEXITCODE -eq 0) { $releaseReady = $true; break }
+            & gh @create
+            if ($LASTEXITCODE -eq 0) { $releaseReady = $true; break }
+            # A 5xx may be transient, or creation may have succeeded server-side.
+            # Recheck existence before each retry.
+            if ($attempt -lt 5) { Start-Sleep -Seconds (5 * $attempt) }
+          }
+          if (!$releaseReady) { throw "Could not create release $tag after 5 attempts." }
+          $uploaded = $false
+          for ($attempt = 1; $attempt -le 3; $attempt++) {
+            & gh release upload $tag $exe --clobber --repo $env:GITHUB_REPOSITORY
+            if ($LASTEXITCODE -eq 0) { $uploaded = $true; break }
+            if ($attempt -lt 3) { Start-Sleep -Seconds (10 * $attempt) }
+          }
+          if (!$uploaded) { throw "Direct EXE upload failed after 3 attempts." }
           Write-Host "Direct EXE: https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag/LUBA%20Service%20Lab.exe"
+
+      - name: Preserve verified EXE if release publishing fails
+        if: failure() && steps.version.outputs.version != ''
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: LUBA-Service-Lab-${{ steps.version.outputs.version }}-recovery
+          path: artifacts/win-x64/LUBA Service Lab.exe
+          if-no-files-found: ignore
+          retention-days: 1
+          compression-level: 0
