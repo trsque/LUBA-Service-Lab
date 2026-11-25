@@ -12,7 +12,7 @@ public sealed class BmsDiscoveryCapture
 {
     private readonly object _sync = new();
     private readonly List<string> _lines = new();
-    private readonly Dictionary<string, (int Type, DateTimeOffset At)> _sessions = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (int Type, DateTimeOffset At, long Generation)> _sessions = new(StringComparer.Ordinal);
     private readonly HashSet<string> _answered = new(StringComparer.Ordinal);
     private int _tx, _rx, _raw, _dropped;
     private long _chars;
@@ -31,14 +31,14 @@ public sealed class BmsDiscoveryCapture
     }
 
     public void Note(string message) => Add(new { time = DateTimeOffset.UtcNow, kind = "NOTE", message });
-    public void Register(string session, int type)
+    public void Register(string session, int type, long generation = 0)
     {
-        lock (_sync) _sessions.Add(session, (type, DateTimeOffset.UtcNow));
-        Note($"Registered {session} type={type}");
+        lock (_sync) _sessions.Add(session, (type, DateTimeOffset.UtcNow, generation));
+        Note($"Registered {session} type={type} generation={generation}");
     }
 
     public void Record(DiagnosticEvent frame, RobotSnapshot? robot = null, BmsSnapshot? bms = null,
-        NodeTelemetrySnapshot? telemetry = null)
+        NodeTelemetrySnapshot? telemetry = null, long generation = 0)
     {
         lock (_sync)
         {
@@ -46,7 +46,7 @@ public sealed class BmsDiscoveryCapture
             else if (frame.Kind == "RX") _rx++;
             else if (frame.Kind == "RX-RAW") _raw++;
         }
-        Add(new { time = frame.Time, kind = frame.Kind, frame.Summary, frame.Hex, frame.PayloadText,
+        Add(new { time = frame.Time, kind = frame.Kind, generation, frame.Summary, frame.Hex, frame.PayloadText,
             batteryCycles = robot?.BatteryCycles, firmware = robot?.Firmware, hardware = robot?.HardwareProfile,
             bmsSession = bms?.SessionId, bmsValues = bms?.Values, node = telemetry?.Node, nodeValues = telemetry?.Values });
         if (frame.Kind != "RX" || string.IsNullOrEmpty(frame.Hex)) return;
@@ -61,7 +61,7 @@ public sealed class BmsDiscoveryCapture
                 var response = ProtoReader.ReadFields(rsp);
                 var session = ProtoReader.Find(response, 1)?.Utf8;
                 if (session is null) return;
-                (int Type, DateTimeOffset At) request;
+                (int Type, DateTimeOffset At, long Generation) request;
                 bool first;
                 lock (_sync)
                 {
@@ -69,7 +69,9 @@ public sealed class BmsDiscoveryCapture
                     first = _answered.Add(session);
                 }
                 Add(new { time = frame.Time, kind = "MATCHED_PDT", session, pdtType = request.Type,
-                    first, latencyFromRegistrationMs = (frame.Time - request.At).TotalMilliseconds,
+                    first, requestGeneration = request.Generation, observedGeneration = generation,
+                    crossGeneration = request.Generation != generation,
+                    latencyFromRegistrationMs = (frame.Time - request.At).TotalMilliseconds,
                     data = response.Where(f => f.Number == 3 && f.Bytes is not null)
                         .Select(f => ProtoReader.ReadFields(f.Bytes!).Select(x => new { x.Number, x.WireType, x.Varint, x.Utf8 })).ToArray() });
             }
@@ -99,6 +101,7 @@ public sealed class BmsDiscoveryCapture
         manifest.WriteLine("LUBA3 HM442 read-only discovery. No live support is implied. RX counts are not matched responses.");
         manifest.WriteLine(summary);
         manifest.WriteLine("PDT matches use exact session ID; latency is measured from registration, not physical TX.");
+        manifest.WriteLine("Capture includes same-robot reconnects; generation marks observed event transport. Cross-generation matches are research evidence only, not promoted to live telemetry.");
         manifest.WriteLine("Trace may contain robot identifiers; handle as private service data.");
     }
 }

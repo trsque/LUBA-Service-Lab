@@ -189,8 +189,13 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private volatile bool _parkingScenarioPolling;
     private readonly CaptureStore _capture = new();
 
-    private void CaptureUiMarker(string summary, string? details = null) =>
+    private void CaptureUiMarker(string summary, string? details = null)
+    {
         _ = _capture.AppendAsync(new DiagnosticEvent(DateTimeOffset.Now, "UI", summary, string.Empty, details));
+        if (summary.StartsWith("BLE LINK", StringComparison.Ordinal) ||
+            summary.StartsWith("BLE RECONNECT", StringComparison.Ordinal))
+            _activeBmsDiscoveryCapture?.Note(summary + " · " + details);
+    }
     private readonly LocalLogReceiver _logReceiver = new();
     private readonly ChargingSessionStore _chargingSessions = new();
     private readonly WarrantyStore _warrantyStore = new();
@@ -511,14 +516,31 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private bool _bmsDiscoveryActive;
     private bool _bmsDiscoverySessionRunning;
+    private BmsDiscoveryCapture? _activeBmsDiscoveryCapture;
 
     private async Task RunBmsDiscoveryFromTestingAsync(int channel, int seconds,
         BmsDiscoveryCapture capture, IProgress<string> progress, CancellationToken token)
     {
         var generation = Interlocked.Read(ref _connectedRobotGeneration);
+        bool SameWorkspace() => generation == Interlocked.Read(ref _connectedRobotGeneration);
+        string? SafetyBlocker()
+        {
+            if (!SameWorkspace()) return "Robot / workspace changed";
+            if (WorkspaceBusy || _highSpeedTelemetry || _parkingScenarioPolling ||
+                _stressStopUnconfirmed || _robot.ReadOnlyFieldMode)
+                return "Workshop / actuator / field mode active";
+            if (_robot.IsConnected && _lastRobotSystemStatus is { } state && state is not (11 or 15))
+                return $"DeviceWorkState={state}";
+            var now = DateTimeOffset.Now;
+            if (_lastWheelSampleAt is { } wheelAt && now - wheelAt < TimeSpan.FromSeconds(10) &&
+                Math.Abs(_lastWheelSpeedAbs ?? 0) >= 0.02) return "Wheel motion";
+            if (_lastCutterSampleAt is { } cutterAt && now - cutterAt < TimeSpan.FromSeconds(10) &&
+                Math.Abs(_lastCutterRpm ?? 0) >= 100) return "Cutter motion";
+            return null;
+        }
         string? Blocker()
         {
-            if (!_robot.IsConnected || generation != Interlocked.Read(ref _connectedRobotGeneration))
+            if (!_robot.IsConnected || !SameWorkspace())
                 return "BLE disconnected / connection changed";
             if (!_robot.SupportsBmsDiscovery)
                 return $"Unsupported profile: {_robot.Profile.ProductName} / {_robot.Profile.HardwareCode}";
@@ -544,9 +566,17 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         if (Blocker() is { } initialBlocker) throw new InvalidOperationException(initialBlocker);
         _bmsDiscoverySessionRunning = true;
         _bmsDiscoveryActive = true;
+        _activeBmsDiscoveryCapture = capture;
         try
         {
-            Note("Background polling paused · draining existing requests");
+            Note("Background polling paused · cancelling and draining existing requests");
+            _preferredWifiCheckCancellation?.Cancel();
+            _preferredWifiDeferred = true;
+            await StopAutomaticPollingAsync();
+            await StopSystemMonitoringAsync();
+            // Restart in paused state so a genuine safety-state change can restore monitoring.
+            StartAutomaticPolling();
+            StartSystemMonitoring();
             // An in-flight automatic diagnostic is transient contention, not a failed
             // safety check. Pause new work and wait for the existing transaction.
             var drainDeadline = DateTimeOffset.UtcNow.AddSeconds(45);
@@ -576,6 +606,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 throw new InvalidOperationException(Blocker() ??
                     $"Preflight blocked: state={_lastRobotSystemStatus}, readOnly={_robot.ReadOnlyFieldMode}; requires READY(11) or CHARGING(15), no active job.");
             await _robot.RunBmsDiscoveryAsync(channel, seconds, capture, progress, SendBlocker,
+                SafetyBlocker, SameWorkspace, () => _reconnectInProgress,
                 () =>
                 {
                     // Only the passive listener remains after an idle/model/actuator change.
@@ -587,6 +618,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         {
             _bmsDiscoveryActive = false;
             _bmsDiscoverySessionRunning = false;
+            _activeBmsDiscoveryCapture = null;
+            if (SameWorkspace() && _robot.IsConnected && !_reconnectInProgress)
+                ResumeDeferredRobotWifiCheck();
             capture.Note("Workspace polling restored");
         }
     }
@@ -996,7 +1030,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     }
 
     private bool CanConfigureRobotWifi() =>
-        _robot.IsConnected && !WorkspaceBusy &&
+        _robot.IsConnected && !_bmsDiscoveryActive && !WorkspaceBusy &&
         (_lastRobotSystemStatus is not (13 or 14 or 19 or 20 or 39 or 45 or 46 or 47) ||
          _lastRobotSystemStatus == 19 && HasFreshDockEvidence()) &&
         _lastWheelSpeedAbs is not > 0.02 && _lastCutterRpm is not > 100 &&
@@ -1018,6 +1052,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private void BeginPreferredRobotWifiCheck(long generation)
     {
+        if (_bmsDiscoveryActive) { _preferredWifiDeferred = true; return; }
         _preferredWifiDeferred = false;
         _preferredWifiCheckCancellation?.Cancel();
         var cancellation = new CancellationTokenSource();
@@ -1397,6 +1432,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         Exception? lastError = null;
         for (var attempt = 1; attempt <= 3; attempt++)
         {
+            if (_bmsDiscoveryActive) return;
             await Dispatcher.InvokeAsync(() =>
             {
                 StatusText.Text = $"Инициализация {_robot.Profile.HardwareCode}: PDT {attempt}/3…";
@@ -1410,7 +1446,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                     StatusText.Text = $"Инициализация завершена · {_robot.Profile.DisplayName}";
                     ServiceModeHeaderText.Text = "PDT ON · LIVE ON";
                 });
-                if (_robot.Profile.Capabilities.Lidar)
+                if (!_bmsDiscoveryActive && _robot.Profile.Capabilities.Lidar)
                     await _robot.RequestLidarHealthAsync();
 
                 // PDT_INFO 54 is operator-initiated, not a startup background probe.
@@ -4225,7 +4261,10 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                     }
                     await _robot.SendSyncAsync();
                     await Task.Delay(180, cancellationToken);
-                    await _robot.RequestSystemSnapshotAsync();
+                    if (_bmsDiscoveryActive)
+                        await _robot.RequestTaskStateOnlyAsync(cancellationToken);
+                    else
+                        await _robot.RequestSystemSnapshotAsync();
                     await Task.Delay(1200, cancellationToken);
                     cancellationToken.ThrowIfCancellationRequested();
                     if (_lastPacketReceivedAt <= packetBeforeReconnect)
@@ -4234,6 +4273,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                     StartAutomaticPolling();
                     StartSystemMonitoring();
                     BeginPreferredRobotWifiCheck(Interlocked.Read(ref _connectedRobotGeneration));
+                    CaptureUiMarker("BLE RECONNECT SUCCESS", $"attempt={attempt}; discovery={_bmsDiscoveryActive}");
                     _ = RefreshErrorHistoryAfterConnectAsync(Interlocked.Read(ref _connectedRobotGeneration));
                     if (_connectedDevice is not null)
                     {
@@ -4254,6 +4294,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 }
                 catch (Exception error)
                 {
+                    CaptureUiMarker("BLE RECONNECT FAILED", $"attempt={attempt}; {error.GetType().Name}: {error.Message}");
                     await Dispatcher.InvokeAsync(() => StatusText.Text =
                         $"Переподключение {attempt} не выполнено: {error.Message}. " +
                         "Повтор выполнится автоматически.");
@@ -5894,6 +5935,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
         // Connection priority: isolate the transport, confirm PDT and obtain AGCL first.
         // Communication and IMU run later and can no longer interfere with PDT_INFO_RSP.
+        while (_bmsDiscoveryActive && !cancellationToken.IsCancellationRequested)
+            await Task.Delay(250, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
         var initialAgcOk = await Run(GuidedDiagnosticKind.GnssAgc);
 
         var now = DateTimeOffset.Now;

@@ -17,7 +17,7 @@ public sealed record BlePerformanceSnapshot(double PacketsPerSecond, double Aver
 
 public sealed class BleRobotClient : IAsyncDisposable
 {
-    private sealed record IncomingPayload(byte[] Payload, DateTimeOffset FirstFrameAt, DateTimeOffset CompleteFrameAt);
+    private sealed record IncomingPayload(byte[] Payload, DateTimeOffset FirstFrameAt, DateTimeOffset CompleteFrameAt, long Generation);
     private readonly ConcurrentDictionary<ulong, BleDeviceItem> _devices = new();
     private readonly BlufiFrameAssembler _frames = new();
     private readonly SemaphoreSlim _operationGate = new(1, 1);
@@ -2288,14 +2288,25 @@ public sealed class BleRobotClient : IAsyncDisposable
             cancellationToken: cancellationToken);
 
     public async Task RunBmsDiscoveryAsync(int channel, int seconds, BmsDiscoveryCapture capture,
-        IProgress<string> progress, Func<string?> sendBlocker, Action releaseIsolation, CancellationToken token)
+        IProgress<string> progress, Func<string?> sendBlocker, Func<string?> safetyBlocker,
+        Func<bool> sameWorkspace, Func<bool> reconnecting, Action releaseIsolation, CancellationToken token)
     {
         if (channel is < 0 or > 6 || seconds is < 15 or > 900)
             throw new ArgumentOutOfRangeException(nameof(seconds));
         var generation = Volatile.Read(ref _connectionGeneration);
+        var address = _lastDeviceItem?.Address;
+        bool SameRobot() => address is not null && _lastDeviceItem?.Address == address && sameWorkspace();
         bool SameGeneration() => generation == Volatile.Read(ref _connectionGeneration);
+        string? SafetyBlocker()
+        {
+            if (!SameRobot()) return "Robot / workspace changed";
+            if (_wheelTestActive || _cuttingTestActive || _autoMapRunActive || _parkingNavigationActive)
+                return "Actuator or parking activity";
+            return safetyBlocker();
+        }
         string? SendBlocker()
         {
+            if (!SameRobot()) return "Robot / workspace changed";
             if (!SameGeneration()) return "BLE connection generation changed";
             if (!IsConnected) return "BLE disconnected";
             if (!SupportsBmsDiscovery) return $"Profile changed: {Profile.HardwareCode} / {Profile.ProductName}";
@@ -2314,12 +2325,13 @@ public sealed class BleRobotClient : IAsyncDisposable
         void Note(string line) { capture.Note(line); progress.Report(line); }
         void Raw(DiagnosticEvent frame)
         {
-            if (SameGeneration()) capture.Record(frame);
+            if (SameRobot()) capture.Record(frame, generation: Volatile.Read(ref _connectionGeneration));
         }
         void Packet(DiagnosticEvent frame, RobotSnapshot? robot, BmsSnapshot? bms,
             StationTemperatureSnapshot? station, NodeTelemetrySnapshot? telemetry)
         {
-            if (SameGeneration()) capture.Record(frame, robot, bms, telemetry);
+            if (SameRobot()) capture.Record(frame, robot, bms, telemetry,
+                Volatile.Read(ref _connectionGeneration));
         }
         RawFrameReceived += Raw;
         PacketReceived += Packet;
@@ -2377,7 +2389,7 @@ public sealed class BleRobotClient : IAsyncDisposable
                         {
                             var stamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
                             var session = $"bat_req_{stamp}";
-                            capture.Register(session, 53);
+                            capture.Register(session, 53, generation);
                             await Send("PDT53 Kit seq=1 session=" + session,
                                 () => LubaProtocol.CreateBmsRequest(1, stamp));
                         }
@@ -2387,7 +2399,7 @@ public sealed class BleRobotClient : IAsyncDisposable
                                 ?? throw new InvalidOperationException("PDT2 descriptor missing.");
                             var stamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
                             var payload = LubaProtocol.CreatePdtInfoProbeRequest(descriptor, NextSequence(), stamp, out var session);
-                            capture.Register(session, 2);
+                            capture.Register(session, 2, generation);
                             await Send("PDT2 session=" + session, () => payload);
                         }
                     }
@@ -2395,43 +2407,82 @@ public sealed class BleRobotClient : IAsyncDisposable
             }
             catch (InvalidOperationException error)
             {
-                // Admission changes or transport errors stop only the sending phase.
-                // Preserve all already captured frames and keep listening for late replies.
-                isolationReleased = true;
-                releaseIsolation();
-                Note("DISCOVERY TX STOPPED · " + error.Message + " · switching to passive RX; no retries");
+                // A transport interruption does not authorize background traffic.
+                // Never retry a registered experimental request after a reconnect.
+                Note("DISCOVERY TX STOPPED · " + error.Message + " · no experimental retries");
             }
-            // No Discovery TX beyond this boundary, even after reconnect.
-            // Safety/admission flags can release isolation but cannot cancel passive capture.
-            var deadline = DateTimeOffset.UtcNow.AddSeconds(seconds);
+            var window = Stopwatch.StartNew();
+            var nextKeepAlive = TimeSpan.FromSeconds(10);
+            var lastTick = TimeSpan.Zero;
+            var connectedTime = TimeSpan.Zero;
+            var lastConnected = IsConnected;
+            long lastGeneration = generation;
             string? previousState = null;
-            Note("PASSIVE RX ONLY · no more Discovery requests or retries");
-            while (DateTimeOffset.UtcNow < deadline)
+            Note("RX + KEEP-ALIVE · 130/46 read every 10s when idle; no PDT retries");
+            while (window.Elapsed < TimeSpan.FromSeconds(seconds))
             {
                 token.ThrowIfCancellationRequested();
-                var blocker = SendBlocker();
-                if (blocker is not null && !isolationReleased)
+                if (!SameRobot())
+                {
+                    Note("RX STOP · robot/workspace changed; no foreign robot capture");
+                    break;
+                }
+                var elapsed = window.Elapsed;
+                var currentGeneration = Volatile.Read(ref _connectionGeneration);
+                var connected = IsConnected && !reconnecting();
+                if (lastConnected && connected && currentGeneration == lastGeneration)
+                    connectedTime += elapsed - lastTick;
+                lastTick = elapsed;
+                lastConnected = connected;
+                if (currentGeneration != lastGeneration)
+                {
+                    Note($"BLE GENERATION · {lastGeneration} → {currentGeneration} · same robot; capture continued");
+                    lastGeneration = currentGeneration;
+                }
+                var unsafeReason = SafetyBlocker();
+                if (unsafeReason is not null && !isolationReleased)
                 {
                     isolationReleased = true;
                     releaseIsolation();
-                    Note("ISOLATION RELEASED · " + blocker + " · normal polling restored");
+                    Note("ISOLATION RELEASED · " + unsafeReason + " · normal polling restored; keep-alive disabled");
                 }
-                var state = !SameGeneration()
-                    ? "BLE session changed · original capture retained; new session excluded"
-                    : !IsConnected
-                        ? "BLE disconnected · waiting, no TX"
-                        : isolationReleased
-                            ? "Passive RX (normal polling)"
-                            : "Isolated RX";
+                // Read-only battery poll: already verified on HM442. Do not re-enter PDT,
+                // resend PDT53/2, or send anything while the transport is reconnecting.
+                if (!isolationReleased && connected && elapsed >= nextKeepAlive)
+                {
+                    nextKeepAlive = elapsed + TimeSpan.FromSeconds(10);
+                    if (sendBlocker() is null && SafetyBlocker() is null &&
+                        await _operationGate.WaitAsync(0, token))
+                    {
+                        try
+                        {
+                            if (SameRobot() && IsConnected && !reconnecting() &&
+                                SafetyBlocker() is null && sendBlocker() is null)
+                            {
+                                var sent = await SendPayloadAsync(
+                                    LubaProtocol.CreateRegularBatteryRequest(NextSequence()),
+                                    "BMS DISCOVERY · KEEP-ALIVE 130/46", cancellationToken: token);
+                                Note($"KEEP-ALIVE · generation={currentGeneration} · TX outcome={sent.Outcome}; detail={sent.Detail}");
+                            }
+                        }
+                        catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
+                        catch (Exception error) { Note("KEEP-ALIVE failed · " + error.Message); }
+                        finally { _operationGate.Release(); }
+                    }
+                }
+                var state = !connected
+                    ? "BLE interrupted / reconnecting · isolation retained unless safety requires release"
+                    : isolationReleased ? "Passive RX (normal polling)"
+                    : "Isolated RX + Keep-Alive";
                 if (state != previousState)
                 {
                     Note("RX STATE · " + state);
                     previousState = state;
                 }
-                Note($"{state} · {(deadline - DateTimeOffset.UtcNow).TotalSeconds:0}s remaining · {capture.Summary}");
+                Note($"{state} · generation={currentGeneration} · {Math.Max(0, seconds - window.Elapsed.TotalSeconds):0}s remaining · connected RX estimate={connectedTime.TotalSeconds:0}s · {capture.Summary}");
                 await Task.Delay(1000, token);
             }
-            Note("RX window complete · " + capture.Summary);
+            Note($"RX window end · connected RX estimate={connectedTime.TotalSeconds:0}s · {capture.Summary}");
         }
         finally
         {
@@ -3011,6 +3062,7 @@ public sealed class BleRobotClient : IAsyncDisposable
     private void NotifyCharacteristicOnValueChanged(GattCharacteristic sender,
         GattValueChangedEventArgs args)
     {
+        var generation = Volatile.Read(ref _connectionGeneration);
         if (!ReferenceEquals(sender, _notifyCharacteristic)) return;
         var receivedAt = DateTimeOffset.UtcNow;
         using var reader = DataReader.FromBuffer(args.CharacteristicValue);
@@ -3026,9 +3078,11 @@ public sealed class BleRobotClient : IAsyncDisposable
         RawFrameReceived?.Invoke(new DiagnosticEvent(DateTimeOffset.Now, "RX-RAW", frameDescription,
             Convert.ToHexString(raw)));
 
+        if (generation != Volatile.Read(ref _connectionGeneration) ||
+            !ReferenceEquals(sender, _notifyCharacteristic)) return;
         if (!_frames.TryAccept(raw, receivedAt, out var assembled) || assembled is null) return;
         Interlocked.Increment(ref _incomingQueueSize);
-        if (!_incomingPayloads.Writer.TryWrite(new IncomingPayload(assembled.Payload, assembled.FirstFrameAt, assembled.CompleteFrameAt)))
+        if (!_incomingPayloads.Writer.TryWrite(new IncomingPayload(assembled.Payload, assembled.FirstFrameAt, assembled.CompleteFrameAt, generation)))
             Interlocked.Decrement(ref _incomingQueueSize);
     }
 
@@ -3039,6 +3093,8 @@ public sealed class BleRobotClient : IAsyncDisposable
             await foreach (var payload in _incomingPayloads.Reader.ReadAllAsync(cancellationToken))
             {
                 Interlocked.Decrement(ref _incomingQueueSize);
+                // Never decode queued old-session data as fresh telemetry after a reconnect.
+                if (payload.Generation != Volatile.Read(ref _connectionGeneration)) continue;
                 var started = Stopwatch.GetTimestamp();
                 try
                 {
@@ -3115,7 +3171,7 @@ public sealed class BleRobotClient : IAsyncDisposable
         if (decoded.PdtInfo is not null)
         {
             var observation = _pdtInfoCorrelation.Observe(decoded.PdtInfo,
-                Volatile.Read(ref _connectionGeneration), incoming.FirstFrameAt,
+                incoming.Generation, incoming.FirstFrameAt,
                 incoming.CompleteFrameAt, DateTimeOffset.UtcNow);
             var timing = observation.Timing;
             var profile = timing is null ? observation.Detail :
