@@ -2314,96 +2314,110 @@ public sealed class BleRobotClient : IAsyncDisposable
         PacketReceived += Packet;
         try
         {
-            Check();
-            capture.Note("Robot=" + ConnectedName + "; hardware=" + Profile.HardwareCode +
-                "; connectionGeneration=" + generation + "; windowSeconds=" + seconds);
-            _txScheduler.DropPendingBackground("HM442 BMS discovery");
-            async Task Send(string label, Func<byte[]> build)
+            var isolationReleased = false;
+            try
             {
                 Check();
-                await _operationGate.WaitAsync(token);
-                try
+                capture.Note("Robot=" + ConnectedName + "; hardware=" + Profile.HardwareCode +
+                    "; connectionGeneration=" + generation + "; windowSeconds=" + seconds);
+                _txScheduler.DropPendingBackground("HM442 BMS discovery");
+                async Task Send(string label, Func<byte[]> build)
                 {
                     Check();
-                    var sent = await SendPayloadAsync(build(), "BMS DISCOVERY · " + label,
-                        cancellationToken: token);
-                    Note(label + " · TX outcome=" + sent.Outcome);
+                    await _operationGate.WaitAsync(token);
+                    try
+                    {
+                        Check();
+                        var sent = await SendPayloadAsync(build(), "BMS DISCOVERY · " + label,
+                            cancellationToken: token);
+                        Note(label + " · TX outcome=" + sent.Outcome);
+                    }
+                    finally { _operationGate.Release(); }
+                    await Task.Delay(1500, token);
                 }
-                finally { _operationGate.Release(); }
-                await Task.Delay(1500, token);
-            }
 
-            bool Selected(int id) => channel == 0 || channel == id;
-            if (Selected(1)) await Send("130/46", () => LubaProtocol.CreateRegularBatteryRequest(NextSequence()));
-            if (Selected(2)) await Send("130/9", () => LubaProtocol.CreateChargingInfoRequest(NextSequence()));
-            if (Selected(3)) await Send("244/39 Maintenance", () => LubaProtocol.CreateSystemSnapshotRequest(NextSequence()));
-            // Experimental request is manual-only, not part of automatic sweep.
-            if (channel == 4)
-                await Send("244/78 RAW health/cycles read", () => LubaProtocol.CreateBmsControlDiscoveryRequest(
-                    NextSequence(), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
-            if (Selected(5) || Selected(6))
-            {
-                string? status = null;
-                await _operationGate.WaitAsync(token);
-                try
+                bool Selected(int id) => channel == 0 || channel == id;
+                if (Selected(1)) await Send("130/46", () => LubaProtocol.CreateRegularBatteryRequest(NextSequence()));
+                if (Selected(2)) await Send("130/9", () => LubaProtocol.CreateChargingInfoRequest(NextSequence()));
+                if (Selected(3)) await Send("244/39 Maintenance", () => LubaProtocol.CreateSystemSnapshotRequest(NextSequence()));
+                // Experimental request is manual-only, not part of automatic sweep.
+                if (channel == 4)
+                    await Send("244/78 RAW health/cycles read", () => LubaProtocol.CreateBmsControlDiscoveryRequest(
+                        NextSequence(), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
+                if (Selected(5) || Selected(6))
                 {
-                    Check();
-                    status = await SendMessageBusAndWaitAsync(LubaProtocol.CreatePdtModeStatusRequest(NextSequence()),
-                        "BMS DISCOVERY · PDT status only", 83, 2, token, TimeSpan.FromSeconds(5));
-                }
-                catch (InvalidOperationException error) { Note("PDT readiness not verified: " + error.Message); }
-                finally { _operationGate.Release(); }
-                if (!string.Equals(status?.Trim(), "pdt", StringComparison.OrdinalIgnoreCase))
-                    Note("PDT GET skipped · enable service mode separately and repeat.");
-                else
-                {
-                    Note("PDT status confirmed · quiet settling period");
-                    await Task.Delay(5000, token);
-                    if (Selected(5))
+                    string? status = null;
+                    await _operationGate.WaitAsync(token);
+                    try
                     {
-                        var stamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-                        var session = $"bat_req_{stamp}";
-                        capture.Register(session, 53);
-                        await Send("PDT53 Kit seq=1 session=" + session,
-                            () => LubaProtocol.CreateBmsRequest(1, stamp));
+                        Check();
+                        status = await SendMessageBusAndWaitAsync(LubaProtocol.CreatePdtModeStatusRequest(NextSequence()),
+                            "BMS DISCOVERY · PDT status only", 83, 2, token, TimeSpan.FromSeconds(5));
                     }
-                    if (Selected(6))
+                    catch (InvalidOperationException error) { Note("PDT readiness not verified: " + error.Message); }
+                    finally { _operationGate.Release(); }
+                    if (!string.Equals(status?.Trim(), "pdt", StringComparison.OrdinalIgnoreCase))
+                        Note("PDT GET skipped · enable service mode separately and repeat.");
+                    else
                     {
-                        var descriptor = PdtInfoProbeCatalog.Find("pdtinfo:2")
-                            ?? throw new InvalidOperationException("PDT2 descriptor missing.");
-                        var stamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-                        var payload = LubaProtocol.CreatePdtInfoProbeRequest(descriptor, NextSequence(), stamp, out var session);
-                        capture.Register(session, 2);
-                        await Send("PDT2 session=" + session, () => payload);
+                        Note("PDT status confirmed · quiet settling period");
+                        await Task.Delay(5000, token);
+                        if (Selected(5))
+                        {
+                            var stamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                            var session = $"bat_req_{stamp}";
+                            capture.Register(session, 53);
+                            await Send("PDT53 Kit seq=1 session=" + session,
+                                () => LubaProtocol.CreateBmsRequest(1, stamp));
+                        }
+                        if (Selected(6))
+                        {
+                            var descriptor = PdtInfoProbeCatalog.Find("pdtinfo:2")
+                                ?? throw new InvalidOperationException("PDT2 descriptor missing.");
+                            var stamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                            var payload = LubaProtocol.CreatePdtInfoProbeRequest(descriptor, NextSequence(), stamp, out var session);
+                            capture.Register(session, 2);
+                            await Send("PDT2 session=" + session, () => payload);
+                        }
                     }
                 }
             }
-            // No discovery TX after this point. An idle/profile change must not destroy
-            // late RX evidence; restore normal polling instead, retain same-session capture.
-            // A new BLE generation is a different session and must never be mixed.
+            catch (InvalidOperationException error)
+            {
+                // Admission changes or transport errors stop only the sending phase.
+                // Preserve all already captured frames and keep listening for late replies.
+                isolationReleased = true;
+                releaseIsolation();
+                Note("DISCOVERY TX STOPPED · " + error.Message + " · switching to passive RX; no retries");
+            }
+            // No Discovery TX beyond this boundary, even after reconnect.
+            // Safety/admission flags can release isolation but cannot cancel passive capture.
             var deadline = DateTimeOffset.UtcNow.AddSeconds(seconds);
-            var isolationReleased = false;
-            DateTimeOffset? disconnectedAt = null;
-            Note("PASSIVE RX ONLY · all Discovery requests sent; no retries");
+            string? previousState = null;
+            Note("PASSIVE RX ONLY · no more Discovery requests or retries");
             while (DateTimeOffset.UtcNow < deadline)
             {
                 token.ThrowIfCancellationRequested();
-                if (!SameGeneration())
-                    throw new InvalidOperationException("Discovery RX ended: BLE connection generation changed; partial ZIP retained.");
-                if (!IsConnected)
-                {
-                    disconnectedAt ??= DateTimeOffset.UtcNow;
-                    if (DateTimeOffset.UtcNow - disconnectedAt.Value > TimeSpan.FromSeconds(5))
-                        throw new InvalidOperationException("Discovery RX ended: BLE disconnected for more than 5 seconds; partial ZIP retained.");
-                }
-                else disconnectedAt = null;
-                if (!isolationReleased && SendBlocker() is { } blocker)
+                var blocker = SendBlocker();
+                if (blocker is not null && !isolationReleased)
                 {
                     isolationReleased = true;
                     releaseIsolation();
-                    Note("ISOLATION RELEASED · " + blocker + " · normal polling restored; passive capture continues, no more Discovery TX.");
+                    Note("ISOLATION RELEASED · " + blocker + " · normal polling restored");
                 }
-                Note($"{(isolationReleased ? "Passive RX (normal polling)" : "Isolated RX")} · {(deadline - DateTimeOffset.UtcNow).TotalSeconds:0}s remaining · {capture.Summary}");
+                var state = !SameGeneration()
+                    ? "BLE session changed · original capture retained; new session excluded"
+                    : !IsConnected
+                        ? "BLE disconnected · waiting, no TX"
+                        : isolationReleased
+                            ? "Passive RX (normal polling)"
+                            : "Isolated RX";
+                if (state != previousState)
+                {
+                    Note("RX STATE · " + state);
+                    previousState = state;
+                }
+                Note($"{state} · {(deadline - DateTimeOffset.UtcNow).TotalSeconds:0}s remaining · {capture.Summary}");
                 await Task.Delay(1000, token);
             }
             Note("RX window complete · " + capture.Summary);

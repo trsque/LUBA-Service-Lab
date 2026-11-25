@@ -1,0 +1,3 @@
+# v0.61.95 — continuous passive RX
+
+Discovery send admission remains intact (stationary, supported model, PDT readiness and existing actuator interlocks). After entering the capture, an InvalidOperationException in the send phase stops further Discovery TX and releases isolation, but retains passive capture for the configured window. Idle/state/busy changes and BLE disconnect no longer abort passive observation. A different BLE generation is never added to the original capture; UI indicates that original evidence is retained and no new session is being recorded. STOP, cancellation or elapsed RX window ends observation. No reconnect attempts, retries or changes to safety controls. Live validation pending.
