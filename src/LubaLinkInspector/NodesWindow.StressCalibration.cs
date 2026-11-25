@@ -40,12 +40,16 @@ public partial class NodesWindow
         {
             "wheel_extended" => new[] { ("lWMExtCur", "wheel_left"), ("rWMExtCur", "wheel_right") },
             "cutting_extended" => new[] { ("lKMExtCur", "knife_left"), ("rKMExtCur", "knife_right") },
+            "wheel" => new[] { ("lfWMCur", "raw_lf"), ("rfWMCur", "raw_rf"),
+                ("lbWMCur", "raw_lb"), ("rbWMCur", "raw_rb") },
+            "cutting" => new[] { ("lKMCur", "raw_knife_left"), ("rKMCur", "raw_knife_right") },
             _ => Array.Empty<(string Source, string Target)>()
         };
         foreach (var (source, target) in channels)
         {
             if (!values.TryGetValue(source, out var current) ||
-                !double.IsFinite(current) || Math.Abs(current) < 0.05)
+                !double.IsFinite(current) || Math.Abs(current) < 0.05 ||
+                (target.StartsWith("raw_", StringComparison.Ordinal) && current <= 0.05))
                 continue;
             if (_stressDirectCurrentSampleAt.TryGetValue(target, out var lastAt) &&
                 receivedAt <= lastAt)

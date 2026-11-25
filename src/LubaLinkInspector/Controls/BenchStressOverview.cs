@@ -323,8 +323,10 @@ public sealed class BenchStressOverview : UserControl
         var currentText = current is { } reading
             ? $"{(reading.IsDirect ? "" : "≈ ")}Ток {(Math.Abs(reading.Amps) < 0.005 ? 0 : -Math.Abs(reading.Amps)):0.00} A"
             : "Ток — A";
-        if (rawCurrent is { } raw && double.IsFinite(raw) && current is not { IsDirect: true })
-            currentText = current is null ? $"Ток {raw:0.00} RAW" : $"{currentText} · {raw:0.00} RAW";
+        var useRaw = rawCurrent is { } raw && double.IsFinite(raw) && raw > 0.05 &&
+            current is not { IsDirect: true };
+        if (useRaw)
+            currentText = $"Ток {rawCurrent!.Value:0.00} RAW";
         if (display.Text != currentText)
         {
             display.Text = currentText;
@@ -332,7 +334,7 @@ public sealed class BenchStressOverview : UserControl
                 new DoubleAnimation(0.65, 1, new Duration(TimeSpan.FromMilliseconds(180)))
                 { FillBehavior = FillBehavior.Stop });
         }
-        display.Foreground = current is { } source
+        display.Foreground = useRaw ? Brush("#46DFAD") : current is { } source
             ? Brush(source.IsDirect ? "#46DFAD" : "#FF7783")
             : Dim;
     }
@@ -448,7 +450,8 @@ public sealed class BenchStressOverview : UserControl
                 var knownSide = otherSide is { } side && Math.Abs(side) >= 0.05 ? Math.Abs(side) : 0;
                 current = new(Math.Max(0, wheelDelta - knownSide) / (knownSide > 0 ? 2 : 4), false);
             }
-            wheelCurrents[key] = current;
+            var rawWheel = s.WheelTelemetryFresh ? Find(s.Wheels, key + "WMCur") : null;
+            wheelCurrents[key] = rawWheel is > 0.05 && current is not { IsDirect: true } ? null : current;
             Motor(card, speed, current, Find(s.Wheels, key + "WMTemp"), false,
                 s.WheelTelemetryFresh ? Find(s.Wheels, key + "WMCur") : null);
         }
@@ -490,9 +493,12 @@ public sealed class BenchStressOverview : UserControl
         if (s.BatteryCurrent is { } bms && bms < -0.01) currents["bms"] = -Math.Abs(bms);
         foreach (var (key, value) in wheelCurrents)
             if (value is { } motorCurrent) currents[key] = -Math.Abs(motorCurrent.Amps);
-        if (leftCurrent is { } left) currents["knife_l"] = -Math.Abs(left.Amps);
-        if (rightCurrent is { } right) currents["knife_r"] = -Math.Abs(right.Amps);
-        if (liftCurrent is { } lift) currents["lift"] = -Math.Abs(lift.Amps);
+        if (leftCurrent is { } left && (left.IsDirect || !s.CuttingTelemetryFresh || Find(s.Cutting, "lKMCur") is not > 0.05))
+            currents["knife_l"] = -Math.Abs(left.Amps);
+        if (rightCurrent is { } right && (right.IsDirect || !s.CuttingTelemetryFresh || Find(s.Cutting, "rKMCur") is not > 0.05))
+            currents["knife_r"] = -Math.Abs(right.Amps);
+        if (liftCurrent is { } lift && (lift.IsDirect || s.LiftRawCurrent is not > 0.05))
+            currents["lift"] = -Math.Abs(lift.Amps);
         if (currents.Count > 0) _currentChart.AddSample(s.Timestamp, currents);
 
         var temps = new Dictionary<string, double>();

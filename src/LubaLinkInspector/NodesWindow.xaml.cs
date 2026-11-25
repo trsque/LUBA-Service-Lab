@@ -4827,6 +4827,7 @@ public partial class NodesWindow : Window
         switch (snapshot.Node)
         {
             case "wheel":
+                CaptureStressDirectMotorCurrentSample("wheel", snapshot.Values, time);
                 _lastWheelTelemetryAt = time;
                 PulseFreshness(MonitorSchemeWheelLfText, "wheel-lf-fresh", time);
                 PulseFreshness(MonitorSchemeWheelRfText, "wheel-rf-fresh", time);
@@ -4905,6 +4906,7 @@ public partial class NodesWindow : Window
                 }
                 break;
             case "cutting":
+                CaptureStressDirectMotorCurrentSample("cutting", snapshot.Values, time);
                 CaptureDashboardCutterFields(snapshot.Values, time);
                 PulseFreshness(MonitorSchemeLeftBladeText, "cutting-left-fresh", time);
                 PulseFreshness(MonitorSchemeRightBladeText, "cutting-right-fresh", time);
