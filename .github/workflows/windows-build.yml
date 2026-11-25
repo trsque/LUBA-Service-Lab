@@ -11,6 +11,7 @@ on:
       - feat/stress-bms-10sec-inner-labels-v06183-20261123
       - feat/stress-current-duration-layout-v06184-20261124
       - codex/stress-current-calibration
+      - codex/luba3-bms-telemetry
     paths:
       - '.github/workflows/windows-build.yml'
       - 'src/**'
