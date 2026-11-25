@@ -2277,25 +2277,38 @@ public sealed class BleRobotClient : IAsyncDisposable
             cancellationToken: cancellationToken);
 
     public async Task RunBmsDiscoveryAsync(int channel, int seconds, BmsDiscoveryCapture capture,
-        IProgress<string> progress, Func<bool> safeIdle, CancellationToken token)
+        IProgress<string> progress, Func<string?> sendBlocker, Action releaseIsolation, CancellationToken token)
     {
         if (channel is < 0 or > 6 || seconds is < 15 or > 900)
             throw new ArgumentOutOfRangeException(nameof(seconds));
         var generation = Volatile.Read(ref _connectionGeneration);
+        bool SameGeneration() => generation == Volatile.Read(ref _connectionGeneration);
+        string? SendBlocker()
+        {
+            if (!SameGeneration()) return "BLE connection generation changed";
+            if (!IsConnected) return "BLE disconnected";
+            if (!SupportsBmsDiscovery) return $"Profile changed: {Profile.HardwareCode} / {Profile.ProductName}";
+            if (_wheelTestActive) return "Wheel test active";
+            if (_cuttingTestActive) return "Cutter test active";
+            if (_autoMapRunActive) return "Auto Map Run active";
+            if (_parkingNavigationActive) return "Parking navigation active";
+            return sendBlocker();
+        }
         void Check()
         {
             token.ThrowIfCancellationRequested();
-            if (!IsConnected || generation != Volatile.Read(ref _connectionGeneration) || !SupportsBmsDiscovery ||
-                _wheelTestActive || _cuttingTestActive || _autoMapRunActive || _parkingNavigationActive ||
-                !safeIdle())
-                throw new InvalidOperationException("Discovery interrupted: connection/model/idle state changed.");
+            if (SendBlocker() is { } blocker)
+                throw new InvalidOperationException("Discovery TX blocked: " + blocker);
         }
         void Note(string line) { capture.Note(line); progress.Report(line); }
-        void Raw(DiagnosticEvent frame) => capture.Record(frame);
+        void Raw(DiagnosticEvent frame)
+        {
+            if (SameGeneration()) capture.Record(frame);
+        }
         void Packet(DiagnosticEvent frame, RobotSnapshot? robot, BmsSnapshot? bms,
             StationTemperatureSnapshot? station, NodeTelemetrySnapshot? telemetry)
         {
-            capture.Record(frame, robot, bms, telemetry);
+            if (SameGeneration()) capture.Record(frame, robot, bms, telemetry);
         }
         RawFrameReceived += Raw;
         PacketReceived += Packet;
@@ -2365,12 +2378,32 @@ public sealed class BleRobotClient : IAsyncDisposable
                     }
                 }
             }
-            // No gate held while listening: STOP and other critical TX remain available.
+            // No discovery TX after this point. An idle/profile change must not destroy
+            // late RX evidence; restore normal polling instead, retain same-session capture.
+            // A new BLE generation is a different session and must never be mixed.
             var deadline = DateTimeOffset.UtcNow.AddSeconds(seconds);
+            var isolationReleased = false;
+            DateTimeOffset? disconnectedAt = null;
+            Note("PASSIVE RX ONLY · all Discovery requests sent; no retries");
             while (DateTimeOffset.UtcNow < deadline)
             {
-                Check();
-                Note($"Listening · {(deadline - DateTimeOffset.UtcNow).TotalSeconds:0}s remaining · {capture.Summary}");
+                token.ThrowIfCancellationRequested();
+                if (!SameGeneration())
+                    throw new InvalidOperationException("Discovery RX ended: BLE connection generation changed; partial ZIP retained.");
+                if (!IsConnected)
+                {
+                    disconnectedAt ??= DateTimeOffset.UtcNow;
+                    if (DateTimeOffset.UtcNow - disconnectedAt.Value > TimeSpan.FromSeconds(5))
+                        throw new InvalidOperationException("Discovery RX ended: BLE disconnected for more than 5 seconds; partial ZIP retained.");
+                }
+                else disconnectedAt = null;
+                if (!isolationReleased && SendBlocker() is { } blocker)
+                {
+                    isolationReleased = true;
+                    releaseIsolation();
+                    Note("ISOLATION RELEASED · " + blocker + " · normal polling restored; passive capture continues, no more Discovery TX.");
+                }
+                Note($"{(isolationReleased ? "Passive RX (normal polling)" : "Isolated RX")} · {(deadline - DateTimeOffset.UtcNow).TotalSeconds:0}s remaining · {capture.Summary}");
                 await Task.Delay(1000, token);
             }
             Note("RX window complete · " + capture.Summary);

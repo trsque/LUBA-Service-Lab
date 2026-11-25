@@ -1,0 +1,3 @@
+# v0.61.94 Discovery passive phase
+
+VA M N C L 6 A screenshot v0.61.93 shows 6 TX, 67 decoded RX, 79 raw frames, 0/2 matched PDT at 851 s remaining before a generic state interruption. Exact failed predicate unknown. Separate active send admission from passive listening. After all TX, a safety/model/busy change releases isolation and restores ordinary monitoring, but same-generation RX capture continues without further Discovery commands. Log exact blocker. Disconnect >5 seconds or changed generation ends capture, preserving partial ZIP. Existing active send gates unchanged; live verification pending.

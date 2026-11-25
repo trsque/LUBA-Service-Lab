@@ -504,6 +504,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     }
 
     private bool _bmsDiscoveryActive;
+    private bool _bmsDiscoverySessionRunning;
 
     private async Task RunBmsDiscoveryFromTestingAsync(int channel, int seconds,
         BmsDiscoveryCapture capture, IProgress<string> progress, CancellationToken token)
@@ -527,11 +528,15 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             return null;
         }
         void Note(string line) { capture.Note(line); progress.Report(line); }
-        bool SafeIdle() => Blocker() is null && _lastRobotSystemStatus is 11 or 15 &&
-            !_robot.ReadOnlyFieldMode;
-        if (_bmsDiscoveryActive) throw new InvalidOperationException("Discovery already running.");
+        string? SendBlocker() => Blocker() ??
+            (_lastRobotSystemStatus is not (11 or 15)
+                ? $"DeviceWorkState={_lastRobotSystemStatus?.ToString() ?? "unknown"}"
+                : _robot.ReadOnlyFieldMode ? "Read-only field mode / active job" : null);
+        bool SafeIdle() => SendBlocker() is null;
+        if (_bmsDiscoverySessionRunning) throw new InvalidOperationException("Discovery already running.");
         Note($"PROFILE · {_robot.Profile.ProductName} / {_robot.Profile.HardwareCode} · FW {FirmwareHeaderText.Text} · state={_lastRobotSystemStatus?.ToString() ?? "unknown"}");
         if (Blocker() is { } initialBlocker) throw new InvalidOperationException(initialBlocker);
+        _bmsDiscoverySessionRunning = true;
         _bmsDiscoveryActive = true;
         try
         {
@@ -564,11 +569,18 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             if (!SafeIdle())
                 throw new InvalidOperationException(Blocker() ??
                     $"Preflight blocked: state={_lastRobotSystemStatus}, readOnly={_robot.ReadOnlyFieldMode}; requires READY(11) or CHARGING(15), no active job.");
-            await _robot.RunBmsDiscoveryAsync(channel, seconds, capture, progress, SafeIdle, token);
+            await _robot.RunBmsDiscoveryAsync(channel, seconds, capture, progress, SendBlocker,
+                () =>
+                {
+                    // Only the passive listener remains after an idle/model/actuator change.
+                    // Resume normal telemetry and safety monitoring immediately.
+                    _bmsDiscoveryActive = false;
+                }, token);
         }
         finally
         {
             _bmsDiscoveryActive = false;
+            _bmsDiscoverySessionRunning = false;
             capture.Note("Workspace polling restored");
         }
     }
