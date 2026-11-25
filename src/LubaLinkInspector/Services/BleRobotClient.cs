@@ -2269,6 +2269,113 @@ public sealed class BleRobotClient : IAsyncDisposable
         }, priority: priority, deduplicationKey: deduplicationKey,
             cancellationToken: cancellationToken);
 
+    public async Task RunBmsDiscoveryAsync(int channel, int seconds, BmsDiscoveryCapture capture,
+        IProgress<string> progress, Func<bool> safeIdle, CancellationToken token)
+    {
+        if (channel is < 0 or > 6 || seconds is < 15 or > 900)
+            throw new ArgumentOutOfRangeException(nameof(seconds));
+        var generation = Volatile.Read(ref _connectionGeneration);
+        void Check()
+        {
+            token.ThrowIfCancellationRequested();
+            if (!IsConnected || generation != Volatile.Read(ref _connectionGeneration) || !IsHm442 ||
+                _wheelTestActive || _cuttingTestActive || _autoMapRunActive || _parkingNavigationActive ||
+                !safeIdle())
+                throw new InvalidOperationException("Discovery interrupted: connection/model/idle state changed.");
+        }
+        void Note(string line) { capture.Note(line); progress.Report(line); }
+        void Raw(DiagnosticEvent frame) => capture.Record(frame);
+        void Packet(DiagnosticEvent frame, RobotSnapshot? robot, BmsSnapshot? bms,
+            StationTemperatureSnapshot? station, NodeTelemetrySnapshot? telemetry)
+        {
+            capture.Record(frame, robot, bms, telemetry);
+        }
+        RawFrameReceived += Raw;
+        PacketReceived += Packet;
+        try
+        {
+            Check();
+            capture.Note("Robot=" + ConnectedName + "; hardware=" + Profile.HardwareCode +
+                "; connectionGeneration=" + generation + "; windowSeconds=" + seconds);
+            _txScheduler.DropPendingBackground("HM442 BMS discovery");
+            async Task Send(string label, Func<byte[]> build)
+            {
+                Check();
+                await _operationGate.WaitAsync(token);
+                try
+                {
+                    Check();
+                    var sent = await SendPayloadAsync(build(), "BMS DISCOVERY · " + label,
+                        cancellationToken: token);
+                    Note(label + " · TX outcome=" + sent.Outcome);
+                }
+                finally { _operationGate.Release(); }
+                await Task.Delay(1500, token);
+            }
+
+            bool Selected(int id) => channel == 0 || channel == id;
+            if (Selected(1)) await Send("130/46", () => LubaProtocol.CreateRegularBatteryRequest(NextSequence()));
+            if (Selected(2)) await Send("130/9", () => LubaProtocol.CreateChargingInfoRequest(NextSequence()));
+            if (Selected(3)) await Send("244/39 Maintenance", () => LubaProtocol.CreateSystemSnapshotRequest(NextSequence()));
+            // Experimental request is manual-only, not part of automatic sweep.
+            if (channel == 4)
+                await Send("244/78 RAW health/cycles read", () => LubaProtocol.CreateBmsControlDiscoveryRequest(
+                    NextSequence(), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
+            if (Selected(5) || Selected(6))
+            {
+                string? status = null;
+                await _operationGate.WaitAsync(token);
+                try
+                {
+                    Check();
+                    status = await SendMessageBusAndWaitAsync(LubaProtocol.CreatePdtModeStatusRequest(NextSequence()),
+                        "BMS DISCOVERY · PDT status only", 83, 2, token, TimeSpan.FromSeconds(5));
+                }
+                catch (InvalidOperationException error) { Note("PDT readiness not verified: " + error.Message); }
+                finally { _operationGate.Release(); }
+                if (!string.Equals(status?.Trim(), "pdt", StringComparison.OrdinalIgnoreCase))
+                    Note("PDT GET skipped · enable service mode separately and repeat.");
+                else
+                {
+                    Note("PDT status confirmed · quiet settling period");
+                    await Task.Delay(5000, token);
+                    if (Selected(5))
+                    {
+                        var stamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                        var session = $"bat_req_{stamp}";
+                        capture.Register(session, 53);
+                        await Send("PDT53 Kit seq=1 session=" + session,
+                            () => LubaProtocol.CreateBmsRequest(1, stamp));
+                    }
+                    if (Selected(6))
+                    {
+                        var descriptor = PdtInfoProbeCatalog.Find("pdtinfo:2")
+                            ?? throw new InvalidOperationException("PDT2 descriptor missing.");
+                        var stamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                        var payload = LubaProtocol.CreatePdtInfoProbeRequest(descriptor, NextSequence(), stamp, out var session);
+                        capture.Register(session, 2);
+                        await Send("PDT2 session=" + session, () => payload);
+                    }
+                }
+            }
+            // No gate held while listening: STOP and other critical TX remain available.
+            var deadline = DateTimeOffset.UtcNow.AddSeconds(seconds);
+            while (DateTimeOffset.UtcNow < deadline)
+            {
+                Check();
+                Note($"Listening · {(deadline - DateTimeOffset.UtcNow).TotalSeconds:0}s remaining · {capture.Summary}");
+                await Task.Delay(1000, token);
+            }
+            Note("RX window complete · " + capture.Summary);
+        }
+        finally
+        {
+            RawFrameReceived -= Raw;
+            PacketReceived -= Packet;
+            capture.Note("Listener detached; no charge settings or actuator commands sent.");
+        }
+    }
+
     private async Task RequestBmsDiagnosticCoreAsync(
         CancellationToken cancellationToken, bool forceDetailedProbe = false,
         BleTxPriority priority = BleTxPriority.Service)

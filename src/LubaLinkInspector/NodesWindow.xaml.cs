@@ -385,6 +385,70 @@ public partial class NodesWindow : Window
     public event Func<string, CancellationToken, Task<MamoSuiteEndpointProbeResult>>? MamoSuiteEndpointProbeRequested;
     public event Func<Task>? ConnectCheckingRequested;
     public event Func<Task>? QuickMotorLinksRequested;
+    public event Func<int, int, BmsDiscoveryCapture, IProgress<string>, CancellationToken, Task>? BmsDiscoveryRequested;
+    private CancellationTokenSource? _bmsDiscoveryCancellation;
+    private BmsDiscoveryCapture? _bmsDiscoveryCapture;
+
+    private async void BmsDiscoveryStart_Click(object sender, RoutedEventArgs e)
+    {
+        if (_bmsDiscoveryCancellation is not null || BmsDiscoveryRequested is null) return;
+        if (!int.TryParse(BmsDiscoverySeconds.Text, out var seconds) || seconds is < 15 or > 900)
+        {
+            BmsDiscoveryStatus.Text = "Введите окно RX от 15 до 900 секунд.";
+            return;
+        }
+        var channel = BmsDiscoveryChannel.SelectedIndex;
+        if (channel is < 0 or > 6) return;
+        var capture = new BmsDiscoveryCapture();
+        _bmsDiscoveryCapture = capture;
+        using var cancellation = new CancellationTokenSource();
+        _bmsDiscoveryCancellation = cancellation;
+        BmsDiscoveryStart.IsEnabled = false;
+        BmsDiscoveryStop.IsEnabled = true;
+        BmsDiscoveryTrace.Clear();
+        var progress = new Progress<string>(line =>
+        {
+            if (!ReferenceEquals(_bmsDiscoveryCapture, capture)) return;
+            BmsDiscoveryStatus.Text = line;
+            if (BmsDiscoveryTrace.Text.Length > 60000) BmsDiscoveryTrace.Clear();
+            BmsDiscoveryTrace.AppendText(line + Environment.NewLine);
+            BmsDiscoveryTrace.ScrollToEnd();
+        });
+        try
+        {
+            await BmsDiscoveryRequested(channel, seconds, capture, progress, cancellation.Token);
+            BmsDiscoveryStatus.Text = "FINISHED · export ZIP; отсутствие ответа не означает неисправность BMS.";
+        }
+        catch (OperationCanceledException) { BmsDiscoveryStatus.Text = "STOPPED · partial capture available."; }
+        catch (Exception error)
+        {
+            capture.Note("ERROR " + error.Message);
+            BmsDiscoveryStatus.Text = error.Message;
+        }
+        finally
+        {
+            _bmsDiscoveryCancellation = null;
+            BmsDiscoveryStart.IsEnabled = true;
+            BmsDiscoveryStop.IsEnabled = false;
+        }
+    }
+
+    private void BmsDiscoveryStop_Click(object sender, RoutedEventArgs e) =>
+        _bmsDiscoveryCancellation?.Cancel();
+
+    private void BmsDiscoveryExport_Click(object sender, RoutedEventArgs e)
+    {
+        if (_bmsDiscoveryCapture is not { } capture) return;
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Filter = "Research ZIP (*.zip)|*.zip",
+            FileName = "LUBA3_BMS_Discovery_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".zip"
+        };
+        if (dialog.ShowDialog(this) != true) return;
+        try { capture.Export(dialog.FileName); BmsDiscoveryStatus.Text = "Exported: " + dialog.FileName; }
+        catch (Exception error) { BmsDiscoveryStatus.Text = "Export error: " + error.Message; }
+    }
+
     public event Func<TaskEndTestingOptions, IProgress<string>, CancellationToken, Task<string>>? TestingEndTaskRequested;
     public event Func<string, CancellationToken, Task<MammotionCloudErrorHistory>>? TestingCloudErrorHistoryRequested;
     public event Func<AutoMapRunRequest, Task>? StartAutoMapRunRequested;
@@ -430,6 +494,7 @@ public partial class NodesWindow : Window
         _dischargeLimitTimer.Tick += (_, _) => CheckDischargeLimits();
         Closed += (_, _) =>
         {
+            _bmsDiscoveryCancellation?.Cancel();
             _dischargeLimitTimer.Stop();
             _electronicsFastProbeCancellation?.Cancel();
             _electronicsLiveMirrorTimer.Stop();

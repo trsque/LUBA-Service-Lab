@@ -465,6 +465,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             // Short receive window, no motor movement command.
             await Task.Delay(350);
         };
+        _nodesWindow.BmsDiscoveryRequested += RunBmsDiscoveryFromTestingAsync;
         _nodesWindow.TestingEndTaskRequested += EndCurrentTaskFromTestingAsync;
         _nodesWindow.TestingCloudErrorHistoryRequested += (name, token) =>
             _mammotionService.GetCloudErrorHistoryAsync(name, token);
@@ -500,6 +501,32 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         UpdateConnectionHealth();
         HighlightNavigation("monitor");
         Loaded += RobotWorkspaceControl_Loaded;
+    }
+
+    private bool _bmsDiscoveryActive;
+
+    private async Task RunBmsDiscoveryFromTestingAsync(int channel, int seconds,
+        BmsDiscoveryCapture capture, IProgress<string> progress, CancellationToken token)
+    {
+        bool SafeIdle() => _robot.IsConnected && _robot.IsHm442 && !WorkspaceBusy &&
+            !_highSpeedTelemetry && !_parkingScenarioPolling && !_prioritySystemDiagnosticPending &&
+            _lastRobotSystemStatus is 11 or 15 or 19 &&
+            Math.Abs(_lastWheelSpeedAbs ?? 0) < 0.02 && Math.Abs(_lastCutterRpm ?? 0) < 100;
+        if (_bmsDiscoveryActive || !SafeIdle() ||
+            _lastSystemStatusAt is not { } fresh || DateTimeOffset.Now - fresh > TimeSpan.FromSeconds(15))
+            throw new InvalidOperationException("Discovery: требуется HM442, свежий статус READY/CHARGING/PAUSED и остановленные приводы.");
+        _bmsDiscoveryActive = true;
+        try
+        {
+            progress.Report("Background polling paused · draining existing requests");
+            await Task.Delay(1000, token);
+            await _robot.RunBmsDiscoveryAsync(channel, seconds, capture, progress, SafeIdle, token);
+        }
+        finally
+        {
+            _bmsDiscoveryActive = false;
+            capture.Note("Workspace polling restored");
+        }
     }
 
     private async Task<string> EndCurrentTaskFromTestingAsync(
@@ -5767,6 +5794,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         while (!cancellationToken.IsCancellationRequested && _robot.IsConnected)
         {
             now = DateTimeOffset.Now;
+            if (_bmsDiscoveryActive) { await Task.Delay(250, cancellationToken); continue; }
             // Repeated slow IMU/GNSS/communication diagnostics should not
             // pre-empt the frequent wheel/cutter RX during active mowing.
             // Explicit operator tests and the initial connection check remain.
@@ -5835,6 +5863,12 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         {
             while (!cancellationToken.IsCancellationRequested && _robot.IsConnected)
             {
+                if (_bmsDiscoveryActive)
+                {
+                    AutoPollStatusText.Text = "BMS DISCOVERY · фоновый опрос приостановлен";
+                    await Task.Delay(250, cancellationToken);
+                    continue;
+                }
                 var mode = _bleWorkload.CurrentMode;
                 if (mode == BleWorkloadMode.Live &&
                     (WorkspaceBusy || _prioritySystemDiagnosticPending || _highSpeedTelemetry))

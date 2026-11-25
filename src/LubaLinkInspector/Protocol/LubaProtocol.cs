@@ -346,6 +346,16 @@ public static class LubaProtocol
         };
     }
 
+    // PyMammotion query_battery_info: signed int32 -1 in both read selectors.
+    // No charging limit, schedule, or write fields are supplied.
+    internal static byte[] CreateBmsControlDiscoveryRequest(uint sequence, long timestampMilliseconds)
+    {
+        var bms = new ProtoWriter().Varint(3, ulong.MaxValue).Varint(5, ulong.MaxValue).ToArray();
+        var sys = new ProtoWriter().Bytes(78, bms).ToArray();
+        return CreateLubaMessage(MessageTypeEmbeddedSystem, MainController, sequence,
+            3691, 10, sys, unchecked((ulong)timestampMilliseconds));
+    }
+
     internal static byte[] CreateBmsRequest(uint sequence, long timestampMilliseconds)
     {
         var sessionId = $"bat_req_{timestampMilliseconds}";
