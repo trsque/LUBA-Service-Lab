@@ -196,8 +196,7 @@ jobs:
           Write-Host "Verified WPF assembly version and EXE file version: $expected"
           Get-ChildItem 'artifacts/win-x64' | Select-Object Name, Length
 
-      # Avoid routine Actions artifacts: prior ZIP uploads exhausted artifact storage.
-      # On release failure alone, attempt a short-retention recovery artifact.
+      # No Actions artifact: prior ZIP uploads exhausted artifact storage.
       # Branch pushes publish a clearly marked test prerelease after verification.
       # Manual runs can still opt in to publishing.
       - name: Publish direct Windows EXE to GitHub Releases
@@ -239,14 +238,3 @@ jobs:
           }
           if (!$uploaded) { throw "Direct EXE upload failed after 3 attempts." }
           Write-Host "Direct EXE: https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag/LUBA%20Service%20Lab.exe"
-
-      - name: Preserve verified EXE if release publishing fails
-        if: failure() && steps.version.outputs.version != ''
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: LUBA-Service-Lab-${{ steps.version.outputs.version }}-recovery
-          path: artifacts/win-x64/LUBA Service Lab.exe
-          if-no-files-found: ignore
-          retention-days: 1
-          compression-level: 0
