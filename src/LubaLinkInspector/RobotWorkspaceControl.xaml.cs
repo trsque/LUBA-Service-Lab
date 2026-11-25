@@ -303,7 +303,13 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private DateTimeOffset _lastWatchdogReconnectAt = DateTimeOffset.MinValue;
     private string? _autoMapOwnerLora;
     private bool _autoMapLoraChanged;
-    private const int TelemetryStaleReconnectSeconds = 8;
+    private const int TelemetryStaleReconnectSeconds = 8; // retain the active-test watchdog
+    private const int IdleTransportStaleReconnectSeconds = 30;
+    private const int IdleBleLossGraceSeconds = 3;
+    private bool _bleWasEstablished;
+    private DateTimeOffset? _bleLossSince;
+    private bool BleSafetyCritical => WorkspaceBusy || _highSpeedTelemetry ||
+        _parkingScenarioPolling || _stressStopUnconfirmed || _robot.ReadOnlyFieldMode;
     private bool _manualDisconnectInProgress;
     private bool _isShuttingDown;
     private double? _lastLiftHeightMm;
@@ -1464,6 +1470,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private async Task DisconnectRobotAsync()
     {
         _manualDisconnectInProgress = true;
+        _bleWasEstablished = false;
+        _bleLossSince = null;
         try
         {
         _reconnectCancellation?.Cancel();
@@ -4130,7 +4138,16 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     {
         _ = Dispatcher.BeginInvoke(new Action(() =>
         {
-            if (!connected)
+            // A delayed Windows notification must not tear down a link which is
+            // already restored. Real actuator communication loss retains the old path.
+            if (connected && _robot.IsConnected)
+            {
+                _bleWasEstablished = true;
+                if (_bleLossSince is not null)
+                    CaptureUiMarker("BLE LINK RECOVERED", "Windows restored existing link; no GATT reset");
+                _bleLossSince = null;
+            }
+            else if (!connected && !_robot.IsConnected)
             {
                 if (_stressTestCancellation is not null)
                 {
@@ -4138,11 +4155,19 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                         "BLE connection lost during Stress Test; active commands are being aborted.");
                     _stressTestCancellation.Cancel();
                 }
-                ClearDisconnectedTelemetryUi();
+                if (BleSafetyCritical)
+                {
+                    ClearDisconnectedTelemetryUi();
+                    BeginAutomaticReconnect(false, "Windows сообщил об обрыве BLE во время активного режима");
+                }
+                else if (_bleWasEstablished && _connectedDevice is not null && !_reconnectInProgress &&
+                         !_manualDisconnectInProgress && !_isShuttingDown)
+                {
+                    _bleLossSince ??= DateTimeOffset.Now;
+                    CaptureUiMarker("BLE LINK LOSS · GRACE", message);
+                }
             }
             UpdateConnectionHealth();
-            if (!connected)
-                BeginAutomaticReconnect(false, "Windows сообщил об обрыве BLE");
         }));
     }
 
@@ -4158,6 +4183,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             _stressTestCancellation.Cancel();
             return;
         }
+        _bleLossSince = null;
+        CaptureUiMarker("BLE RECONNECT", $"force={forceTransportReset}; reason={reason}");
         _reconnectInProgress = true;
         _reconnectCancellation?.Cancel();
         _reconnectCancellation?.Dispose();
@@ -4430,13 +4457,39 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         var age = _lastPacketReceivedAt == DateTimeOffset.MinValue
             ? (TimeSpan?)null
             : DateTimeOffset.Now - _lastPacketReceivedAt;
-        if (connected && age is { TotalSeconds: > TelemetryStaleReconnectSeconds } &&
-            !_reconnectInProgress && !_manualDisconnectInProgress && !_isShuttingDown &&
-            DateTimeOffset.Now - _lastWatchdogReconnectAt > TimeSpan.FromSeconds(10))
+        var now = DateTimeOffset.Now;
+        if (connected)
         {
-            _lastWatchdogReconnectAt = DateTimeOffset.Now;
+            _bleWasEstablished = true;
+            _bleLossSince = null;
+        }
+        else if (_bleWasEstablished && _connectedDevice is not null && !_reconnectInProgress &&
+                 !_manualDisconnectInProgress && !_isShuttingDown)
+        {
+            _bleLossSince ??= now;
+            if (BleSafetyCritical || now - _bleLossSince.Value >= TimeSpan.FromSeconds(IdleBleLossGraceSeconds))
+            {
+                ClearDisconnectedTelemetryUi();
+                BeginAutomaticReconnect(false, "BLE link remains disconnected after grace period");
+            }
+        }
+        var rawAge = _robot.LastRawFrameAt is { } rawAt ? now - rawAt : (TimeSpan?)null;
+        var transportAge = age is null ? rawAge : rawAge is null ? age :
+            age.Value < rawAge.Value ? age : rawAge;
+        var critical = BleSafetyCritical;
+        var watchdogAge = critical ? age : transportAge;
+        var watchdogLimit = critical ? TelemetryStaleReconnectSeconds : IdleTransportStaleReconnectSeconds;
+        var cooldown = critical ? 10 : 60;
+        // Discovery deliberately waits without polling. Do not close an established
+        // GATT session solely because an experimental read has not replied.
+        if (connected && (critical || !_bmsDiscoveryActive) &&
+            watchdogAge is { } stale && stale.TotalSeconds > watchdogLimit &&
+            !_reconnectInProgress && !_manualDisconnectInProgress && !_isShuttingDown &&
+            now - _lastWatchdogReconnectAt > TimeSpan.FromSeconds(cooldown))
+        {
+            _lastWatchdogReconnectAt = now;
             BeginAutomaticReconnect(true,
-                $"Нет входящих пакетов {Math.Max(1, (int)age.Value.TotalSeconds)} с");
+                $"Watchdog: {(critical ? "active telemetry" : "transport")} silent {Math.Max(1, (int)stale.TotalSeconds)} s");
         }
         var fresh = connected && age is { TotalSeconds: <= 3 };
         var delayed = connected && age is { TotalSeconds: > 3 and <= 10 };
@@ -4464,7 +4517,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         ConnectionHealthBorder.BorderBrush = brush;
         ConnectionHealthText.Text = !connected
             ? (_reconnectInProgress ? "Подключение" : "Отключён")
-            : fresh || delayed ? "Подключён" : "Ошибка";
+            : _bmsDiscoveryActive && !critical ? "Discovery · RX" :
+              fresh || delayed ? "Подключён" : "Телеметрия задержана";
         LastPacketHeaderText.Text = age is null ? "Телеметрия: —" :
             age.Value.TotalSeconds < 1 ? "Телеметрия: сейчас" :
             $"Последний пакет: {Math.Max(1, (int)age.Value.TotalSeconds)} с назад";
@@ -5847,8 +5901,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         var nextImu = now.AddSeconds(3);
         var nextAgc = now.AddSeconds(5);
         if (initialAgcOk) nextAgc = now.AddSeconds(20);
-        while (!cancellationToken.IsCancellationRequested && _robot.IsConnected)
+        while (!cancellationToken.IsCancellationRequested)
         {
+            if (!_robot.IsConnected) { await Task.Delay(250, cancellationToken); continue; }
             now = DateTimeOffset.Now;
             if (_bmsDiscoveryActive) { await Task.Delay(250, cancellationToken); continue; }
             // Repeated slow IMU/GNSS/communication diagnostics should not
@@ -5917,8 +5972,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         // them inside the live graph acquisition loop.
         try
         {
-            while (!cancellationToken.IsCancellationRequested && _robot.IsConnected)
+            while (!cancellationToken.IsCancellationRequested)
             {
+                if (!_robot.IsConnected) { await Task.Delay(250, cancellationToken); continue; }
                 if (_bmsDiscoveryActive)
                 {
                     AutoPollStatusText.Text = "BMS DISCOVERY · фоновый опрос приостановлен";

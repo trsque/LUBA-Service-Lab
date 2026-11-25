@@ -35,6 +35,15 @@ public sealed class BleRobotClient : IAsyncDisposable
     private readonly Pdt54Backoff _pdt54Backoff = new();
     private readonly SemaphoreSlim _connectivityGate = new(1, 1);
     private long _connectionGeneration;
+    private long _lastRawFrameUtcTicks;
+    public DateTimeOffset? LastRawFrameAt
+    {
+        get
+        {
+            var ticks = Interlocked.Read(ref _lastRawFrameUtcTicks);
+            return ticks == 0 ? null : new DateTimeOffset(ticks, TimeSpan.Zero);
+        }
+    }
     private int _transportFaulted;
     private TaskCompletionSource<BmsSnapshot>? _detailedBmsWaiter;
     private string? _detailedBmsExpectedSessionId;
@@ -447,6 +456,7 @@ public sealed class BleRobotClient : IAsyncDisposable
     public async Task DisconnectAsync()
     {
         Interlocked.Increment(ref _connectionGeneration);
+        Interlocked.Exchange(ref _lastRawFrameUtcTicks, 0);
         if (IsConnected)
         {
             try
@@ -532,6 +542,7 @@ public sealed class BleRobotClient : IAsyncDisposable
     private async Task CleanupTransportAsync()
     {
         Interlocked.Increment(ref _connectionGeneration);
+        Interlocked.Exchange(ref _lastRawFrameUtcTicks, 0);
         _txScheduler.DropPendingBackground("GATT transport cleanup");
         if (_notifyCharacteristic is not null)
         {
@@ -3000,10 +3011,14 @@ public sealed class BleRobotClient : IAsyncDisposable
     private void NotifyCharacteristicOnValueChanged(GattCharacteristic sender,
         GattValueChangedEventArgs args)
     {
+        if (!ReferenceEquals(sender, _notifyCharacteristic)) return;
         var receivedAt = DateTimeOffset.UtcNow;
         using var reader = DataReader.FromBuffer(args.CharacteristicValue);
         var raw = new byte[(int)reader.UnconsumedBufferLength];
         reader.ReadBytes(raw);
+        // FF02 arrival is transport evidence, not proof of fresh motor/BMS telemetry.
+        if (raw.Length >= 4 && raw[0] == 0x4D)
+            Interlocked.Exchange(ref _lastRawFrameUtcTicks, receivedAt.UtcDateTime.Ticks);
 
         var frameDescription = raw.Length >= 4
             ? $"FF02 кадр: magic=0x{raw[0]:X2}, control=0x{raw[1]:X2}, seq={raw[2]}, len={raw[3]}, received={raw.Length - 4}"
