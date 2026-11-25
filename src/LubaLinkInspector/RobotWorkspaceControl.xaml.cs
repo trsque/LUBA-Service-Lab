@@ -2491,6 +2491,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 if (wheelsRunning && !_nodesWindow.IsStressActuatorGroupSuppressed("WHEEL"))
                 {
                     var direct = await ProbeDirectCurrentAsync("Колёса");
+                    foreach (var key in new[] { "lf", "rf", "lb", "rb" })
+                        if (direct.ContainsKey("raw_" + key))
+                            currentCalibration.SelectRawSource(key);
                     double? left = direct.TryGetValue("wheel_left", out var leftAmps) ? leftAmps : null;
                     double? right = direct.TryGetValue("wheel_right", out var rightAmps) ? rightAmps : null;
                     directWheelsAvailable =
@@ -2545,6 +2548,10 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 if (cuttersRunning && !_nodesWindow.IsStressActuatorGroupSuppressed("CUTTING"))
                 {
                     var directKnifeCurrents = await ProbeDirectCurrentAsync("Ножи");
+                    if (!directKnifeCurrents.ContainsKey("knife_left") && directKnifeCurrents.ContainsKey("raw_knife_left"))
+                        currentCalibration.SelectRawSource("knife_l");
+                    if (!directKnifeCurrents.ContainsKey("knife_right") && directKnifeCurrents.ContainsKey("raw_knife_right"))
+                        currentCalibration.SelectRawSource("knife_r");
                     double? directLeft = directKnifeCurrents.TryGetValue("knife_left", out var leftKnifeAmps)
                         ? leftKnifeAmps : null;
                     double? directRight = directKnifeCurrents.TryGetValue("knife_right", out var rightKnifeAmps)
@@ -2651,6 +2658,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 }
                 if (!hasDirect && !hasRaw && bmsSamples.Count >= 2)
                     currentCalibration.SetLiftBmsSample(bmsSamples.Average());
+                if (!hasDirect && hasRaw) currentCalibration.SelectRawSource("lift");
                 _nodesWindow.RecordStressCommand("CURRENT CAL LIFT",
                     hasDirect ? "прямой ток" : hasRaw ? "RAW · оценка BMS не требуется" :
                     bmsSamples.Count >= 2 ? "оценка BMS в движении" : "нет данных", 0);
@@ -3987,6 +3995,14 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     {
         if (_connectedDevice is null || _reconnectInProgress || _manualDisconnectInProgress || _isShuttingDown)
             return;
+        if (_stressTestCancellation is not null)
+        {
+            CaptureUiMarker("STRESS RECONNECT DEFERRED", reason);
+            _nodesWindow.RecordStressCommunicationLoss(
+                "BLE reconnect deferred until stress actuator shutdown; operator must verify stop.");
+            _stressTestCancellation.Cancel();
+            return;
+        }
         _reconnectInProgress = true;
         _reconnectCancellation?.Cancel();
         _reconnectCancellation?.Dispose();

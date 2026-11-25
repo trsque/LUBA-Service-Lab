@@ -53,6 +53,9 @@ public sealed class BenchStressOverview : UserControl
     private readonly ColumnDefinition _wheelSegmentColumn = new() { Width = new GridLength(0, GridUnitType.Star) };
     private readonly ColumnDefinition _cuttingSegmentColumn = new() { Width = new GridLength(0, GridUnitType.Star) };
     private readonly ColumnDefinition _otherSegmentColumn = new() { Width = new GridLength(100, GridUnitType.Star) };
+    private readonly ColumnDefinition _liftSegmentColumn = new() { Width = new GridLength(0, GridUnitType.Star) };
+    private readonly TextBlock _liftSegmentLabel = Label("", 9, System.Windows.Media.Brushes.Black, true);
+    private readonly Border _liftSegment = new() { Background = Brush("#FFBA75") };
     private readonly Border _otherSegment = new() { Background = Brush("#263B51") };
     // High-contrast dark labels live directly ON the wheel/knife colour segments.
     // Hide them when the rendered segment is too narrow; no external labels are added.
@@ -175,6 +178,7 @@ public sealed class BenchStressOverview : UserControl
         _distributionSegments.Height = 26;
         _distributionSegments.ColumnDefinitions.Add(_wheelSegmentColumn);
         _distributionSegments.ColumnDefinitions.Add(_cuttingSegmentColumn);
+        _distributionSegments.ColumnDefinitions.Add(_liftSegmentColumn);
         _distributionSegments.ColumnDefinitions.Add(_otherSegmentColumn);
         _wheelSegment.Child = _wheelSegmentLabel;
         _cuttingSegment.Child = _cuttingSegmentLabel;
@@ -184,9 +188,15 @@ public sealed class BenchStressOverview : UserControl
         _otherSegment.SizeChanged += (_, _) => UpdateSegmentLabelVisibility();
         Grid.SetColumn(_wheelSegment, 0);
         Grid.SetColumn(_cuttingSegment, 1);
-        Grid.SetColumn(_otherSegment, 2);
+        Grid.SetColumn(_liftSegment, 2);
+        Grid.SetColumn(_otherSegment, 3);
+        _liftSegment.Child = _liftSegmentLabel;
+        _liftSegmentLabel.HorizontalAlignment = System.Windows.HorizontalAlignment.Center;
+        _liftSegmentLabel.VerticalAlignment = System.Windows.VerticalAlignment.Center;
+        _liftSegment.SizeChanged += (_, _) => UpdateSegmentLabelVisibility();
         _distributionSegments.Children.Add(_wheelSegment);
         _distributionSegments.Children.Add(_cuttingSegment);
+        _distributionSegments.Children.Add(_liftSegment);
         _distributionSegments.Children.Add(_otherSegment);
 
         var distribution = new StackPanel();
@@ -209,17 +219,28 @@ public sealed class BenchStressOverview : UserControl
             Series("lf", "LF", "#52CFFF", "A"), Series("rf", "RF", "#3EE0A3", "A"),
             Series("lb", "LR", "#FFC35A", "A"), Series("rb", "RR", "#FF9670", "A"),
             Series("knife_l", "Нож L", "#AF95FF", "A"), Series("knife_r", "Нож R", "#F276BA", "A"),
-            Series("lift", "Подъём", "#FFBA75", "A") });
+            Series("lift", "Подъём", "#FFBA75", "A"),
+            new("raw_lf", "LF", ColorOf("#52CFFF"), "RAW", true),
+            new("raw_rf", "RF", ColorOf("#3EE0A3"), "RAW", true),
+            new("raw_lb", "LR", ColorOf("#FFC35A"), "RAW", true),
+            new("raw_rb", "RR", ColorOf("#FF9670"), "RAW", true),
+            new("raw_knife_l", "Нож L", ColorOf("#AF95FF"), "RAW", true),
+            new("raw_knife_r", "Нож R", ColorOf("#F276BA"), "RAW", true),
+            new("raw_lift", "Подъём", ColorOf("#FFBA75"), "RAW", true) });
+        _currentChart.RightUnit = "RAW";
+        _currentChart.RightFixedMinimum = 0;
+        foreach (var key in new[] { "lf", "rf", "lb", "rb", "knife_l", "knife_r", "lift" })
+            _currentChart.SetSeriesVisible("raw_" + key, false);
         SetupChart(_temperatureChart, "°C", new[] {
             Series("cpu", "CPU", "#52CFFF"), Series("imu", "IMU", "#AF95FF"),
             Series("battery", "Батарея", "#3EE0A3"), Series("bq", "BQ", "#FFC35A"),
             Series("mos", "MOS", "#FF9670"), Series("cell1", "T1", "#F276BA"),
             Series("cell2", "T2", "#FFFFFF"),
-            Series("wheel_lf", "Колесо LF", "#39C6B3"), Series("wheel_rf", "Колесо RF", "#378FE6"),
-            Series("wheel_lr", "Колесо LR", "#D89528"), Series("wheel_rr", "Колесо RR", "#B462CA"),
-            Series("cutter_l", "Нож L", "#7DD3FC"), Series("cutter_r", "Нож R", "#F472B6") });
+            Series("wheel_lf", "Колесо LF", "#52CFFF"), Series("wheel_rf", "Колесо RF", "#3EE0A3"),
+            Series("wheel_lr", "Колесо LR", "#FFC35A"), Series("wheel_rr", "Колесо RR", "#FF9670"),
+            Series("cutter_l", "Нож L", "#AF95FF"), Series("cutter_r", "Нож R", "#F276BA") });
         _temperatureChart.FixedMinimum = 0;
-        _temperatureChart.FixedMaximum = 90;
+        _temperatureChart.FixedMaximum = 50;
         Put(graphs, ChartTile("ТОК · A", _currentChart), 0);
         Put(graphs, ChartTile("ТЕМПЕРАТУРЫ · °C", _temperatureChart), 1);
         root.Children.Add(graphs);
@@ -234,6 +255,8 @@ public sealed class BenchStressOverview : UserControl
         chart.ShowLatestValueLabels = false; chart.ShowHiddenSeriesInLegend = false;
         chart.LegendAtSide = true;
         chart.HoverOnlyControls = true;
+        chart.AlwaysShowLegend = true;
+        chart.FixedSeriesColors = true;
         chart.HideScaleBoundaryLabels = true;
         chart.PreferredStandardHeight = 255; chart.MinHeight = 255; chart.Configure(series);
     }
@@ -250,7 +273,11 @@ public sealed class BenchStressOverview : UserControl
         string key, string name, bool cutter)
     {
         var stack = new StackPanel();
-        stack.Children.Add(Label(name, 12, cutter ? Brush("#B9A1FF") : Brush("#52CFFF"), true));
+        stack.Children.Add(Label(name, 12, Brush(key switch
+        {
+            "lf" => "#52CFFF", "rf" => "#3EE0A3", "lb" => "#FFC35A",
+            "rb" => "#FF9670", "l" => "#AF95FF", "r" => "#F276BA", _ => "#52CFFF"
+        }), true));
         var speed = Label(cutter ? "RPM —" : "— м/с", 17, TextBrush, true);
         var speedBar = NewBar(); speedBar.Height = 7;
         stack.Children.Add(speed);
@@ -323,7 +350,7 @@ public sealed class BenchStressOverview : UserControl
         var currentText = current is { } reading
             ? $"{(reading.IsDirect ? "" : "≈ ")}Ток {(Math.Abs(reading.Amps) < 0.005 ? 0 : -Math.Abs(reading.Amps)):0.00} A"
             : "Ток — A";
-        var useRaw = rawCurrent is { } raw && double.IsFinite(raw) && raw > 0.05 &&
+        var useRaw = rawCurrent is { } raw && double.IsFinite(raw) && (current is null || raw > 0.05) &&
             current is not { IsDirect: true };
         if (useRaw)
             currentText = $"Ток {rawCurrent!.Value:0.00} RAW";
@@ -351,9 +378,11 @@ public sealed class BenchStressOverview : UserControl
         _otherSegmentLabel.Visibility =
             !string.IsNullOrEmpty(_otherSegmentLabel.Text) && _otherSegment.ActualWidth >= 112
                 ? Visibility.Visible : Visibility.Collapsed;
+        _liftSegmentLabel.Visibility = _liftSegment.ActualWidth >= 100 && !string.IsNullOrEmpty(_liftSegmentLabel.Text)
+            ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void UpdateDistribution(double? signedCurrent, double? wheelAmps, double? cutterAmps)
+    private void UpdateDistribution(double? signedCurrent, double? wheelAmps, double? cutterAmps, double? liftAmps = null)
     {
         var budget = LubaLinkInspector.Services.BenchCurrentEstimator.Distribute(
             wheelAmps, cutterAmps, signedCurrent);
@@ -367,13 +396,20 @@ public sealed class BenchStressOverview : UserControl
             _wheelSegmentLabel.Text = "";
             _cuttingSegmentLabel.Text = "";
             _otherSegmentLabel.Text = "";
+            _liftSegmentColumn.Width = new GridLength(0, GridUnitType.Star);
+            _liftSegmentLabel.Text = "";
             UpdateSegmentLabelVisibility();
             return;
         }
 
         _wheelSegmentColumn.Width = new GridLength(distribution.VisibleWheelsPercent, GridUnitType.Star);
         _cuttingSegmentColumn.Width = new GridLength(distribution.VisibleCuttingPercent, GridUnitType.Star);
-        _otherSegmentColumn.Width = new GridLength(distribution.VisibleRemainderPercent, GridUnitType.Star);
+        var liftPercent = Math.Min(distribution.VisibleRemainderPercent,
+            100 * Math.Max(0, liftAmps ?? 0) / distribution.TotalAmps);
+        _liftSegmentColumn.Width = new GridLength(liftPercent, GridUnitType.Star);
+        _liftSegmentLabel.Text = liftPercent >= 1 ? $"ПОДЪЁМ {liftPercent:0}% · {-distribution.TotalAmps * liftPercent / 100:0.00} A" : "";
+        var remainingPercent = Math.Max(0, distribution.VisibleRemainderPercent - liftPercent);
+        _otherSegmentColumn.Width = new GridLength(remainingPercent, GridUnitType.Star);
         _otherSegment.Background = Brush("#64748B");
         _wheelSegmentLabel.Text = distribution.WheelsAmps is { } wheels && distribution.VisibleWheelsPercent >= 1
             ? $"КОЛЁСА {distribution.WheelsPercent:0}% · {-Math.Abs(wheels):0.00} A"
@@ -381,9 +417,9 @@ public sealed class BenchStressOverview : UserControl
         _cuttingSegmentLabel.Text = distribution.CuttingAmps is { } cutters && distribution.VisibleCuttingPercent >= 1
             ? $"НОЖИ {distribution.CuttingPercent:0}% · {-Math.Abs(cutters):0.00} A"
             : "";
-        var remainingAmps = distribution.TotalAmps * distribution.RemainderPercent / 100d;
-        _otherSegmentLabel.Text = distribution.RemainderPercent >= 1
-            ? $"ОСТАТОК {distribution.RemainderPercent:0}% · {-remainingAmps:0.00} A"
+        var remainingAmps = distribution.TotalAmps * remainingPercent / 100d;
+        _otherSegmentLabel.Text = remainingPercent >= 1
+            ? $"ОСТАТОК {remainingPercent:0}% · {-remainingAmps:0.00} A"
             : "";
         UpdateSegmentLabelVisibility();
     }
@@ -430,11 +466,7 @@ public sealed class BenchStressOverview : UserControl
             LubaLinkInspector.Services.BenchCurrentEstimator.DischargeAmps(s.BatteryCurrent) is { } live
             ? Math.Max(0, live - idle) : (double?)null;
 
-        var wheelGroupAmps = _calibration?.WheelGroupAmps(
-            commandSpeed, directWheelLeft, directWheelRight);
-        var knifeGroupAmps = !s.CuttingCommandOn ? 0 :
-            _calibration?.CuttingGroupAmpsFor(directKnifeLeft, directKnifeRight);
-        UpdateDistribution(s.BatteryCurrent, wheelGroupAmps, knifeGroupAmps);
+        bool UsesRaw(string key) => _calibration?.UsesRawSource(key) == true;
 
         var wheelCurrents = new Dictionary<string,
             LubaLinkInspector.Services.BenchCurrentEstimator.MotorCurrentValue?>(StringComparer.OrdinalIgnoreCase);
@@ -451,9 +483,9 @@ public sealed class BenchStressOverview : UserControl
                 current = new(Math.Max(0, wheelDelta - knownSide) / (knownSide > 0 ? 2 : 4), false);
             }
             var rawWheel = s.WheelTelemetryFresh ? Find(s.Wheels, key + "WMCur") : null;
-            wheelCurrents[key] = rawWheel is > 0.05 && current is not { IsDirect: true } ? null : current;
-            Motor(card, speed, current, Find(s.Wheels, key + "WMTemp"), false,
-                s.WheelTelemetryFresh ? Find(s.Wheels, key + "WMCur") : null);
+            wheelCurrents[key] = UsesRaw(key) ? null : current;
+            Motor(card, speed, wheelCurrents[key], Find(s.Wheels, key + "WMTemp"), false,
+                UsesRaw(key) || calibrating ? rawWheel : null);
         }
 
         var leftCurrent = !s.CuttingCommandOn
@@ -471,17 +503,27 @@ public sealed class BenchStressOverview : UserControl
                 rightCurrent = new(leftCurrent is { IsDirect: true } leftReading
                     ? Math.Max(0, knifeDelta - leftReading.Amps) : knifeDelta / 2, false);
         }
+        if (UsesRaw("knife_l")) leftCurrent = null;
+        if (UsesRaw("knife_r")) rightCurrent = null;
         Motor(_cutters["l"], s.LeftKnifeRpm, leftCurrent, Find(s.Cutting, "lKMTemp"), true,
-            s.CuttingTelemetryFresh ? Find(s.Cutting, "lKMCur") : null);
+            s.CuttingTelemetryFresh && (UsesRaw("knife_l") || calibrating) ? Find(s.Cutting, "lKMCur") : null);
         Motor(_cutters["r"], s.RightKnifeRpm, rightCurrent, Find(s.Cutting, "rKMTemp"), true,
-            s.CuttingTelemetryFresh ? Find(s.Cutting, "rKMCur") : null);
+            s.CuttingTelemetryFresh && (UsesRaw("knife_r") || calibrating) ? Find(s.Cutting, "rKMCur") : null);
 
         _liftValue.Text = $"{Fmt(s.LiftHeightMm, "0.0")} мм";
         var liftCurrent = _calibration?.LiftMotorCurrent(s.LiftDirectAmps, s.LiftMoving);
         if (liftCurrent is null && s.LiftMoving && commandSpeed < 0.05 &&
             !s.CuttingCommandOn && previewDelta is { } liftDelta)
             liftCurrent = new(liftDelta, false);
-        UpdateCurrent(_liftCurrent, liftCurrent, s.LiftRawCurrent);
+        if (UsesRaw("lift")) liftCurrent = null;
+        UpdateCurrent(_liftCurrent, liftCurrent, UsesRaw("lift") || calibrating ? s.LiftRawCurrent : null);
+        double? SumKnown(IEnumerable<LubaLinkInspector.Services.BenchCurrentEstimator.MotorCurrentValue?> readings)
+        {
+            var known = readings.Where(x => x.HasValue).Select(x => x!.Value.Amps).ToArray();
+            return known.Length == 0 ? null : known.Sum();
+        }
+        UpdateDistribution(s.BatteryCurrent, SumKnown(wheelCurrents.Values),
+            SumKnown(new[] { leftCurrent, rightCurrent }), liftCurrent?.Amps);
         Animate(_liftBar, s.LiftHeightMm, 25, 70);
         Temperature("cpu", s.CpuTemp); Temperature("imu", s.ImuTemp);
         Temperature("battery", s.BatteryTemp); Temperature("bq", s.BqTemp);
@@ -493,12 +535,29 @@ public sealed class BenchStressOverview : UserControl
         if (s.BatteryCurrent is { } bms && bms < -0.01) currents["bms"] = -Math.Abs(bms);
         foreach (var (key, value) in wheelCurrents)
             if (value is { } motorCurrent) currents[key] = -Math.Abs(motorCurrent.Amps);
-        if (leftCurrent is { } left && (left.IsDirect || !s.CuttingTelemetryFresh || Find(s.Cutting, "lKMCur") is not > 0.05))
+        if (leftCurrent is { } left)
             currents["knife_l"] = -Math.Abs(left.Amps);
-        if (rightCurrent is { } right && (right.IsDirect || !s.CuttingTelemetryFresh || Find(s.Cutting, "rKMCur") is not > 0.05))
+        if (rightCurrent is { } right)
             currents["knife_r"] = -Math.Abs(right.Amps);
-        if (liftCurrent is { } lift && (lift.IsDirect || s.LiftRawCurrent is not > 0.05))
+        if (liftCurrent is { } lift)
             currents["lift"] = -Math.Abs(lift.Amps);
+        foreach (var (key, raw) in new[] {
+            ("lf", s.WheelTelemetryFresh ? Find(s.Wheels, "lfWMCur") : null),
+            ("rf", s.WheelTelemetryFresh ? Find(s.Wheels, "rfWMCur") : null),
+            ("lb", s.WheelTelemetryFresh ? Find(s.Wheels, "lbWMCur") : null),
+            ("rb", s.WheelTelemetryFresh ? Find(s.Wheels, "rbWMCur") : null),
+            ("knife_l", s.CuttingTelemetryFresh ? Find(s.Cutting, "lKMCur") : null),
+            ("knife_r", s.CuttingTelemetryFresh ? Find(s.Cutting, "rKMCur") : null),
+            ("lift", s.LiftRawCurrent) })
+        {
+            var selected = UsesRaw(key);
+            if (_currentChart.IsSeriesVisible("raw_" + key) != selected)
+                _currentChart.SetSeriesVisible("raw_" + key, selected);
+            if (_currentChart.IsSeriesVisible(key) == selected)
+                _currentChart.SetSeriesVisible(key, !selected);
+            if (selected && raw is { } value && double.IsFinite(value))
+                currents["raw_" + key] = value;
+        }
         if (currents.Count > 0) _currentChart.AddSample(s.Timestamp, currents);
 
         var temps = new Dictionary<string, double>();

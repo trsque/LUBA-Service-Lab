@@ -177,6 +177,9 @@ independentSources.SetCuttingGroup(null, 0.45, 0.5);
 Check(independentSources.CuttingMotorCurrent(true) is { IsDirect: true, Amps: 0.45 } &&
     independentSources.CuttingBmsGroupAmps is null, "wheel fallback must not force knife fallback");
 independentSources.SetLiftBmsSample(-1.25);
+independentSources.SelectRawSource("lf");
+Check(independentSources.UsesRawSource("lf") && !independentSources.UsesRawSource("rf"),
+    "RAW source selection is per motor");
 Check(independentSources.LiftMotorCurrent(null, true) is { IsDirect: false, Amps: 0.75 } &&
     independentSources.LiftMotorCurrent(null, false) is null &&
     independentSources.LiftMotorCurrent(0.4, true) is { IsDirect: true, Amps: 0.4 },

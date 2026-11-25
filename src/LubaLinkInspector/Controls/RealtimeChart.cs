@@ -151,6 +151,8 @@ public sealed class RealtimeChart : FrameworkElement
     public bool LegendAtBottom { get; set; }
     public bool LegendAtSide { get; set; }
     public bool HoverOnlyControls { get; set; }
+    public bool AlwaysShowLegend { get; set; }
+    public bool FixedSeriesColors { get; set; }
     public bool HideScaleBoundaryLabels { get; set; }
     /// <summary>Draws each scale group as a separate horizontal track on one common time axis.</summary>
     public bool MultiTrackMode { get; set; }
@@ -1451,12 +1453,12 @@ public sealed class RealtimeChart : FrameworkElement
 
     private void DrawLegend(DrawingContext dc, IReadOnlyList<RealtimeSeriesDefinition> series)
     {
-        if (HoverOnlyControls && !IsMouseOver) return;
+        if (HoverOnlyControls && !AlwaysShowLegend && !IsMouseOver) return;
         var x = 14d;
         var y = LegendAtBottom ? _plotArea.Bottom + 27 : 10d;
         if (LegendAtSide)
         {
-            x = _plotArea.Right + 10;
+            x = _plotArea.Right + (series.Any(item => item.UseRightAxis) ? 52 : 10);
             y = 42;
         }
         foreach (var definition in series)
@@ -1482,12 +1484,13 @@ public sealed class RealtimeChart : FrameworkElement
             if (LegendAtSide)
             {
                 var available = Math.Max(0, ActualWidth - x - 5);
-                if (available == 0 || y + 15 > ActualHeight) break;
-                dc.PushClip(new RectangleGeometry(new Rect(x, y, available, 15)));
-                DrawText(dc, text, 11, new WpfPoint(x, y), color);
+                var rowHeight = Math.Min(17, Math.Max(10, (ActualHeight - 47) / Math.Max(1, series.Count)));
+                if (available == 0 || y + rowHeight > ActualHeight) break;
+                dc.PushClip(new RectangleGeometry(new Rect(x, y, available, rowHeight)));
+                DrawText(dc, text, Math.Min(rowHeight - 2, Math.Max(7, available / Math.Max(1, text.Length) * 1.7)), new WpfPoint(x, y), color);
                 dc.Pop();
-                _legendHitAreas[definition.Key] = new Rect(x, y, available, 15);
-                y += 15;
+                _legendHitAreas[definition.Key] = new Rect(x, y, available, rowHeight);
+                y += rowHeight;
             }
             else
             {
@@ -1734,6 +1737,7 @@ public sealed class RealtimeChart : FrameworkElement
 
     private MediaColor ValueColor(RealtimeSeriesDefinition definition, double value)
     {
+        if (FixedSeriesColors) return definition.Color;
         if (definition.IsState)
         {
             var state = (int)Math.Round(value);

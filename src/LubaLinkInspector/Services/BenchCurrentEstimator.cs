@@ -14,6 +14,9 @@ namespace LubaLinkInspector.Services;
 public sealed class BenchCurrentEstimator
 {
     private const double DirectCurrentThresholdAmps = 0.05;
+    private readonly HashSet<string> _rawSources = new(StringComparer.OrdinalIgnoreCase);
+    public void SelectRawSource(string motor) => _rawSources.Add(motor);
+    public bool UsesRawSource(string motor) => _rawSources.Contains(motor);
     private readonly SortedDictionary<double, double> _wheelGroupBySpeed = new();
     private readonly SortedDictionary<double, WheelDirectSample> _wheelDirectBySpeed = new();
 
@@ -63,6 +66,7 @@ public sealed class BenchCurrentEstimator
         IdleDischargeAmps = DischargeAmps(signedBmsAmps)
             ?? throw new ArgumentException("BMS is charging or reading is invalid.", nameof(signedBmsAmps));
         _wheelGroupBySpeed.Clear();
+        _rawSources.Clear();
         _wheelDirectBySpeed.Clear();
         _cuttingGroupBmsAmps = null;
         _cuttingLeftDirectAmps = null;

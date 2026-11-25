@@ -35,6 +35,7 @@ public sealed class BleRobotClient : IAsyncDisposable
     private readonly Pdt54Backoff _pdt54Backoff = new();
     private readonly SemaphoreSlim _connectivityGate = new(1, 1);
     private long _connectionGeneration;
+    private int _transportFaulted;
     private TaskCompletionSource<BmsSnapshot>? _detailedBmsWaiter;
     private string? _detailedBmsExpectedSessionId;
     private bool _detailedBmsTransportUnavailable;
@@ -101,8 +102,19 @@ public sealed class BleRobotClient : IAsyncDisposable
         _incomingProcessorTask = Task.Run(() => ProcessIncomingPayloadsAsync(_incomingProcessorCancellation.Token));
     }
 
-    public bool IsConnected => _device?.ConnectionStatus == BluetoothConnectionStatus.Connected &&
-                               _writeCharacteristic is not null && _notifyCharacteristic is not null;
+    public bool IsConnected
+    {
+        get
+        {
+            if (Volatile.Read(ref _transportFaulted) != 0) return false;
+            try
+            {
+                return _device?.ConnectionStatus == BluetoothConnectionStatus.Connected &&
+                       _writeCharacteristic is not null && _notifyCharacteristic is not null;
+            }
+            catch (ObjectDisposedException) { return false; }
+        }
+    }
 
     public string? ConnectedName => _device?.Name;
     public bool IsHm442 => _profile.HardwareCode.Equals("HM442", StringComparison.OrdinalIgnoreCase);
@@ -204,6 +216,7 @@ public sealed class BleRobotClient : IAsyncDisposable
                 (_service, _writeCharacteristic, _notifyCharacteristic) =
                     await DiscoverTransportAsync(_device);
                 await SubscribeToNotificationsAsync(_notifyCharacteristic);
+                Volatile.Write(ref _transportFaulted, 0);
 
                 _outerSequence = 0;
                 Interlocked.Exchange(ref _protobufSequence, 1);
@@ -2668,8 +2681,11 @@ public sealed class BleRobotClient : IAsyncDisposable
         BleTxPriority priority = BleTxPriority.Service, string? deduplicationKey = null,
         CancellationToken cancellationToken = default)
     {
+        var generation = Volatile.Read(ref _connectionGeneration);
         var profile = await _txScheduler.ScheduleAsync(summary, priority, async _ =>
         {
+            if (generation != Volatile.Read(ref _connectionGeneration))
+                throw new InvalidOperationException("BLE-сеанс изменился: устаревшая команда отменена.");
             var writeCharacteristic = _writeCharacteristic;
             if (writeCharacteristic is null || !IsConnected)
                 throw new InvalidOperationException("Сначала подключитесь к роботу.");
@@ -2678,15 +2694,26 @@ public sealed class BleRobotClient : IAsyncDisposable
             using var writer = new DataWriter();
             writer.WriteBytes(frame);
             var buffer = writer.DetachBuffer();
-            var supportsWithoutResponse = (writeCharacteristic.CharacteristicProperties &
-                                           GattCharacteristicProperties.WriteWithoutResponse) != 0;
-            var option = supportsWithoutResponse
-                ? GattWriteOption.WriteWithoutResponse
-                : GattWriteOption.WriteWithResponse;
             GattWriteResult result;
             try
             {
+                var supportsWithoutResponse = (writeCharacteristic.CharacteristicProperties &
+                                               GattCharacteristicProperties.WriteWithoutResponse) != 0;
+                var option = supportsWithoutResponse
+                    ? GattWriteOption.WriteWithoutResponse
+                    : GattWriteOption.WriteWithResponse;
                 result = await writeCharacteristic.WriteValueWithResultAsync(buffer, option);
+            }
+            catch (ObjectDisposedException error)
+            {
+                if (generation == Volatile.Read(ref _connectionGeneration) &&
+                    Interlocked.Exchange(ref _transportFaulted, 1) == 0)
+                {
+                    _txScheduler.DropPendingBackground("GATT transport disposed");
+                    StateChanged?.Invoke("Соединение потеряно");
+                    ConnectionChanged?.Invoke(false, "Windows закрыл GATT-сеанс; остановка приводов не подтверждена.");
+                }
+                throw new InvalidOperationException("BLE GATT-сеанс закрыт Windows.", error);
             }
             catch (Exception error) when (IsTransientWriteException(error))
             {
