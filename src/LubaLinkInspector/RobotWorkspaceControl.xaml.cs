@@ -48,6 +48,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private string GetFriendlyRobotState()
     {
+        if (_stressStopUnconfirmed) return "ОСТАНОВКА НЕ ПОДТВЕРЖДЕНА";
         if (!_robot.IsConnected) return _reconnectInProgress ? "ПОДКЛЮЧЕНИЕ" : "ОТКЛЮЧЁН";
         if (IsChargingConfirmed()) return "ЗАРЯЖАЕТСЯ";
         var cutting = Math.Abs(_lastCutterRpm ?? 0) > 100 || _cuttersStartedByApp;
@@ -284,6 +285,10 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private int? _lastBatteryCycles;
     private CancellationTokenSource? _complexScenarioCancellation;
     private CancellationTokenSource? _stressTestCancellation;
+    private bool _stressStopUnconfirmed;
+    private Task<bool>? _stressStopTask;
+    private DateTimeOffset? _completeWheelStopEvidenceAt;
+    private DateTimeOffset? _completeCutterStopEvidenceAt;
     private DateTimeOffset _lastPacketReceivedAt = DateTimeOffset.MinValue;
     private int? _lastRtkStatus;
     private int _unreadRobotNotifications;
@@ -655,6 +660,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private async Task StartAutoMapRunAsync(AutoMapRunRequest request)
     {
+        EnsureStressStopConfirmed();
         if (!_robot.IsConnected) throw new InvalidOperationException("Сначала подключите робот по BLE.");
         if (_lastRobotSystemStatus == 4)
             throw new InvalidOperationException(
@@ -1692,6 +1698,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private async Task SetLiftHeightFromNodesAsync(int height)
     {
+        EnsureStressStopConfirmed();
         CaptureUiMarker("ACTUATOR REQUEST · LIFT", $"target={height} mm; connected={_robot.IsConnected}");
         if (!_robot.IsConnected)
         {
@@ -1717,6 +1724,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private async Task StartLiftCycleAsync(int cycles, int pauseSeconds, int stepMillimeters)
     {
+        EnsureStressStopConfirmed();
         if (!_robot.IsConnected)
         {
             MessageBox.Show(OwnerWindow, "Сначала подключитесь к роботу.", "Тест подъёма");
@@ -1800,6 +1808,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private async Task StartCuttingTestAsync(bool safetyConfirmed)
     {
+        EnsureStressStopConfirmed();
         CaptureUiMarker("ACTUATOR REQUEST · CUTTING",
             $"connected={_robot.IsConnected}; status={_lastRobotSystemStatus?.ToString() ?? "null"}; " +
             $"soc={_lastBmsLevel?.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) ?? "null"}; " +
@@ -1889,6 +1898,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private async Task StartWheelTestAsync(double signedSpeed)
     {
+        EnsureStressStopConfirmed();
         CaptureUiMarker("ACTUATOR REQUEST · WHEELS",
             $"speed={signedSpeed:0.0}; connected={_robot.IsConnected}; status={_lastRobotSystemStatus?.ToString() ?? "null"}; " +
             $"soc={_lastBmsLevel?.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) ?? "null"}; " +
@@ -2031,6 +2041,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private async Task StartDischargeLoadAsync(DischargeLoadOptions options)
     {
+        EnsureStressStopConfirmed();
         if (!_robot.IsConnected)
             throw new InvalidOperationException("Сначала подключитесь к роботу.");
 
@@ -2171,8 +2182,12 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private async Task StartStressTestAsync(StressTestRequest request)
     {
+        if (_stressStopUnconfirmed)
+            throw new InvalidOperationException("ОСТАНОВКА НЕ ПОДТВЕРЖДЕНА. Нажмите STOP на роботе и подтвердите остановку повторной проверкой.");
         if (_stressTestCancellation is not null)
             throw new InvalidOperationException("Stress Test уже выполняется.");
+        if (_reconnectInProgress || _manualDisconnectInProgress)
+            throw new InvalidOperationException("Дождитесь завершения подключения BLE перед стресс-тестом.");
         if (!_robot.IsConnected)
             throw new InvalidOperationException("Сначала подключитесь к роботу.");
         if (_lastBmsSampleAt is null || DateTimeOffset.Now - _lastBmsSampleAt.Value > TimeSpan.FromSeconds(10) ||
@@ -2491,14 +2506,12 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 if (wheelsRunning && !_nodesWindow.IsStressActuatorGroupSuppressed("WHEEL"))
                 {
                     var direct = await ProbeDirectCurrentAsync("Колёса");
-                    foreach (var key in new[] { "lf", "rf", "lb", "rb" })
-                        if (direct.ContainsKey("raw_" + key))
-                            currentCalibration.SelectRawSource(key);
+                    var rawWheelsAvailable = currentCalibration.SelectWheelRawSources(direct);
                     double? left = direct.TryGetValue("wheel_left", out var leftAmps) ? leftAmps : null;
                     double? right = direct.TryGetValue("wheel_right", out var rightAmps) ? rightAmps : null;
-                    directWheelsAvailable =
-                        (left.HasValue || (direct.ContainsKey("raw_lf") && direct.ContainsKey("raw_lb"))) &&
-                        (right.HasValue || (direct.ContainsKey("raw_rf") && direct.ContainsKey("raw_rb")));
+                    directWheelsAvailable = rawWheelsAvailable ||
+                        (left.HasValue && right.HasValue &&
+                         !new[] { "lf", "rf", "lb", "rb" }.Any(key => direct.ContainsKey("raw_" + key)));
                     if (directWheelsAvailable)
                         currentCalibration.AddWheelGroup(Math.Abs(currentWheelPercent) / 100d * 1.2,
                             null, left, right);
@@ -2634,9 +2647,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                         }
                     }
                     if (_stressLiftDirect is { } direct && direct.At > commandAt &&
-                        Math.Abs(direct.Amps) > 0.3 && !reached)
+                        Math.Abs(direct.Amps) > 0.05 && !reached)
                         hasDirect = true;
-                    if (_stressLiftRaw is { } raw && raw.At > commandAt && raw.Raw > 0.3 && !reached)
+                    if (_stressLiftRaw is { } raw && raw.At > commandAt && raw.Raw > 0.05 && !reached)
                         hasRaw = true;
                     if (_lastLiftHeightAt is { } motionAt && motionAt > commandAt &&
                         DateTimeOffset.Now - motionAt < TimeSpan.FromSeconds(1) &&
@@ -2720,28 +2733,31 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 }
                 await Task.Delay(500, token);
             }
-            await SafeStopStressActuatorsAsync();
+            if (!await SafeStopStressActuatorsAsync())
+                throw new InvalidOperationException("ОСТАНОВКА НЕ ПОДТВЕРЖДЕНА — нажмите физический STOP.");
             _nodesWindow.UpdateStressStageProgress(request.Duration, request.Duration, "COMPLETE", 6, "—");
             await _nodesWindow.CompleteStressTestAsync(false, "Заданная длительность завершена.");
         }
         catch (OperationCanceledException)
         {
             var safetyFault = _nodesWindow.GetStressSafetyFault();
-            await SafeStopStressActuatorsAsync();
+            var stopped = await SafeStopStressActuatorsAsync();
             await _nodesWindow.CompleteStressTestAsync(true, safetyFault is null
-                ? "Тест остановлен вручную."
+                ? stopped ? "Тест остановлен вручную." : "ОСТАНОВКА НЕ ПОДТВЕРЖДЕНА — нажмите физический STOP."
                 : $"Safety fail-stop: {safetyFault}");
         }
         catch (Exception error)
         {
             _nodesWindow.RecordStressAnomaly("stress-abort", "SAFETY", error.Message, "CRITICAL");
-            await SafeStopStressActuatorsAsync();
-            await _nodesWindow.CompleteStressTestAsync(true, $"Safety fail-stop: {error.Message}");
+            var stopped = await SafeStopStressActuatorsAsync();
+            await _nodesWindow.CompleteStressTestAsync(true, $"Safety fail-stop: {error.Message}" +
+                (stopped ? "" : " · ОСТАНОВКА НЕ ПОДТВЕРЖДЕНА — нажмите физический STOP."));
         }
         finally
         {
             _stressTestCancellation?.Dispose();
             _stressTestCancellation = null;
+            _stressStopTask = null;
             _chargingSessions.ObservationEnabled = true;
             _nodesWindow.SetChargingSuppressed(false);
             UpdateHighSpeedTelemetryMode();
@@ -2751,32 +2767,86 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private async Task StopStressTestAsync()
     {
         _stressTestCancellation?.Cancel();
+        if (_stressTestCancellation is null && _stressStopTask?.IsCompleted == true)
+            _stressStopTask = null;
         await SafeStopStressActuatorsAsync();
     }
 
-    private async Task SafeStopStressActuatorsAsync()
+    private void EnsureStressStopConfirmed()
     {
-        // Fail-stop is deliberately best-effort: one failed stop packet must not prevent the
-        // second actuator group from receiving its stop command.
-        if (_robot.IsConnected)
+        if (_stressStopUnconfirmed)
+            throw new InvalidOperationException("ОСТАНОВКА НЕ ПОДТВЕРЖДЕНА — нажмите физический STOP.");
+    }
+
+    private Task<bool> SafeStopStressActuatorsAsync() =>
+        _stressStopTask ??= VerifyStressStopAsync();
+
+    private async Task<bool> VerifyStressStopAsync()
+    {
+        _stressStopUnconfirmed = true;
+        var deadline = System.Diagnostics.Stopwatch.StartNew();
+        var requestedAt = DateTimeOffset.Now;
+        var sent = false;
+        StatusText.Text = "ОСТАНОВКА НЕ ПОДТВЕРЖДЕНА — нажмите физический STOP.";
+        do
         {
-            try { await _robot.StopWheelMotorsImmediatelyAsync(); } catch { }
-            try { await _robot.StopCuttingMotorsImmediatelyAsync(); } catch { }
-            // The verified protocol has no separate lift STOP opcode. Re-commanding the
-            // latest confirmed actual height is the safest available hold command and avoids
-            // inventing an unsupported packet.
-            if (_lastLiftHeightMm is { } holdHeight)
-                try { await _robot.SetLiftHeightAsync((int)Math.Round(holdHeight, MidpointRounding.AwayFromZero)); } catch { }
+            if (_robot.IsConnected)
+            {
+                if (!sent)
+                {
+                    requestedAt = DateTimeOffset.Now;
+                    var wheels = false;
+                    var cutters = false;
+                    try { await _robot.StopWheelMotorsImmediatelyAsync(); wheels = true; } catch { }
+                    try { await _robot.StopCuttingMotorsImmediatelyAsync(); cutters = true; } catch { }
+                    if (_lastLiftHeightMm is { } holdHeight && _lastLiftHeightAt is { } liftAt &&
+                        DateTimeOffset.Now - liftAt <= TimeSpan.FromSeconds(2))
+                        try { await _robot.SetLiftHeightAsync((int)Math.Round(holdHeight, MidpointRounding.AwayFromZero)); } catch { }
+                    sent = wheels && cutters;
+                }
+                var now = DateTimeOffset.Now;
+                if (sent && _completeWheelStopEvidenceAt is { } wheelAt && wheelAt > requestedAt &&
+                    now - wheelAt <= TimeSpan.FromSeconds(3) &&
+                    _completeCutterStopEvidenceAt is { } cutterAt && cutterAt > requestedAt &&
+                    now - cutterAt <= TimeSpan.FromSeconds(3) &&
+                    _lastLiftHeightAt is { } liftEvidence && liftEvidence > requestedAt &&
+                    now - liftEvidence <= TimeSpan.FromSeconds(3) && Math.Abs(_lastLiftSpeedMmPerSecond) <= 0.8)
+                {
+                    _stressStopUnconfirmed = false;
+                    break;
+                }
+            }
+            else
+            {
+                sent = false;
+                if (!_isShuttingDown && !_reconnectInProgress)
+                    BeginAutomaticReconnect(true, "Восстановление связи для подтверждения STOP");
+            }
+            if (_isShuttingDown) break;
+            await Task.Delay(250);
         }
-        _wheelsStartedByApp = false;
-        _cuttersStartedByApp = false;
-        _nodesWindow.SetWheelRunState(false, "STRESS · wheels stopped");
-        _nodesWindow.SetCuttingRunState(false, "STRESS · cutters stopped");
+        while (deadline.Elapsed < TimeSpan.FromSeconds(30));
+        if (!_stressStopUnconfirmed)
+        {
+            _wheelsStartedByApp = false;
+            _cuttersStartedByApp = false;
+            _nodesWindow.SetWheelRunState(false, "STRESS · wheels stopped");
+            _nodesWindow.SetCuttingRunState(false, "STRESS · cutters stopped");
+        }
+        else
+        {
+            if (_reconnectInProgress) _reconnectCancellation?.Cancel();
+            StatusText.Text = "ОСТАНОВКА НЕ ПОДТВЕРЖДЕНА — нажмите физический STOP.";
+            _nodesWindow.SetWheelRunState(true, StatusText.Text, true);
+            _nodesWindow.SetCuttingRunState(true, StatusText.Text, true);
+        }
         UpdateHighSpeedTelemetryMode();
+        return !_stressStopUnconfirmed;
     }
 
     private async Task StartComplexScenarioAsync(ComplexScenarioRequest request)
     {
+        EnsureStressStopConfirmed();
         if (_complexScenarioCancellation is not null)
             throw new InvalidOperationException("Другой комплексный сценарий уже выполняется.");
         if (!_robot.IsConnected)
@@ -3997,7 +4067,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     {
         if (_connectedDevice is null || _reconnectInProgress || _manualDisconnectInProgress || _isShuttingDown)
             return;
-        if (_stressTestCancellation is not null)
+        if (_stressTestCancellation is not null && !(_stressStopUnconfirmed && _stressStopTask is not null && !_robot.IsConnected))
         {
             CaptureUiMarker("STRESS RECONNECT DEFERRED", reason);
             _nodesWindow.RecordStressCommunicationLoss(
@@ -4038,6 +4108,11 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                     else
                         await _robot.ReconnectAsync();
                     cancellationToken.ThrowIfCancellationRequested();
+                    if (_stressStopUnconfirmed)
+                    {
+                        try { await _robot.StopWheelMotorsImmediatelyAsync(); } catch { }
+                        try { await _robot.StopCuttingMotorsImmediatelyAsync(); } catch { }
+                    }
                     await _robot.SendSyncAsync();
                     await Task.Delay(180, cancellationToken);
                     await _robot.RequestSystemSnapshotAsync();
@@ -5543,6 +5618,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         switch (snapshot.Node)
         {
             case "wheel":
+                var wheelSpeeds = new[] { "lfWMSpe", "rfWMSpe", "lbWMSpe", "rbWMSpe" }.Select(snapshot.Value).ToArray();
+                _completeWheelStopEvidenceAt = wheelSpeeds.All(v => v is { } n && double.IsFinite(n) && Math.Abs(n) <= 0.02)
+                    ? time : null;
                 _lastWheelSampleAt = time;
                 _lastWheelSpeedAbs = new[] { "lfWMSpe", "rfWMSpe", "lbWMSpe", "rbWMSpe" }
                     .Select(key => Math.Abs(snapshot.Value(key) ?? 0))
@@ -5554,6 +5632,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 UpdateCurrentStateHeader(RobotStateText.Text);
                 break;
             case "cutting":
+                var knifeSpeeds = new[] { snapshot.Value("lKMSpe"), snapshot.Value("rKMSpe") };
+                _completeCutterStopEvidenceAt = knifeSpeeds.All(v => v is { } n && double.IsFinite(n) && Math.Abs(n) <= 100)
+                    ? time : null;
                 _lastCutterSampleAt = time;
                 var leftRpm = snapshot.Value("lKMSpe") ?? 0;
                 var rightRpm = snapshot.Value("rKMSpe") ?? 0;
@@ -5854,7 +5935,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                         await _robot.RequestSystemSnapshotAsync();
                         nextSnapshotPoll = DateTimeOffset.Now + profile.SnapshotInterval;
                     }
-                    if (DateTimeOffset.Now >= nextStationTemperaturePoll)
+                    if (!stressBmsPriority && DateTimeOffset.Now >= nextStationTemperaturePoll)
                     {
                         // 130/9 returns only ACK on the tested H723. Do not repeat it as if
                         // independent charger V/I were available; retain manual probe.

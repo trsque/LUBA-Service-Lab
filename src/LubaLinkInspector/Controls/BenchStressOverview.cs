@@ -349,7 +349,7 @@ public sealed class BenchStressOverview : UserControl
         var currentText = current is { } reading
             ? $"{(reading.IsDirect ? "" : "≈ ")}Ток {(Math.Abs(reading.Amps) < 0.005 ? 0 : -Math.Abs(reading.Amps)):0.00} A"
             : "Ток — A";
-        var useRaw = rawCurrent is { } raw && double.IsFinite(raw) && (current is null || raw > 0.3) &&
+        var useRaw = rawCurrent is { } raw && double.IsFinite(raw) && (current is null || raw > 0.05) &&
             current is not { IsDirect: true };
         if (useRaw)
             currentText = $"Ток {-Math.Abs(rawCurrent!.Value):0.00} A*";

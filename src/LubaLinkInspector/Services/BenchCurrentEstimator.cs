@@ -17,6 +17,15 @@ public sealed class BenchCurrentEstimator
     private readonly HashSet<string> _rawSources = new(StringComparer.OrdinalIgnoreCase);
     public void SelectRawSource(string motor) => _rawSources.Add(motor);
     public bool UsesRawSource(string motor) => _rawSources.Contains(motor);
+    public bool SelectWheelRawSources(IReadOnlyDictionary<string, double> probe)
+    {
+        var keys = new[] { "lf", "rf", "lb", "rb" };
+        foreach (var key in keys) _rawSources.Remove(key);
+        if (!keys.All(key => probe.TryGetValue("raw_" + key, out var value) &&
+            double.IsFinite(value) && value > 0.05)) return false;
+        foreach (var key in keys) SelectRawSource(key);
+        return true;
+    }
     private readonly SortedDictionary<double, double> _wheelGroupBySpeed = new();
     private readonly SortedDictionary<double, WheelDirectSample> _wheelDirectBySpeed = new();
 

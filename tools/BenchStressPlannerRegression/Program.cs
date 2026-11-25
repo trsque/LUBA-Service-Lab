@@ -180,6 +180,15 @@ independentSources.SetLiftBmsSample(-1.25);
 independentSources.SelectRawSource("lf");
 Check(independentSources.UsesRawSource("lf") && !independentSources.UsesRawSource("rf"),
     "RAW source selection is per motor");
+var partialWheelProbe = new Dictionary<string, double> { ["raw_lf"] = 0.18, ["raw_rf"] = 0.18 };
+Check(!independentSources.SelectWheelRawSources(partialWheelProbe) &&
+    !independentSources.UsesRawSource("lf") && !independentSources.UsesRawSource("rf"),
+    "partial RAW wheel coverage must use group calibration");
+partialWheelProbe["raw_lb"] = 0.06;
+partialWheelProbe["raw_rb"] = 0.07;
+Check(independentSources.SelectWheelRawSources(partialWheelProbe) &&
+    independentSources.UsesRawSource("lf") && independentSources.UsesRawSource("rb"),
+    "all four valid RAW channels select RAW for the complete group");
 Check(independentSources.LiftMotorCurrent(null, true) is { IsDirect: false, Amps: 0.75 } &&
     independentSources.LiftMotorCurrent(null, false) is null &&
     independentSources.LiftMotorCurrent(0.4, true) is { IsDirect: true, Amps: 0.4 },

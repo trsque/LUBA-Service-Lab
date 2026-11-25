@@ -523,6 +523,8 @@ public sealed class BleRobotClient : IAsyncDisposable
 
     private async Task CleanupTransportAsync()
     {
+        Interlocked.Increment(ref _connectionGeneration);
+        _txScheduler.DropPendingBackground("GATT transport cleanup");
         if (_notifyCharacteristic is not null)
         {
             _notifyCharacteristic.ValueChanged -= NotifyCharacteristicOnValueChanged;
@@ -2813,7 +2815,17 @@ public sealed class BleRobotClient : IAsyncDisposable
 
     private void DeviceOnConnectionStatusChanged(BluetoothLEDevice sender, object args)
     {
-        var connected = sender.ConnectionStatus == BluetoothConnectionStatus.Connected;
+        if (!ReferenceEquals(sender, _device)) return;
+        bool connected;
+        try
+        {
+            connected = sender.ConnectionStatus == BluetoothConnectionStatus.Connected &&
+                        Volatile.Read(ref _transportFaulted) == 0;
+        }
+        catch (ObjectDisposedException)
+        {
+            connected = false;
+        }
         var message = connected ? $"Подключено: {sender.Name}" : "Соединение потеряно";
         StateChanged?.Invoke(message);
         ConnectionChanged?.Invoke(connected, message);
