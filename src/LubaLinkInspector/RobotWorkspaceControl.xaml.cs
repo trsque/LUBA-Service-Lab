@@ -2579,7 +2579,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                     DateTimeOffset.Now - heightAt > TimeSpan.FromSeconds(3) ||
                     startHeight < _liftMinimum - 1 || startHeight > _liftMaximum + 1)
                     throw new InvalidOperationException("Калибровка подъёма: нет свежего положения в рабочем диапазоне.");
-                var target = startHeight < (_liftMinimum + _liftMaximum) / 2d ? _liftMaximum : _liftMinimum;
+                var target = Math.Clamp((int)Math.Round(startHeight +
+                    (startHeight < (_liftMinimum + _liftMaximum) / 2d ? 20 : -20)),
+                    _liftMinimum, _liftMaximum);
                 _nodesWindow.ShowStressCalibrationStage("Подъём · проверка тока в движении");
                 var commandAt = DateTimeOffset.Now;
                 var lastBmsAt = commandAt;
@@ -2632,9 +2634,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                         }
                     }
                     if (_stressLiftDirect is { } direct && direct.At > commandAt &&
-                        Math.Abs(direct.Amps) >= 0.05 && !reached)
+                        Math.Abs(direct.Amps) > 0.3 && !reached)
                         hasDirect = true;
-                    if (_stressLiftRaw is { } raw && raw.At > commandAt && raw.Raw > 0.05 && !reached)
+                    if (_stressLiftRaw is { } raw && raw.At > commandAt && raw.Raw > 0.3 && !reached)
                         hasRaw = true;
                     if (_lastLiftHeightAt is { } motionAt && motionAt > commandAt &&
                         DateTimeOffset.Now - motionAt < TimeSpan.FromSeconds(1) &&

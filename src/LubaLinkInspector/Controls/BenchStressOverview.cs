@@ -220,15 +220,14 @@ public sealed class BenchStressOverview : UserControl
             Series("lb", "LR", "#FFC35A", "A"), Series("rb", "RR", "#FF9670", "A"),
             Series("knife_l", "Нож L", "#AF95FF", "A"), Series("knife_r", "Нож R", "#F276BA", "A"),
             Series("lift", "Подъём", "#FFBA75", "A"),
-            new("raw_lf", "LF", ColorOf("#52CFFF"), "RAW", true),
-            new("raw_rf", "RF", ColorOf("#3EE0A3"), "RAW", true),
-            new("raw_lb", "LR", ColorOf("#FFC35A"), "RAW", true),
-            new("raw_rb", "RR", ColorOf("#FF9670"), "RAW", true),
-            new("raw_knife_l", "Нож L", ColorOf("#AF95FF"), "RAW", true),
-            new("raw_knife_r", "Нож R", ColorOf("#F276BA"), "RAW", true),
-            new("raw_lift", "Подъём", ColorOf("#FFBA75"), "RAW", true) });
-        _currentChart.RightUnit = "RAW";
-        _currentChart.RightFixedMinimum = 0;
+            new("raw_lf", "LF", ColorOf("#52CFFF"), "A*"),
+            new("raw_rf", "RF", ColorOf("#3EE0A3"), "A*"),
+            new("raw_lb", "LR", ColorOf("#FFC35A"), "A*"),
+            new("raw_rb", "RR", ColorOf("#FF9670"), "A*"),
+            new("raw_knife_l", "Нож L", ColorOf("#AF95FF"), "A*"),
+            new("raw_knife_r", "Нож R", ColorOf("#F276BA"), "A*"),
+            new("raw_lift", "Подъём", ColorOf("#FFBA75"), "A*") });
+        _currentChart.ToolTip = "A* — фазовое значение контроллера; единицы приняты условно, не ток потребления BMS.";
         foreach (var key in new[] { "lf", "rf", "lb", "rb", "knife_l", "knife_r", "lift" })
             _currentChart.SetSeriesVisible("raw_" + key, false);
         SetupChart(_temperatureChart, "°C", new[] {
@@ -350,10 +349,11 @@ public sealed class BenchStressOverview : UserControl
         var currentText = current is { } reading
             ? $"{(reading.IsDirect ? "" : "≈ ")}Ток {(Math.Abs(reading.Amps) < 0.005 ? 0 : -Math.Abs(reading.Amps)):0.00} A"
             : "Ток — A";
-        var useRaw = rawCurrent is { } raw && double.IsFinite(raw) && (current is null || raw > 0.05) &&
+        var useRaw = rawCurrent is { } raw && double.IsFinite(raw) && (current is null || raw > 0.3) &&
             current is not { IsDirect: true };
         if (useRaw)
-            currentText = $"Ток {rawCurrent!.Value:0.00} RAW";
+            currentText = $"Ток {-Math.Abs(rawCurrent!.Value):0.00} A*";
+        display.ToolTip = useRaw ? "A* — фазовое значение контроллера, единицы приняты условно." : null;
         if (display.Text != currentText)
         {
             display.Text = currentText;
@@ -556,7 +556,7 @@ public sealed class BenchStressOverview : UserControl
             if (_currentChart.IsSeriesVisible(key) == selected)
                 _currentChart.SetSeriesVisible(key, !selected);
             if (selected && raw is { } value && double.IsFinite(value))
-                currents["raw_" + key] = value;
+                currents["raw_" + key] = -Math.Abs(value);
         }
         if (currents.Count > 0) _currentChart.AddSample(s.Timestamp, currents);
 

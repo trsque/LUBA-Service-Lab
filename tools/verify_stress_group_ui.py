@@ -23,7 +23,7 @@ assert 'НОЖИ {distribution.CuttingPercent:0}% · {-Math.Abs(cutters):0.00} A
 assert "Foreground = System.Windows.Media.Brushes.Black" in overview
 assert "_otherSegment.Child = _otherSegmentLabel" in overview
 assert "_otherSegment.ActualWidth >= 112" in overview
-assert 'Ток {rawCurrent!.Value:0.00} RAW' in overview
+assert 'Ток {-Math.Abs(rawCurrent!.Value):0.00} A*' in overview
 assert 'currents["lift"] = -Math.Abs(lift.Amps)' in overview
 assert '0 : -Math.Abs(reading.Amps)):0.00} A' in overview
 

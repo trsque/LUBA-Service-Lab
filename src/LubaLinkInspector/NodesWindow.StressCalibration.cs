@@ -49,7 +49,7 @@ public partial class NodesWindow
         {
             if (!values.TryGetValue(source, out var current) ||
                 !double.IsFinite(current) || Math.Abs(current) < 0.05 ||
-                (target.StartsWith("raw_", StringComparison.Ordinal) && current <= 0.05))
+                (target.StartsWith("raw_", StringComparison.Ordinal) ? current <= 0.3 : Math.Abs(current) <= 0.3))
                 continue;
             if (_stressDirectCurrentSampleAt.TryGetValue(target, out var lastAt) &&
                 receivedAt <= lastAt)
