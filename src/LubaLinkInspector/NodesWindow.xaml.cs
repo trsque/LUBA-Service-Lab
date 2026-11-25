@@ -6999,6 +6999,7 @@ public partial class NodesWindow : Window
             CellT1: ResolveStoredTemperature(_latestBmsValues, "celltemperature_0"),
             CellT2: ResolveStoredTemperature(_latestBmsValues, "celltemperature_1"),
             BatteryCurrent: current,
+            BatteryVoltage: voltage,
             GroupStatus: _stressSuppressedGroups.Count == 0 ? null :
                 "Отключены группы: " + string.Join(", ", _stressSuppressedGroups.OrderBy(x => x)),
             WheelCommandPercent: _stressWheelCommandPercent,

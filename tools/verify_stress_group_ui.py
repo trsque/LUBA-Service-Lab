@@ -18,8 +18,10 @@ assert "_distributionSegments.ColumnDefinitions.Add(_otherSegmentColumn)" in ove
 assert overview.count("root.Children.Add(distributionTile)") == 1
 assert "_distributionNotice" not in overview and "_distributionWheels" not in overview
 assert "_distributionCutting" not in overview and "_distributionOther" not in overview
-assert 'КОЛЁСА {distribution.WheelsPercent:0}% · {-Math.Abs(wheels):0.00} A' in overview
-assert 'НОЖИ {distribution.CuttingPercent:0}% · {-Math.Abs(cutters):0.00} A' in overview
+assert 'КОЛЁСА {distribution.WheelsPercent:0}% · ≈ {Math.Abs(wheels) * voltage:0.0} W' in overview
+assert 'НОЖИ {distribution.CuttingPercent:0}% · ≈ {Math.Abs(cutters) * voltage:0.0} W' in overview
+assert 'ОБЩАЯ МОЩНОСТЬ' in overview and 'ForBudget(' in overview
+assert 'chart.UseSustainedScale = true' in overview and 'chart.DisplayDecimalPlaces = 2' in overview
 assert "Foreground = System.Windows.Media.Brushes.Black" in overview
 assert "_otherSegment.Child = _otherSegmentLabel" in overview
 assert "_otherSegment.ActualWidth >= 112" in overview

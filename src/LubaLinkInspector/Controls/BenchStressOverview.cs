@@ -24,7 +24,7 @@ public sealed class BenchStressOverview : UserControl
         bool WheelTelemetryFresh, bool CuttingTelemetryFresh,
         double? CpuTemp, double? ImuTemp,
         double? BatteryTemp, double? BqTemp, double? MosTemp, double? CellT1, double? CellT2,
-        double? BatteryCurrent, string? GroupStatus, double WheelCommandPercent, bool CuttingCommandOn);
+        double? BatteryCurrent, double? BatteryVoltage, string? GroupStatus, double WheelCommandPercent, bool CuttingCommandOn);
 
     private static readonly Brush TextBrush = Brush("#EAF5FF");
     private static readonly Brush Dim = Brush("#95B3CB");
@@ -36,6 +36,9 @@ public sealed class BenchStressOverview : UserControl
     private readonly Dictionary<string, (TextBlock Label, TelemetryProgressBar Bar)> _temps = new();
     private readonly TextBlock _liftValue = Label("— мм", 16, TextBrush, true);
     private readonly TextBlock _liftCurrent = Label("Ток — A", 13, Dim);
+    private readonly Dictionary<TextBlock, (double Peak, bool Phase)> _currentPeaks = new();
+    private readonly TextBlock _totalPower = Label("ОБЩАЯ МОЩНОСТЬ — W", 16, TextBrush, true);
+    private readonly TextBlock _powerNotice = Label("", 11, Amber);
     private readonly TextBlock _otherSegmentLabel = new()
     {
         Foreground = System.Windows.Media.Brushes.White,
@@ -199,13 +202,20 @@ public sealed class BenchStressOverview : UserControl
         _distributionSegments.Children.Add(_liftSegment);
         _distributionSegments.Children.Add(_otherSegment);
 
-        var distribution = new StackPanel();
+        var distribution = new Grid();
+        distribution.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(4, GridUnitType.Star) });
+        distribution.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         var segmentFrame = new Border {
             Child = _distributionSegments, Height = 26, Background = Brush("#263B51"),
             BorderBrush = Brush("#385975"), BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(5), ClipToBounds = true
         };
         distribution.Children.Add(segmentFrame);
+        var powerInfo = new StackPanel { Margin = new Thickness(12, 0, 0, 0) };
+        powerInfo.Children.Add(_totalPower);
+        powerInfo.Children.Add(_powerNotice);
+        Grid.SetColumn(powerInfo, 1);
+        distribution.Children.Add(powerInfo);
         var distributionTile = Tile(distribution);
         distributionTile.Padding = new Thickness(6, 5, 6, 5);
         distributionTile.Margin = new Thickness(2, 6, 2, 0);
@@ -238,8 +248,7 @@ public sealed class BenchStressOverview : UserControl
             Series("wheel_lf", "Колесо LF", "#52CFFF"), Series("wheel_rf", "Колесо RF", "#3EE0A3"),
             Series("wheel_lr", "Колесо LR", "#FFC35A"), Series("wheel_rr", "Колесо RR", "#FF9670"),
             Series("cutter_l", "Нож L", "#AF95FF"), Series("cutter_r", "Нож R", "#F276BA") });
-        _temperatureChart.FixedMinimum = 0;
-        _temperatureChart.FixedMaximum = 50;
+        _temperatureChart.MinimumSpan = 5;
         Put(graphs, ChartTile("ТОК · A", _currentChart), 0);
         Put(graphs, ChartTile("ТЕМПЕРАТУРЫ · °C", _temperatureChart), 1);
         root.Children.Add(graphs);
@@ -256,6 +265,8 @@ public sealed class BenchStressOverview : UserControl
         chart.HoverOnlyControls = true;
         chart.AlwaysShowLegend = true;
         chart.FixedSeriesColors = true;
+        chart.UseSustainedScale = true;
+        chart.DisplayDecimalPlaces = 2;
         chart.HideScaleBoundaryLabels = true;
         chart.PreferredStandardHeight = 255; chart.MinHeight = 255; chart.Configure(series);
     }
@@ -332,7 +343,7 @@ public sealed class BenchStressOverview : UserControl
         bar.Value = pct;
         bar.Fill = Ramp(value, min, max);
     }
-    private static void Motor(MotorCard card, double? speed,
+    private void Motor(MotorCard card, double? speed,
         LubaLinkInspector.Services.BenchCurrentEstimator.MotorCurrentValue? current,
         double? temp, bool cutter, double? rawCurrent = null)
     {
@@ -343,7 +354,7 @@ public sealed class BenchStressOverview : UserControl
         card.Temp.Foreground = Ramp(temp, 0, 50);
     }
 
-    private static void UpdateCurrent(TextBlock display,
+    private void UpdateCurrent(TextBlock display,
         LubaLinkInspector.Services.BenchCurrentEstimator.MotorCurrentValue? current, double? rawCurrent = null)
     {
         var currentText = current is { } reading
@@ -354,9 +365,21 @@ public sealed class BenchStressOverview : UserControl
         if (useRaw)
             currentText = $"Ток {-Math.Abs(rawCurrent!.Value):0.00} A*";
         display.ToolTip = useRaw ? "A* — фазовое значение контроллера, единицы приняты условно." : null;
-        if (display.Text != currentText)
+        var point = useRaw ? rawCurrent : current?.Amps;
+        if (point is { } measured && double.IsFinite(measured))
         {
-            display.Text = currentText;
+            if (!_currentPeaks.TryGetValue(display, out var previous) || previous.Phase != useRaw)
+                previous = (0, useRaw);
+            _currentPeaks[display] = (Math.Max(previous.Peak, Math.Abs(measured)), useRaw);
+        }
+        var peakText = _currentPeaks.TryGetValue(display, out var peak)
+            ? $" ({-peak.Peak:0.00} {(peak.Phase ? "A*" : "A")})" : "";
+        if (display.Text != currentText + peakText)
+        {
+            display.Inlines.Clear();
+            display.Inlines.Add(new System.Windows.Documents.Run(currentText));
+            display.Inlines.Add(new System.Windows.Documents.Run(peakText)
+            { Foreground = Red, FontWeight = FontWeights.Bold });
             display.BeginAnimation(UIElement.OpacityProperty, current is null && rawCurrent is null ? null :
                 new DoubleAnimation(0.65, 1, new Duration(TimeSpan.FromMilliseconds(180)))
                 { FillBehavior = FillBehavior.Stop });
@@ -382,12 +405,17 @@ public sealed class BenchStressOverview : UserControl
             ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void UpdateDistribution(double? signedCurrent, double? wheelAmps, double? cutterAmps, double? liftAmps = null)
+    private void UpdateDistribution(double? signedCurrent, double? wheelAmps, double? cutterAmps,
+        double? liftAmps = null, double? batteryVoltage = null, bool phaseEstimate = false)
     {
+        var voltage = batteryVoltage is { } volts && double.IsFinite(volts) && volts > 0 ? volts : 0;
+        _totalPower.Text = voltage > 0 && signedCurrent is { } amps && double.IsFinite(amps)
+            ? $"ОБЩАЯ МОЩНОСТЬ {Math.Abs(amps * voltage):0.0} W" : "ОБЩАЯ МОЩНОСТЬ — W";
+        _powerNotice.Text = "";
         var budget = LubaLinkInspector.Services.BenchCurrentEstimator.Distribute(
             wheelAmps, cutterAmps, signedCurrent);
 
-        if (budget is not { } distribution)
+        if (budget is not { } distribution || voltage <= 0)
         {
             _wheelSegmentColumn.Width = new GridLength(0, GridUnitType.Star);
             _cuttingSegmentColumn.Width = new GridLength(0, GridUnitType.Star);
@@ -407,20 +435,24 @@ public sealed class BenchStressOverview : UserControl
         var liftPercent = Math.Min(distribution.VisibleRemainderPercent,
             100 * Math.Max(0, liftAmps ?? 0) / distribution.TotalAmps);
         _liftSegmentColumn.Width = new GridLength(liftPercent, GridUnitType.Star);
-        _liftSegmentLabel.Text = liftPercent >= 1 ? $"ПОДЪЁМ {liftPercent:0}% · {-distribution.TotalAmps * liftPercent / 100:0.00} A" : "";
+        _liftSegmentLabel.Text = liftPercent >= 1 ? $"ПОДЪЁМ {liftPercent:0}% · ≈ {distribution.TotalAmps * liftPercent / 100 * voltage:0.0} W" : "";
         var remainingPercent = Math.Max(0, distribution.VisibleRemainderPercent - liftPercent);
         _otherSegmentColumn.Width = new GridLength(remainingPercent, GridUnitType.Star);
         _otherSegment.Background = Brush("#64748B");
         _wheelSegmentLabel.Text = distribution.WheelsAmps is { } wheels && distribution.VisibleWheelsPercent >= 1
-            ? $"КОЛЁСА {distribution.WheelsPercent:0}% · {-Math.Abs(wheels):0.00} A"
+            ? $"КОЛЁСА {distribution.WheelsPercent:0}% · ≈ {Math.Abs(wheels) * voltage:0.0} W"
             : "";
         _cuttingSegmentLabel.Text = distribution.CuttingAmps is { } cutters && distribution.VisibleCuttingPercent >= 1
-            ? $"НОЖИ {distribution.CuttingPercent:0}% · {-Math.Abs(cutters):0.00} A"
+            ? $"НОЖИ {distribution.CuttingPercent:0}% · ≈ {Math.Abs(cutters) * voltage:0.0} W"
             : "";
         var remainingAmps = distribution.TotalAmps * remainingPercent / 100d;
         _otherSegmentLabel.Text = remainingPercent >= 1
-            ? $"ОСТАТОК {remainingPercent:0}% · {-remainingAmps:0.00} A"
+            ? $"ОСТАТОК {remainingPercent:0}% · {remainingAmps * voltage:0.0} W"
             : "";
+        var sum = (wheelAmps ?? 0) + (cutterAmps ?? 0) + (liftAmps ?? 0);
+        _powerNotice.Text = sum > distribution.TotalAmps + 0.01
+            ? $"Оценка выше BMS на {(sum - distribution.TotalAmps) * voltage:0.0} W"
+            : phaseEstimate ? "Доли ориентировочные · фазовый ток" : "Доли рассчитаны по BMS";
         UpdateSegmentLabelVisibility();
     }
 
@@ -439,6 +471,7 @@ public sealed class BenchStressOverview : UserControl
 
     public void Reset()
     {
+        _currentPeaks.Clear();
         UpdateDistribution(null, null, null);
         _liftBar.Value = 0;
         foreach (var card in _wheels.Values.Concat(_cutters.Values))
@@ -517,13 +550,20 @@ public sealed class BenchStressOverview : UserControl
             liftCurrent = new(liftDelta, false);
         if (UsesRaw("lift")) liftCurrent = null;
         UpdateCurrent(_liftCurrent, liftCurrent, UsesRaw("lift") || calibrating ? s.LiftRawCurrent : null);
-        double? SumKnown(IEnumerable<LubaLinkInspector.Services.BenchCurrentEstimator.MotorCurrentValue?> readings)
+        double? SumKnown(IEnumerable<double?> readings)
         {
-            var known = readings.Where(x => x.HasValue).Select(x => x!.Value.Amps).ToArray();
+            var known = readings.Where(x => x.HasValue && double.IsFinite(x.Value)).Select(x => Math.Abs(x!.Value)).ToArray();
             return known.Length == 0 ? null : known.Sum();
         }
-        UpdateDistribution(s.BatteryCurrent, SumKnown(wheelCurrents.Values),
-            SumKnown(new[] { leftCurrent, rightCurrent }), liftCurrent?.Amps);
+        double? ForBudget(string key, double? measured, double? phase) => UsesRaw(key) ? phase : measured;
+        var budgetWheel = SumKnown(wheelCurrents.Select(entry => ForBudget(entry.Key, entry.Value?.Amps,
+            s.WheelTelemetryFresh ? Find(s.Wheels, entry.Key + "WMCur") : null)));
+        var budgetCutters = SumKnown(new[] {
+            ForBudget("knife_l", leftCurrent?.Amps, s.CuttingTelemetryFresh ? Find(s.Cutting, "lKMCur") : null),
+            ForBudget("knife_r", rightCurrent?.Amps, s.CuttingTelemetryFresh ? Find(s.Cutting, "rKMCur") : null) });
+        UpdateDistribution(s.BatteryCurrent, budgetWheel, budgetCutters,
+            ForBudget("lift", liftCurrent?.Amps, s.LiftRawCurrent), s.BatteryVoltage,
+            new[] { "lf", "rf", "lb", "rb", "knife_l", "knife_r", "lift" }.Any(UsesRaw));
         Animate(_liftBar, s.LiftHeightMm, 25, 70);
         Temperature("cpu", s.CpuTemp); Temperature("imu", s.ImuTemp);
         Temperature("battery", s.BatteryTemp); Temperature("bq", s.BqTemp);

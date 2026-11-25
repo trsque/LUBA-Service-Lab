@@ -153,6 +153,8 @@ public sealed class RealtimeChart : FrameworkElement
     public bool HoverOnlyControls { get; set; }
     public bool AlwaysShowLegend { get; set; }
     public bool FixedSeriesColors { get; set; }
+    public bool UseSustainedScale { get; set; }
+    public int DisplayDecimalPlaces { get; set; } = 1;
     public bool HideScaleBoundaryLabels { get; set; }
     /// <summary>Draws each scale group as a separate horizontal track on one common time axis.</summary>
     public bool MultiTrackMode { get; set; }
@@ -1659,6 +1661,25 @@ public sealed class RealtimeChart : FrameworkElement
         foreach (var definition in definitions)
         {
             var samples = VisibleSamples(definition.Key);
+            if (UseSustainedScale && samples.Count > 0)
+            {
+                var recentEnd = samples[^1].Time;
+                var recent = new List<Sample>();
+                for (var index = samples.Count - 1; index >= 0 && samples[index].Time >= recentEnd.AddSeconds(-15); index--)
+                    recent.Add(samples[index]);
+                var stable = recent.GroupBy(sample => sample.Time.UtcTicks / TimeSpan.FromSeconds(3).Ticks)
+                    .Select(group => group.OrderBy(sample => PlotValue(definition, sample.Value)).ToArray())
+                    .Where(group => group.Length >= 3 &&
+                        group.Max(sample => sample.Time) - group.Min(sample => sample.Time) >= TimeSpan.FromSeconds(2))
+                    .Select(group => PlotValue(definition, group[group.Length / 2].Value)).ToArray();
+                foreach (var value in stable)
+                {
+                    rawMinimum = Math.Min(rawMinimum, value);
+                    rawMaximum = Math.Max(rawMaximum, value);
+                    hasValues = true;
+                }
+                continue;
+            }
             for (var index = 0; index < samples.Count; index++)
             {
                 var value = PlotValue(definition, samples[index].Value);
@@ -1667,6 +1688,8 @@ public sealed class RealtimeChart : FrameworkElement
                 hasValues = true;
             }
         }
+        if (UseSustainedScale && hasValues && rawMinimum > 0 && fixedMinimum is null)
+            fixedMinimum = Math.Max(0, Math.Floor(rawMinimum - minimumSpan * 0.25));
         return BuildScale(hasValues, rawMinimum, rawMaximum, fixedMinimum, fixedMaximum,
             minimumSpan, requestedTicks, stateOnly);
     }
@@ -1732,6 +1755,7 @@ public sealed class RealtimeChart : FrameworkElement
         var effectiveUnit = definition.Unit ?? (definition.UseRightAxis ? RightUnit : Unit);
         return effectiveUnit.StartsWith("sat", StringComparison.OrdinalIgnoreCase)
             ? value.ToString("0", CultureInfo.InvariantCulture)
+            : DisplayDecimalPlaces == 2 ? value.ToString("0.00", CultureInfo.InvariantCulture)
             : value.ToString("0.0", CultureInfo.InvariantCulture);
     }
 
@@ -1911,8 +1935,9 @@ public sealed class RealtimeChart : FrameworkElement
         return niceFraction * Math.Pow(10, exponent);
     }
 
-    private static string FormatAxisValue(double value, double step)
+    private string FormatAxisValue(double value, double step)
     {
+        if (DisplayDecimalPlaces == 2) return value.ToString("0.00", CultureInfo.InvariantCulture);
         var decimals = Math.Abs(step) switch { >= 10 => 0, >= 1 => 1, >= 0.1 => 2, _ => 3 };
         return value.ToString($"F{decimals}", CultureInfo.CurrentCulture);
     }
