@@ -2012,6 +2012,8 @@
                                 <StackPanel>
                                     <TextBlock Style="{StaticResource MetricTitle}" Foreground="#9CE3AA" Text="◷  РЕСУРС И SOH"/>
                                     <TextBlock x:Name="BatterySohText" Text="SOH —&#x0a;циклы —" FontSize="13" Margin="0,2,0,2"/>
+                                    <TextBlock x:Name="BatteryControl78Text" FontFamily="Consolas" FontSize="12" TextWrapping="Wrap"
+                                               Margin="0,4,0,4" Text="244/78 · NO DATA" Foreground="{StaticResource MutedBrush}"/>
                                     <TextBlock x:Name="BatteryCapacityText" FontFamily="Consolas" FontSize="13" TextWrapping="Wrap"
                                                Text="Ёмкость: нет данных"/>
                                 </StackPanel>

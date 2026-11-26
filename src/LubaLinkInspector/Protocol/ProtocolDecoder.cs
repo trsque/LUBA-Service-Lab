@@ -155,6 +155,28 @@ public static class ProtocolDecoder
 
         var sys = ProtoReader.ReadFields(sysBytes);
         var robotNotifications = DecodeRobotNotifications(sys);
+        // Confirmed HM442 response: 244, sender MCU(1), receiver mobile(7),
+        // MctlSys field 78. Keep independent of regular/PDT BMS telemetry.
+        if (type.Value.Varint == 244 && sender.Value.Varint == 1 && receiver == 7 &&
+            ProtoReader.Find(sys, 78)?.Bytes is { } controlBytes)
+        {
+            var control = ProtoReader.ReadFields(controlBytes);
+            var names = new[] { "bat_cycle_times", "bat_health_state", "smart_charge_switch",
+                "charge_soc_threshold", "peak_valley_charge_switch",
+                "valley_charge_start_time", "valley_charge_end_time" };
+            var values = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+            for (var index = 0; index < names.Length; index++)
+            {
+                var value = Int(control, index + 1);
+                // Missing, read sentinels and unsupported values are not measurements.
+                if (value is >= 0 and not 65535) values[names[index]] = value.Value;
+            }
+            if (values.Count > 0)
+                return new ProtocolDecodeResult(summary + " — BMS Control 244/78",
+                    string.Join(" · ", values.Select(v => $"{v.Key}={v.Value} RAW")), null,
+                    Telemetry: new NodeTelemetrySnapshot("bms_control_78", values),
+                    Notifications: robotNotifications);
+        }
         var loraResponseBytes = ProtoReader.Find(sys, 34)?.Bytes;
         if (loraResponseBytes is not null)
         {

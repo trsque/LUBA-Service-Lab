@@ -6138,6 +6138,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     {
         var mini = _robot.Profile.IsMini;
         var nextBmsPoll = DateTimeOffset.MinValue;
+        var nextBmsControlPoll = DateTimeOffset.MinValue;
         var nextDetailedBmsPoll = DateTimeOffset.MinValue;
         var nextStationTemperaturePoll = DateTimeOffset.MinValue;
         var nextSnapshotPoll = DateTimeOffset.MinValue;
@@ -6245,6 +6246,18 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                             await _robot.RequestAutomaticBmsPollAsync(cancellationToken);
                             nextBmsPoll = DateTimeOffset.Now + profile.BmsInterval;
                         }
+                    }
+                    // Independent, low-frequency HM442 metadata. Never interrupt
+                    // stress, active jobs, archive, Discovery or priority diagnostics.
+                    if (_robot.SupportsBmsDiscovery && !BleSafetyCritical &&
+                        !_bmsDiscoveryActive && !_prioritySystemDiagnosticPending &&
+                        !_robot.IsErrorHistoryReadActive && mode != BleWorkloadMode.Archive &&
+                        _lastRobotSystemStatus is (11 or 15) &&
+                        DateTimeOffset.Now >= nextBmsControlPoll)
+                    {
+                        // Bound attempts even if the transport drops/throws. No retry burst.
+                        nextBmsControlPoll = DateTimeOffset.Now.AddSeconds(60);
+                        await _robot.TryRequestBmsControlInfoAsync(cancellationToken);
                     }
                     if (DateTimeOffset.Now >= nextDetailedBmsPoll)
                     {

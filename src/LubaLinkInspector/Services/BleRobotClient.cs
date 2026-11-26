@@ -1451,6 +1451,27 @@ public sealed class BleRobotClient : IAsyncDisposable
         }
     }
 
+    // Verified HM442 read-only query, same two -1 selectors as manual Discovery.
+    // Never provide charge threshold, schedule, or write fields.
+    public async Task<bool> TryRequestBmsControlInfoAsync(CancellationToken token)
+    {
+        bool Allowed() => IsConnected && SupportsBmsDiscovery && !_readOnlyFieldMode &&
+            !_wheelTestActive && !_cuttingTestActive && !_autoMapRunActive &&
+            !_parkingNavigationActive && !IsErrorHistoryReadActive;
+        if (!Allowed() || !await _operationGate.WaitAsync(0, token)) return false;
+        try
+        {
+            if (!Allowed() || _txScheduler.QueuedCount != 0) return false;
+            var sent = await SendPayloadAsync(
+                LubaProtocol.CreateBmsControlDiscoveryRequest(NextSequence(),
+                    DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()),
+                "BMS CONTROL · 244/78 read-only", priority: BleTxPriority.Background,
+                deduplicationKey: "poll:battery:control78", cancellationToken: token);
+            return sent.Outcome == BleTxOutcome.Sent;
+        }
+        finally { _operationGate.Release(); }
+    }
+
     public async Task RequestAutomaticDetailedBmsPollAsync(CancellationToken cancellationToken, bool allowIdleRetry = false)
     {
         if (_parkingNavigationActive) return;

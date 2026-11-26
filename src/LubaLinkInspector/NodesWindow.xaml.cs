@@ -4885,8 +4885,33 @@ public partial class NodesWindow : Window
         SetAgcInlineReadout(MonitorSchemeAgcText, multiline: true);
     }
 
+    private DateTimeOffset? _lastBmsControl78At;
+
+    private void ApplyBmsControl78(NodeTelemetrySnapshot snapshot, DateTimeOffset time)
+    {
+        if (_lastBmsControl78At is { } previous && time < previous) return;
+        _lastBmsControl78At = time;
+        string Raw(string key) => snapshot.Values.TryGetValue(key, out var value)
+            ? value.ToString("0", CultureInfo.InvariantCulture) : "—";
+        string Switch(string key) => snapshot.Values.TryGetValue(key, out var value)
+            ? value == 1 ? "ON (1)" : value == 0 ? "OFF (0)" : $"RAW {value:0}" : "—";
+        BatteryControl78Text.Text =
+            $"244/78 · LIVE {time:HH:mm:ss}\n" +
+            $"Циклы: {Raw("bat_cycle_times")} · Health State: {Raw("bat_health_state")} RAW\n" +
+            $"Smart Charge: {Switch("smart_charge_switch")}\n" +
+            $"Charge SOC threshold: {Raw("charge_soc_threshold")} RAW\n" +
+            $"Peak/valley: {Switch("peak_valley_charge_switch")} · schedule RAW: {Raw("valley_charge_start_time")}/{Raw("valley_charge_end_time")}";
+        BatteryControl78Text.Foreground = (MediaBrush)FindResource("AccentBrush");
+        // Deliberately not merged into SOH, pack measurements, detailed PDT or safety.
+    }
+
     public void ApplyTelemetry(NodeTelemetrySnapshot snapshot, DateTimeOffset time)
     {
+        if (snapshot.Node == "bms_control_78")
+        {
+            ApplyBmsControl78(snapshot, time);
+            return;
+        }
         // Defensive guard for the high-rate live streams.  A trailing MessageBus ACK must never
         // be interpreted as a zero/empty motor sample even if a future decoder accidentally
         // exposes it again.  The real wheel/knife/lift values arrive in the preceding response.
@@ -8977,6 +9002,9 @@ public partial class NodesWindow : Window
         _latestBmsRawValues.Clear();
         _detailedBmsFieldKeys.Clear();
         _lastPdt53ReceivedAt = null;
+        _lastBmsControl78At = null;
+        BatteryControl78Text.Text = "244/78 · NO DATA";
+        BatteryControl78Text.Foreground = (MediaBrush)FindResource("MutedBrush");
         _lastBumperProbeAt = null;
         _electronicsFastProbeTimer.Stop();
         _electronicsFastProbeCancellation?.Cancel();
@@ -11608,6 +11636,12 @@ public partial class NodesWindow : Window
         // The service capture shows a median motor poll interval around 3.3s and
         // deliberate long diagnostics. A 3s timeout made cards blank between valid RX.
         var staleAfter = TimeSpan.FromSeconds(12);
+        if (_lastBmsControl78At is { } controlAt && (now - controlAt).TotalSeconds > 130 &&
+            BatteryControl78Text.Text.StartsWith("244/78 · LIVE", StringComparison.Ordinal))
+        {
+            BatteryControl78Text.Text = BatteryControl78Text.Text.Replace("244/78 · LIVE", "244/78 · STALE");
+            BatteryControl78Text.Foreground = (MediaBrush)FindResource("MutedBrush");
+        }
         if (_lastPdt7At is { } lastRtkInfo && (now - lastRtkInfo).TotalSeconds > 130 &&
             !MonitorPdt7StatusText.Text.StartsWith("STALE", StringComparison.Ordinal))
         {
