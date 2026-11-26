@@ -2204,6 +2204,225 @@
         "Continue PDT53 static handler investigation separately; do not send experimental requests."
       ],
       "changes": "Documentation only. No robot commands, settings, firmware or protection changes, no EXE."
+    },
+    {
+      "id": "hm442_aglx_007e_producer_static_2026_11_26",
+      "status": "direct_static_producer_strong_cross_variant_evidence_partial_dataflow",
+      "scope": "STATIC_ONLY",
+      "source_hashes": {
+        "gps": "48fd5f806b9a5bbc61ed49c66f28763664b8ff68fabf4450dc87467d6d0cb4e3",
+        "chassis": "5a7efe7740e7f73c42db6085cd9400710de16e25e8ce6d4216521e50bab219d4",
+        "bms_6s5p": "61b74deae29f5479b574af95ee1a020d4576498348e56b361bd2d1c6dfe2a7c9"
+      },
+      "method": "SHA256 of original OTA; LLVM Thumb disassembly of mapped images; independent raw byte reads at address-0x08010000+0x20, independent halfword-aligned Thumb BL scan and computed standard CRC lookup table comparison. No modified binaries or execution.",
+      "producer": {
+        "gps": {
+          "entry": "0x08022e6c",
+          "length_set": "0x08022ee6 MOVS r2,#0x31",
+          "id_and_tail": "0x08022f00 MOVS r0,#0x7e; POP.W {r4-r8,lr}; B.W 0x08047370",
+          "tail_raw_hex": "7e20bde8f04124f033ba",
+          "length_and_nearby_raw_hex": "3122bcf8ca36004da4f82f00a4f82b10",
+          "buffer_literal": "0x08022f0c",
+          "buffer_address_raw": "0x2000f7e4",
+          "input_literals": [
+            {
+              "slot": "0x08023250",
+              "value": "0x20008560"
+            },
+            {
+              "slot": "0x08022f10",
+              "value": "0x2000d984"
+            },
+            {
+              "slot": "0x08023d54",
+              "value": "0x20008cc8"
+            }
+          ],
+          "caller_direct_bl_scan": []
+        },
+        "chassis": {
+          "entry": "0x0802191c",
+          "length_set": "0x080219a0 MOVS r2,#0x31",
+          "id_set": "0x080219ba MOVS r0,#0x7e",
+          "tail_raw_hex": "7e20bde8f04121f00a02",
+          "length_and_nearby_raw_hex": "3122bcf822108089a4f82f00a4f82b10",
+          "buffer_literal": "0x080219c4",
+          "buffer_address_raw": "0x20079620",
+          "input_literals": [
+            {
+              "slot": "0x08022878",
+              "value": "0x2007545c"
+            },
+            {
+              "slot": "0x080219c8",
+              "value": "0x20015e60"
+            }
+          ],
+          "caller_direct_bl_scan": [
+            "0x08029730"
+          ],
+          "caller_context": "0x08029716 BL 0x0802985c; 0x0802971a MOVS r1,#100; CMP r0,#0; IT NE; 0x08029720 MOVWNE r1,#10000; LDR r0,[r4,#0x34]; BL 0x08018608; partially interrupted conditional flow; BL producer at 0x08029730. No established timer units or exact scheduling interval."
+        },
+        "caveat": "Several intervening instructions are interrupted and cannot be treated as valid full control flow. Chassis final tail branch not recoverable; no direct BL to GPS entry found by scan (indirect calls and interrupted instructions possible)."
+      },
+      "stores": [
+        {
+          "offset": 0,
+          "width": 1,
+          "field": "is_disconnect",
+          "gps": "0x08022e78 STRB r0,[r4]"
+        },
+        {
+          "offset": 1,
+          "width": 1,
+          "field": "show_level",
+          "gps": "0x08022e7a..80 clamp <=100; STRB r1,[r4,#1]",
+          "chassis": "0x08021932..38 clamp <=100; STRB r1,[r4,#1]"
+        },
+        {
+          "offset": 2,
+          "width": 1,
+          "field": "raw_level",
+          "gps": "0x08022e82 BL 0x08031868; 0x08022e86 STRB r0,[r4,#2]",
+          "chassis": "0x0802193a BL 0x08030cb8; 0x0802193e STRB r0,[r4,#2]"
+        },
+        {
+          "offset": 3,
+          "width": 4,
+          "field": "voltage",
+          "gps": "0x08022e96 LDRD r1,r2,[r0]; 0x08022e9e STR.W r1,[r4,#3]",
+          "chassis": "0x08021946 LDRD r1,r2,[r0]; 0x0802194e STR.W r1,[r4,#3]"
+        },
+        {
+          "offset": 7,
+          "width": 4,
+          "field": "current",
+          "gps": "0x08022ea2 STR.W r2,[r4,#7]",
+          "chassis": "0x08021952 STR.W r2,[r4,#7]"
+        },
+        {
+          "offset": 11,
+          "width": 2,
+          "field": "temperature",
+          "gps": "0x08022ed2 STRH.W r5,[r4,#0xb]",
+          "chassis": "0x08021990 STRH.W r6,[r4,#0xb]"
+        },
+        {
+          "offset": 13,
+          "width": 1,
+          "field": "bq_level",
+          "gps": "0x08022ea6 LDRB.W r2,[r12,#0x3e]; 0x08022eae STRB r2,[r4,#0xd] (intervening instruction interrupted)",
+          "chassis": "0x08021956 LDRB.W r2,[r12,#0x2e]; 0x0802195a STRB r2,[r4,#0xd]"
+        },
+        {
+          "offset": 14,
+          "width": 4,
+          "field": "status + protect_info packed",
+          "gps": "0x08022ede STR.W r2,[r4,#0xe]",
+          "chassis": "0x08021998 STR.W r5,[r4,#0xe]"
+        },
+        {
+          "offsets": [
+            18,
+            22,
+            26,
+            30,
+            34,
+            38
+          ],
+          "width": 4,
+          "field": "cell 1..6 (archive schema)",
+          "gps": "stores at 0x08022eba(+18),0x08022eb6(+26),0x08022ecc(+30),0x08022eda(+38); other stores interrupted",
+          "chassis": "stores at 0x08021972(+18),0x0802197a(+22),0x0802196a(+26),0x08021986(+30),0x08021994(+34); other store interrupted"
+        },
+        {
+          "offset": 42,
+          "width": 1,
+          "field": "SOH",
+          "gps": "0x08022ed0 LDRB r1,[r0,#0x17]; 0x08022ee2 STRB.W r1,[r4,#0x2a]; intervening flow interrupted",
+          "chassis": "0x0802199c STRB.W r1,[r4,#0x2a]"
+        },
+        {
+          "offset": 43,
+          "width": 2,
+          "field": "FCC",
+          "gps": "0x08022ef2 STRH.W r1,[r4,#0x2b]",
+          "chassis": "0x080219a2 LDRH.W r1,[r12,#0x22]; 0x080219ac STRH.W r1,[r4,#0x2b] with intervening stores to other registers"
+        },
+        {
+          "offset": 45,
+          "width": 2,
+          "field": "CYCLE",
+          "gps": "0x08022ef8 LDRH.W r0,[r12,#0x34]; 0x08022efc STRH.W r0,[r4,#0x2d]",
+          "chassis": "0x080219b6 STRH.W r0,[r4,#0x2d]; preceding source instructions interrupted"
+        },
+        {
+          "offset": 47,
+          "width": 2,
+          "field": "RMC",
+          "gps": "0x08022eee STRH.W r0,[r4,#0x2f]",
+          "chassis": "0x080219a6 LDRH r0,[r0,#0xc]; 0x080219a8 STRH.W r0,[r4,#0x2f]"
+        }
+      ],
+      "field_note": "Field labels inherited from verified OEM 49-byte archive schema, not inferred solely from register widths. Adjacent GPS cycle load/store is intact; full pointer provenance conditional flow interrupted. No native BMS register numbers assigned.",
+      "common_writer": {
+        "gps": "0x08047370",
+        "observed": "Non-null checks r1/r2; r4=r2,r5=r1,r7=r0; stores halfword r4 at stack+0xf and r7 at stack+5; CRC-like helper calls 0x08031c00 (length 13, initial 0) and 0x08031bd8 (r0=payload pointer,r1=length); indirect callback at 0x080473e8 via object+0x48.",
+        "crc_evidence": [
+          {
+            "helper": "0x08031c00",
+            "table": "0x080593c0",
+            "file_offset": "0x493e0",
+            "algorithm": "CRC8/MAXIM reflected poly 0x8c",
+            "matching_entries": 224,
+            "total_entries": 256,
+            "altered_bytes": 32,
+            "altered_run_starts_relative": [
+              18,
+              54,
+              66,
+              118,
+              130,
+              166,
+              210,
+              238
+            ]
+          },
+          {
+            "helper": "0x08031bd8",
+            "table": "0x08058dc0",
+            "file_offset": "0x48de0",
+            "algorithm": "CRC16/MODBUS reflected poly 0xa001 (lookup table, initialization not inferred from table)",
+            "matching_entries": 224,
+            "total_entries": 256,
+            "altered_bytes": 64,
+            "altered_run_starts_relative": [
+              2,
+              34,
+              66,
+              106,
+              130,
+              162,
+              210,
+              226,
+              274,
+              290,
+              322,
+              354,
+              394,
+              418,
+              466,
+              490
+            ]
+          }
+        ],
+        "interpretation": "CRC table match independently supports shared AGLX record writer. Each aligned 32-byte block in both selected tables has exactly one contiguous 4-byte mismatch run. Pattern is measured only in these known tables, not proven general OTA transformation scheme. No byte restoration performed."
+      },
+      "remaining": [
+        "Trace writers of BMS cache candidates (GPS literals 0x20008cc8, 0x2000d984, 0x20008560); establish upstream native BMS receive/parse functions and distinguish counter sources.",
+        "PDT53 linkage and supported LIVE detailed endpoint remain open. Do not equate AGLX producer with live request.",
+        "No writes to device, firmware, charging parameters, protections or release."
+      ]
     }
   ],
   "open_questions": [

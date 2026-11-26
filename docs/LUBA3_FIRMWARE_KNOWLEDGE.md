@@ -435,3 +435,42 @@ GPS 0x08038234..3c bytes `60 68 29 46 c2 68 20 46 90 47`: LDR r0,[r4,#4]; MOV r1
 GPS кластер file+0x4c532..0x4c6d1 содержит FCC/CYCLE/SOH, SL6S4P/SL6S5P, частично нарушенное имя record_bms_info_data, отдельные имена ячеек, raw_level/show_level. Важное исключение: найденное буквальное RMC\0 at file+0x55ab7 — окончание NMEA `$GNRMC`, не подтверждение BMS RMC. Архивная 49-byte schema остаётся независимо подтверждённой; её firmware producer в этом этапе не локализован.
 
 **Открыто:** регистрация receiver и конкретный SOC-получатель, полная структура сообщения, связь с PDT53, штатная подробная LIVE телеметрия. Следующий шаг — поиск регистрации receiver и сопоставление внутреннего объекта 0x0123 с читаемым SOC-side consumer; producer 0x007e и PDT53 исследовать независимо. Никаких запросов к роботу, модификаций firmware, зарядки, защит, сборок EXE.
+
+## HM442 original OTA — AGLX 0x007E producer, stage 4 (26.11.2026)
+
+Продолжение от 77791dc. SHA-256 исходных GPS/Chassis/BMS OTA повторно проверены. LLVM Thumb disassembly mapped images и независимое чтение raw bytes; отдельное сканирование halfword-aligned Thumb BL. Ничего не исправлялось и не исполнялось.
+
+**Локализован формирователь 49-byte BMS record:** GPS entry 0x08022e6c, Chassis 0x0802191c. GPS 0x08022ee6 MOVS r2,#0x31, 0x08022ef6 MOV r1,r4, 0x08022f00 MOVS r0,#0x7e, POP.W {r4-r8,lr}, B.W 0x08047370 (raw `7e20bde8f04124f033ba`). Chassis 0x080219a0 MOVS r2,#0x31, 0x080219b0 MOV r1,r4, 0x080219ba MOVS r0,#0x7e, POP.W (raw `7e20bde8f04121f00a02`, tail branch interrupted). Совпадают ID, длина и набор смещений с независимо проверенной OEM 49-byte AGLX schema. Это сильное статическое подтверждение producer, не полная реконструкция control flow.
+
+| Payload offset | Поле по архивной схеме | GPS store | Chassis store |
+|---:|---|---|---|
+| 0 | is_disconnect | 0x08022e78 | — |
+| 1 | show_level | 0x08022e80 | 0x08021938 |
+| 2 | raw_level | 0x08022e86 | 0x0802193e |
+| 3 | voltage | 0x08022e9e | 0x0802194e |
+| 7 | current | 0x08022ea2 | 0x08021952 |
+| 11 | temperature | 0x08022ed2 | 0x08021990 |
+| 13 | bq_level | 0x08022eae | 0x0802195a |
+| 14 | status/protect (4 bytes) | 0x08022ede | 0x08021998 |
+| 18/22/26/30/34/38 | cells 1–6 | несколько STR.W, часть прервана | несколько STR.W, часть прервана |
+| 42 | SOH | 0x08022ee2 | 0x0802199c |
+| 43 | FCC | 0x08022ef2 | 0x080219ac |
+| 45 | CYCLE | 0x08022efc | 0x080219b6 |
+| 47 | RMC | 0x08022eee | 0x080219a8 |
+
+GPS CYCLE: 0x08022ef8 LDRH.W r0,[r12,#0x34], непосредственно затем STRH.W r0,[r4,#0x2d]. Chassis FCC: 0x080219a2 LDRH.W r1,[r12,#0x22], store 0x080219ac; RMC: 0x080219a6 LDRH r0,[r0,#0xc], непосредственно STRH.W r0,[r4,#0x2f]. Это смещения внутренних RAM объектов, **не номера BMS UART registers**. GPS literal pool source candidates: 0x08023250 -> 0x20008560, 0x08022f10 -> 0x2000d984, 0x08023d54 -> 0x20008cc8; destination literal 0x08022f0c -> 0x2000f7e4. Chassis destination 0x080219c4 -> 0x20079620. Raw pointers, не runtime dump. Названия полей происходят из OEM archive schema; отдельные прерванные инструкции не восстанавливались.
+
+Chassis direct BL caller 0x08029730, nearby condition selects constants 100/10000 at 0x0802971a..20 before helper 0x08018608. Units and exact scheduling not established. Independent BL scan found no direct GPS caller; indirect call or transformed word possible.
+
+### Shared writer / CRC independent corroboration
+
+GPS writer 0x08047370: checks r1/r2 !=0, preserves r4=r2 (length), r5=r1 (pointer), r7=r0 (ID); stores halfwords r4 at stack+0xf, r7 at +5. Calls helper 0x08031c00 with length 13, initial 0, and 0x08031bd8 with payload pointer/length; indirect callback at 0x080473e8 via object+0x48. Some instructions interrupted; not a fully recovered frame builder.
+
+Computed lookup tables compared with original GPS OTA bytes:
+
+- CRC8/MAXIM reflected polynomial 0x8c: table 0x080593c0 (file+0x493e0), 224/256 byte entries match. 32 mismatched bytes, eight 4-byte runs at relative offsets 18,54,66,118,130,166,210,238.
+- CRC16/MODBUS reflected polynomial 0xa001: table 0x08058dc0 (file+0x48de0), 224/256 u16 entries match; 64 mismatched bytes, sixteen 4-byte runs at 2,34,66,106,130,162,210,226,274,290,322,354,394,418,466,490. Lookup table does not alone establish initialization or exact wire CRC semantics.
+
+Both tables: each aligned 32-byte block contains exactly one 4-byte mismatch run. This directly quantifies the interrupted byte pattern in these selected known tables, **not proof of a global OTA transformation rule**. No reconstruction or firmware modification. CRC evidence independently supports identification of shared AGLX writer.
+
+Next: trace writers of GPS BMS RAM candidates and upstream BMS UART parsing, separately from PDT53 and DATATRACE. Source of 31 vs 169 cycles, native registers, PDT53 and LIVE detailed access remain unverified. Only Markdown/JSON.
