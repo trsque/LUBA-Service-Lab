@@ -318,3 +318,46 @@ python tools/research/hm442_archive_bms.py "export.zip" --profile HM442-2.3.35.1
 MCU dt_collect_task: 158 строк `send: class=BatteryInfo fields=23 total_len=...`. Пример 26.11 09:44:23.355 fields=23 len=311; SOC DATATRACE 09:44:23.040 Class BatteryInfo saved bytes=311. Это отдельный 23-field collection, не AGLX 19-field схема. Порядок timestamps между процессами приблизителен. Файлы BatteryInfo .bin отсутствуют в ZIP, имена 23 полей не получены. Возможный следующий статический ориентир.
 
 OTA/APK/Kit binary files не обнаружены в текущем mount и targeted Library title search; статические xrefs в оригинальном firmware в этом этапе не выполнены. Проверены сохранённые отчёты анализа VA, Kit и исходники протокола. Следующий шаг — получить оригинальный HM442 MCU OTA и MamoSuite/Kit для read-only сопоставления handler 53, getRealTimeBmsData, BatteryInfo и источников 244/78. Без новых отправок, изменения защит, charging settings, polling или публикации EXE.
+
+## HM442 original OTA: BatteryInfo 23-field descriptor recovery — 26.11.2026
+
+Прямой статический анализ оригинального архива `Luba-VA_2_3_35_12.zip` из Library (492590067 bytes, 22 entries, SHA-256 `89ba0bd4b0a3e78b540599f31dbeef381c940de420d644d25c8be63ea2d08f5d`). Firmware manifest device_version=2.3.35.12. Извлечены только для чтения два H562 MCU OTA 5.1.2.3048 (21d398ac9) и BMS 6S5P. Ничего не запускалось на роботе. SHA-256 GPS MCU `48fd5f806b9a5bbc61ed49c66f28763664b8ff68fabf4450dc87467d6d0cb4e3` (363232 bytes); chassis MCU `5a7efe7740e7f73c42db6085cd9400710de16e25e8ce6d4216521e50bab219d4` (378368 bytes); BMS 6S5P `61b74deae29f5479b574af95ee1a020d4576498348e56b361bd2d1c6dfe2a7c9` (54308 bytes).
+
+**Подтверждена структура DATATRACE BatteryInfo (23 поля)**: GPS: строка file+0x56f59, class descriptor file+0x49680, первые 20 bytes `39 6f 06 08 84 8b 05 08 17 00 00 00 1e 00 00 50 16 46 00 00`. Chassis: строка file+0x592a9, descriptor file+0x49d80, `89 92 06 08 4c a2 05 08 17 00 00 50 58 00 00 00 50 46 00 00`. При отображении кандидата image pointer через file_offset=pointer−0x08010000+0x20 оба указателя имён разрешаются ровно в BatteryInfo; второй указатель — 0x08058b84 / 0x0805a24c — в таблицы file+0x48ba4 / 0x4a26c. GPS count word=0x17, chassis low byte=0x17; обе таблицы 23 consecutive entries × 24 bytes (552 bytes метаданных, НЕ размер передаваемого BatteryInfo). Границы exclusive 0x48dcc / 0x4a494, после них структура меняется или начинается ConnectStatus. Согласуется с ранее зафиксированным dt_collect_task fields=23.
+
+| # | Нормализованное имя | Type candidate | Unit metadata | Word3 low RAW | GPS / chassis OTA offset |
+|---:|---|---:|---|---:|---|
+| 1 | BatterySOC | 1 | % | 0 | 0x48ba4 / 0x4a26c |
+| 2 | BatteryVoltage | 5 | mV | 500 | 0x48bbc / 0x4a284 |
+| 3 | BatteryCurrent | 5 | mA | 500 | 0x48bd4 / 0x4a29c |
+| 4 | ChargeStatus | 1 | — | 0 | 0x48bec / 0x4a2b4 |
+| 5 | IsFullCharge | 1 | — | 0 | 0x48c04 / 0x4a2cc |
+| 6 | SmartChargeUpLimit | 1 | — | 0 | 0x48c1c / 0x4a2e4 |
+| 7 | SmartChargeIsOpen | 1 | — | 0 | 0x48c34 / 0x4a2fc |
+| 8 | PeakValleyCharge | 1 | — | 0 | 0x48c4c / 0x4a314 |
+| 9 | BatteryCycleTimes | 3 | — | 0 | 0x48c64 / 0x4a32c |
+| 10 | BatteryHealth | 3 | — | 0 | 0x48c7c / 0x4a344 |
+| 11 | BatteryTemperature | 6 | 0.01C | 100 | 0x48c94 / 0x4a35c |
+| 12 | BatteryHeatFlag | 1 | — | 0 | 0x48cac / 0x4a374 |
+| 13 | BatteryHeatPlateTemp | 6 | 0.01C | 100 | 0x48cc4 / 0x4a38c |
+| 14 | BatteryChargeTempProtect | 1 | — | 0 | 0x48cdc / 0x4a3a4 |
+| 15 | BatteryType | 9 | — | 0 | 0x48cf4 / 0x4a3bc |
+| 16 | ChargerInputVoltage | 5 | mV | 500 | 0x48d0c / 0x4a3d4 |
+| 17 | ChargerInputCurrent | 5 | mA | 500 | 0x48d24 / 0x4a3ec |
+| 18 | ChargerOutputVoltage | 5 | mV | 500 | 0x48d3c / 0x4a404 |
+| 19 | ChargerOutputCurrent | 5 | mA | 500 | 0x48d54 / 0x4a41c |
+| 20 | ADCChargeInVoltage | 5 | mV | 500 | 0x48d6c / 0x4a434 |
+| 21 | ChargerNTCTemperature | 6 | 0.01C | 100 | 0x48d84 / 0x4a44c |
+| 22 | IsChargeLowVoltage | 1 | — | 0 | 0x48d9c / 0x4a464 |
+| 23 | IsChargeMax…Protect | 1 | — | 0 | 0x48db4 / 0x4a47c |
+
+Имена частично восстановлены по фрагментам двух вариантов; точное написание SmartChargeIsOpen и последнего поля не установлено. Файлы содержат нарушенные/преобразованные байты в строках, указателях и Thumb-инструкциях; не считать их полностью восстановленными исполняемыми образами. Type codes подтверждаются повторением и неповреждённым альтернативным вариантом; назначение Word3 (500/100) не установлено. mV/mA/0.01C являются наблюдаемыми метаданными единиц, а не проверенным коэффициентом wire payload. Полный каталог исходных фрагментов и raw callback pointers в JSON. В этих 23 дескрипторах отсутствуют напряжения отдельных ячеек, FCC и RMC — это не 19-field AGLX 0x007E.
+
+### Частичная статическая цепочка получения и типизации
+
+- GPS #9 BatteryCycleTimes: callback pointer 0x0802b415. BL at 0x0802b41a → 0x08029fe8; MOV r1,r0 at 0x0802b41e; B.W at 0x0802b426 → 0x080490f8. Там STRH r1,[r0,#8]; MOVS r1,#3; B.W → 0x0801aba4. Getter fallback at 0x08029ff4 MOVW r0,#0xffff / BX LR. Это прямое свидетельство typed value storage и значения отсутствия 65535; не установлена связь с BMS-native CYCLE=169 либо текстовым 31.
+- GPS #1 BatterySOC: pointer 0x0802b475; BL at 0x0802b478 → 0x0802a1fc; MOV r1,r0; B.W at 0x0802b484 → 0x08049112. STRB r1,[r0,#8]; MOVS r1,#1; B.W → тот же 0x0801aba4. Пролог прерван; полностью функция не восстановлена.
+- GPS #15 BatteryType: pointer 0x0802b4b1; BL at 0x0802b4b4 → 0x0802a03c; B.W at 0x0802b4cc → 0x08049090; там store length, code 9, zero terminator (0x080490c2). Поддерживает string-like field; allocator/copy не полностью прослежены.
+- GPS дополнительные буквальные anchors FCC file+0x4c536, CYCLE +0x4c53a, SOH +0x4c540, battery_cell_2_voltage +0x4c5ba, bms_ctrl_info_data +0x4a248; chassis battery_cell_2_voltage +0x57e8d, bms_ctrl_info_data +0x47a50. Это другая область исследования, не доказательство wire association.
+
+**Граница доказательств:** 0x0801aba4 — общий typed value dispatch candidate, не доказанный полный wire serializer. PDT53 handler-to-BatteryInfo link, источник BMS-native регистров, полный DATATRACE формат и штатный LIVE путь подробных ячеек остаются открыты. Следующий шаг: надежная статическая реконструкция инструкций/официальный экспорт BatteryInfo; trace common dispatch and BMS field sources, без передачи запросов или изменения firmware, зарядки и защит. Только Markdown/JSON, без EXE.

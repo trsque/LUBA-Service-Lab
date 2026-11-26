@@ -1512,6 +1512,404 @@
         "Obtain OEM HM442 chassis OTA and MamoSuite APK/Kit extracted modules for offline cross-references of handler 53, getRealTimeBmsData, 23-field BatteryInfo and BMS Control sources.",
         "If a future user-directed live validation is needed, use passive capture and correlate robot/app logs; avoid repeated PDT probing or increased polling while queue saturation is unresolved."
       ]
+    },
+    {
+      "id": "hm442_firmware_batteryinfo_23_descriptors_2026_11_26",
+      "status": "direct_static_descriptor_table_verified_partial_code",
+      "scope": "STATIC_ONLY",
+      "source": {
+        "filename": "Luba-VA_2_3_35_12.zip",
+        "bytes": 492590067,
+        "sha256": "89ba0bd4b0a3e78b540599f31dbeef381c940de420d644d25c8be63ea2d08f5d",
+        "zip_entries": 22,
+        "device_version": "2.3.35.12",
+        "images": {
+          "gps": {
+            "name": "442_gps_chassis_h562_v5.1.2.3048(21d398ac9)_20261026123414.ota",
+            "bytes": 363232,
+            "sha256": "48fd5f806b9a5bbc61ed49c66f28763664b8ff68fabf4450dc87467d6d0cb4e3",
+            "class_string_offset": "0x56f59",
+            "class_descriptor_offset": "0x49680",
+            "class_descriptor_first_20_bytes": "396f0608848b0508170000001e00005016460000",
+            "field_table_offset": "0x48ba4",
+            "field_table_end_exclusive": "0x48dcc"
+          },
+          "chassis": {
+            "name": "442_chassis_h562_v5.1.2.3048(21d398ac9)_20261026123414.ota",
+            "bytes": 378368,
+            "sha256": "5a7efe7740e7f73c42db6085cd9400710de16e25e8ce6d4216521e50bab219d4",
+            "class_string_offset": "0x592a9",
+            "class_descriptor_offset": "0x49d80",
+            "class_descriptor_first_20_bytes": "899206084ca20508170000505800000050460000",
+            "field_table_offset": "0x4a26c",
+            "field_table_end_exclusive": "0x4a494"
+          },
+          "bms_6s5p": {
+            "sha256": "61b74deae29f5479b574af95ee1a020d4576498348e56b361bd2d1c6dfe2a7c9",
+            "bytes": 54308
+          }
+        }
+      },
+      "mapping": {
+        "formula": "file offset = candidate pointer - 0x08010000 + 0x20",
+        "verified_by": "Both BatteryInfo pointers resolve exactly to literal strings; table pointers resolve to 23 consecutive 24-byte descriptors; next GPS bytes no longer follow table; next chassis entry is unrelated ConnectStatus.",
+        "caveat": "Numerous raw bytes interrupt strings, instruction encodings and pointers; no full OTA reconstruction, ELF symbol recovery or execution. Addresses are candidate image addresses validated locally by pointers, not unqualified runtime addresses."
+      },
+      "field_count": 23,
+      "descriptor_stride_bytes": 24,
+      "descriptor_table_bytes": 552,
+      "fields": [
+        {
+          "index": 1,
+          "normalized_name": "BatterySOC",
+          "gps_name_fragment": "6...erySOC",
+          "chassis_name_fragment": "Batter....",
+          "type_code_candidate": 1,
+          "unit_metadata_cross_variant": "%",
+          "metadata_word_3_low_observed": 0,
+          "gps_file_offset": "0x48ba4",
+          "chassis_file_offset": "0x4a26c",
+          "gps_callback_pointer_raw": "0x0802b475",
+          "chassis_callback_pointer_raw": "0x0802ac49"
+        },
+        {
+          "index": 2,
+          "normalized_name": "BatteryVoltage",
+          "gps_name_fragment": "BatteryVoltage",
+          "chassis_name_fragment": "B....ryVoltage",
+          "type_code_candidate": 5,
+          "unit_metadata_cross_variant": "mV",
+          "metadata_word_3_low_observed": 500,
+          "gps_file_offset": "0x48bbc",
+          "chassis_file_offset": "0x4a284",
+          "gps_callback_pointer_raw": "0x0802b4e9",
+          "chassis_callback_pointer_raw": "0x0802aced"
+        },
+        {
+          "index": 3,
+          "normalized_name": "BatteryCurrent",
+          "gps_name_fragment": "BatteryCur....",
+          "chassis_name_fragment": "BatteryCurre..",
+          "type_code_candidate": 5,
+          "unit_metadata_cross_variant": "mA",
+          "metadata_word_3_low_observed": 500,
+          "gps_file_offset": "0x48bd4",
+          "chassis_file_offset": "0x4a29c",
+          "gps_callback_pointer_raw": "0x0802b596",
+          "chassis_callback_pointer_raw": "0x0802abcd"
+        },
+        {
+          "index": 4,
+          "normalized_name": "ChargeStatus",
+          "gps_name_fragment": "Cha....tatus",
+          "chassis_name_fragment": "Cha....tatus",
+          "type_code_candidate": 1,
+          "unit_metadata_cross_variant": null,
+          "metadata_word_3_low_observed": 0,
+          "gps_file_offset": "0x48bec",
+          "chassis_file_offset": "0x4a2b4",
+          "gps_callback_pointer_raw": "0x0802b625",
+          "chassis_callback_pointer_raw": "0x0802ae2b"
+        },
+        {
+          "index": 5,
+          "normalized_name": "IsFullCharge",
+          "gps_name_fragment": "IsFullCharge",
+          "chassis_name_fragment": "IsFullCharge",
+          "type_code_candidate": 1,
+          "unit_metadata_cross_variant": null,
+          "metadata_word_3_low_observed": 0,
+          "gps_file_offset": "0x48c04",
+          "chassis_file_offset": "0x4a2cc",
+          "gps_callback_pointer_raw": "0x0802b6f1",
+          "chassis_callback_pointer_raw": "0x0802af25"
+        },
+        {
+          "index": 6,
+          "normalized_name": "SmartChargeUpLimit",
+          "gps_name_fragment": "....tChargeUpLimit",
+          "chassis_name_fragment": "SmartChargeUpL..*.",
+          "type_code_candidate": 1,
+          "unit_metadata_cross_variant": null,
+          "metadata_word_3_low_observed": 0,
+          "gps_file_offset": "0x48c1c",
+          "chassis_file_offset": "0x4a2e4",
+          "gps_callback_pointer_raw": "0x0802bbf9",
+          "chassis_callback_pointer_raw": "0x0802b60d"
+        },
+        {
+          "index": 7,
+          "normalized_name": "SmartChargeIsOpen",
+          "gps_name_fragment": "SmartC..rBeIsOpen",
+          "chassis_name_fragment": "SmartC..ZNeIsOpen",
+          "type_code_candidate": 1,
+          "unit_metadata_cross_variant": null,
+          "metadata_word_3_low_observed": 0,
+          "gps_file_offset": "0x48c34",
+          "chassis_file_offset": "0x4a2fc",
+          "gps_callback_pointer_raw": "0x0802bbe5",
+          "chassis_callback_pointer_raw": "0x0802b5fd"
+        },
+        {
+          "index": 8,
+          "normalized_name": "PeakValleyCharge",
+          "gps_name_fragment": "PeakValleyCharg3I",
+          "chassis_name_fragment": "PeakValle....rge",
+          "type_code_candidate": 1,
+          "unit_metadata_cross_variant": null,
+          "metadata_word_3_low_observed": 0,
+          "gps_file_offset": "0x48c4c",
+          "chassis_file_offset": "0x4a314",
+          "gps_callback_pointer_raw": "0x0802b9e1",
+          "chassis_callback_pointer_raw": "0x0802b301"
+        },
+        {
+          "index": 9,
+          "normalized_name": "BatteryCycleTimes",
+          "gps_name_fragment": "BatteDLvJcleTimes",
+          "chassis_name_fragment": "...teryCycleTimes",
+          "type_code_candidate": 3,
+          "unit_metadata_cross_variant": null,
+          "metadata_word_3_low_observed": 0,
+          "gps_file_offset": "0x48c64",
+          "chassis_file_offset": "0x4a32c",
+          "gps_callback_pointer_raw": "0x0802b415",
+          "chassis_callback_pointer_raw": "0x0802abf5"
+        },
+        {
+          "index": 10,
+          "normalized_name": "BatteryHealth",
+          "gps_name_fragment": "BatteryH....h",
+          "chassis_name_fragment": "BatteryHealth",
+          "type_code_candidate": 3,
+          "unit_metadata_cross_variant": null,
+          "metadata_word_3_low_observed": 0,
+          "gps_file_offset": "0x48c7c",
+          "chassis_file_offset": "0x4a344",
+          "gps_callback_pointer_raw": "0x0802b42b",
+          "chassis_callback_pointer_raw": "0x0802ac11"
+        },
+        {
+          "index": 11,
+          "normalized_name": "BatteryTemperature",
+          "gps_name_fragment": "BatteryTemp..Hture",
+          "chassis_name_fragment": "BatteryTemper. ..e",
+          "type_code_candidate": 6,
+          "unit_metadata_cross_variant": "0.01C",
+          "metadata_word_3_low_observed": 100,
+          "gps_file_offset": "0x48c94",
+          "chassis_file_offset": "0x4a35c",
+          "gps_callback_pointer_raw": "0x0802b489",
+          "chassis_callback_pointer_raw": "0x0802ac55"
+        },
+        {
+          "index": 12,
+          "normalized_name": "BatteryHeatFlag",
+          "gps_name_fragment": "BatteryHeatF.Hgj",
+          "chassis_name_fragment": "Ba....yHeatFlag",
+          "type_code_candidate": 1,
+          "unit_metadata_cross_variant": null,
+          "metadata_word_3_low_observed": 0,
+          "gps_file_offset": "0x48cac",
+          "chassis_file_offset": "0x4a374",
+          "gps_callback_pointer_raw": "0x0802b441",
+          "chassis_callback_pointer_raw": "0x0802ac29"
+        },
+        {
+          "index": 13,
+          "normalized_name": "BatteryHeatPlateTemp",
+          "gps_name_fragment": "BatteryHeatPlateTemp",
+          "chassis_name_fragment": "BatteryHeatPlateTemp",
+          "type_code_candidate": 6,
+          "unit_metadata_cross_variant": "0.01C",
+          "metadata_word_3_low_observed": 100,
+          "gps_file_offset": "0x48cc4",
+          "chassis_file_offset": "0x4a38c",
+          "gps_callback_pointer_raw": "0x0802b455",
+          "chassis_callback_pointer_raw": "0x0802ac31"
+        },
+        {
+          "index": 14,
+          "normalized_name": "BatteryChargeTempProtect",
+          "gps_name_fragment": "BatteryChargeTempPr. ..t",
+          "chassis_name_fragment": "Batter...HrgeTempProtect",
+          "type_code_candidate": 1,
+          "unit_metadata_cross_variant": null,
+          "metadata_word_3_low_observed": 0,
+          "gps_file_offset": "0x48cdc",
+          "chassis_file_offset": "0x4a3a4",
+          "gps_callback_pointer_raw": "0x0802b3e5",
+          "chassis_callback_pointer_raw": "0x0802abc5"
+        },
+        {
+          "index": 15,
+          "normalized_name": "BatteryType",
+          "gps_name_fragment": "BatteryType",
+          "chassis_name_fragment": "Batt....ype",
+          "type_code_candidate": 9,
+          "unit_metadata_cross_variant": null,
+          "metadata_word_3_low_observed": 0,
+          "gps_file_offset": "0x48cf4",
+          "chassis_file_offset": "0x4a3bc",
+          "gps_callback_pointer_raw": "0x0802b4b1",
+          "chassis_callback_pointer_raw": "0x0802aca5"
+        },
+        {
+          "index": 16,
+          "normalized_name": "ChargerInputVoltage",
+          "gps_name_fragment": "k.argerInputVoltage",
+          "chassis_name_fragment": "....gerInputVoltage",
+          "type_code_candidate": 5,
+          "unit_metadata_cross_variant": "mV",
+          "metadata_word_3_low_observed": 500,
+          "gps_file_offset": "0x48d0c",
+          "chassis_file_offset": "0x4a3d4",
+          "gps_callback_pointer_raw": "0x0802b655",
+          "chassis_callback_pointer_raw": "0x0802a838"
+        },
+        {
+          "index": 17,
+          "normalized_name": "ChargerInputCurrent",
+          "gps_name_fragment": "Charg....putCurrent",
+          "chassis_name_fragment": "ChargerInputCurrent",
+          "type_code_candidate": 5,
+          "unit_metadata_cross_variant": "mA",
+          "metadata_word_3_low_observed": 500,
+          "gps_file_offset": "0x48d24",
+          "chassis_file_offset": "0x4a3ec",
+          "gps_callback_pointer_raw": "0x0802b639",
+          "chassis_callback_pointer_raw": "0x0802ae39"
+        },
+        {
+          "index": 18,
+          "normalized_name": "ChargerOutputVoltage",
+          "gps_name_fragment": "..argerOutputVoltage",
+          "chassis_name_fragment": "....gerOutputVoltage",
+          "type_code_candidate": 5,
+          "unit_metadata_cross_variant": "mV",
+          "metadata_word_3_low_observed": 500,
+          "gps_file_offset": "0x48d3c",
+          "chassis_file_offset": "0x4a404",
+          "gps_callback_pointer_raw": "0x0802b6ad",
+          "chassis_callback_pointer_raw": "0x0802aeb9"
+        },
+        {
+          "index": 19,
+          "normalized_name": "ChargerOutputCurrent",
+          "gps_name_fragment": "ChargerOut....urrent",
+          "chassis_name_fragment": "Char.Lr.utputCurrent",
+          "type_code_candidate": 5,
+          "unit_metadata_cross_variant": "mA",
+          "metadata_word_3_low_observed": 500,
+          "gps_file_offset": "0x48d54",
+          "chassis_file_offset": "0x4a41c",
+          "gps_callback_pointer_raw": "0x0802b0fe",
+          "chassis_callback_pointer_raw": "0x0802aea1"
+        },
+        {
+          "index": 20,
+          "normalized_name": "ADCChargeInVoltage",
+          "gps_name_fragment": "ADCChargeInVoltage",
+          "chassis_name_fragment": "A....argeInVoltage",
+          "type_code_candidate": 5,
+          "unit_metadata_cross_variant": "mV",
+          "metadata_word_3_low_observed": 500,
+          "gps_file_offset": "0x48d6c",
+          "chassis_file_offset": "0x4a434",
+          "gps_callback_pointer_raw": "0x0802b391",
+          "chassis_callback_pointer_raw": "0x0802acec"
+        },
+        {
+          "index": 21,
+          "normalized_name": "ChargerNTCTemperature",
+          "gps_name_fragment": "Cha.Ne>NTCTemperature",
+          "chassis_name_fragment": "ChargerNTCTem..Z.ture",
+          "type_code_candidate": 6,
+          "unit_metadata_cross_variant": "0.01C",
+          "metadata_word_3_low_observed": 100,
+          "gps_file_offset": "0x48d84",
+          "chassis_file_offset": "0x4a44c",
+          "gps_callback_pointer_raw": "0x0802b671",
+          "chassis_callback_pointer_raw": "0x0802ae69"
+        },
+        {
+          "index": 22,
+          "normalized_name": "IsChargeLowVoltage",
+          "gps_name_fragment": "IsChargeLowVoltage",
+          "chassis_name_fragment": "IsCha-...owVoltage",
+          "type_code_candidate": 1,
+          "unit_metadata_cross_variant": null,
+          "metadata_word_3_low_observed": 0,
+          "gps_file_offset": "0x48d9c",
+          "chassis_file_offset": "0x4a464",
+          "gps_callback_pointer_raw": "0x0802b3d1",
+          "chassis_callback_pointer_raw": "0x0802ab95"
+        },
+        {
+          "index": 23,
+          "normalized_name": "IsChargeMax…Protect",
+          "gps_name_fragment": "...hargeMax5...Protect",
+          "chassis_name_fragment": "IsChargeMa..R]eProtect",
+          "type_code_candidate": 1,
+          "unit_metadata_cross_variant": null,
+          "metadata_word_3_low_observed": 0,
+          "gps_file_offset": "0x48db4",
+          "chassis_file_offset": "0x4a47c",
+          "gps_callback_pointer_raw": "0x0802b611",
+          "chassis_callback_pointer_raw": "0x0802ae25"
+        }
+      ],
+      "field_notes": "Normalized names are semantic reconstructions; fragments are printable views of original bytes, not reconstructed OEM strings. Type codes based on repeated values and intact alternate variant, not complete wire format. Some raw callbacks are even or corrupted and must not be executed or treated as valid function entry. Metadata word3 500/100 not assigned interval or scaling semantics; unit strings separately observed. No cell voltages, FCC or RMC among 23 field descriptors.",
+      "partial_disassembly": [
+        {
+          "image": "gps",
+          "field": "BatteryCycleTimes",
+          "callback_pointer": "0x0802b415",
+          "instructions": "0x0802b41a BL 0x08029fe8; 0x0802b41e MOV r1,r0; 0x0802b426 B.W 0x080490f8; 0x080490f8 STRH r1,[r0,#8]; 0x080490fa MOVS r1,#3; 0x080490fc B.W 0x0801aba4",
+          "getter": "0x08029fe8",
+          "getter_fallback": "0x08029ff4 MOVW r0,#0xffff; 0x08029ff8 BX lr",
+          "limits": "Getter includes interrupted opcodes; exact native register/provenance and relationship to AGLX CYCLE/BMS Control unresolved."
+        },
+        {
+          "image": "gps",
+          "field": "BatterySOC",
+          "callback_pointer": "0x0802b475",
+          "instructions": "0x0802b478 BL 0x0802a1fc; 0x0802b47c MOV r1,r0; 0x0802b484 B.W 0x08049112; 0x08049112 STRB r1,[r0,#8]; 0x08049114 MOVS r1,#1; 0x08049116 B.W 0x0801aba4",
+          "limits": "Interrupted function prologue; evidence of common typed value storage/dispatch, not complete serialized record."
+        },
+        {
+          "image": "gps",
+          "field": "BatteryType",
+          "callback_pointer": "0x0802b4b1",
+          "instructions": "0x0802b4b4 BL 0x0802a03c; 0x0802b4cc B.W 0x08049090; 0x0804909a STR r4,[r0,#8]; 0x0804909c MOVS r0,#9; 0x080490a2 STRB r0,[r5]; 0x080490be MOVS r0,#0; 0x080490c2 STRB r0,[r1,r4]",
+          "limits": "Supports string-like field, full allocator and copy path not established."
+        }
+      ],
+      "extra_string_anchors": {
+        "gps": {
+          "FCC": "0x4c536",
+          "CYCLE": "0x4c53a",
+          "SOH": "0x4c540",
+          "battery_cell_2_voltage": "0x4c5ba",
+          "bms_ctrl_info_data": "0x4a248"
+        },
+        "chassis": {
+          "battery_cell_2_voltage": "0x57e8d",
+          "bms_ctrl_info_data": "0x47a50",
+          "BatteryHealth": "0x54670"
+        }
+      },
+      "conclusions": [
+        "DATATRACE BatteryInfo 23 descriptors structurally verified; separate from 19-field AGLX 0x007E schema.",
+        "GPS cycle and SOC callbacks share typed store/dispatch target 0x0801aba4; not an established wire encoder or PDT53 link.",
+        "0xffff fallback corroborates invalid/unavailable cycle representation, not a real measurement.",
+        "The PDT53 handler, BMS-native register mapping, full DATATRACE serialization, and detailed LIVE path remain unverified."
+      ],
+      "next": [
+        "Trace 0x0801aba4 and DATATRACE serializer only after obtaining reliable instruction bytes; compare existing operator-exported BatteryInfo payload if available.",
+        "Trace GPS BMS FCC/CYCLE/SOH and cell schema references separately from BatteryInfo; do not infer missing fields in PDT53.",
+        "No robot requests, writes, safety/charging changes, EXE, or runtime changes."
+      ]
     }
   ],
   "open_questions": [
