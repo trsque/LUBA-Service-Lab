@@ -1277,6 +1277,241 @@
         "No balance-enable state or confirmed BQ/MOS temperature; no protective thresholds inferred.",
         "No firmware, charging parameters, actuator or BMS protection settings changed."
       ]
+    },
+    {
+      "id": "hm442_pdt_internal_queue_and_bms_control_counter_conflict_2026_11_26",
+      "status": "direct_archive_log_and_decoded_bms_crosscheck",
+      "scope": "archive evidence of historical internal processing; not current LIVE or wire RX",
+      "robot": "Luba-VAMNCL6A",
+      "source": {
+        "filename": "Luba-VAMNCL6A_20261126_151718(1).zip",
+        "previous_archive_evidence": "hm442_vamncl6a_real_archive_49byte_2026_11_26",
+        "pdt_txt_members": 14,
+        "mcu_system_txt_members": 46,
+        "derived_bms_source": "previous CRC-validated 0x007E 42/49-byte records; nearest plausible timestamp estimate"
+      },
+      "counts": {
+        "type252_forward_to_device13_log_lines": 373,
+        "type252_forward_len_histogram": {
+          "52": 139,
+          "53": 98,
+          "56": 30,
+          "57": 103,
+          "58": 3
+        },
+        "pdt53_handler_events": 4,
+        "pdt2_handler_events": 5,
+        "matched_request_response_id_log_events": 9,
+        "task_queue_full_dropping_task_lines": 75269,
+        "embed_service_fail_minus35_lines": 17864,
+        "retry_lines": 16252,
+        "thread_pool_forward_lines": 1652,
+        "thread_pool_pb_msgbus_failed_or_no_response_lines": 1612,
+        "notes": "Counts are log lines, not unique requests or loss rate. All 14 PDT logs contain queue-full lines. 373 forwarding messages do not identify per-request payload or guarantee receiver completion. The type252 ingress forwarding is not app RX."
+      },
+      "events": [
+        {
+          "date": "2026-11-25",
+          "file": "pdt_20261125_122710.txt",
+          "type": 2,
+          "line": 41187,
+          "session_epoch_ms": 1795611724624,
+          "handler_time": "13:16:42.283",
+          "delay_s": 877.659,
+          "request_response_id_match": true,
+          "pdt_data_count": 2,
+          "pdt_soc": 70,
+          "pdt_battery_state": 0,
+          "nearest_bms_display_soc_at_request": 71,
+          "nearest_bms_display_soc_at_handler": 70,
+          "nearest_bms_handler_gap_s": 0.098948
+        },
+        {
+          "date": "2026-11-25",
+          "file": "pdt_20261125_122710.txt",
+          "type": 53,
+          "line": 42313,
+          "session_epoch_ms": 1795612274747,
+          "handler_time": "13:24:02.427",
+          "delay_s": 767.68,
+          "request_response_id_match": true,
+          "pdt_data_count": null,
+          "pdt_soc": null,
+          "pdt_battery_state": null,
+          "nearest_bms_display_soc_at_request": null,
+          "nearest_bms_display_soc_at_handler": null,
+          "nearest_bms_handler_gap_s": null
+        },
+        {
+          "date": "2026-11-25",
+          "file": "pdt_20261125_122710.txt",
+          "type": 2,
+          "line": 42319,
+          "session_epoch_ms": 1795612277277,
+          "handler_time": "13:24:02.427",
+          "delay_s": 765.15,
+          "request_response_id_match": true,
+          "pdt_data_count": 2,
+          "pdt_soc": 68,
+          "pdt_battery_state": 0,
+          "nearest_bms_display_soc_at_request": 70,
+          "nearest_bms_display_soc_at_handler": 68,
+          "nearest_bms_handler_gap_s": 2.616051
+        },
+        {
+          "date": "2026-11-25",
+          "file": "pdt_20261125_143639.txt",
+          "type": 53,
+          "line": 41358,
+          "session_epoch_ms": 1795618389986,
+          "handler_time": "15:07:50.101",
+          "delay_s": 880.115,
+          "request_response_id_match": true,
+          "pdt_data_count": null,
+          "pdt_soc": null,
+          "pdt_battery_state": null,
+          "nearest_bms_display_soc_at_request": null,
+          "nearest_bms_display_soc_at_handler": null,
+          "nearest_bms_handler_gap_s": null
+        },
+        {
+          "date": "2026-11-25",
+          "file": "pdt_20261125_143639.txt",
+          "type": 2,
+          "line": 41362,
+          "session_epoch_ms": 1795618392517,
+          "handler_time": "15:07:50.101",
+          "delay_s": 877.584,
+          "request_response_id_match": true,
+          "pdt_data_count": 2,
+          "pdt_soc": 57,
+          "pdt_battery_state": 0,
+          "nearest_bms_display_soc_at_request": 58,
+          "nearest_bms_display_soc_at_handler": 57,
+          "nearest_bms_handler_gap_s": 0.153051
+        },
+        {
+          "date": "2026-11-26",
+          "file": "pdt_20261126_102225.txt",
+          "type": 53,
+          "line": 16080,
+          "session_epoch_ms": 1795688553378,
+          "handler_time": "10:37:05.722",
+          "delay_s": 872.344,
+          "request_response_id_match": true,
+          "pdt_data_count": null,
+          "pdt_soc": null,
+          "pdt_battery_state": null,
+          "nearest_bms_display_soc_at_request": null,
+          "nearest_bms_display_soc_at_handler": null,
+          "nearest_bms_handler_gap_s": null
+        },
+        {
+          "date": "2026-11-26",
+          "file": "pdt_20261126_102225.txt",
+          "type": 2,
+          "line": 16643,
+          "session_epoch_ms": 1795688767703,
+          "handler_time": "10:38:55.724",
+          "delay_s": 768.021,
+          "request_response_id_match": true,
+          "pdt_data_count": 2,
+          "pdt_soc": 75,
+          "pdt_battery_state": 0,
+          "nearest_bms_display_soc_at_request": 64,
+          "nearest_bms_display_soc_at_handler": 75,
+          "nearest_bms_handler_gap_s": 0.434864
+        },
+        {
+          "date": "2026-11-26",
+          "file": "pdt_20261126_102225.txt",
+          "type": 2,
+          "line": 18269,
+          "session_epoch_ms": 1795689316561,
+          "handler_time": "10:48:05.703",
+          "delay_s": 769.142,
+          "request_response_id_match": true,
+          "pdt_data_count": 2,
+          "pdt_soc": 83,
+          "pdt_battery_state": 0,
+          "nearest_bms_display_soc_at_request": 72,
+          "nearest_bms_display_soc_at_handler": 83,
+          "nearest_bms_handler_gap_s": 1.441873
+        },
+        {
+          "date": "2026-11-26",
+          "file": "pdt_20261126_131351.txt",
+          "type": 53,
+          "line": 22414,
+          "session_epoch_ms": 1795705047231,
+          "handler_time": "15:12:06.146",
+          "delay_s": 878.915,
+          "request_response_id_match": true,
+          "pdt_data_count": null,
+          "pdt_soc": null,
+          "pdt_battery_state": null,
+          "nearest_bms_display_soc_at_request": null,
+          "nearest_bms_display_soc_at_handler": null,
+          "nearest_bms_handler_gap_s": null
+        }
+      ],
+      "interpretation": {
+        "pdt2": "All 5 events log battery_soc and battery_state=0, Total:2 errors:0 and PdtItem data_msg_count=2. SOC matches nearest BMS at handler time for all five and differs from request creation; not detailed BMS.",
+        "pdt53": "All 4 log subtype 19, SubPdtType=53, matching req/resp ID, no detailed measurement fields or data count in handler block. Do not equate matching ID with populated pdt_data or successful outgoing BLE response.",
+        "delay_range_s": [
+          765.15,
+          880.115
+        ],
+        "clock_crosscheck": "Session IDs contain epoch ms; nearby type252 forwarding log exists within +/-1.68 s for all nine, not individually correlated by payload. SOC comparison during active charging strongly supports delayed internal processing rather than simple clock offset. Exact enqueue/dequeue timestamps and response transport not available.",
+        "queue": "Explicit Task queue is full, dropping task confirms internal saturation. Causal relation to individual lost BMS requests and origin of saturation not proven. Do not increase poll rate or repeat probes indiscriminately."
+      },
+      "bms_control_conflict": {
+        "text_member": "67_20261126_090336/mcu_proxy/mcu_system_20261126_090336.txt",
+        "lines": [
+          4428,
+          4437
+        ],
+        "text_time": "2026-11-26T09:35:17.558Z",
+        "text_fields": {
+          "bat_cycle_times": 31,
+          "bat_health": 100,
+          "smart_charge_switch": 1,
+          "charge_soc_threshold": 100,
+          "peak_valley_charge_switch": 0
+        },
+        "text_cycle_and_health_occurrences_each": 18,
+        "all_text_cycles": 31,
+        "all_text_health": 100,
+        "nearest_archive_bms_gap_s": 1.3291,
+        "nearest_archive_fields": {
+          "cycle_raw": 169,
+          "soh_raw": 100,
+          "soc": 42,
+          "raw_soc": 48
+        },
+        "prior_live_trace_source": "docs/HM442_BMS_CONTROL_78_20261126.md at 647b9e6; preserved protobuf excerpt, not original capture re-read",
+        "prior_live_rx_time": "2026-11-26T09:35:17.7875396Z",
+        "prior_live_rx_hex": "08F4011001180728023001520CF2040908A901106418012064",
+        "prior_live_field1": 169,
+        "prior_live_field2": 100,
+        "interpretation": "Field 1 raw value 169 (varint A9 01) is not a parse error in preserved hex; independent text reports 31 in almost coincident BMS Control log and 17 other boot/control lines. Neither proven same source as wire field 1 nor same request correlation. Retain control field1 RAW separately, no automatic cycle-source equivalence or SOH claim. Archive CYCLE agrees with previously reported Maintenance 169."
+      },
+      "datatrace": {
+        "mcu_send_single_class_fields_lines": 158,
+        "example": "2026-11-26 09:44:23.355 send: class=BatteryInfo fields=23 total_len=311",
+        "soc_service_save_example": "2026-11-26 09:44:23.040 Class BatteryInfo saved (normal), bytes=311",
+        "binary_missing": true,
+        "interpretation": "Separate 23-field collection path, not 19-field AGLX record; field names/transport API unavailable. Cross-process timestamp order is approximate."
+      },
+      "limits": [
+        "Firmware OTA/APK/Kit binaries not found in current mounted data or targeted Library title search; static binary xrefs not performed in this stage. Existing GitHub static-analysis notes and source code reviewed.",
+        "No actual outgoing type252 response payload captured in these text logs; no new LIVE protocol confirmed.",
+        "No new robot commands, no polling changes, no firmware/protection/charge settings changes, no EXE publication."
+      ],
+      "next": [
+        "Obtain OEM HM442 chassis OTA and MamoSuite APK/Kit extracted modules for offline cross-references of handler 53, getRealTimeBmsData, 23-field BatteryInfo and BMS Control sources.",
+        "If a future user-directed live validation is needed, use passive capture and correlate robot/app logs; avoid repeated PDT probing or increased polling while queue saturation is unresolved."
+      ]
     }
   ],
   "open_questions": [

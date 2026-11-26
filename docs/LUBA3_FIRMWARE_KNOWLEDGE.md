@@ -288,3 +288,33 @@ python tools/research/hm442_archive_bms.py "export.zip" --profile HM442-2.3.35.1
 Код/регрессии: ветка [research/hm442-archive-bms-49byte](https://github.com/trsque/LUBA-Service-Lab/tree/research/hm442-archive-bms-49byte), commit [756aa0a](https://github.com/trsque/LUBA-Service-Lab/commit/756aa0a75c829421879f7c088b4a9ff1e5092d3a). Legacy + expanded schema, RAW SOH/FCC/CYCLE/RMC, timestamp estimate, реальный 49-byte fixture, synthetic rejection/time tests. Изолированная Python CI; статус на момент записи не проверен. Windows-build на push tools/** в основной ветке автоматически публикует EXE, поэтому исходники не вливались в codex/luba3-bms-telemetry. Это обновление основной ветки только Markdown/JSON, не EXE. Никаких изменений прошивки, BLE, зарядных параметров, защит или исполнительных устройств.
 
 Проверка после коммита: [HM442 archive BMS research tests, run 45856424459](https://github.com/trsque/LUBA-Service-Lab/actions/runs/45856424459) — completed / success. Python compile и регрессии AGLX/BMS, включая реальный 49-byte payload fixture. Последний опубликованный релиз проверен после изменений: v0.61.99-test, без новой публикации EXE.
+
+## HM442 PDT internal processing and counter provenance — 26.11.2026
+
+Новый read-only анализ того же реального архива VAMNCL6A (не новые LIVE измерения). Все 14 файлов pdt/*.txt: 373 строки `msg_rx_hdr_other_pb:protobuf to msgbus(type:252, subtype:0, len:...) forward to device(13) ok` (len 52/53/56/57/58: 139/98/30/103/3). Это внутренняя переадресация, не RX приложения. 75 269 строк `Task queue is full, dropping task` во всех 14 файлах, 17 864 `msgbus_sync_send to SOC_MODULE_EMBED_SERVICE fail(-35)`, 16 252 retry, 1 652 thread forwarding, 1 612 thread failed/no response. Считаются строки, не уникальные запросы и не процент потерь. Переполнение очереди установлено непосредственно, причина и связь каждого drop с BMS не установлены.
+
+Найдены 4 handler PDT53 и 5 handler PDT2; все 9 имеют совпадающий req/resp ID. PDT53: subtype 19, SubPdtType 53, matching ID; подробные измерения/число полей не зафиксированы. PDT2: ровно battery_soc, battery_state=0, Total:2 errors:0, PdtItem data_msg_count=2 во всех 5 событиях. Не утверждать что робот совсем не получает PDT: внутренний handler работает, но end-to-end RX с pdt_data не подтверждён.
+
+| Дата | PDT | Session epoch ms | Handler time | Delay s | PDT SOC / BMS SOC при создании / при обработке |
+|---|---:|---:|---|---:|---|
+| 2026-11-25 | 2 | 1795611724624 | 13:16:42.283 | 877.659 | 70 / 71 / 70 |
+| 2026-11-25 | 53 | 1795612274747 | 13:24:02.427 | 767.680 | — / — / — |
+| 2026-11-25 | 2 | 1795612277277 | 13:24:02.427 | 765.150 | 68 / 70 / 68 |
+| 2026-11-25 | 53 | 1795618389986 | 15:07:50.101 | 880.115 | — / — / — |
+| 2026-11-25 | 2 | 1795618392517 | 15:07:50.101 | 877.584 | 57 / 58 / 57 |
+| 2026-11-26 | 53 | 1795688553378 | 10:37:05.722 | 872.344 | — / — / — |
+| 2026-11-26 | 2 | 1795688767703 | 10:38:55.724 | 768.021 | 75 / 64 / 75 |
+| 2026-11-26 | 2 | 1795689316561 | 10:48:05.703 | 769.142 | 83 / 72 / 83 |
+| 2026-11-26 | 53 | 1795705047231 | 15:12:06.146 | 878.915 | — / — / — |
+
+Источники: pdt_20261125_122710.txt lines 41187,42313,42319; pdt_20261125_143639.txt lines 41358,41362; pdt_20261126_102225.txt lines 16080,16643,18269; pdt_20261126_131351.txt line 22414 (1-based). Для всех 9 рядом с epoch Session ID есть type252 forwarding в пределах ±1.68 s, но сам payload не логируется и индивидуальная корреляция не доказана. Задержка до handler 765.150–880.115 s. Все пять PDT SOC совпали с ближайшей plausible 0x007E записью в момент handler (gap <=2.617 s), не с SOC в момент создания; особенно при зарядке 64→75 и 72→83. Это сильное свидетельство реальной задержки внутри обработки, а не только clock offset. Не увеличивать polling/повторять PDT без нового обоснования. Отдельно искать причину заполнения очереди и OEM обработчик.
+
+### BMS Control: конфликт источников cycle count
+
+В mcu_system_20261126_090336.txt lines 4428–4437, 09:35:17.558: `app req bms ctrl data`, threshold=100, smart=1, **bat cycle times=31**, bat health=100, peak valley switch=0. Всего 18 строк cycle=31 и 18 health=100 в MCU system logs (включая boot records). Ближайшая plausible 49-byte 0x007E запись (gap 1.3291 s): CYCLE=169, SOH=100. Ранее сохранённый в docs/HM442_BMS_CONTROL_78_20261126.md (647b9e6) protobuf RX 09:35:17.7875396 содержит field1=169 (varint A9 01), field2=100; исходный trace в текущем этапе не перечитан. Текст 31 и сохранённый wire RAW 169 не равны, источник/точная корреляция запроса не доказаны. Не смешивать BMS Control field1 RAW, Maintenance и BMS-native CYCLE; не считать Health State фактическим SOH. CYCLE 169 согласуется с ранее сообщённым Maintenance 169. Не менять UI/код по одному конфликту без проверки.
+
+### DATATRACE — ещё один путь получения батарейных данных
+
+MCU dt_collect_task: 158 строк `send: class=BatteryInfo fields=23 total_len=...`. Пример 26.11 09:44:23.355 fields=23 len=311; SOC DATATRACE 09:44:23.040 Class BatteryInfo saved bytes=311. Это отдельный 23-field collection, не AGLX 19-field схема. Порядок timestamps между процессами приблизителен. Файлы BatteryInfo .bin отсутствуют в ZIP, имена 23 полей не получены. Возможный следующий статический ориентир.
+
+OTA/APK/Kit binary files не обнаружены в текущем mount и targeted Library title search; статические xrefs в оригинальном firmware в этом этапе не выполнены. Проверены сохранённые отчёты анализа VA, Kit и исходники протокола. Следующий шаг — получить оригинальный HM442 MCU OTA и MamoSuite/Kit для read-only сопоставления handler 53, getRealTimeBmsData, BatteryInfo и источников 244/78. Без новых отправок, изменения защит, charging settings, polling или публикации EXE.
