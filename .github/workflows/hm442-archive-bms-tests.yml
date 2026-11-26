@@ -1,0 +1,29 @@
+name: HM442 archive BMS research tests
+on:
+  push:
+    branches:
+      - codex/luba3-bms-telemetry
+    paths:
+      - tools/research/hm442_archive_bms.py
+      - tools/research/test_hm442_archive_bms.py
+      - tools/research/aglx_schema_census.py
+      - tools/research/test_aglx_schema_census.py
+      - .github/workflows/hm442-archive-bms-tests.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compile research modules
+        run: python -m py_compile tools/research/hm442_archive_bms.py tools/research/test_hm442_archive_bms.py
+      - name: Run existing AGLX and new BMS synthetic regressions
+        run: |
+          python tools/research/test_aglx_schema_census.py
+          python tools/research/test_hm442_archive_bms.py
