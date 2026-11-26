@@ -1258,8 +1258,16 @@
         "decoder": "tools/research/hm442_archive_bms.py",
         "tests": "tools/research/test_hm442_archive_bms.py",
         "scope": "offline only, exact schema name/order/types/width, raw extension and estimated timestamp, legacy support, quality flags and payload preservation",
-        "validation": "full archive core validation on CRC-valid filtered real frames; GitHub workflow status not yet verified at time of record",
-        "reason_separate_branch": "Windows-build workflow publishes EXE on push of tools/** to codex/luba3-bms-telemetry. Keep code isolated; docs-only update to working branch. No EXE publication."
+        "validation": "Full archive core validation on CRC-valid filtered real frames; isolated Python CI completed successfully.",
+        "reason_separate_branch": "Windows-build workflow publishes EXE on push of tools/** to codex/luba3-bms-telemetry. Keep code isolated; docs-only update to working branch. No EXE publication.",
+        "ci": {
+          "run_id": 45856424459,
+          "conclusion": "success",
+          "commit": "756aa0a75c829421879f7c088b4a9ff1e5092d3a",
+          "url": "https://github.com/trsque/LUBA-Service-Lab/actions/runs/45856424459",
+          "scope": "Python compile + AGLX and BMS regression checks, including one real payload fixture; no EXE"
+        },
+        "release_verified_after": "v0.61.99-test"
       },
       "limitations": [
         "No independently measured SOH, rated capacity or full discharge capacity.",
