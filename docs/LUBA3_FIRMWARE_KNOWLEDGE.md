@@ -361,3 +361,48 @@ OTA/APK/Kit binary files не обнаружены в текущем mount и ta
 - GPS дополнительные буквальные anchors FCC file+0x4c536, CYCLE +0x4c53a, SOH +0x4c540, battery_cell_2_voltage +0x4c5ba, bms_ctrl_info_data +0x4a248; chassis battery_cell_2_voltage +0x57e8d, bms_ctrl_info_data +0x47a50. Это другая область исследования, не доказательство wire association.
 
 **Граница доказательств:** 0x0801aba4 — общий typed value dispatch candidate, не доказанный полный wire serializer. PDT53 handler-to-BatteryInfo link, источник BMS-native регистров, полный DATATRACE формат и штатный LIVE путь подробных ячеек остаются открыты. Следующий шаг: надежная статическая реконструкция инструкций/официальный экспорт BatteryInfo; trace common dispatch and BMS field sources, без передачи запросов или изменения firmware, зарядки и защит. Только Markdown/JSON, без EXE.
+
+## HM442 original OTA — DATATRACE value serializer, stage 2 (26.11.2026)
+
+Продолжение от 9748d06. Прочитаны оригинальные GPS/Chassis OTA 5.1.2.3048, SHA-256 совпадают с предыдущей записью. Метод: локальное отображение исходных bytes после 32-byte ATO header на 0x08010000 в синтетическом ELF для LLVM Thumb disassembly; сопоставление обеих версий. Не исправлялись прерванные инструкции, код не запускался. Адреса — mapped image, не runtime trace.
+
+**Уточнение предыдущего этапа:** GPS 0x0801aba4 = bytes `01 70 00 20 70 47`: STRB r1,[r0]; MOVS r0,#0; BX LR. Это только установка tag типа и возврат 0, не сериализация и не транспортный dispatch.
+
+| Участок | GPS | Chassis |
+|---|---|---|
+| Функция упаковки | 0x0803057c | 0x0802fbcc |
+| Value loop | 0x08030606 | 0x0802fc5a |
+| Type switch | 0x0803061e | 0x0802fc72 |
+| Length store | 0x080306bc | 0x0802fd0e |
+| ADR log / BL log | 0x080306c6 / 0x080306c8 | 0x0802fd18 / 0x0802fd1a |
+| Следующий call / target | 0x080306d0 / 0x0803b018 | 0x0802fd22 / 0x08039580 |
+
+ADR указывает на частично нарушенный литерал OEM `DATATRACE: ... send: class=%s fields=%u total_len=%u` (GPS 0x08030768, Chassis 0x0802fe0c). В обоих вариантах вычисляется разность output cursor и начала буфера, сохраняется low16 длины; затем вызов отправки. Полный протокол не восстановлен.
+
+### Типы и структура runtime sample
+
+В Chassis 0x0802fc76 сохранилась таблица `05 05 09 09 0d 0d 11 11 24` (GPS первые четыре байта нарушены). Индекс type-1, диапазон 0..8. Сопоставление веток:
+
+| Type IDs | Value bytes | Chassis target | GPS target |
+|---|---:|---|---|
+| 1/2 | 1 | 0x0802fc80 | 0x0803062c |
+| 3/4 | 2 | 0x0802fc88 | 0x08030634 |
+| 5/6 | 4 | 0x0802fc90 | 0x0803063c |
+| 7/8 | 8 | 0x0802fc98 | 0x08030644 |
+| 9 | 4-byte length + variable bytes | 0x0802fcbe | 0x0803066a (частично нарушен) |
+
+Ширины подтверждены STRB/STRH/STR/двумя словами и инкрементами output cursor. Знаковость и семантика типов не установлены. **DATATRACE type codes != AGLX type codes** (AGLX type 8 float32). Все 23 low-byte type codes в двух таблицах BatteryInfo совпадают: 10×1, 2×3, 7×5, 3×6, 1×9. Это проверено непосредственно по исходным descriptor bytes.
+
+- Runtime sample stride=24 bytes (GPS 0x0803067e; Chassis 0x0802fcd0); это отдельная структура, не статический 24-byte descriptor. Первые два 32-bit слова копируются на output+0,+4, tag читается из sample+8; payload из sample+16, для type9 length из +16 и указатель +20. В output value начинается с +8. Размеры serialized sample 9/10/12/16 или 12+length. Назначение первых 8 bytes не установлено (не утверждать timestamp).
+- Group stride=56 bytes (index*7*8), сериализуется 12-byte prefix (GPS 0x080305d4..0x080305fc; Chassis 0x0802fc2a..0x0802fc50), затем sample loop. Значения заголовка группы и индексация полей не расшифрованы.
+- GPS 0x080305aa..0x080305be: object+8 -> length-like helper 0x08010fe0, запись u16 length, копирование строки. Chassis подтверждает length store. Это кандидат на prefix имени класса, не полный wire layout.
+- BatteryType getter: 0x0802b4b4 -> 0x0802a03c; затем length helper и 0x08049090. Здесь length at object+8, tag9 at +0, вызов allocation-like с len+1, pointer at +0xc, копирование len и явный NUL. Внутренний NUL не доказывает его передачу в DATATRACE.
+- Следующий обработчик GPS 0x0803b018 -> 0x0803af7c / Chassis 0x08039580 -> 0x080393f0: одинаковая последовательность записей object+0x10=1, halfword +0xc=0, при ненулевом arg1 byte +0xc=4. Транспорт и семантика flags пока не доказаны.
+
+### BatteryCycleTimes — разные статические пути
+
+GPS getter 0x08029fe8: literal slot 0x0802a33c RAW 0x20008df0; LDR r1,[r1,#8], CBZ к fallback 0xffff; далее прерванные инструкции и BX r1 at 0x08029ff2. Поддерживает косвенный вызов функции из таблицы; номер slot не установлен.
+
+Chassis callback 0x0802abf4: LDR r1,[pc,#0x11c], LDR r1,[r1,#0x30], CBZ; LDR r1,[pc,#0x10], LDRH r1,[r1,#0x24] at 0x0802abfc. Literal slot 0x0802ac0c содержит RAW 0x20076148. Это иной условный путь чтения cached halfword; прерванные инструкции ограничивают выводы. Не доказано соответствие источнику 31/169, BMS-native CYCLE, Maintenance или BMS Control field1. Не переносить результаты GPS на Chassis автоматически.
+
+**Открыто:** полного экспортированного BatteryInfo payload нет, размер 311 из лога не воспроизведён. fields=23 не приравнивать к количеству сериализованных групп. Для точного декодера нужны сборка групп, структура заголовков и оригинальный OEM payload; PDT53, источник расширенного AGLX 0x007E и LIVE маршрутизация пока не доказаны. Следующий шаг — статически проследить 0x0803af7c/0x080393f0 и источники BMS getters/0x007E writer отдельно. Только исследование, без отправки запросов, изменения прошивки, зарядных параметров, защит, сборки и публикации EXE.

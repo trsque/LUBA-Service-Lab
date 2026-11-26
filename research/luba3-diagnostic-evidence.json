@@ -1910,6 +1910,210 @@
         "Trace GPS BMS FCC/CYCLE/SOH and cell schema references separately from BatteryInfo; do not infer missing fields in PDT53.",
         "No robot requests, writes, safety/charging changes, EXE, or runtime changes."
       ]
+    },
+    {
+      "id": "hm442_datatrace_serializer_static_2026_11_26",
+      "status": "direct_static_cross_variant_partial_serializer_verified",
+      "scope": "STATIC_ONLY",
+      "source_evidence": "hm442_firmware_batteryinfo_23_descriptors_2026_11_26",
+      "source_hashes": {
+        "gps": "48fd5f806b9a5bbc61ed49c66f28763664b8ff68fabf4450dc87467d6d0cb4e3",
+        "chassis": "5a7efe7740e7f73c42db6085cd9400710de16e25e8ce6d4216521e50bab219d4"
+      },
+      "method": "Read original extracted OTA files; verify SHA256; inspect little-endian bytes and LLVM Thumb disassembly of local synthetic ELF mapping image at 0x08010000 after 32-byte header. Cross-check unchanged instruction runs between variants. No guessed bytes inserted, no firmware execution.",
+      "correction": {
+        "address": "0x0801aba4",
+        "raw_hex": "017000207047",
+        "instructions": [
+          "STRB r1,[r0]",
+          "MOVS r0,#0",
+          "BX lr"
+        ],
+        "interpretation": "Only sets type tag and returns zero; not serializer or network dispatch."
+      },
+      "serializer": {
+        "gps": {
+          "entry": "0x0803057c",
+          "value_loop": "0x08030606",
+          "type_dispatch": "0x0803061e",
+          "type_table": "0x08030622",
+          "type_table_raw_hex": "2f1dd1d60d0d111124",
+          "log_adr": "0x080306c6",
+          "log_call": "0x080306c8",
+          "log_literal_target": "0x08030768",
+          "length_store": "0x080306bc",
+          "send_call": "0x080306d0",
+          "send_target": "0x0803b018"
+        },
+        "chassis": {
+          "entry": "0x0802fbcc",
+          "value_loop": "0x0802fc5a",
+          "type_dispatch": "0x0802fc72",
+          "type_table": "0x0802fc76",
+          "type_table_raw_hex": "050509090d0d111124",
+          "log_adr": "0x0802fd18",
+          "log_call": "0x0802fd1a",
+          "log_literal_target": "0x0802fe0c",
+          "length_store": "0x0802fd0e",
+          "send_call": "0x0802fd22",
+          "send_target": "0x08039580"
+        },
+        "association": "Nearby ADR targets point into partial OEM DATATRACE send: class=%s fields=%u total_len=%u log literal; both paths calculate output cursor minus buffer base and store low 16-bit length prior to sending.",
+        "dispatch": {
+          "index": "type-1, bound <=8",
+          "chassis_tbb_offsets": [
+            5,
+            5,
+            9,
+            9,
+            13,
+            13,
+            17,
+            17,
+            36
+          ],
+          "types": [
+            {
+              "ids": [
+                1,
+                2
+              ],
+              "value_bytes": 1,
+              "chassis_target": "0x0802fc80",
+              "gps_target": "0x0803062c",
+              "record_bytes_including_prefix": 9
+            },
+            {
+              "ids": [
+                3,
+                4
+              ],
+              "value_bytes": 2,
+              "chassis_target": "0x0802fc88",
+              "gps_target": "0x08030634",
+              "record_bytes_including_prefix": 10
+            },
+            {
+              "ids": [
+                5,
+                6
+              ],
+              "value_bytes": 4,
+              "chassis_target": "0x0802fc90",
+              "gps_target": "0x0803063c",
+              "record_bytes_including_prefix": 12
+            },
+            {
+              "ids": [
+                7,
+                8
+              ],
+              "value_bytes": 8,
+              "chassis_target": "0x0802fc98",
+              "gps_target": "0x08030644",
+              "record_bytes_including_prefix": 16
+            },
+            {
+              "ids": [
+                9
+              ],
+              "value_bytes": "4 + variable content length",
+              "chassis_target": "0x0802fcbe",
+              "gps_target_candidate": "0x0803066a",
+              "record_bytes_including_prefix": "12 + length",
+              "evidence": "Chassis copies length word from record+0x10 to output+8; loads pointer from record+0x14, calls copy helper at 0x0802fcca; advances output by length. Some intermediate instructions transformed."
+            }
+          ],
+          "caveat": "Width and type dispatch only; signedness and enum semantics unresolved. DATATRACE type IDs are not AGLX IDs."
+        },
+        "runtime_record": {
+          "stride_bytes": 24,
+          "group_runtime_stride_bytes": 56,
+          "prefix_bytes": 8,
+          "type_offset": 8,
+          "value_offset": 16,
+          "string_pointer_offset": 20,
+          "serialized_group_prefix_bytes": 12,
+          "observations": [
+            "GPS 0x0803060a..0x08030616 and Chassis 0x0802fc5e..0x0802fc6a copy two words at record+0,+4 then read tag at +8.",
+            "GPS 0x0803067e and Chassis 0x0802fcd0 increment record byte index by 0x18.",
+            "GPS 0x080305d4,0x080305e4 and Chassis 0x0802fc2a,0x0802fc38 compute group index*7*8; both add 12 to output after copying group words."
+          ],
+          "caveat": "8-byte prefix not assigned timestamp meaning; group header fields and field index numbering not established. 24-byte runtime sample differs from 24-byte static descriptor. No full class payload captured."
+        },
+        "header_candidate": {
+          "gps": "0x080305aa..0x080305be: load object+8, call string-length-like helper 0x08010fe0, STRH length postincrement 2, call copy helper with same pointer and length; class count/group details only partial.",
+          "chassis": "0x0802fbfa..0x0802fc0a corroborates length prefix; transformed bytes interrupt copy path."
+        },
+        "next_layer": {
+          "gps": "0x0803b018 -> 0x0803af7c",
+          "chassis": "0x08039580 -> 0x080393f0",
+          "observations": "Identical entry stores 1 at object+0x10, clears halfword +0xc, stores 4 at +0xc if second argument nonzero, branches. Message semantics/transport not proven."
+        }
+      },
+      "batteryinfo_types": [
+        1,
+        5,
+        5,
+        1,
+        1,
+        1,
+        1,
+        1,
+        3,
+        3,
+        6,
+        1,
+        6,
+        1,
+        9,
+        5,
+        5,
+        5,
+        5,
+        5,
+        6,
+        1,
+        1
+      ],
+      "batteryinfo_type_counts": {
+        "1": 10,
+        "3": 2,
+        "5": 7,
+        "6": 3,
+        "9": 1
+      },
+      "battery_type_callback": {
+        "gps": "0x0802b4b0..0x0802b4cc calls getter 0x0802a03c, length helper 0x08010fe0, then 0x08049090.",
+        "string_object": "0x0804909a stores length at +8, 0x080490a2 tag 9 at +0, 0x080490a6 calls allocation-like helper with len+1, 0x080490aa stores pointer at +0xc, 0x080490ba copy-like call len bytes, 0x080490c2 writes NUL at pointer+len. Internal terminator not evidence of transmitted NUL."
+      },
+      "cycle_provenance": {
+        "gps": {
+          "literal_slot": "0x0802a33c",
+          "literal_raw": "0x20008df0",
+          "getter": "0x08029fe8",
+          "observations": "LDR r1,[pc,#0x350]; LDR r1,[r1,#8]; CBZ r1,0x08029ff4; interrupted instructions; BX r1 at 0x08029ff2; fallback 0xffff.",
+          "interpretation": "Supports indirect function-table getter; exact slot unavailable."
+        },
+        "chassis": {
+          "callback": "0x0802abf4",
+          "literal_slot": "0x0802ac0c",
+          "literal_raw": "0x20076148",
+          "observations": "LDR r1,[pc,#0x11c]; LDR r1,[r1,#0x30]; CBZ; LDR r1,[pc,#0x10]; LDRH r1,[r1,#0x24] at 0x0802abfc.",
+          "interpretation": "Conditional cached halfword path differs from GPS indirect path; interrupted instructions prohibit full dataflow proof and literal RAM address remains candidate."
+        },
+        "limits": "No mapping to 31 vs 169, AGLX CYCLE, or wire field1 established."
+      },
+      "limitations": [
+        "Real DATATRACE BatteryInfo .bin absent in earlier export; 311-byte logged sample has not been reconstructed. Do not equate reported fields=23 with count of serialized groups or claim decoder readiness.",
+        "Full assembly has interrupted words in both variants; no guessed reconstruction or execution.",
+        "PDT53 linkage, detailed LIVE endpoint, physical BMS register provenance not established."
+      ],
+      "next": [
+        "Trace group assembly/collection and downstream transport from 0x0803af7c / 0x080393f0, compare official exported BatteryInfo payload before implementing parser.",
+        "Investigate cached BMS getters and 0x007e writer independently; inspect SOC MidWare/PDT sources when readable."
+      ],
+      "changes": "Documentation and machine-readable evidence only. No robot requests, settings, protections, application or EXE changes."
     }
   ],
   "open_questions": [
