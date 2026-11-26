@@ -538,6 +538,119 @@
         "additive_offset_hypothesis": true
       },
       "limitations": "Three discrete charging snapshots support but do not prove constant-power control or additive sensor offset. No simultaneous external reference or low-current measurements. Apparent IC power ratio is not efficiency. No validated IC or battery temperature, cell voltages or SOH. No matched PDT2/PDT53. Short stable test not proof of long-term BLE stability. No correction applied."
+    },
+    {
+      "id": "hm442_discovery_trace10_full_charge_ble_loss_2026_11_26",
+      "status": "direct_trace_verified",
+      "source": [
+        "README(10).txt",
+        "trace(10).jsonl"
+      ],
+      "firmware": "2.3.35.12",
+      "model": "LUBA 3 AWD 5000",
+      "battery_profile": "BmsBwCd6S5P",
+      "application_version": null,
+      "capture_start_utc": "2026-11-26T11:27:53.3859125Z",
+      "capture_end_utc": "2026-11-26T11:30:07.9762948Z",
+      "jsonl_records": 273,
+      "robot_state_raw": 11,
+      "preflight_wheel_mps": 0,
+      "observation_seconds": 120,
+      "connected_estimate_seconds": 37,
+      "fresh_raw_estimate_seconds": 12,
+      "tx": 23,
+      "decoded_rx": 22,
+      "raw_frames": 34,
+      "dropped_capture": 0,
+      "rx_generations": [
+        2
+      ],
+      "raw_control_counts": {
+        "0x04": 22,
+        "0x14": 12
+      },
+      "decoded_rx_counts": {
+        "type_248": 16,
+        "battery_130_46_measurement": 1,
+        "battery_130_46_without_measurement": 1,
+        "charging_info_130_9_measurement": 1,
+        "charging_info_130_9_without_measurement": 1,
+        "maintenance_244_39": 1,
+        "pdt_status_83_2": 1
+      },
+      "pdt53_requests": 1,
+      "pdt2_requests": 1,
+      "pdt_exact_session_matches": 0,
+      "battery": {
+        "measurements": 1,
+        "time_utc": "2026-11-26T11:27:54.2504299Z",
+        "soc_percent": 100,
+        "voltage_v": 25.1,
+        "current_a": 0.01,
+        "calculated_power_w": 0.251,
+        "charge_state_raw": 5,
+        "charge_state_meaning_validated": false
+      },
+      "charging_information": {
+        "time_utc": "2026-11-26T11:27:55.807Z",
+        "measurement_count": 1,
+        "fields": {
+          "charger2ic_V": 27.94,
+          "charger2ic_A": 0.08,
+          "ic2battery_V": 24.98,
+          "ic2battery_A": 0.08,
+          "ic_T": 0
+        },
+        "temperature_validated": false,
+        "calculated_input_power_w": 2.2352,
+        "calculated_output_power_w": 1.9984,
+        "ic_minus_bms_current_a": 0.07,
+        "time_offset_seconds_approx": 1.56,
+        "efficiency_validated": false
+      },
+      "maintenance": {
+        "battery_cycles": 169,
+        "decoded_cutter_hours": 477.8
+      },
+      "bms_control_78_requested": false,
+      "comparison_traces_7_8_9_10": {
+        "ic_minus_bms_current_a": [
+          1.33,
+          1.32,
+          1.33,
+          0.07
+        ],
+        "universal_additive_offset_hypothesis": "not_supported_by_full_charge_snapshot",
+        "constant_power_mid_soc_hypothesis": "unchanged",
+        "transition_72_to_100_captured": false
+      },
+      "ble_failure": {
+        "last_raw_utc": "2026-11-26T11:28:09.548965Z",
+        "last_rx_type": 248,
+        "observation_start_utc": "2026-11-26T11:28:06.975Z",
+        "observation_end_utc": "2026-11-26T11:30:07.966Z",
+        "silence_to_window_end_seconds_approx": 118.42,
+        "keepalive_sent_without_rx": 3,
+        "ff02_rearm_utc": "2026-11-26T11:28:36.287Z",
+        "ff02_recovery_failed_utc": "2026-11-26T11:28:44.323Z",
+        "reconnect_failures": 7,
+        "reconnect_successes": 0,
+        "final_generation": 23,
+        "reconnect_tx_generations": [
+          5,
+          8,
+          11,
+          14,
+          17,
+          20,
+          23
+        ],
+        "error": "Windows opened GATT but robot returned no telemetry packets",
+        "root_cause": null,
+        "full_charge_idle_association": "hypothesis_only",
+        "pdt_causation": "not_established"
+      },
+      "limitations": "One full-charge snapshot only; no continuous taper or transition to state 5. No external DC reference. Fresh RAW estimate is a freshness-window metric, not duration of actual incoming frames. TX Sent/GATT open does not prove peer response. No post-failure RX or validated recovery. No validated temperatures/cell voltages/SOH. No actuator or charging settings changes reported."
     }
   ],
   "open_questions": [
