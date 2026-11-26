@@ -651,6 +651,39 @@
         "pdt_causation": "not_established"
       },
       "limitations": "One full-charge snapshot only; no continuous taper or transition to state 5. No external DC reference. Fresh RAW estimate is a freshness-window metric, not duration of actual incoming frames. TX Sent/GATT open does not prove peer response. No post-failure RX or validated recovery. No validated temperatures/cell voltages/SOH. No actuator or charging settings changes reported."
+    },
+    {
+      "id": "hm442_archive_bms_decoder_implementation_2026_11_26",
+      "status": "implemented_synthetic_validation_pending",
+      "scope": "offline archive only",
+      "profile_operator_asserted": "HM442-2.3.35.12",
+      "record_id": "0x007E",
+      "payload_bytes": 42,
+      "layout_source": "archive_bms evidence previously reported, not independently revalidated on a real archive in this session",
+      "files": {
+        "decoder": "tools/research/hm442_archive_bms.py",
+        "tests": "tools/research/test_hm442_archive_bms.py",
+        "workflow": ".github/workflows/hm442-archive-bms-tests.yml"
+      },
+      "commits": {
+        "decoder": "f83881a02edebd3ba93173c8a8883c4c548b21f1",
+        "tests": "a0be45cc5b65d73c79cc0512e59af3aeebb8960e",
+        "workflow": "ecb0637b2ddad98902fdbcc6b0b7cb3109e418db"
+      },
+      "synthetic_test_count": 6,
+      "real_archive_validated": false,
+      "live_support": false,
+      "output": "JSONL with raw payload, source, MCU timestamp, field values, quality flags and derived values only for plausible records",
+      "guards": [
+        "reuse CRC8 and CRC16 verified reader",
+        "require matching schema name in same member; known width must match",
+        "exact 42-byte payload",
+        "operator verifies model/firmware",
+        "review initialization zero, nonfinite, disconnect and sanity ranges",
+        "no overwrite of existing output",
+        "no robot requests"
+      ],
+      "limitations": "Schema field order and actual archive coverage still require validation. Broad quality ranges are not OEM fault limits. MCU timestamp is not necessarily UTC. No EXE build or release."
     }
   ],
   "open_questions": [
