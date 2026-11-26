@@ -654,7 +654,7 @@
     },
     {
       "id": "hm442_archive_bms_decoder_implementation_2026_11_26",
-      "status": "implemented_synthetic_validation_pending",
+      "status": "implemented_synthetic_tests_passed",
       "scope": "offline archive only",
       "profile_operator_asserted": "HM442-2.3.35.12",
       "record_id": "0x007E",
@@ -683,7 +683,14 @@
         "no overwrite of existing output",
         "no robot requests"
       ],
-      "limitations": "Schema field order and actual archive coverage still require validation. Broad quality ranges are not OEM fault limits. MCU timestamp is not necessarily UTC. No EXE build or release."
+      "limitations": "Schema field order and actual archive coverage still require validation. Broad quality ranges are not OEM fault limits. MCU timestamp is not necessarily UTC. No EXE build or release.",
+      "ci": {
+        "run_id": 45817561957,
+        "conclusion": "success",
+        "python_compile": "success",
+        "aglx_and_hm442_synthetic_regressions": "success",
+        "url": "https://github.com/trsque/LUBA-Service-Lab/actions/runs/45817561957"
+      }
     }
   ],
   "open_questions": [
