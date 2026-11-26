@@ -463,6 +463,36 @@ public sealed class BenchStressOverview : UserControl
         display.Label.Foreground = Ramp(value, 0, 50);
         Animate(display.Bar, value, 0, 50);
     }
+
+    private void UpdateMotorPowerDistribution(double? batteryVoltage, double? wheelCurrent,
+        double? cutterCurrent, double? liftCurrent, bool complete)
+    {
+        var voltage = batteryVoltage is { } volts && double.IsFinite(volts) && volts > 0 ? volts : 0;
+        var sum = Math.Abs(wheelCurrent ?? 0) + Math.Abs(cutterCurrent ?? 0) + Math.Abs(liftCurrent ?? 0);
+        if (voltage <= 0 || (wheelCurrent is null && cutterCurrent is null && liftCurrent is null))
+        {
+            UpdateDistribution(null, null, null);
+            _totalPower.Text = "МОЩНОСТЬ МОТОРОВ — W";
+            _powerNotice.Text = "Нет свежих данных";
+            return;
+        }
+        _totalPower.Text = $"МОЩНОСТЬ МОТОРОВ ≈ {sum * voltage:0.0} W";
+        _powerNotice.Text = complete ? "Оценка по токам приводов" : "Частичная оценка · нет всех токов";
+        void Segment(ColumnDefinition column, TextBlock label, string name, double? current)
+        {
+            var value = Math.Abs(current ?? 0);
+            var percent = sum > 0 ? value / sum * 100 : 0;
+            column.Width = new GridLength(percent, GridUnitType.Star);
+            label.Text = percent >= 1 ? $"{name} {percent:0}% · ≈ {value * voltage:0.0} W" : "";
+        }
+        Segment(_wheelSegmentColumn, _wheelSegmentLabel, "КОЛЁСА", wheelCurrent);
+        Segment(_cuttingSegmentColumn, _cuttingSegmentLabel, "НОЖИ", cutterCurrent);
+        Segment(_liftSegmentColumn, _liftSegmentLabel, "ПОДЪЁМ", liftCurrent);
+        _otherSegmentColumn.Width = new GridLength(sum > 0 ? 0 : 100, GridUnitType.Star);
+        _otherSegmentLabel.Text = "";
+        _otherSegment.Background = Brush("#263B51");
+        UpdateSegmentLabelVisibility();
+    }
     public void SetCalibration(LubaLinkInspector.Services.BenchCurrentEstimator? model)
     {
         _calibration = model;
@@ -577,9 +607,33 @@ public sealed class BenchStressOverview : UserControl
             - measuredTotal - (_calibration?.IdleDischargeAmps ?? 0));
         double? Allocate(double? measured, double? weight) => weight is { } w && totalWeight > 0
             ? (measured ?? 0) + available * Math.Abs(w) / totalWeight : measured;
-        UpdateDistribution(s.BatteryCurrent, Allocate(measuredWheels, weightWheels),
-            Allocate(measuredCutters, weightCutters), Allocate(measuredLift, weightLift), s.BatteryVoltage,
-            new[] { "lf", "rf", "lb", "rb", "knife_l", "knife_r", "lift" }.Any(UsesRaw));
+        if (s.UseChassisSpeed)
+        {
+            double? WheelPhase(string key) => s.WheelTelemetryFresh ? Find(s.Wheels, key + "WMCur") : null;
+            double? Side(string front, string rear, double? direct)
+            {
+                if (direct is { } side && double.IsFinite(side) && Math.Abs(side) > 0.05)
+                    return Math.Abs(side);
+                var first = WheelPhase(front);
+                var second = WheelPhase(rear);
+                return first.HasValue && second.HasValue ? Math.Abs(first.Value) + Math.Abs(second.Value) : null;
+            }
+            double? DirectOrPhase(double? direct, double? phase) =>
+                direct is { } amps && double.IsFinite(amps) && Math.Abs(amps) > 0.05 ? Math.Abs(amps) : phase;
+            var leftSide = Side("lf", "lb", directWheelLeft);
+            var rightSide = Side("rf", "rb", directWheelRight);
+            var leftKnife = DirectOrPhase(directKnifeLeft, s.CuttingTelemetryFresh ? Find(s.Cutting, "lKMCur") : null);
+            var rightKnife = DirectOrPhase(directKnifeRight, s.CuttingTelemetryFresh ? Find(s.Cutting, "rKMCur") : null);
+            var liftMotor = DirectOrPhase(s.LiftDirectAmps, s.LiftRawCurrent);
+            UpdateMotorPowerDistribution(s.BatteryVoltage, SumKnown(new[] { leftSide, rightSide }),
+                SumKnown(new[] { leftKnife, rightKnife }), liftMotor,
+                leftSide.HasValue && rightSide.HasValue && leftKnife.HasValue &&
+                rightKnife.HasValue && liftMotor.HasValue);
+        }
+        else
+            UpdateDistribution(s.BatteryCurrent, Allocate(measuredWheels, weightWheels),
+                Allocate(measuredCutters, weightCutters), Allocate(measuredLift, weightLift), s.BatteryVoltage,
+                new[] { "lf", "rf", "lb", "rb", "knife_l", "knife_r", "lift" }.Any(UsesRaw));
         Animate(_liftBar, s.LiftHeightMm, 25, 70);
         Temperature("cpu", s.CpuTemp); Temperature("imu", s.ImuTemp);
         Temperature("battery", s.BatteryTemp); Temperature("bq", s.BqTemp);

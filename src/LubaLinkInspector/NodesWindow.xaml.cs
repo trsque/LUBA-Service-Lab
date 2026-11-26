@@ -7144,8 +7144,11 @@ public partial class NodesWindow : Window
             CellT2: ResolveStoredTemperature(_latestBmsValues, "celltemperature_1"),
             BatteryCurrent: _stressPowerPair is { } powerPair &&
                 DateTimeOffset.Now - powerPair.At <= TimeSpan.FromSeconds(3) ? powerPair.Current : null,
-            BatteryVoltage: _stressPowerPair is { } voltagePair &&
-                DateTimeOffset.Now - voltagePair.At <= TimeSpan.FromSeconds(3) ? voltagePair.Voltage : null,
+            BatteryVoltage: _robotProfile.IsLuba3
+                ? _dashboardBmsFieldRx.TryGetValue("voltage", out var voltageRx) &&
+                  DateTimeOffset.Now - voltageRx <= TimeSpan.FromSeconds(3) ? voltage : null
+                : _stressPowerPair is { } voltagePair &&
+                  DateTimeOffset.Now - voltagePair.At <= TimeSpan.FromSeconds(3) ? voltagePair.Voltage : null,
             GroupStatus: _stressSuppressedGroups.Count == 0 ? null :
                 "Отключены группы: " + string.Join(", ", _stressSuppressedGroups.OrderBy(x => x)),
             WheelCommandPercent: _stressWheelCommandPercent,
