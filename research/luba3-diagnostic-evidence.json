@@ -4,7 +4,13 @@
   "scope": "LUBA 3 HM442 battery and temperature diagnostics, offline evidence and existing live telemetry",
   "provenance": {
     "chat_title": "Разбор прошивки LUBA 3",
-    "chat_stages": [2, 3, 4, 5, 6],
+    "chat_stages": [
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
     "archive_findings": "reported_in_prior_chat_not_independently_rechecked_during_handoff",
     "firmware": "2.3.35.12",
     "application_baseline": "0.61.91-test",
@@ -54,16 +60,33 @@
         "reconnects": 0,
         "capture_losses": 0,
         "soc_percent": 42,
-        "voltage_v_range": [22.3, 22.4],
-        "idle_current_a_range": [-0.71, -0.64]
+        "voltage_v_range": [
+          22.3,
+          22.4
+        ],
+        "idle_current_a_range": [
+          -0.71,
+          -0.64
+        ]
       },
       "limitations": "Short test does not establish long-term stability; connected status is not fresh RX."
     },
     {
       "id": "live_battery_basic",
       "status": "live_observed",
-      "fields": ["soc", "voltage", "current", "charge_state"],
-      "missing_live_fields": ["battery_temperature", "bq_temperature", "mos_temperature", "cell_temperatures", "cell_voltages"],
+      "fields": [
+        "soc",
+        "voltage",
+        "current",
+        "charge_state"
+      ],
+      "missing_live_fields": [
+        "battery_temperature",
+        "bq_temperature",
+        "mos_temperature",
+        "cell_temperatures",
+        "cell_voltages"
+      ],
       "samples_on_2026_11_25": 298
     },
     {
@@ -77,21 +100,96 @@
       "plausible_sample_count": 91,
       "initialization_zero_records": 1,
       "fields": [
-        {"name": "is_disconnect", "offset": 0, "type": "uint8", "unit": "raw"},
-        {"name": "show_level", "offset": 1, "type": "uint8", "unit": "percent"},
-        {"name": "raw_level", "offset": 2, "type": "uint8", "unit": "percent"},
-        {"name": "voltage", "offset": 3, "type": "float32", "unit": "V"},
-        {"name": "current", "offset": 7, "type": "float32", "unit": "A"},
-        {"name": "temperature", "offset": 11, "type": "int16", "unit": "degC"},
-        {"name": "bq_level", "offset": 13, "type": "uint8", "unit": "raw"},
-        {"name": "status", "offset": 14, "type": "uint16", "unit": "raw"},
-        {"name": "protect_info", "offset": 16, "type": "uint16", "unit": "raw"},
-        {"name": "cell_1_voltage", "offset": 18, "type": "float32", "unit": "V"},
-        {"name": "cell_2_voltage", "offset": 22, "type": "float32", "unit": "V"},
-        {"name": "cell_3_voltage", "offset": 26, "type": "float32", "unit": "V"},
-        {"name": "cell_4_voltage", "offset": 30, "type": "float32", "unit": "V"},
-        {"name": "cell_5_voltage", "offset": 34, "type": "float32", "unit": "V"},
-        {"name": "cell_6_voltage", "offset": 38, "type": "float32", "unit": "V"}
+        {
+          "name": "is_disconnect",
+          "offset": 0,
+          "type": "uint8",
+          "unit": "raw"
+        },
+        {
+          "name": "show_level",
+          "offset": 1,
+          "type": "uint8",
+          "unit": "percent"
+        },
+        {
+          "name": "raw_level",
+          "offset": 2,
+          "type": "uint8",
+          "unit": "percent"
+        },
+        {
+          "name": "voltage",
+          "offset": 3,
+          "type": "float32",
+          "unit": "V"
+        },
+        {
+          "name": "current",
+          "offset": 7,
+          "type": "float32",
+          "unit": "A"
+        },
+        {
+          "name": "temperature",
+          "offset": 11,
+          "type": "int16",
+          "unit": "degC"
+        },
+        {
+          "name": "bq_level",
+          "offset": 13,
+          "type": "uint8",
+          "unit": "raw"
+        },
+        {
+          "name": "status",
+          "offset": 14,
+          "type": "uint16",
+          "unit": "raw"
+        },
+        {
+          "name": "protect_info",
+          "offset": 16,
+          "type": "uint16",
+          "unit": "raw"
+        },
+        {
+          "name": "cell_1_voltage",
+          "offset": 18,
+          "type": "float32",
+          "unit": "V"
+        },
+        {
+          "name": "cell_2_voltage",
+          "offset": 22,
+          "type": "float32",
+          "unit": "V"
+        },
+        {
+          "name": "cell_3_voltage",
+          "offset": 26,
+          "type": "float32",
+          "unit": "V"
+        },
+        {
+          "name": "cell_4_voltage",
+          "offset": 30,
+          "type": "float32",
+          "unit": "V"
+        },
+        {
+          "name": "cell_5_voltage",
+          "offset": 34,
+          "type": "float32",
+          "unit": "V"
+        },
+        {
+          "name": "cell_6_voltage",
+          "offset": 38,
+          "type": "float32",
+          "unit": "V"
+        }
       ],
       "example": {
         "show_soc_percent": 55,
@@ -111,17 +209,29 @@
       "status": "archive_reported_verified",
       "record_name": "chassis_external_state_record",
       "sample_count": 72,
-      "comparison": {"2026-10-21": "17 degC", "2026-10-22": "11–12 degC"}
+      "comparison": {
+        "2026-10-21": "17 degC",
+        "2026-10-22": "11–12 degC"
+      }
     },
     {
       "id": "maintenance",
       "status": "archive_reported_verified_and_decoder_exists",
       "sample_count": 3195,
-      "cycles": {"first": 158, "last": 159, "initial_count": 33, "final_count": 3162},
+      "cycles": {
+        "first": 158,
+        "last": 159,
+        "initial_count": 33,
+        "final_count": 3162
+      },
       "last_operating_hours": 396.66,
       "last_distance_km": 568.43,
       "unsupported_sentinel": 65535,
-      "application_sources": ["ProtocolDecoder.BatteryCycles", "_lastBatteryCycles", "cycle_times"]
+      "application_sources": [
+        "ProtocolDecoder.BatteryCycles",
+        "_lastBatteryCycles",
+        "cycle_times"
+      ]
     },
     {
       "id": "datatrace_batteryinfo",
@@ -135,10 +245,33 @@
       "id": "archive_temperatures",
       "status": "archive_reported_verified",
       "sources": [
-        {"name": "Chassis Internal State", "count": 1647, "mcu_min_c": 14.3, "mcu_max_c": 50.78},
-        {"name": "monitor/temperature.log", "file_count": 17, "count": 35171, "fields": ["CPU", "BPU", "DDR"]},
-        {"name": "SC8815 Charging IC", "count": 38, "ntc_validated": false},
-        {"name": "Lift Motor", "count": 32666, "motor_temperature_zero_count": 32643, "mos_temperature_all_zero": true}
+        {
+          "name": "Chassis Internal State",
+          "count": 1647,
+          "mcu_min_c": 14.3,
+          "mcu_max_c": 50.78
+        },
+        {
+          "name": "monitor/temperature.log",
+          "file_count": 17,
+          "count": 35171,
+          "fields": [
+            "CPU",
+            "BPU",
+            "DDR"
+          ]
+        },
+        {
+          "name": "SC8815 Charging IC",
+          "count": 38,
+          "ntc_validated": false
+        },
+        {
+          "name": "Lift Motor",
+          "count": 32666,
+          "motor_temperature_zero_count": 32643,
+          "mos_temperature_all_zero": true
+        }
       ],
       "limitations": "Zeros and unavailable fields are not automatically valid temperature measurements."
     },
@@ -146,7 +279,11 @@
       "id": "archive_charging_diagnostics",
       "status": "archive_reported_partial",
       "sample_count": 47,
-      "unknown_observed_codes": [8, 67, 98]
+      "unknown_observed_codes": [
+        8,
+        67,
+        98
+      ]
     },
     {
       "id": "hm442_discovery_trace6_pdt53_2026_11_26",
@@ -691,6 +828,447 @@
         "aglx_and_hm442_synthetic_regressions": "success",
         "url": "https://github.com/trsque/LUBA-Service-Lab/actions/runs/45817561957"
       }
+    },
+    {
+      "id": "hm442_vamncl6a_real_archive_49byte_2026_11_26",
+      "status": "real_archive_crc_and_schema_verified",
+      "scope": "ARCHIVE_ONLY",
+      "robot": "Luba-VAMNCL6A",
+      "model": "LUBA 3 AWD 5000",
+      "profile_operator_asserted": "HM442-2.3.35.12 / BmsBwCd6S5P / BMS 5.17",
+      "source": {
+        "filename": "Luba-VAMNCL6A_20261126_151718(1).zip",
+        "bytes": 453204126,
+        "sha256": "a76adaa72171e1ce1c0f82bf8fed4f3fc770d7247fc66ee5ee7fc46590f042d9",
+        "zip_crc_all_members_pass": true,
+        "entries": 9291,
+        "files": 8138,
+        "directories": 1153,
+        "uncompressed_bytes": 1592130750,
+        "raw_members": 322,
+        "raw_bytes": 648526929,
+        "mcu_nav_members": 46,
+        "mcu_nav_bytes": 450189430,
+        "raw_families": [
+          "mcu_nav",
+          "mcu_rtk",
+          "recorder_embed_service",
+          "recorder_perf_display",
+          "navigation_raw",
+          "recorder_imu",
+          "recorder_system_io"
+        ],
+        "each_raw_family_members": 46,
+        "mcu_system_text_members": 46,
+        "data_trace_members": 48,
+        "battery_info_text_headers": 3165,
+        "batteryinfo_save_messages": 158,
+        "batteryinfo_header_create_messages": 45,
+        "batteryinfo_bin_exported": false,
+        "bin_members": 7,
+        "bin_members_type": "map_data.bin"
+      },
+      "validation": {
+        "method": "Read all ZIP members for CRC32; full-frame C CRC8/MAXIM and CRC16/MODBUS scan of every nonempty RAW; independent literal target signature scan with matching preceding OEM schema; fetched updated Python decoder core re-executed on compact original CRC-valid schema/time-offset/BMS frames, matching all payload tuples. The old gate was reproduced on 1 MiB real prefixes, not full original CLI execution.",
+        "crc_valid_all_frames": 18234126,
+        "header_crc8_rejections": 80181,
+        "payload_crc16_rejections": 308,
+        "truncated_candidates": 1978,
+        "notes": "Candidate resync failures can occur in unrelated binary data and do not establish ZIP or BMS corruption.",
+        "valid_bms_frames": 13489,
+        "plausible": 13472,
+        "initialization_zero_review": 17,
+        "record_42": {
+          "members": 37,
+          "valid": 3413,
+          "plausible": 3399,
+          "review": 14
+        },
+        "record_49": {
+          "members": 9,
+          "valid": 10076,
+          "plausible": 10073,
+          "review": 3
+        },
+        "old_gate_prefix_test": {
+          "old_mcu_nav_20261107_105549": {
+            "decoded": 12
+          },
+          "new_mcu_nav_20261126_090336": {
+            "rejected": 124
+          }
+        },
+        "new_core_full_filtered_validation": {
+          "decoded": 13489,
+          "plausible": 13472,
+          "review": 17,
+          "payload_tuples_match_independent_scan": true
+        },
+        "raw_timestamp": {
+          "record_id": "0x0001",
+          "name": "record_time_offset",
+          "type_code": 7,
+          "payload_bytes": 8,
+          "offset_epoch_ms_observed": true,
+          "observed_tick_ns": 100,
+          "estimate_formula": "UTC epoch ms = offset_ms + raw_ticks / 10000",
+          "quality": "estimated; cross-checked against text logs and LIVE observations; not generic AGLX timestamp semantics"
+        }
+      },
+      "schema": {
+        "id": "0x007E",
+        "name": "record_bms_info_data",
+        "byte_order": "little",
+        "formats": [
+          42,
+          49
+        ],
+        "base_format": "<BBBffhBHH6f",
+        "extended_format": "<BBBffhBHH6fBHHH",
+        "field_names": [
+          "is_disconnect",
+          "show_level",
+          "raw_level",
+          "voltage",
+          "current",
+          "temperature",
+          "bq_level",
+          "status",
+          "protect_info",
+          "battery_cell_1_voltage",
+          "battery_cell_2_voltage",
+          "battery_cell_3_voltage",
+          "battery_cell_4_voltage",
+          "battery_cell_5_voltage",
+          "battery_cell_6_voltage",
+          "SOH",
+          "FCC",
+          "CYCLE",
+          "RMC"
+        ],
+        "type_codes": [
+          1,
+          1,
+          1,
+          8,
+          8,
+          2,
+          1,
+          3,
+          3,
+          8,
+          8,
+          8,
+          8,
+          8,
+          8,
+          1,
+          3,
+          3,
+          3
+        ],
+        "extension": [
+          {
+            "offset": 42,
+            "bytes": 1,
+            "name": "SOH",
+            "storage": "u8",
+            "unit": "raw; algorithm not validated"
+          },
+          {
+            "offset": 43,
+            "bytes": 2,
+            "name": "FCC",
+            "storage": "u16",
+            "unit": "raw; mAh strongly supported by same full-charge RMC, independent rated/discharge capacity unverified"
+          },
+          {
+            "offset": 45,
+            "bytes": 2,
+            "name": "CYCLE",
+            "storage": "u16",
+            "unit": "cycles; matches 169 maintenance"
+          },
+          {
+            "offset": 47,
+            "bytes": 2,
+            "name": "RMC",
+            "storage": "u16",
+            "unit": "mAh supported by electricity log and current integral"
+          }
+        ],
+        "first_plausible_extended_utc_estimate": "2026-11-22T15:31:11.700Z",
+        "firmware_switch_cause": "not established; schema changes during multi-date archive, not proof all sessions ran same firmware"
+      },
+      "archive_stats": {
+        "plausible_estimated_utc_range": [
+          "2026-11-07T10:56:01.047Z",
+          "2026-11-26T15:12:47.613Z"
+        ],
+        "soc_percent_range": [
+          35,
+          100
+        ],
+        "raw_soc_range": [
+          42,
+          100
+        ],
+        "voltage_v_range": [
+          21.7,
+          25.2
+        ],
+        "current_a_range": [
+          -14.05,
+          7.52
+        ],
+        "temperature_c_range": [
+          -1,
+          23
+        ],
+        "delta_median_mv": 3,
+        "delta_p95_mv": 5,
+        "delta_max_mv": 65,
+        "delta_gt_10mv_rounded_count": 15,
+        "delta_gt_10mv_unrounded_count": 16,
+        "max_delta_sample": {
+          "time_utc_estimate": "2026-11-25T11:30:47.655Z",
+          "soc": 80,
+          "current_a": -0.91,
+          "voltage_v": 24.1,
+          "temp_c": 13,
+          "cell_v": [
+            4.025,
+            4.09,
+            4.084,
+            4.041,
+            4.04,
+            4.034
+          ],
+          "status_raw": 6148,
+          "protect_raw": 0,
+          "previous_delta_mv": 8,
+          "next_delta_mv": 2,
+          "next_sample_seconds": 4.2,
+          "interpretation": "transient or asynchronous measurement; not persistent cell-group fault"
+        },
+        "soh_raw_range": [
+          100,
+          100
+        ],
+        "fcc_raw_range": [
+          14101,
+          14294
+        ],
+        "cycle_range": [
+          168,
+          169
+        ],
+        "rmc_raw_range": [
+          6572,
+          14182
+        ]
+      },
+      "charging_window": {
+        "source": "67_20261126_090336/mcu_proxy/mcu_nav_20261126_090336.raw",
+        "from_utc_estimate": "2026-11-26T09:44:00Z",
+        "to_utc_estimate": "2026-11-26T11:30:00Z",
+        "plausible_bms_records": 3227,
+        "initial_window_has_discharge_gap": true,
+        "main_charge_start_text_utc": "2026-11-26T10:00:42.031Z",
+        "main_charge_integration": {
+          "from_utc_estimate": "2026-11-26T10:00:44.989Z",
+          "to_utc_estimate": "2026-11-26T11:23:07.334Z",
+          "rmc_start_mah": 6577,
+          "rmc_end_mah": 14101,
+          "rmc_gain_mah": 7524,
+          "integrated_current_ah": 7.5003479445,
+          "integrated_power_wh": 182.5577511431,
+          "max_sample_gap_seconds": 9.603,
+          "method": "trapezoid actual sampled BMS current and U*I; no gap >60 s; not independent laboratory capacity test"
+        },
+        "active_power_41_84": {
+          "filter": "I>5 A and SOC 41..84",
+          "samples": 1949,
+          "mean_w": 170.684,
+          "sd_w": 0.443,
+          "range_w": [
+            169.554,
+            172.186
+          ]
+        },
+        "soc_points_median": [
+          {
+            "soc": 43,
+            "i": 7.36,
+            "v": 23.1
+          },
+          {
+            "soc": 50,
+            "i": 7.24,
+            "v": 23.5
+          },
+          {
+            "soc": 55,
+            "i": 7.16,
+            "v": 23.8
+          },
+          {
+            "soc": 60,
+            "i": 7.11,
+            "v": 24
+          },
+          {
+            "soc": 70,
+            "i": 7,
+            "v": 24.4
+          },
+          {
+            "soc": 72,
+            "i": 6.97,
+            "v": 24.6
+          },
+          {
+            "soc": 80,
+            "i": 6.85,
+            "v": 25
+          },
+          {
+            "soc": 84,
+            "i": 6.83,
+            "v": 25.1
+          },
+          {
+            "soc": 85,
+            "i": 6.6,
+            "v": 25.1
+          },
+          {
+            "soc": 90,
+            "i": 5.22,
+            "v": 25.1
+          },
+          {
+            "soc": 92,
+            "i": 4.415,
+            "v": 25.1
+          },
+          {
+            "soc": 95,
+            "i": 2.75,
+            "v": 25.2
+          },
+          {
+            "soc": 98,
+            "i": 1.07,
+            "v": 25.2
+          },
+          {
+            "soc": 99,
+            "i": 0.01,
+            "v": 25.2
+          },
+          {
+            "soc": 100,
+            "i": 0,
+            "v": 25.1
+          }
+        ],
+        "transition": "approximately 84–85% at 25.1 V, measured CP-like to CV-like taper; controller algorithm not proven",
+        "temperature_c_range": [
+          12,
+          23
+        ],
+        "cell_delta_mv_range": [
+          1,
+          6
+        ],
+        "cell_delta_median_mv": 4,
+        "first_protect6_utc_estimate": "2026-11-26T11:23:05.332Z",
+        "first_protect6_status": 4354,
+        "first_protect6_current_a": 0.67,
+        "fcc_change": {
+          "utc_estimate": "2026-11-26T11:23:05.934Z",
+          "before": 14294,
+          "after": 14101
+        },
+        "stop_reason_text": "battery full charge",
+        "stop_text_utc": "2026-11-26T11:23:07.992Z",
+        "disable_ic_text_utc": "2026-11-26T11:23:07.996Z",
+        "raw_soc_100_utc_estimate": "2026-11-26T11:23:10.535Z",
+        "display_soc_100_utc_estimate": "2026-11-26T11:23:29.637Z",
+        "protect_raw_6_samples_in_window": 14,
+        "status_protect_semantics": "RAW=6 associated with normal end of charge in this event; no bit-level OEM interpretation or balance proof",
+        "balance_state_confirmed": false
+      },
+      "additional_records": {
+        "sc8815": {
+          "id": "0x0078",
+          "name": "sc8815_charge_record",
+          "payload_bytes": 29,
+          "frames": 4104,
+          "window_frames": 320,
+          "format": "<6f5B",
+          "fields": [
+            "charger_input_voltage",
+            "charger_input_current",
+            "charger_output_voltage",
+            "charger_output_current",
+            "charge_in_voltage",
+            "charger_ntc_tempture",
+            "charger_register_status0",
+            "charger_register_status1",
+            "charger_status",
+            "charger_run_state",
+            "charge_mos_state"
+          ],
+          "ntc_raw_all_zero": true,
+          "live_mapping": "130/9 charger2ic_V aligns with charge_in_voltage (not 25.6 V charger_input_voltage); current/output fields closely align in nearest non-simultaneous snapshots. No external measurement, no efficiency or correction validated.",
+          "eoc_utc_estimate": "2026-11-26T11:23:08.134Z",
+          "eoc_values": {
+            "charger_status": 5,
+            "run_state": 3,
+            "charge_mos_state": 0,
+            "input_a": 0.08,
+            "output_a": 0.08,
+            "charge_in_v": 27.95171,
+            "output_v": 24.975
+          }
+        },
+        "charge_diag": {
+          "id": "0x007C",
+          "name": "drv_charge_diag_record",
+          "payload_bytes": 31,
+          "frames": 225311,
+          "window_frames": 7732,
+          "format": "<15BI8BHh (RAW mapping)",
+          "temp_protect_nonzero_count": 0,
+          "bat_exception_nonzero_count": 0,
+          "bms_timeout_nonzero_count": 0,
+          "eoc_raw_1_utc_estimate": "2026-11-26T11:23:07.933Z",
+          "diag_code_raw_after_eoc": 39,
+          "fsm_state_raw_after_eoc": 3,
+          "limitations": "No asserted OEM meaning for unrelated flags or enum codes. No evidence of fault-triggered termination in tested charge event."
+        },
+        "schema_prefix_census_unique": 106,
+        "bq_mos_temperature": "No validated BMS BQ/MOS temperature. BQ level is not temperature; motor MOS temperatures belong to motor schemas; charger NTC all zero."
+      },
+      "implementation": {
+        "branch": "research/hm442-archive-bms-49byte",
+        "commit": "756aa0a75c829421879f7c088b4a9ff1e5092d3a",
+        "decoder": "tools/research/hm442_archive_bms.py",
+        "tests": "tools/research/test_hm442_archive_bms.py",
+        "scope": "offline only, exact schema name/order/types/width, raw extension and estimated timestamp, legacy support, quality flags and payload preservation",
+        "validation": "full archive core validation on CRC-valid filtered real frames; GitHub workflow status not yet verified at time of record",
+        "reason_separate_branch": "Windows-build workflow publishes EXE on push of tools/** to codex/luba3-bms-telemetry. Keep code isolated; docs-only update to working branch. No EXE publication."
+      },
+      "limitations": [
+        "No independently measured SOH, rated capacity or full discharge capacity.",
+        "Archive cell voltages, RMC and BMS temperatures are not live BLE telemetry. LIVE protocol mapping remains open; do not retry failed PDT53/PDT2 without new evidence.",
+        "Archive time estimates are reconstructed, not exact synchronization; schema version is not firmware version proof.",
+        "BatteryInfo DATATRACE saved messages present, binary files referenced by those messages absent from ZIP.",
+        "No balance-enable state or confirmed BQ/MOS temperature; no protective thresholds inferred.",
+        "No firmware, charging parameters, actuator or BMS protection settings changed."
+      ]
     }
   ],
   "open_questions": [
