@@ -2584,6 +2584,113 @@
         "Identify PDT53 and supported OEM read-only LIVE response path separately; internal callbacks and archive writes are not external API."
       ],
       "changes": "Only three existing Markdown/JSON knowledge files; no firmware or settings changes; no EXE."
+    },
+    {
+      "id": "hm442_bms_soh_getter_and_pdt_formatter_static_2026_11_26",
+      "status": "direct_static_getters_verified_pdt_association_partial",
+      "scope": "STATIC_ONLY",
+      "source_hashes": {
+        "gps": "48fd5f806b9a5bbc61ed49c66f28763664b8ff68fabf4450dc87467d6d0cb4e3",
+        "chassis": "5a7efe7740e7f73c42db6085cd9400710de16e25e8ce6d4216521e50bab219d4",
+        "bms": "61b74deae29f5479b574af95ee1a020d4576498348e56b361bd2d1c6dfe2a7c9"
+      },
+      "method": "sha256sum on extracted original OTA, raw little-endian reads at mapped_address-0x08010000+0x20, LLVM Thumbv8-M Main +fp-armv8 on existing mapped ELF, exact pointer scan to string fragments. No execution or reconstruction.",
+      "soh_getter": {
+        "table_slot": "0x080585d4",
+        "raw_pointer": "0x08031755",
+        "entry": "0x08031754",
+        "raw_hex": "b2490028c97d18bf0021c8b27047",
+        "literal": "0x08031a20 -> 0x2000d984",
+        "instructions": "LDR r1,[pc,#0x2c8]; CMP r0,#0; LDRB r1,[r1,#0x17]; IT NE; MOVNE r1,#0; UXTB r0,r1; BX lr",
+        "value_ram": "0x2000d99b",
+        "nonzero_argument_result": 0,
+        "producer_comparison": "GPS 0x08022ed0 LDRB r1,[r0,#0x17]; 0x08022ee2 STRB.W r1,[r4,#0x2a]; earlier r0 load at 0x08022e88 resolves same base. Interrupted intermediate instructions prevent full register provenance proof. Field label SOH based on independent OEM archive schema.",
+        "limits": "Native source/algorithm, cache writer and equality with BatteryHealth or BMS Control health not verified."
+      },
+      "temperature_fallback": {
+        "gps": "0x08022ebe LDRB r2,[r5]; 0x08022ec0 LDRH r5,[r0,#8]; CMP r2,#0; IT NE; MOVNE r5,#0x19; 0x08022ed2 STRH.W r5,[r4,#0xb]",
+        "chassis": "0x0802196e LDRB.W r5,[r8,#0x5e]; 0x08021976 LDRH r6,[r0,#8]; CMP r5,#0; 0x0802197e IT NE; MOVNE r6,#0x19; 0x08021990 STRH.W r6,[r4,#0xb]",
+        "interpretation": "Both producer fragments select raw 25 when tested flag nonzero; archive temperature field offset 11. GPS first byte of 0x20008560 also used as is_disconnect per archive producer. Interrupted intervening instructions mean full conditional path is not guaranteed; do not treat 25 as proof of sensor health or universally invalidate all 25 C readings."
+      },
+      "additional_table_slots": [
+        {
+          "slot": "0x08058614",
+          "raw_pointer": "0x08031765",
+          "entry": "0x08031764",
+          "raw_hex": "9fed010a704700bf00000000",
+          "meaning": "Returns float32 +0.0 from literal 0x0803176c; parameter name unknown."
+        },
+        {
+          "slot": "0x08058618",
+          "raw_pointer": "0x08023e15",
+          "entry": "0x08023e14",
+          "raw_hex": "01482130704700bf84d90020",
+          "meaning": "Returns pointer 0x2000d9a5 (0x2000d984+0x21). No direct semantic label."
+        },
+        {
+          "slot": "0x08058608",
+          "raw_pointer": "0x0803688d",
+          "entry": "0x0803688c",
+          "raw_hex": "00207047",
+          "meaning": "Returns integer zero; function purpose unknown."
+        },
+        {
+          "slot": "0x080585ec",
+          "raw_pointer": "0x08036891",
+          "entry": "0x08036890",
+          "raw_hex": "014800787047",
+          "meaning": "Reads byte at literal RAM 0x2000849b; semantics unknown."
+        },
+        {
+          "slot": "0x080585f0",
+          "raw_pointer": "0x08031549",
+          "entry": "0x08031548",
+          "meaning": "Reads main cache +0x18 and compares strings; intact 0x0803159c ADD r1,r6,#0x21 followed by comparison call; literal at 0x080316ac -> intact SL6S4P. Supports battery identification-like path, not proven exact API or output mapping."
+        }
+      ],
+      "pdt_formatter": {
+        "gps": {
+          "candidate_entry": "0x08040c74",
+          "prologue": "e92d 4ff0; b09f",
+          "anchors": [
+            {
+              "xref": "0x08040ce6",
+              "literal_slot": "0x08040dcc",
+              "target": "0x080635b7",
+              "raw_printable_fragments": "pdt bat_level:%d bat_voltag... bat_current:%f bat_...ge_state:%d bat_fw_identfy:%s"
+            },
+            {
+              "xref": "0x08040db2",
+              "literal_slot": "0x08040dd0",
+              "target": "0x0806354a",
+              "raw_printable_fragments": "pdt bat_leve... bat_vol...:%f bat_current:%f bat_charge_st...%d bat_0_fw_identfy:%s"
+            }
+          ],
+          "intact_calls": [
+            "0x08040cbc -> 0x0802a1fc",
+            "0x08040cc2 -> 0x0802a3b0",
+            "0x08040cce -> 0x08029fbc",
+            "0x08040cda -> 0x0802a44c",
+            "0x08040d80 -> 0x0802a1fc",
+            "0x08040d92 -> 0x08029fbc",
+            "0x08040d9e -> 0x0802a44c"
+          ],
+          "notes": "0x0802a1fc is previously identified SOC wrapper. Exact semantics of other calls not assigned in this stage."
+        },
+        "chassis": {
+          "xref": "0x08023e12",
+          "literal_slot": "0x080246b8",
+          "target": "0x0805fe8f",
+          "raw_printable_fragments": "pdt bat...el:%d bat_vo...e:%f bat_current:%f bat_charge_state:%d bat_...dentfy:%s"
+        },
+        "limits": "Only static formatter/log-string references and calls. Not established as PDT53 handler, no command ID mapping, protobuf response, session handling or external endpoint. No extended cell/temperature fields proven in this formatter."
+      },
+      "remaining": [
+        "Find intact writes to main cache +0x17, trace FCC/RMC sources and identify remaining cache fields.",
+        "Trace registration/callers of GPS formatter 0x08040c74 and distinguish MCU PDT functions from SOC-side type53 handler.",
+        "Verify physical measurements independently; do not infer sensor validity from sentinel or health RAW."
+      ],
+      "changes": "Only three existing Markdown/JSON documents, no robot requests, settings, protections, firmware edits or EXE."
     }
   ],
   "open_questions": [

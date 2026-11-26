@@ -521,3 +521,35 @@ FPU: 0x08023a76..8c converts swapped halfword to float and VSTR to cache+0x28; 0
 Cell array candidate: 0x080239ba loads 0x20008560; repeated BL 0x0801bbfa and FPU VSTR to +80/+84/+92 (0x080239e4/f8/0x08023a20). Producer computes base+0x4c at 0x08022e8e, but intervening words and converter interrupted: possible overlap, not full six-cell mapping. Nearby original string anchors bw_bms_init_task (file+0x12b6c), bw_bms_msg_sync_send (+0x130e0), bw_bms_recv_task (+0x4c514). No direct xref to exact parser region or hardware UART peripheral verified.
 
 **Граница доказательств:** локализован участок обработки принятых данных, общие cache getters и таблица функций. Не восстановлены полный UART parser, native register map, точное заполнение CYCLE, источник FCC/RMC/SOH, PDT53 и подробный штатный LIVE путь. Не использовать внутренние адреса как команды. Следующий шаг — проследить остальные read-only getters и регистрацию, отдельно от PDT53. Только Markdown/JSON, без запросов к роботу, изменения firmware, зарядки, защит и EXE.
+
+## HM442 original OTA — SOH getter and PDT battery formatter, stage 6 (26.11.2026)
+
+Продолжение от d681d88. SHA-256 исходных трёх OTA совпадают с предыдущими этапами. Независимое чтение raw bytes, LLVM Thumbv8-M Main +fp-armv8, exact LE32 pointer scan к строкам. Без восстановления неизвестных bytes и исполнения firmware.
+
+**SOH candidate getter:** slot 0x080585d4 raw pointer 0x08031755, entry 0x08031754, bytes `b2490028c97d18bf0021c8b27047`: LDR r1,[pc,#0x2c8]; CMP r0,#0; LDRB r1,[r1,#0x17]; IT NE; MOVNE r1,#0; UXTB r0,r1; BX LR. Literal 0x08031a20 = 0x2000d984. Reads u8 at 0x2000d99b for zero argument, returns 0 for nonzero. AGLX producer GPS 0x08022ed0 LDRB r1,[r0,#0x17], 0x08022ee2 STRB.W r1,[r4,#0x2a]; earlier r0 literal 0x08022e88 resolves same base. Strong shared SOH-cache evidence (field name from verified archive), but interrupted intervening instructions prevent full pointer dataflow proof. No native source/algorithm, cache writer, or equality with BMS Control health established.
+
+**Temperature conditional fallback:** GPS 0x08022ebe LDRB r2,[r5]; 0x08022ec0 LDRH r5,[r0,#8]; CMP r2,#0; IT NE; MOVNE r5,#0x19; store at 0x08022ed2 output+0xb. Chassis 0x0802196e LDRB.W r5,[r8,#0x5e]; 0x08021976 LDRH r6,[r0,#8]; CMP r5,#0; 0x0802197e IT NE; MOVNE r6,#0x19; store at 0x08021990 output+0xb. Both choose raw 25 when tested flag nonzero. GPS first byte of 0x20008560 is also used for is_disconnect in producer; interrupted instructions limit full path proof. Raw 25 alone does not establish a healthy sensor, nor does it mean every 25 C reading is invalid.
+
+Additional table entries:
+
+| Slot | Entry | Verified local operation |
+|---|---|---|
+| 0x08058614 | 0x08031764 | Returns float32 +0.0, literal at 0x0803176c |
+| 0x08058618 | 0x08023e14 | Returns 0x2000d984+0x21 = 0x2000d9a5 |
+| 0x08058608 | 0x0803688c | Returns integer zero |
+| 0x080585ec | 0x08036890 | Reads byte at literal 0x2000849b |
+| 0x080585f0 | 0x08031548 | Reads main cache+0x18, compares strings; 0x0803159c adds +0x21; literal 0x080316ac points to SL6S4P |
+
+First four operations verified, parameter semantics unknown. Last supports battery identification-like path, not complete function mapping.
+
+### PDT battery formatter candidate
+
+GPS function region begins at 0x08040c74 (PUSH.W + SUB SP). Exact pointer scan + LDR xrefs establishes:
+- 0x08040ce6 -> literal 0x08040dcc -> 0x080635b7 string fragment `pdt bat_level:%d bat_voltag... bat_current:%f bat_...ge_state:%d bat_fw_identfy:%s`.
+- 0x08040db2 -> literal 0x08040dd0 -> 0x0806354a similar format with `bat_0_fw_identfy`.
+- Intact calls at 0x08040cbc / 0x08040d80 -> 0x0802a1fc (SOC wrapper previously observed); 0x08040cce / 0x08040d92 -> 0x08029fbc; 0x08040cda / 0x08040d9e -> 0x0802a44c; 0x08040cc2 -> 0x0802a3b0. Other call semantics not established here.
+- Chassis 0x08023e12 -> literal 0x080246b8 -> 0x0805fe8f analogous battery string fragment containing bat_current and bat_charge_state.
+
+This is direct evidence of a firmware PDT-related battery formatter (basic values), **not proof of handler type53**. Command routing, response serialization, session correlation and detailed external LIVE data remain open. No direct mapping to MamoSuite or Kit request established.
+
+Next: trace registration/callers of 0x08040c74; separate MCU formatting from SOC-side PDT53; locate SOH cache writer and FCC/RMC sources. Only Markdown/JSON; no firmware, charging parameters, protections, requests or EXE changes.
