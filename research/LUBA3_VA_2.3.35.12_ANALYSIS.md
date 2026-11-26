@@ -136,3 +136,32 @@ GPS getter 0x08029fe8: literal slot 0x0802a33c RAW 0x20008df0; LDR r1,[r1,#8], C
 Chassis callback 0x0802abf4: LDR r1,[pc,#0x11c], LDR r1,[r1,#0x30], CBZ; LDR r1,[pc,#0x10], LDRH r1,[r1,#0x24] at 0x0802abfc. Literal slot 0x0802ac0c содержит RAW 0x20076148. Это иной условный путь чтения cached halfword; прерванные инструкции ограничивают выводы. Не доказано соответствие источнику 31/169, BMS-native CYCLE, Maintenance или BMS Control field1. Не переносить результаты GPS на Chassis автоматически.
 
 **Открыто:** полного экспортированного BatteryInfo payload нет, размер 311 из лога не воспроизведён. fields=23 не приравнивать к количеству сериализованных групп. Для точного декодера нужны сборка групп, структура заголовков и оригинальный OEM payload; PDT53, источник расширенного AGLX 0x007E и LIVE маршрутизация пока не доказаны. Следующий шаг — статически проследить 0x0803af7c/0x080393f0 и источники BMS getters/0x007E writer отдельно. Только исследование, без отправки запросов, изменения прошивки, зарядных параметров, защит, сборки и публикации EXE.
+
+## HM442 original OTA — DATATRACE internal transport, stage 3 (26.11.2026)
+
+Продолжение от a0f66dc. SHA-256 исходных OTA повторно проверены; использовано LLVM Thumb disassembly mapped ELF и независимое чтение исходных bytes по file_offset=address−0x08010000+0x20. Не восстанавливались неизвестные инструкции.
+
+**GPS DATATRACE message object:** at 0x080306a6 (file+0x206c6) raw `40 f2 23 10 ad f8 1c 00` = MOVW r0,#0x123; STRH r0,[sp,#0x1c]. Объект начинается с sp+0x1c (0x0803068e). Передача r0=r7, r1=1 через BL 0x0803b018 at 0x080306d0. Следовательно, 0x0123 записывается в первый halfword внутреннего объекта DATATRACE. Chassis подтверждает store halfword at 0x0802fcfc, объект sp+0x1c и аргумент 1 перед BL 0x08039580, но непосредственная загрузка константы повреждена. **Не считать 0x0123 внешней BLE-командой, wire ID или PDT-запросом.**
+
+| Участок | GPS | Chassis |
+|---|---|---|
+| Wrapper | 0x0803b018 | 0x08039580 |
+| Router | 0x0803af7c | 0x080393f0 |
+| Selector byte object+2 | 0x0803af9a | 0x0803940e |
+| Predicate call (после сравнения с 1) | 0x08036414 | 0x08034cfc |
+| Alternate branch | 0x0803aae8 | 0x08038f80 |
+| Receiver callback | 0x0803823c | 0x08039490 |
+
+Обе версии: если selector=1 или predicate возвращает ненулевое значение, вызывается альтернативная функция; иначе формируется промежуточный объект. GPS BL 0x08038210 at 0x0803affc. Здесь LDRB r2,[r0,#0xa] at 0x08038214, CMP r2,#0x3d at 0x08038218. Chassis прямо показывает CMP r6,#0x3d at 0x0803946a; 0x08039474..7a raw `2f 48 50 f8 26 50 a5 b1`: загрузка literal base, LDR.W r5,[r0,r6,LSL #2], CBZ r5. Это таблица указателей объектов получателей (stride=4) с проверкой на null. Literal slot 0x08039534 RAW 0x2005c574; GPS slot 0x080382cc RAW 0x2001dcd8, но GPS часть index dereference прервана. RAM pointers не являются runtime dump.
+
+GPS 0x08038234..3c bytes `60 68 29 46 c2 68 20 46 90 47`: LDR r0,[r4,#4]; MOV r1,r5; LDR r2,[r0,#0xc]; MOV r0,r4; BLX r2. Chassis 0x0803948a..90 bytes `c2 68 01 a9 28 46 90 47`: LDR r2,[r0,#0xc]; ADD r1,sp,#4; MOV r0,r5; BLX r2. Литералы предупреждений receiver %d / link obj / failed рядом (GPS 0x080382d0/0x080382fc, chassis 0x08039538/0x08039564). Подтверждает непрямой вызов callback получателя. Точное имя модуля, фактическое значение selector и зарегистрированный callback DATATRACE пока неизвестны.
+
+Альтернативная ветка читает первый байт объекта, сравнивает с 0xfc и содержит indexed table с шагом 8. Само сравнение с 252 **не доказывает** связи с LubaMsg PDT type252; семантика другого поля не установлена.
+
+### Поиск producer расширенного BMS
+
+Проверены exact little-endian pointer patterns и кандидаты Thumb ADR/ADR.W (цель ±3 bytes) для FCC, CYCLE, SOH, battery_cell_2_voltage, фрагмента record_bms_ и других выбранных строк GPS, а также SOH и battery_cell_2_voltage Chassis. Прямых ссылок по этим шаблонам не найдено. Это ограниченный отрицательный результат, не доказательство отсутствия ссылок: возможны преобразованные слова, косвенные таблицы и вычисляемые адреса.
+
+GPS кластер file+0x4c532..0x4c6d1 содержит FCC/CYCLE/SOH, SL6S4P/SL6S5P, частично нарушенное имя record_bms_info_data, отдельные имена ячеек, raw_level/show_level. Важное исключение: найденное буквальное RMC\0 at file+0x55ab7 — окончание NMEA `$GNRMC`, не подтверждение BMS RMC. Архивная 49-byte schema остаётся независимо подтверждённой; её firmware producer в этом этапе не локализован.
+
+**Открыто:** регистрация receiver и конкретный SOC-получатель, полная структура сообщения, связь с PDT53, штатная подробная LIVE телеметрия. Следующий шаг — поиск регистрации receiver и сопоставление внутреннего объекта 0x0123 с читаемым SOC-side consumer; producer 0x007e и PDT53 исследовать независимо. Никаких запросов к роботу, модификаций firmware, зарядки, защит, сборок EXE.

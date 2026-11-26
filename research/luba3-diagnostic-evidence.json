@@ -2114,6 +2114,96 @@
         "Investigate cached BMS getters and 0x007e writer independently; inspect SOC MidWare/PDT sources when readable."
       ],
       "changes": "Documentation and machine-readable evidence only. No robot requests, settings, protections, application or EXE changes."
+    },
+    {
+      "id": "hm442_datatrace_internal_transport_2026_11_26",
+      "status": "direct_static_partial_internal_transport_verified",
+      "scope": "STATIC_ONLY",
+      "source_evidence": "hm442_datatrace_serializer_static_2026_11_26",
+      "source_hashes": {
+        "gps": "48fd5f806b9a5bbc61ed49c66f28763664b8ff68fabf4450dc87467d6d0cb4e3",
+        "chassis": "5a7efe7740e7f73c42db6085cd9400710de16e25e8ce6d4216521e50bab219d4"
+      },
+      "method": "sha256sum on extracted original OTA, LLVM Thumb disassembly of existing mapped ELF, independent raw byte reads at file offset=address-0x08010000+0x20. Unreadable/contradictory instruction spans not reconstructed.",
+      "gps_header": {
+        "mapped_address": "0x080306a6",
+        "file_offset": "0x206c6",
+        "raw_hex": "40f22310adf81c00",
+        "instructions": [
+          "MOVW r0,#0x123",
+          "STRH r0,[sp,#0x1c]"
+        ],
+        "object_base": "sp+0x1c (ADR via ADD r7,sp,#0x1c at 0x0803068e)",
+        "send_call": "0x080306d0",
+        "send_args": "r0=r7, r1=1",
+        "meaning": "constant 0x0123 in first halfword of internal DATATRACE message object; not established as wire message ID, BLE command or PDT request.",
+        "chassis_corroboration": "object base sp+0x1c and STRH at 0x0802fcfc, same r1=1 send argument; immediate load itself corrupted in chassis, not independently verified."
+      },
+      "router": {
+        "gps": {
+          "wrapper": "0x0803b018",
+          "router": "0x0803af7c",
+          "selector_load": "0x0803af9a LDRB r5,[r4,#2]",
+          "compare": "0x0803af9c CMP r5,#1",
+          "predicate": "0x08036414",
+          "alternate_branch": "0x0803aae8",
+          "receiver_branch": "0x0803affc BL 0x08038210",
+          "receiver_index_load": "0x08038214 LDRB r2,[r0,#0xa]",
+          "upper_bound": "0x08038218 CMP r2,#0x3d",
+          "callback": "0x08038234..0x0803823c LDR r0,[r4,#4]; MOV r1,r5; LDR r2,[r0,#0xc]; MOV r0,r4; BLX r2",
+          "callback_raw_hex": "60682946c26820469047",
+          "receiver_table_literal_raw": "0x2001dcd8",
+          "log_anchors": [
+            "0x080382d0",
+            "0x080382fc"
+          ],
+          "log_text": "[WARN] receiver %d ...; receiver %d failed"
+        },
+        "chassis": {
+          "wrapper": "0x08039580",
+          "router": "0x080393f0",
+          "selector_load": "0x0803940e LDRB r6,[r4,#2]",
+          "compare": "0x08039410 CMP r6,#1",
+          "predicate": "0x08034cfc",
+          "alternate_branch": "0x08038f80",
+          "receiver_index": "0x0803946a CMP r6,#0x3d; 0x08039474 LDR literal; 0x08039476 LDR.W r5,[r0,r6,LSL #2]; 0x0803947a CBZ",
+          "receiver_index_raw_hex": "2f4850f82650a5b1",
+          "receiver_table_literal_raw": "0x2005c574",
+          "callback": "0x0803948a LDR r2,[r0,#0xc]; ADD r1,sp,#4; MOV r0,r5; BLX r2 at 0x08039490",
+          "callback_raw_hex": "c26801a928469047",
+          "log_anchors": [
+            "0x08039538",
+            "0x08039564"
+          ],
+          "log_text": "[WARN] receiver %d find link obj failed (first string partly interrupted); receiver %d failed"
+        },
+        "alternate_path": "Both branches read first byte of original object and compare to 0xfc; indexed table with stride 8 and callback/list processing candidates. Not established as PDT252 merely because bound=252.",
+        "caveat": "Receiver-like selector byte +2 and callback-object table supported by both variants and warning text; actual destination numeric value for DATATRACE, endpoint identity and registered callback unknown. GPS index-load instruction survives but table dereference itself partly interrupted. Literal RAM values are raw, not runtime dumps. No claim of external accessibility."
+      },
+      "bms_anchor_search": {
+        "method": "Exact little-endian 32-bit pointer scan and 16-bit ADR / candidate ADR.W encoding target search within ±3 bytes on selected string anchors.",
+        "result": "No direct candidate references recovered for selected FCC, CYCLE, SOH, battery_cell_2_voltage, record_bms_ anchors in GPS; no direct candidate for battery_cell_2_voltage and SOH in chassis.",
+        "gps_string_cluster": {
+          "start_offset": "0x4c532",
+          "anchors": {
+            "FCC": "0x4c536",
+            "CYCLE": "0x4c53a",
+            "SOH": "0x4c540",
+            "record_bms_prefix": "0x4c559",
+            "battery_cell_2_voltage": "0x4c5ba",
+            "raw_level": "0x4c66f",
+            "show_level": "0x4c679"
+          },
+          "notes": "record name and multiple cell names partially interrupted. Exact RMC\\0 match at file+0x55ab7 is suffix of $GNRMC NMEA string, not BMS RMC evidence."
+        },
+        "limits": "Negative result for these exact reference patterns only; transformed words, indirect tables, computed pointers, other encodings possible. Archive 49-byte schema remains valid independent evidence; no producer address newly verified."
+      },
+      "next": [
+        "Locate receiver registration and object initialization in both images; match internal message class 0x0123 to SOC-side consumer using readable official MidWare or exported metadata.",
+        "Find producer of extended 0x007e via record registration or numeric identifiers with independent validation rather than string-only matching.",
+        "Continue PDT53 static handler investigation separately; do not send experimental requests."
+      ],
+      "changes": "Documentation only. No robot commands, settings, firmware or protection changes, no EXE."
     }
   ],
   "open_questions": [
