@@ -147,6 +147,66 @@
       "status": "archive_reported_partial",
       "sample_count": 47,
       "unknown_observed_codes": [8, 67, 98]
+    },
+    {
+      "id": "hm442_discovery_trace6_pdt53_2026_11_26",
+      "status": "direct_trace_verified_negative_result",
+      "source": [
+        "README(6).txt",
+        "trace(6).jsonl"
+      ],
+      "firmware": "2.3.35.12",
+      "model": "LUBA 3 AWD 5000",
+      "battery_profile": "BmsBwCd6S5P",
+      "application_version": null,
+      "robot_state_raw": 11,
+      "preflight_wheel_mps": 0,
+      "preflight_cutter": null,
+      "capture_start_utc": "2026-11-26T09:44:19.474Z",
+      "capture_end_utc": "2026-11-26T09:46:27.408Z",
+      "jsonl_records": 481,
+      "observation_seconds": 120,
+      "connected_estimate_seconds": 120,
+      "fresh_raw_estimate_seconds": 120,
+      "tx": 13,
+      "decoded_rx": 150,
+      "raw_frames": 161,
+      "dropped_capture": 0,
+      "generations": [
+        2
+      ],
+      "observed_reconnects": 0,
+      "observed_ff02_recoveries": 0,
+      "median_raw_gap_seconds": 0.993591,
+      "max_raw_gap_seconds": 1.040981,
+      "raw_control_counts": {
+        "0x04": 150,
+        "0x14": 11
+      },
+      "decoded_rx_counts": {
+        "type_248": 127,
+        "battery_130_46_measurement": 11,
+        "battery_130_46_without_measurement": 11,
+        "pdt_status_83_2": 1
+      },
+      "type_248_unique_payloads": 4,
+      "pdt53_requests": 1,
+      "pdt53_exact_session_matches": 0,
+      "battery_heartbeat_requests": 11,
+      "battery_measurements": 11,
+      "heartbeat_rx_during_tx_true": 9,
+      "heartbeat_rx_during_tx_false": 2,
+      "bms_control_78_requested": false,
+      "battery": {
+        "soc_percent": 41,
+        "voltage_v": 22.3,
+        "current_a_range": [
+          -0.67,
+          -0.64
+        ],
+        "charge_state_raw": 0
+      },
+      "limitations": "No decoded PDT53 or matching session; does not prove firmware interface absent. No measured temperatures, cell voltages, SOH or cycles. Short stable RX does not establish long-term stability. Logged TX timing and RX-during-TX flags are not physical latency or exact request-response correlation. Raw frames and robot identifiers not included."
     }
   ],
   "open_questions": [
