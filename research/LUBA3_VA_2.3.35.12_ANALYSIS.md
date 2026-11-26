@@ -283,3 +283,39 @@ GPS function region begins at 0x08040c74 (PUSH.W + SUB SP). Exact pointer scan +
 This is direct evidence of a firmware PDT-related battery formatter (basic values), **not proof of handler type53**. Command routing, response serialization, session correlation and detailed external LIVE data remain open. No direct mapping to MamoSuite or Kit request established.
 
 Next: trace registration/callers of 0x08040c74; separate MCU formatting from SOC-side PDT53; locate SOH cache writer and FCC/RMC sources. Only Markdown/JSON; no firmware, charging parameters, protections, requests or EXE changes.
+
+## HM442 original OTA — MCU PDT dispatcher and selector namespaces, stage 7 (26.11.2026)
+
+Продолжение от 63f1ba3. SHA-256 исходных GPS/Chassis/BMS OTA повторно проверены. LLVM Thumbv8-M Main +fp-armv8 disassembly mapped ELF, независимое чтение little-endian u16 из оригинальных OTA (file_offset=address−0x08010000+0x20). TBH destination=table_base+2*entry. Не восстанавливались нарушенные инструкции.
+
+### GPS MCU
+
+Dispatcher candidate entry 0x08025cc4. Intact 0x08025d5a..69 raw `98 f8 01 20 90 1e 7e 28 00 f2 5a 81 df e8 10 f0`: LDRB.W r2,[r8,#1]; SUBS r0,r2,#2; CMP r0,#0x7e; BHI.W 0x0802601a; TBH [pc,r0,lsl #1]. Table base 0x08025d6a, index selector−2, 127 entries.
+
+| Internal selector | Entry address | Original bytes | TBH destination |
+|---:|---|---|---|
+| 46 | 0x08025dc2 | 99 00 | 0x08025e9c |
+| 53 | 0x08025dd0 | 58 01 | 0x0802601a |
+
+46 target raw `22 aa 40 46 29 46 1a f0 e7 fe 81 e1`: ADD r2,sp,#0x88; MOV r0,r8; MOV r1,r5; BL 0x08040c74 at 0x08025ea2; B 0x080261ac. Это прямой вызов ранее найденного basic Battery Formatter с SOC/voltage/current/charge_state/fw identity. В disassembly один direct BL к entry; exact LE32 pointer scan 0x08040c74/75 не дал совпадений, не доказательство отсутствия других callers.
+
+53 target совпадает с out-of-range guard: 0x0802601a raw `8b a1 f4 f7 8d fd c4 e0`: ADR r1,#556 -> 0x08026248, BL 0x0801ab3a, B 0x080261ac. Оригинальный частично нарушенный литерал содержит `[INFO] pdt Unk...typeCommand`. 37 raw entries из 127 указывают на тот же target; не считать это полной инвентаризацией команд из-за нарушенных слов.
+
+### Chassis MCU — независимое подтверждение
+
+0x0802373c LDRB.W r2,[r9]; 0x08023740 SUBS r0,r2,#2; далее нарушенные инструкции, затем intact TBH [pc,r0,lsl #1] at 0x08023748. Table base 0x0802374c. Полная граница диапазона Chassis не установлена.
+
+| Internal selector | Entry address | Original bytes | TBH destination |
+|---:|---|---|---|
+| 46 | 0x080237a4 | 22 03 | 0x08023d90 |
+| 53 | 0x080237b2 | af 02 | 0x08023caa |
+
+46 входит в basic battery formatter region: 0x08023e12 -> literal 0x080246b8 raw 8ffe0508 -> 0x0805fe8f (частично нарушенная строка pdt bat...el:%d ... bat_current:%f bat_charge_state:%d); BL 0x080396f4 at 0x08023e26. 53 target raw `df f8 e0 19 3b e3`: LDR.W r1,[pc,#0x9e0]; B 0x08024328. Literal 0x0802468c -> 0x08062209, raw printable fragment `wINFO] pdt Unkonw typeCommandN...`. Downstream words interrupted; не утверждать конкретный код возврата. В первых 127 raw slots (окно по GPS, не доказанная граница Chassis) 35 destinations равны 0x08023caa. В Chassis также intact substring `pdt typeCommand:%d` at 0x08024593.
+
+### Разделение пространств команд
+
+**Подтверждено:** внутренний MCU typeCommand 46 ведёт к basic battery formatter в обоих образах; internal typeCommand 53 ведёт к unknown-command-like ветке в обоих образах. Согласуется с известным LIVE 130/46 по номеру и именам базовых полей, но полный маршрут от MessageBus до MCU не прослежен.
+
+**Не подтверждено:** тождество internal typeCommand53 и внешнего protobuf PDT_MOD_BATTERY=53 (LubaMsg type252, subtype19, receiver13). Предыдущие логи SOC показывают внутренние PDT53 handlers с совпадающими session IDs и задержками ~768–880 s, поэтому нельзя заключить, что робот вообще не обрабатывает PDT53. Возможный отдельный SOC handler или трансляция в другой MCU selector — гипотеза. Не менять таймауты/polling на основании статической таблицы и не отправлять неподтверждённые команды.
+
+Следующий приоритет: исследовать SOC-side PDT обработку и официальные Kit/APK/MidWare артефакты только статически, а не повторять поиск числового 53 в этом MCU диспетчере. Отдельно продолжать provenance FCC/RMC/cell. Нового LIVE endpoint или полного PDT53 payload нет. Только Markdown/JSON; firmware, приложение, настройки зарядки, защиты, EXE не изменялись.

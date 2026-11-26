@@ -2691,6 +2691,103 @@
         "Verify physical measurements independently; do not infer sensor validity from sentinel or health RAW."
       ],
       "changes": "Only three existing Markdown/JSON documents, no robot requests, settings, protections, firmware edits or EXE."
+    },
+    {
+      "id": "hm442_mcu_pdt_dispatch_46_53_static_2026_11_26",
+      "status": "direct_static_cross_variant_dispatch_verified_namespace_unresolved",
+      "scope": "STATIC_ONLY",
+      "source_hashes": {
+        "gps": "48fd5f806b9a5bbc61ed49c66f28763664b8ff68fabf4450dc87467d6d0cb4e3",
+        "chassis": "5a7efe7740e7f73c42db6085cd9400710de16e25e8ce6d4216521e50bab219d4",
+        "bms": "61b74deae29f5479b574af95ee1a020d4576498348e56b361bd2d1c6dfe2a7c9"
+      },
+      "method": "SHA256 of original extracted OTA files; LLVM Thumbv8-M Main +fp-armv8 disassembly of mapped ELF; independent little-endian uint16 read from original OTA at address-0x08010000+0x20, TBH target computed as table_base+2*entry. No modified bytes or execution.",
+      "gps": {
+        "dispatcher_candidate_entry": "0x08025cc4",
+        "selector_load": "0x08025d5a LDRB.W r2,[r8,#1]",
+        "index": "0x08025d5e SUBS r0,r2,#2",
+        "bound": "0x08025d60 CMP r0,#0x7e; 0x08025d62 BHI.W 0x0802601a",
+        "tbh": "0x08025d66",
+        "raw_hex": "98f80120901e7e2800f25a81dfe810f0",
+        "table_base": "0x08025d6a",
+        "entries": 127,
+        "selected": [
+          {
+            "selector": 46,
+            "slot": "0x08025dc2",
+            "raw_hex": "9900",
+            "halfword": 153,
+            "target": "0x08025e9c",
+            "target_raw_hex": "22aa404629461af0e7fe81e1",
+            "target_disassembly": "ADD r2,sp,#0x88; MOV r0,r8; MOV r1,r5; BL 0x08040c74 at 0x08025ea2; B 0x080261ac",
+            "role": "Previously identified basic battery formatter (SOC, voltage, current, charge state, firmware identity)."
+          },
+          {
+            "selector": 53,
+            "slot": "0x08025dd0",
+            "raw_hex": "5801",
+            "halfword": 344,
+            "target": "0x0802601a",
+            "target_raw_hex": "8ba1f4f78dfdc4e0",
+            "target_disassembly": "ADR r1,#556; BL 0x0801ab3a; B 0x080261ac",
+            "string_address": "0x08026248",
+            "string_printable_fragment": "[INFO] pdt Unk.1.TtypeCommand:...oC",
+            "role": "Same target as out-of-range guard; unknown-command-like log."
+          }
+        ],
+        "default_occurrences_raw": 37,
+        "default_occurrence_note": "Count of raw entries whose calculated target equals 0x0802601a, in 127 entries. Some unrelated table words interrupted; not a validated full command inventory.",
+        "formatter_xrefs": "One direct BL identified in disassembly, at 0x08025ea2. Exact LE32 pointer scan for 0x08040c74/75 found none; not proof of no other callers."
+      },
+      "chassis": {
+        "selector_load": "0x0802373c LDRB.W r2,[r9]",
+        "index": "0x08023740 SUBS r0,r2,#2",
+        "bound": "Following instructions interrupted; no independently established complete bound.",
+        "tbh": "0x08023748",
+        "raw_hex": "99f80020901e86b1f8f2b182dfe810f0",
+        "table_base": "0x0802374c",
+        "selected": [
+          {
+            "selector": 46,
+            "slot": "0x080237a4",
+            "raw_hex": "2203",
+            "halfword": 802,
+            "target": "0x08023d90",
+            "formatter_anchor": "0x08023e12 LDR.W r1,[pc,#0x8a4] -> literal 0x080246b8 raw 8ffe0508 -> 0x0805fe8f basic battery log; 0x08023e26 BL 0x080396f4",
+            "role": "Basic battery formatter region, corroborates selector 46."
+          },
+          {
+            "selector": 53,
+            "slot": "0x080237b2",
+            "raw_hex": "af02",
+            "halfword": 687,
+            "target": "0x08023caa",
+            "target_raw_hex": "dff8e0193be3",
+            "target_disassembly": "LDR.W r1,[pc,#0x9e0]; B 0x08024328",
+            "literal": "0x0802468c -> 0x08062209",
+            "string_printable_fragment": "wINFO] pdt Unkonw typeCommandN...o",
+            "role": "Unknown-command-like string, downstream instructions interrupted."
+          }
+        ],
+        "independent_string_anchor": "0x08024593: intact substring 'pdt typeCommand:%d\\n' (preceding [INFO] at +0x0802458b).",
+        "raw_53_target_occurrences_first_127": 35,
+        "occurrence_caveat": "First 127 slots compared as GPS-sized window, not independently established full Chassis bound."
+      },
+      "correlation": {
+        "known_from_existing_evidence": [
+          "LIVE MessageBus 130/46 contains bat_level, bat_voltage, bat_current, bat_charge_state, bat_fw_identfy.",
+          "OEM Kit PDT53 uses outer LubaMsg type252, subtype19, receiver13, nested PdtInfoReq.pdt_type=PDT_MOD_BATTERY.",
+          "Prior log evidence records delayed SOC-side handlers for PDT53 and PDT2, and queue saturation."
+        ],
+        "interpretation": "MCU internal typeCommand46 matches the basic telemetry field names and numerical sub-ID 46; direct cross-layer wire routing not yet established. Both MCU typeCommand53 entries route to unknown-command-like branches; this is NOT proof that external protobuf PDT53 is unsupported. Different selector namespaces must be kept separate. SOC/PDT module may translate external 53 to another internal request or obtain data from another source; not demonstrated.",
+        "limits": "No full MCU dispatch function recovered due interrupted instructions; no verified mapping of external PDT53 to MCU selector; no response payload or external LIVE endpoint newly established. No new robot requests."
+      },
+      "next": [
+        "Prioritize SOC-side PDT handler and OEM service client static evidence instead of repeating same internal numeric selector assumption.",
+        "Use available official MidWare/Kit/APK artifacts for read-only inspection; distinguish protobuf enums and MCU typeCommand values. Do not send unverified requests.",
+        "Continue independent BMS data provenance for FCC/RMC/cell values."
+      ],
+      "changes": "Documentation only; no firmware, charging parameters, safety mechanisms, application or EXE changes."
     }
   ],
   "open_questions": [
