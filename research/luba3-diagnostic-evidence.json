@@ -2423,6 +2423,167 @@
         "PDT53 linkage and supported LIVE detailed endpoint remain open. Do not equate AGLX producer with live request.",
         "No writes to device, firmware, charging parameters, protections or release."
       ]
+    },
+    {
+      "id": "hm442_bms_cache_function_table_rx_static_2026_11_26",
+      "status": "direct_static_partial_dataflow_with_interrupted_instructions",
+      "scope": "STATIC_ONLY",
+      "source_evidence": "hm442_aglx_007e_producer_static_2026_11_26",
+      "source_hashes": {
+        "gps": "48fd5f806b9a5bbc61ed49c66f28763664b8ff68fabf4450dc87467d6d0cb4e3",
+        "chassis": "5a7efe7740e7f73c42db6085cd9400710de16e25e8ce6d4216521e50bab219d4",
+        "bms": "61b74deae29f5479b574af95ee1a020d4576498348e56b361bd2d1c6dfe2a7c9"
+      },
+      "method": "Rechecked extracted original OTA SHA256; exact LE32 pointer search at all byte positions, PC-relative LDR xrefs in LLVM disassembly, targeted Thumbv8-M Main with +fp-armv8 (important: earlier disassembler omitted FPU instructions), independent raw literal/bytes inspection; no execution or reconstruction.",
+      "literal_xrefs_gps": [
+        {
+          "ram": "0x20008cc8",
+          "exact_literals": [
+            "0x08021e00",
+            "0x08022b1c",
+            "0x08023d54",
+            "0x08031544",
+            "0x080318a0"
+          ]
+        },
+        {
+          "ram": "0x2000d984",
+          "exact_literals": [
+            "0x08022e48",
+            "0x08022f10",
+            "0x08023dd0",
+            "0x08023e1c",
+            "0x080248dc",
+            "0x080316a0",
+            "0x080318a4",
+            "0x080319d4",
+            "0x08031a20"
+          ]
+        },
+        {
+          "ram": "0x20008560",
+          "exact_literal_count": 12
+        },
+        {
+          "ram": "0x20008df0",
+          "exact_literal_count": 6
+        }
+      ],
+      "function_table": {
+        "base": "0x080585c4",
+        "file_offset": "0x485e4",
+        "entries": [
+          {
+            "slot": "0x080585c8",
+            "pointer": "0x08031a19",
+            "role": "voltage getter by shared producer source +0"
+          },
+          {
+            "slot": "0x080585cc",
+            "pointer": "0x08031531",
+            "role": "current getter by shared producer source +4"
+          },
+          {
+            "slot": "0x080585d0",
+            "pointer": "0x08031539",
+            "role": "conditional cycle getter"
+          },
+          {
+            "slot": "0x080585dc",
+            "pointer": "0x08022e6d",
+            "role": "AGLX 49-byte producer"
+          },
+          {
+            "slot": "0x080585f0",
+            "pointer": "0x08031549",
+            "role": "unknown"
+          },
+          {
+            "slot": "0x08058618",
+            "pointer": "0x08023e15",
+            "role": "unknown"
+          }
+        ],
+        "registration": {
+          "caller": "0x08022aae LDR r0,[pc,#0x78]; 0x08022ab0 BL 0x0802a3e0",
+          "literal": "0x08022b28",
+          "literal_raw": "c4850508",
+          "callee": "0x0802a3e0 CBZ r0; LDR r1,[pc,#8]; LDR r2,[r1,#8]; CBNZ r2; STR r0,[r1,#8]; BX lr",
+          "callee_literal_raw": "f08dbfd0",
+          "caveat": "registration callee's literal at 0x0802a3ec is interrupted: low 16 bits 0x8df0 match 0x20008df0 but full value does NOT. Do not claim destination or exact cycle wrapper slot fully verified. Wrapper 0x08029fe8 contains intact literal reference to 0x20008df0 and dereference +8, but indirect slot instructions at 0x08029fee..f0 interrupted."
+        }
+      },
+      "getters": {
+        "voltage": {
+          "entry": "0x08031a18",
+          "instructions": "4801 ed900a00 4770; LDR r0, literal 0x08031a20 -> 0x2000d984; VLDR s0,[r0]; BX lr"
+        },
+        "current": {
+          "entry": "0x08031530",
+          "instructions": "48dc ed900a01 4770; LDR r0, literal 0x080318a4 -> 0x2000d984; VLDR s0,[r0,#4]; BX lr"
+        },
+        "cycle": {
+          "entry": "0x08031538",
+          "raw_hex": "08b100207047d848808e7047",
+          "instructions": "CBZ r0,0x0803153e; MOVS r0,#0; BX lr; LDR r0, literal 0x080318a0 -> 0x20008cc8; LDRH r0,[r0,#0x34]; BX lr",
+          "ram": "0x20008cfc",
+          "notes": "If argument nonzero returns 0; argument zero reads cached halfword. Producer 0x08022ef8..fc has intact LDRH r0,[r12,#0x34] / STRH r0,[r4,#0x2d]; earlier r12 literal at 0x08022e8a resolves same cache base, interrupted instructions limit full runtime dataflow."
+        },
+        "voltage_current_producer": "0x08022e88 loads 0x2000d984; 0x08022e96 LDRD r1,r2,[r0]; 0x08022e9e / a2 STR.W at output+3/+7. Same pair of slots as getters."
+      },
+      "receive_processing": {
+        "region": "0x08023688..0x08023d46 (partial region, not recovered function boundary)",
+        "stack_buffer": "0x0802368a ADD r10,sp,#0x10; 0x0802368e MOVS r1,#0x1e; 0x08023690 MOV r0,r10",
+        "input_ram_literal": "0x08023d58 -> 0x2000dee0",
+        "checksum_gate": {
+          "instructions": "0x08023a5a MOV r0,r10; MOVS r1,#0x15; BL 0x0801b992; LDRH r1,[sp,#0x25]; CMP r1,r0; BNE.W 0x08023d40",
+          "helper": "0x0801b992 MOVS r2,#1; B.W 0x0804ef54",
+          "crc_evidence": "0x0804ef66 byte load, XOR, shift, conditional XOR at 0x0804ef7a; literal 0x0804ef94 raw 01a0ffff, low halfword 0xa001 consistent with reflected CRC16; interrupted initialization/loop bound prevent claiming full algorithm."
+        },
+        "cache_target": "0x08023a7a loads 0x08023d54 -> 0x20008cc8",
+        "confirmed_local_sequences": [
+          {
+            "stack_offset": "0x16",
+            "cache_offset": "0x30",
+            "range": "0x08023aa6..0x08023aae"
+          },
+          {
+            "stack_offset": "0x1c",
+            "cache_offset": "0x36",
+            "range": "0x08023ac4..0x08023acc"
+          },
+          {
+            "stack_offset": "0x1e",
+            "cache_offset": "0x38",
+            "range": "0x08023ace..0x08023ad6"
+          },
+          {
+            "stack_offset": "0x20",
+            "cache_offset": "0x3a",
+            "range": "0x08023ad8..0x08023ae0"
+          },
+          {
+            "stack_offset": "0x22",
+            "cache_offset": "0x3c",
+            "range": "0x08023ae2..0x08023aea"
+          }
+        ],
+        "sequence": "LDRH from SP, REV, LSRS #16, STRH to r1; consistent big-endian input halfwords converted to native LE cache.",
+        "interrupted_cycle_writer": "0x08023aba..0x08023ac0 reads stack+0x1a and byte-swaps; at 0x08023ac2 raw 70 9c disassembles LDR r4,[sp,#0x1c0], NOT the expected STRH. Cannot prove that this branch writes cache+0x34. No native register numbers inferred.",
+        "float_paths": {
+          "aux": "0x08023a76..8c intact VMOV/VCVT/VMUL/VSTR s0,[r1,#40] after swapping stack+0x12; at 0x08023aa2 VSTR s0,[r1,#44], preceding source interrupted.",
+          "main": "0x080237c2 loads literal 0x08023e1c -> 0x2000d984; VSTR at 0x080237e4 (offset 0) and 0x0802380a (offset 4). Intermediate control/dataflow interrupted.",
+          "constants": "0x080236a2 VLDR s16 from 0x08023a38 (raw 0x3c23d70a ≈0.01), 0x080236a6 VLDR s18 from 0x08023a3c (raw 0x3dcccccd ≈0.1); observed multiply uses s18 at 0x08023a88 / 0x080237e0 and s16 at 0x08023a9e / 0x08023806. Do not assign exact wire scaling without intact path/capture."
+        },
+        "cell_candidate": "0x080239ba loads 0x20008560; repeated BL 0x0801bbfa and VSTR at 0x080239e4,+80; 0x080239f8,+84; 0x08023a20,+92. Producer computes base+0x4c at 0x08022e8e but intervening words and converter are interrupted. Candidate array overlap, not full six-cell mapping.",
+        "anchors": "GPS file offsets 0x12b6c bw_bms_init_task, 0x4c514 bw_bms_recv_task (partly interrupted following text), 0x130e0 bw_bms_msg_sync_send; no proven direct xref to this exact parser region or hardware UART peripheral.",
+        "limits": "No wire frame captured; no full parser, register map or UART hardware path claimed. No device requests."
+      },
+      "next": [
+        "Use table entries and intact getters to trace remaining sources of FCC/RMC/SOH and compare with chassis; verify actual source of CYCLE cache+0x34 without guessed bytes.",
+        "Identify PDT53 and supported OEM read-only LIVE response path separately; internal callbacks and archive writes are not external API."
+      ],
+      "changes": "Only three existing Markdown/JSON knowledge files; no firmware or settings changes; no EXE."
     }
   ],
   "open_questions": [

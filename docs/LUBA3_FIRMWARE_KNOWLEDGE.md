@@ -474,3 +474,50 @@ Computed lookup tables compared with original GPS OTA bytes:
 Both tables: each aligned 32-byte block contains exactly one 4-byte mismatch run. This directly quantifies the interrupted byte pattern in these selected known tables, **not proof of a global OTA transformation rule**. No reconstruction or firmware modification. CRC evidence independently supports identification of shared AGLX writer.
 
 Next: trace writers of GPS BMS RAM candidates and upstream BMS UART parsing, separately from PDT53 and DATATRACE. Source of 31 vs 169 cycles, native registers, PDT53 and LIVE detailed access remain unverified. Only Markdown/JSON.
+
+## HM442 original OTA — BMS cache getters and receive path, stage 5 (26.11.2026)
+
+Продолжение от ad57c5e. SHA-256 трёх исходных OTA повторно проверены. Exact LE32 pointer scan, PC-relative LDR xrefs, целевой LLVM Thumbv8-M Main disassembly с +fp-armv8 (важно: предыдущий режим не распознавал FPU), независимая проверка raw bytes. Нет исполнения или реконструкции прерванных слов.
+
+### Таблица функций GPS
+
+GPS 0x080585c4 (file+0x485e4) — таблица. Intact entries:
+
+| Slot | Raw Thumb pointer | Назначение по машинному коду |
+|---|---|---|
+| 0x080585c8 | 0x08031a19 | voltage getter |
+| 0x080585cc | 0x08031531 | current getter |
+| 0x080585d0 | 0x08031539 | conditional cycle getter |
+| 0x080585dc | 0x08022e6d | AGLX 49-byte producer |
+| 0x080585f0 | 0x08031549 | unknown |
+| 0x08058618 | 0x08023e15 | unknown |
+
+0x08022aae LDR r0,[pc,#0x78] -> literal 0x08022b28 raw c4850508; 0x08022ab0 BL 0x0802a3e0. Callee checks non-null r0 and empty object+8, then STR r0,[r1,#8] at 0x0802a3e8. Это подтверждает передачу таблицы в функцию регистрации; destination literal at 0x0802a3ec raw f08dbfd0 прерван (только младшие 16 bits совпадают с 0x20008df0). Не утверждать полную привязку к wrapper BatteryCycleTimes: 0x08029fe8 использует intact 0x20008df0 / +8, но выбор slot at 0x08029fee..f0 повреждён. Наличие producer pointer объясняет отсутствие прямого BL xref, не доказывает конкретный runtime caller.
+
+### Общие источники измерений
+
+- Voltage getter 0x08031a18: LDR r0, literal 0x08031a20 -> 0x2000d984; VLDR s0,[r0]; BX LR. Current getter 0x08031530: literal 0x080318a4 -> same base, VLDR s0,[r0,#4]; BX LR. Producer 0x08022e88 loads same base, LDRD at 0x08022e96, output STR.W +3/+7 at 0x08022e9e/a2. Shared cache slots strongly corroborated.
+- Cycle getter 0x08031538: raw `08b100207047d848808e7047`: CBZ r0,0x0803153e; MOVS r0,#0; BX LR; LDR r0, literal 0x080318a0 -> 0x20008cc8; LDRH r0,[r0,#0x34]; BX LR. Zero argument reads 0x20008cfc; nonzero returns 0. Producer at 0x08022ef8..fc LDRH r0,[r12,#0x34] / STRH r0,[r4,#0x2d], r12 loaded from same base at 0x08022e8a. Intervening disrupted words limit full execution path. No proven relation to conflicting text counter 31 or full DATATRACE callback.
+- Exact LE32 occurrences: 0x20008cc8 = 5, 0x2000d984 = 9, 0x20008560 = 12, 0x20008df0 = 6. Full relevant literal list in JSON.
+
+### Receive buffer / cache population
+
+GPS region 0x08023688..0x08023d46 (не доказанная полная граница функции). Stack buffer r10=sp+0x10 at 0x0802368a; input RAM literal 0x08023d58 -> 0x2000dee0. At 0x08023a5a..68 MOV r0,r10; MOVS r1,#0x15; BL 0x0801b992; LDRH r1,[sp,#0x25]; CMP r1,r0; BNE.W 0x08023d40. Helper -> 0x0804ef54; intact byte XOR, shift, conditional XOR loop fragments, literal 0x0804ef94 raw 01a0ffff (low16=0xa001). CRC16-like gate, not full proven CRC variant (init and loop bound interrupted).
+
+0x08023a7a loads 0x08023d54 -> 0x20008cc8. Intact local sequences LDRH from SP / REV / LSRS #16 / STRH to r1:
+
+| Stack offset | Cache offset | Instruction range |
+|---|---|---|
+| +0x16 | +0x30 | 0x08023aa6..ae |
+| +0x1c | +0x36 | 0x08023ac4..cc |
+| +0x1e | +0x38 | 0x08023ace..d6 |
+| +0x20 | +0x3a | 0x08023ad8..e0 |
+| +0x22 | +0x3c | 0x08023ae2..ea |
+
+Supports big-endian input halfwords converted to native cache. **CYCLE source writer not proven:** 0x08023aba..c0 reads stack+0x1a and swaps, but at 0x08023ac2 raw 70 9c is LDR r4,[sp,#0x1c0], not expected STRH to +0x34. Do not fill missing instruction from pattern or assign native BMS register numbers.
+
+FPU: 0x08023a76..8c converts swapped halfword to float and VSTR to cache+0x28; 0x08023aa2 VSTR to +0x2c (source interrupted). Main cache base 0x2000d984 from literal 0x08023e1c; VSTR at 0x080237e4/+0 and 0x0802380a/+4; intermediate flow interrupted. Constants from intact VLDR at 0x080236a2/a6: s16=0x3c23d70a (~0.01), s18=0x3dcccccd (~0.1), used in multiply in both regions. Do not establish complete wire scaling without intact path or capture.
+
+Cell array candidate: 0x080239ba loads 0x20008560; repeated BL 0x0801bbfa and FPU VSTR to +80/+84/+92 (0x080239e4/f8/0x08023a20). Producer computes base+0x4c at 0x08022e8e, but intervening words and converter interrupted: possible overlap, not full six-cell mapping. Nearby original string anchors bw_bms_init_task (file+0x12b6c), bw_bms_msg_sync_send (+0x130e0), bw_bms_recv_task (+0x4c514). No direct xref to exact parser region or hardware UART peripheral verified.
+
+**Граница доказательств:** локализован участок обработки принятых данных, общие cache getters и таблица функций. Не восстановлены полный UART parser, native register map, точное заполнение CYCLE, источник FCC/RMC/SOH, PDT53 и подробный штатный LIVE путь. Не использовать внутренние адреса как команды. Следующий шаг — проследить остальные read-only getters и регистрацию, отдельно от PDT53. Только Markdown/JSON, без запросов к роботу, изменения firmware, зарядки, защит и EXE.
