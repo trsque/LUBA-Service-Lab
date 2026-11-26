@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated": "2026-11-25",
+  "updated": "2026-11-26",
   "scope": "LUBA 3 HM442 battery and temperature diagnostics, offline evidence and existing live telemetry",
   "provenance": {
     "chat_title": "Разбор прошивки LUBA 3",
@@ -8,9 +8,57 @@
     "archive_findings": "reported_in_prior_chat_not_independently_rechecked_during_handoff",
     "firmware": "2.3.35.12",
     "application_baseline": "0.61.91-test",
+    "latest_reported_application": "0.61.99-test",
     "mamosuite": "2.13.1.0"
   },
   "evidence": [
+    {
+      "id": "bms_control_live_2026_11_26",
+      "status": "live_reported_in_prior_chat_not_independently_rechecked",
+      "battery_profile": "BmsBwCd6S5P",
+      "response_ms": 18.1,
+      "values": {
+        "battery_health_state_raw": 100,
+        "battery_cycles": 169,
+        "smart_charge": true,
+        "charge_soc_threshold_percent": 100,
+        "peak_valley_charge": null,
+        "charge_schedule": null
+      },
+      "cycles_cross_check": "matches Maintenance Report",
+      "limitations": "Health State is not yet validated SOH; temperatures and cell voltages absent.",
+      "reported_code_branch": "research/hm442-bms-control-staged",
+      "reported_build_status": "changes staged; new build and visual verification not confirmed"
+    },
+    {
+      "id": "ble_stability_2026_11_26",
+      "status": "reported_in_prior_chat",
+      "version": "0.61.99-test",
+      "long_test": {
+        "duration_seconds": 900,
+        "tx": 95,
+        "decoded_rx": 1013,
+        "raw_frames": 1103,
+        "connected_seconds": 868,
+        "fresh_raw_seconds": 845,
+        "reconnect_failures": 4,
+        "rx_recovered": false
+      },
+      "short_test": {
+        "duration_seconds": 120,
+        "battery_responses": 11,
+        "battery_requests": 11,
+        "decoded_rx": 145,
+        "raw_frames": 156,
+        "max_raw_gap_seconds": 1.054,
+        "reconnects": 0,
+        "capture_losses": 0,
+        "soc_percent": 42,
+        "voltage_v_range": [22.3, 22.4],
+        "idle_current_a_range": [-0.71, -0.64]
+      },
+      "limitations": "Short test does not establish long-term stability; connected status is not fresh RX."
+    },
     {
       "id": "live_battery_basic",
       "status": "live_observed",
