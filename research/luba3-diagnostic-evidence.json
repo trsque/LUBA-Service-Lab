@@ -428,6 +428,116 @@
         "mean_bms_current_reduction_percent": 3.30625
       },
       "limitations": "Repeated discrepancy over two snapshots is not proof of a calibration offset, scale error or IC failure. No synchronized external reference. Exact transition at 50% not captured; charge continues at 55–57%. No validated IC temperature, BMS temperature, cell voltages or SOH. No matched PDT2/PDT53. AGC units and triggering mechanism unconfirmed. Short test does not establish long-term BLE stability."
+    },
+    {
+      "id": "hm442_discovery_trace9_charging_2026_11_26",
+      "status": "direct_trace_verified",
+      "source": [
+        "README(9).txt",
+        "trace(9).jsonl"
+      ],
+      "firmware": "2.3.35.12",
+      "model": "LUBA 3 AWD 5000",
+      "battery_profile": "BmsBwCd6S5P",
+      "application_version": null,
+      "capture_start_utc": "2026-11-26T10:32:52.2574287Z",
+      "capture_end_utc": "2026-11-26T10:35:05.7872904Z",
+      "jsonl_records": 527,
+      "robot_state_raw": 11,
+      "preflight_wheel_mps": 0,
+      "observation_seconds": 120,
+      "connected_estimate_seconds": 119,
+      "fresh_raw_estimate_seconds": 119,
+      "tx": 17,
+      "decoded_rx": 161,
+      "raw_frames": 184,
+      "dropped_capture": 0,
+      "generations": [
+        2
+      ],
+      "observed_reconnects": 0,
+      "observed_ff02_recoveries": 0,
+      "median_raw_gap_seconds": 0.993409,
+      "max_raw_gap_seconds": 1.173886,
+      "raw_control_counts": {
+        "0x04": 161,
+        "0x14": 23
+      },
+      "decoded_rx_counts": {
+        "type_248": 133,
+        "battery_130_46_measurement": 12,
+        "battery_130_46_without_measurement": 12,
+        "charging_info_130_9_measurement": 1,
+        "charging_info_130_9_without_measurement": 1,
+        "maintenance_244_39": 1,
+        "pdt_status_83_2": 1
+      },
+      "type_248_unique_payloads": 4,
+      "pdt53_requests": 1,
+      "pdt2_requests": 1,
+      "pdt_exact_session_matches": 0,
+      "battery_heartbeat_requests": 11,
+      "heartbeat_rx_during_tx_true": 7,
+      "heartbeat_rx_during_tx_false": 4,
+      "battery": {
+        "measurements": 12,
+        "soc_percent_start": 70,
+        "soc_percent_end": 72,
+        "voltage_v_range": [
+          24.4,
+          24.5
+        ],
+        "current_a_range": [
+          6.97,
+          7
+        ],
+        "mean_current_a": 6.983333333333333,
+        "mean_calculated_power_w": 171.03341666666668,
+        "charge_state_raw": 2
+      },
+      "charging_information": {
+        "time_utc": "2026-11-26T10:32:54.6320773Z",
+        "measurement_count": 1,
+        "fields": {
+          "charger2ic_V": 26.37,
+          "charger2ic_A": 6.72,
+          "ic2battery_V": 24.5,
+          "ic2battery_A": 8.32,
+          "ic_T": 0
+        },
+        "temperature_validated": false,
+        "calculated_input_power_w": 177.2064,
+        "calculated_output_power_w": 203.84,
+        "apparent_ratio_percent": 115.02970547339147,
+        "nearest_bms_current_a": 6.99,
+        "nearest_bms_voltage_v": 24.4,
+        "nearest_bms_calculated_power_w": 170.556,
+        "ic_minus_bms_current_a": 1.33,
+        "time_offset_seconds_approx": 1.521,
+        "efficiency_validated": false
+      },
+      "maintenance": {
+        "battery_cycles": 169,
+        "agrees_with_prior_bms_control": true,
+        "decoded_cutter_hours": 477.8
+      },
+      "bms_control_78_requested": false,
+      "comparison_traces_7_8_9": {
+        "ic_minus_bms_current_a": [
+          1.33,
+          1.32,
+          1.33
+        ],
+        "nearest_bms_calculated_power_w": [
+          170.89,
+          170.408,
+          170.556
+        ],
+        "mean_bms_current_reduction_percent_from_trace7": 5.4389528323177565,
+        "constant_power_hypothesis": true,
+        "additive_offset_hypothesis": true
+      },
+      "limitations": "Three discrete charging snapshots support but do not prove constant-power control or additive sensor offset. No simultaneous external reference or low-current measurements. Apparent IC power ratio is not efficiency. No validated IC or battery temperature, cell voltages or SOH. No matched PDT2/PDT53. Short stable test not proof of long-term BLE stability. No correction applied."
     }
   ],
   "open_questions": [
