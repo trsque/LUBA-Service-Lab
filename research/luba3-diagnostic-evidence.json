@@ -2896,6 +2896,100 @@
         "Resume actual original MidWare/APK/Kit binary inspection when runtime available. Locate getRealTimeBmsData and PdtInfoRsp producer with independently verifiable evidence.",
         "No changes to polling, decoder, commands, firmware, charge settings, protections or EXE during firmware-only research."
       ]
+    },
+    {
+      "id": "hm442_soc_pdt_handler_timing_derived_2026_11_27",
+      "status": "derived_from_previously_verified_archive_events_not_new_binary_evidence",
+      "scope": "OFFLINE_TIMING_REANALYSIS_ONLY",
+      "source_commit": "1744f03c1a3883a5844eb16a89e4c0c21e8846fc",
+      "source_evidence": "hm442_pdt_internal_queue_and_bms_control_counter_conflict_2026_11_26",
+      "method": "Group the nine preserved event rows by date, log filename and handler timestamp; subtract session epoch ms and handler times. No original archive bytes reread this stage.",
+      "counts": {
+        "events": 9,
+        "distinct_handler_timestamp_groups": 7,
+        "pdt53": 4,
+        "pdt2": 5
+      },
+      "paired_events": [
+        {
+          "file": "pdt_20261125_122710.txt",
+          "handler_time": "13:24:02.427",
+          "source_lines": [
+            42313,
+            42319
+          ],
+          "session_gap_ms": 2530,
+          "delay_difference_s": 2.53
+        },
+        {
+          "file": "pdt_20261125_143639.txt",
+          "handler_time": "15:07:50.101",
+          "source_lines": [
+            41358,
+            41362
+          ],
+          "session_gap_ms": 2531,
+          "delay_difference_s": 2.531
+        }
+      ],
+      "same_file_intervals": {
+        "file": "pdt_20261126_102225.txt",
+        "handler_times": [
+          "10:37:05.722",
+          "10:38:55.724",
+          "10:48:05.703"
+        ],
+        "types": [
+          53,
+          2,
+          2
+        ],
+        "handler_interval_ms": [
+          110002,
+          549979
+        ],
+        "session_interval_ms": [
+          214325,
+          548858
+        ],
+        "candidate_grid_ms": 110000,
+        "residual_ms": [
+          2,
+          -21
+        ],
+        "grid_multipliers": [
+          1,
+          5
+        ]
+      },
+      "delay_seconds": {
+        "pdt2": {
+          "n": 5,
+          "min": 765.15,
+          "median": 769.142,
+          "max": 877.659
+        },
+        "pdt53": {
+          "n": 4,
+          "min": 767.68,
+          "median": 875.6295,
+          "max": 880.115
+        }
+      },
+      "interpretation": "Two pairs share identical logged handler timestamp although session creation is separated by ~2.53 s. Delays affect both types. Two intervals near multiples of 110 s are a hypothesis-generating observation only; shared release, scheduling, logging timestamp reuse/batching or upstream delay are possible. No proof of a periodic timer, queue ownership, causality, exact enqueue/dequeue timestamps or transmitted response. Small selected sample cannot establish latency distribution or PDT53-specific slowdown.",
+      "availability": {
+        "library_all_seven_found": true,
+        "materialize_tool_reported_success": [
+          "Luba-VA_2_3_35_12.zip",
+          "MamoSuite_2.13.1.0.apk",
+          "MammotionKit(4).zip"
+        ],
+        "runtime": "ClientError in container and Python; local bytes not read; no new SHA256 or disassembly"
+      },
+      "next": [
+        "Recover actual MidWare/APK binary read access; verify source hashes and inspect container/ELF and AOT call paths.",
+        "Inspect all original PDT log events for common timestamps, full intervals, logging semantics, and scheduler/queue anchors; test candidate 110 s grid against larger offline sample without device requests."
+      ]
     }
   ],
   "open_questions": [
