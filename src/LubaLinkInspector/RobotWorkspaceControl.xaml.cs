@@ -15,6 +15,7 @@ using WpfButton = System.Windows.Controls.Button;
 namespace LubaLinkInspector;
 
 // Verified DeviceWorkState mappings: 11 => "ГОТОВ", 13 => "РАБОТАЕТ", 14 => "ВОЗВРАЩАЕТСЯ", 19 => "ПАУЗА".
+// Нет входящих пакетов — watchdog официального приложения контролирует молчаливый BLE-сеанс.
 
 public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 {
