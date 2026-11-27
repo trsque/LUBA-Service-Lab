@@ -641,3 +641,31 @@ Source HEAD `811434d807cef9ae8fe0897082b98c14ab8a6c5c`. Rehashed saved original 
 **Explicit worker-count evidence:** ten original lines say PDT thread pool initialized with 4 threads. Example pdt_20261125_100433.txt line175, 25 Nov10:04:34.052. All anchors in JSON. This supports prior 413 groups of four forwarding messages; not proof of actual occupancy at every time or queue size. Initial four forwards lines177/181/185/189, first four failures382/384/386/388 with retries383/385/387/389. First forward10:04:34.052, first failure10:04:44.052. Later same-ms failure and EMBED_SERVICE receipt can represent subsequent retry/new task, not necessarily immediate failure of that packet. Prior correlation is not same-packet matching.
 
 **Full original PDT ingress/drop proximity:** type244 ingress76853, type252 ingress373, queue-full75269. For each queue-full line strip ANSI color sequences and skip blank preceding lines; classify immediately preceding nonblank ingress marker when present. 74594 preceded by type244, 355 by type252, 320 by other line. Same timestamp subset 61055 and304 respectively. Example pdt_20261125_100433.txt lines375/377 at10:04:42.843 and390/392 at10:04:44.493 show type252 ingress then queue-full at same timestamp. This is strong temporal/line proximity, not identified packet drop or request loss rate; concurrent dispatch and duplicates not excluded. Exact recv LubaMsg_sys_tag subtype58 marker count zero in inspected PDT files; not proof no outgoing response. No new LIVE route or exact -35 semantics. PID/RSS causal analysis still open. No device requests, OEM execution, application source changes, firmware, charging or protection changes.
+
+## HM442 stage 9B.12 — BLE connection correlation and residual PDT work (27.11.2026)
+
+Source HEAD `96e65675a20fc754bd7afe8a910446df9cda119e`. Reopened original archive `Luba-VAMNCL6A_20261126_151718(1).zip`, independently rehashed SHA-256 `a76adaa72171e1ce1c0f82bf8fed4f3fc770d7247fc66ee5ee7fc46590f042d9`. Read original PDT and bluetoothd text members in full (ZIP CRC checked). Parsed exact ingress marker type244/252 and BTD connect/disconnect timestamps, filtered calendar dates 25/26 Nov (18 type244 and 2 type252 undated records excluded from prior totals). Sort events, classify by last observed BLE state within same date; initial state unknown, no cross-day carry. One distinct peer identifier in 52 events (26 connects/26 disconnects); identifier not retained.
+
+| Date | State | type244 | type252 |
+|---|---|---:|---:|
+| 25 Nov | connected | 57362 | 171 |
+| 25 Nov | disconnected / unknown | 0 | 0 |
+| 26 Nov | connected | 19232 | 191 |
+| 26 Nov | disconnected | 0 | 0 |
+| 26 Nov | unknown | 241 | 9 |
+
+Dated totals 76835/371. All ingress with known state during connected intervals. Strong association with BLE sessions, not packet identity or app attribution. Type244 lengths 53 (34326) and 65 (16998) dominate; full histogram in JSON. Maximum observed 24 type244 records per calendar second. Cannot infer actual payload solely from length.
+
+**Residual processing during disconnection:** 25 completed disconnect->next connect intervals within same day, [start,end), total5915963 ms. Zero new type244/252 ingress; 36 thread-pool forward,468 EMBED_SERVICE fail(-35),428 retries,zero queue-full markers. Long interval 25 Nov16:32:52.862..16:56:50.955 (1438093 ms), bluetoothd_20261125_151233.txt lines255/331: pdt_20261125_151232.txt lines13276..15528 include 32 forwards,380 failures,344 retries and zero ingress244/252. Consistent with previously queued work continuing after disconnect; not task identity or continuous log coverage across every second. Does not show that the disconnect itself repairs service.
+
+**Service Lab trace comparison limitation:** original Project trace(6)..trace(10).jsonl materialization denied (no authorized raw-byte path), direct files.read internal error. Used only previously saved capture windows and TX counts from existing JSON evidence, rounded to milliseconds; newly counted original robot log markers. Not independent trace reread or wire matching.
+
+| Trace (26 Nov) | Prior TX count | SOC ingress244 | SOC ingress252 | fail(-35) | retries | queue-full |
+|---|---:|---:|---:|---:|---:|---:|
+| 6 | 13 | 19 | 1 | 52 | 48 | 16 |
+| 7 | 17 | 23 | 2 | 56 | 52 | 21 |
+| 8 | 17 | 22 | 2 | 56 | 52 | 20 |
+| 9 | 17 | 20 | 2 | 56 | 52 | 18 |
+| 10 | 23 | 6 | 2 | 56 | 52 | 6 |
+
+Totals 87 prior TX vs 90 type244 and 9 type252 SOC entries in five windows. Different counting layers and clock precision; no one-to-one correlation. Original Service Lab source at pinned HEAD LubaProtocol.cs line17 type244 constant, lines180..197 and381..396 wrapped diagnostic construction including field57. This proves capability, not actual frequency or identity of all bulk ingress. OEM descriptor from stage9B.11 identifies container, not sender. No attribution of full stream to OEM Kit, Service Lab or other origin without actual capture. No new LIVE route or SOC handler. No device requests, no modifications beyond research documentation.
