@@ -798,3 +798,29 @@ Original `APP-HM442-6.0.0.2252-e8a45c54.ota`, 302049432 bytes, SHA-256 `bf93b830
 | Maximum block size from library | 131072 | 131072 |
 
 **MidWare specific finding:** raw header word 0x810c5c declares compressed block length 1057163, exceeding maximum by 926091 bytes (8.0655x limit). This is sufficient structural reason why standard Zstd cannot process the stored stream at +32. For modem, first declared block length is valid, yet decoding also fails. Exact reason for modem corruption and intended MidWare bytes remain unknown. This is not proof of encryption, a universal 4-of-32 transformation, or a repair method. No modified OTA generated, no SOC executable recovered. No new LIVE route. No robot commands or Service Lab source/firmware/protection changes.
+
+## HM442 stage 9B.6 — cross-version MidWare/BSP and manifest comparison (27.11.2026)
+
+Source HEAD `73d903794a0ede5c48efa6d0a9486a6b0bb42774`. Previous Library archive VA 2.3.31.69 (492440879 bytes, SHA-256 `b4ab0b593c27a38f8ac47fcbc8f6d67db249b4a41f0b3d73aff91881c0b3ac32`) compared directly with release copy VA 2.3.35.12 (492590067 bytes, SHA-256 `76325493e5ea55788f9efeddfdec25127eac96d6fc4448de93231088371da822`). Python zipfile streamed referenced entries to EOF with CRC validation and SHA-256; both original manifests have 23 unique identify records referencing 21 distinct OTA files plus manifest (22 ZIP entries).
+
+16/23 manifest records have identical file SHA-256; 7/23 differ: 1-HM442MCUGPSH5, 1-LB2PLMCuH5, 11-LB2PLX5Bsp, 12-LB2PLX5MidWare, 203-LB2PLFCutterG4, 3-LB2PLWheelG4, 4-LB2PLWheelG4. Two wheel IDs share one OTA. All three BMS files (6S5P 5.17, 6S4P 4.17, 6S4P 9600 6.3) and modem 80514 unchanged byte-for-byte; exact hashes in JSON. This does not imply identical runtime state. X5 BSP, MidWare, MCU Chassis and GPS Chassis changed. Manifest MidWare component revisions: algorithm unchanged 1afdf148a; nav fa355815f -> 38320ac99; mower_perception_v2 65cb481c -> e6b31adb; mower_lidar_mapping 0488f762 -> 8cdb185e; luba-v-midware d6486b72a -> 97605fae9. Manifest labels only, not source-level causation.
+
+| MidWare | Bytes | SHA-256 | First block raw | Declared length |
+|---|---:|---|---|---:|
+| 6.0.0.1735 | 301913535 | `deefc40db707b2c84640a3c5d79b70a89cae06ebeefac5e268032508a120f669` | 3c9737 | 455399 |
+| 6.0.0.2252 | 302049432 | `bf93b8307d1e8e404cc82bfc98506f55d4ae18e2cc05d442613ae096442b5c04` | 5c0c81 | 1057163 |
+
+Both frame headers at file+32 are 28b52ffd0068, window 8388608, unknown content size, no dictionary or checksum, header length6. First block at +38, type2, last=0. libzstd 1.5.7 getFrameHeader succeeds, decompressStream on original 2 MiB prefix with 1 MiB output buffer returns Data corruption detected, input/output positions zero. Both declared sizes exceed max131072; structural failure predates 6.0.0.2252. Modem is byte-identical across versions; first block size235 valid but stream fails. No transformation inferred.
+
+Survey: each ZIP has 20 entries starting ATO. Raw LE32 at offset4 equals neither full entry length nor entry length-32 in any of 40 observations; full size minus raw LE32 ranges -39762..46537 (old) and -39762..49567 (new); all absolute differences <=65535. Not proof of a length field, transformation or repair rule.
+
+### Additional X5 BSP original container evidence
+
+Both BSP versions start CVQH and have Zstd magic at file+128. Frame header 28b52ffd8468f3624638, content size 944136947, window8388608, checksum flag1, dictionary0. First block offset138 (0x8a), compressed type2 and last=0.
+
+| BSP | Bytes | SHA-256 | First block | Declared size | Raw LE64 at +120 | Actual size minus128 |
+|---|---:|---|---|---:|---:|---:|
+| 1.0.0.439 | 90669059 | `f614f842be10ef22bd803b821ba4d88842c5b666effa0ccb2bb72d047a27e614` | 7c1800 | 783 | 90668931 | 90668931 |
+| 1.0.0.442 | 90670309 | `2719f762464a45322cdf392b83f79d7787f9a03b8e98cc8123146b32429e5e51` | 4c1e00 | 969 | 90687319 | 90670181 |
+
+Both first block lengths valid, but libzstd stream test returns Data corruption detected with input/output positions 0. Old BSP raw LE64 at120 equals remaining size; new differs by17138, so semantics not established. Separate CVQH vs ATO wrapper formats. No recovered SOC/BSP executable, no proof of encryption or universal 4-of-32 transformation, no byte repair attempted. Continue OEM app object-pool resolution and static PDT handler research; no robot requests, Service Lab source, firmware, charging or protection changes.
