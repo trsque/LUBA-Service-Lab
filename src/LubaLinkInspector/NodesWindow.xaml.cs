@@ -52,6 +52,7 @@ public partial class NodesWindow : Window
         Interval = TimeSpan.FromMilliseconds(250)
     };
     private bool _connectCheckingBusy;
+    private string? _autoConnectCheckingRobotKey;
     private DateTimeOffset _connectCheckingCaptureStartedAt = DateTimeOffset.MinValue;
     private bool _electronicsFastProbeBusy;
     private bool _electronicsFastProbeBumperTurn;
@@ -1500,6 +1501,13 @@ public partial class NodesWindow : Window
         TestingMamoSuiteComparisonText.Text = compared;
         TestingMamoSuiteComparisonText.Foreground = (MediaBrush)FindResource(
             compared.StartsWith("MATCH", StringComparison.Ordinal) ? "AccentBrush" : "WarnBrush");
+    }
+
+    private async Task RunAutomaticConnectCheckingAsync()
+    {
+        await Task.Delay(700);
+        if (!IsLoaded || _connectCheckingBusy || ConnectCheckingRequested is null) return;
+        await RunConnectCheckingAsync();
     }
 
     private async void RunConnectCheckingButton_Click(object sender, RoutedEventArgs e) =>
@@ -8951,6 +8959,15 @@ public partial class NodesWindow : Window
         SetDischargeSessions(_diagnosticRuns.Load("Discharge", identity.StableKey, identity.RobotName));
         ChargingHistoryExpander.Header =
             $"История зарядных сессий · {identity.RobotName} · {identity.ProductName}";
+
+        // Start one safe, non-motion MamoSuite Connect Checking snapshot when a
+        // robot is newly connected. Motor rotation tests remain explicit/manual.
+        if (!string.Equals(_autoConnectCheckingRobotKey, identity.StableKey,
+                           StringComparison.OrdinalIgnoreCase))
+        {
+            _autoConnectCheckingRobotKey = identity.StableKey;
+            _ = Dispatcher.BeginInvoke(new Action(() => _ = RunAutomaticConnectCheckingAsync()));
+        }
     }
 
     public void ConfigureProductModel(string? productModelName, int liftMinimum, int liftMaximum)
