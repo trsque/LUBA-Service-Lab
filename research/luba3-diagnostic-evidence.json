@@ -3302,6 +3302,242 @@
         "Fixed-layout parser is distinct in structure from known 49-byte AGLX and text PdtItem; no relationship established.",
         "No commands sent; no app/firmware/protection changes."
       ]
+    },
+    {
+      "id": "hm442_mamosuite_197byte_parser_and_shared_builder_stage9b3_2026_11_27",
+      "status": "confirmed_local_arm64_dataflow_and_common_builder; semantics_and_transport_unresolved",
+      "scope": "STATIC_ONLY_OEM_APP_BINARY",
+      "source_commit": "2ae3a7a4e72d8d6e301188eb4c1687e02122b2f4",
+      "source": {
+        "apk": "MamoSuite_2.13.1.0.apk",
+        "entry": "lib/arm64-v8a/libapp.so",
+        "entry_sha256": "c49e09baa76fe278eaa867724910301cf823aaa50eb4675b1c2a0f947ee21411",
+        "method": "SHA-256 rechecked on extracted ELF; LLVM -D disassembly, readelf and independent little-endian raw bytes/B/BL scan of .text 0x4e0000..0x11a56ff. Blutter output remains unavailable in this runtime."
+      },
+      "parser197": {
+        "entry": "0x110fa3c",
+        "direct_callers": [
+          {
+            "site": "0xb50ff4",
+            "bytes": "92fa1694",
+            "parent": "0xb50e74"
+          }
+        ],
+        "guard": "length >=198 and first byte 0x12 -> skip=1, otherwise skip=0; reject remaining <197; slice bounds skip..skip+197",
+        "string_helper": {
+          "entry": "0x1110184",
+          "behavior": "bounds start/length; scan bytes up to first NUL or bounded end (LDRB 0x1110214 raw 005e4039, CBZ 0x1110218 raw 800000b4); calls slicing/conversion helpers 0x5a4dac,0x500c6c,0x4fc2a4; string-like result, exact encoding not established",
+          "fields": [
+            {
+              "offset": 0,
+              "length": 32,
+              "call": "0x110fc68"
+            },
+            {
+              "offset": 32,
+              "length": 16,
+              "call": "0x110fc84"
+            },
+            {
+              "offset": 60,
+              "length": 16,
+              "call": "0x110fd18"
+            },
+            {
+              "offset": 78,
+              "length": 16,
+              "call": "0x110fd5c"
+            },
+            {
+              "offset": 94,
+              "length": 32,
+              "call": "0x110fd78"
+            },
+            {
+              "offset": 157,
+              "length": 31,
+              "call": "0x110fbdc",
+              "length_byte": 156
+            }
+          ]
+        },
+        "loads": [
+          {
+            "offset": 48,
+            "type": "u16",
+            "va": "0x110fcac"
+          },
+          {
+            "offset": 50,
+            "type": "u16",
+            "va": "0x110fcc0"
+          },
+          {
+            "offset": 52,
+            "type": "u32",
+            "va": "0x110fcd4"
+          },
+          {
+            "offset": 56,
+            "type": "u16",
+            "va": "0x110fce8"
+          },
+          {
+            "offset": 58,
+            "type": "i16",
+            "va": "0x110fcfc",
+            "bytes": "4a68a178"
+          },
+          {
+            "offset": 76,
+            "type": "u16",
+            "va": "0x110fd40"
+          },
+          {
+            "offset_formula": "126+2*i",
+            "type": "u16",
+            "va": "0x110fe2c",
+            "bytes": "28686078",
+            "allocation_argument": 6,
+            "loop_bound": "length read from allocated object, not literal 6 at loop compare"
+          },
+          {
+            "offset": 138,
+            "type": "f32",
+            "va": "0x110fe64"
+          },
+          {
+            "offset": 142,
+            "type": "f32",
+            "va": "0x110fea8"
+          },
+          {
+            "offset": 146,
+            "type": "u32",
+            "va": "0x110ff54"
+          },
+          {
+            "offset": 150,
+            "type": "u32",
+            "va": "0x110ff68"
+          },
+          {
+            "offset": 154,
+            "type": "u16",
+            "va": "0x110ff7c"
+          },
+          {
+            "offset": 156,
+            "type": "u8",
+            "va": "0x110fbb4",
+            "bytes": "49686138"
+          },
+          {
+            "offset": 188,
+            "type": "u16",
+            "va": "0x110ffa4"
+          },
+          {
+            "offset": 190,
+            "type": "u16",
+            "va": "0x110ffcc"
+          },
+          {
+            "offset": 192,
+            "type": "u8",
+            "va": "0x110fff4"
+          },
+          {
+            "offset": 193,
+            "type": "u8",
+            "va": "0x111001c"
+          },
+          {
+            "offset": 194,
+            "type": "u8",
+            "va": "0x1110044"
+          },
+          {
+            "offset": 195,
+            "type": "u8",
+            "va": "0x111006c"
+          },
+          {
+            "offset": 196,
+            "type": "u8",
+            "va": "0x1110094"
+          }
+        ],
+        "result": {
+          "allocation": "0x11100a0 BL 0x1110178",
+          "stores": [
+            {
+              "site": "0x11100ac",
+              "bytes": "027000b8",
+              "tagged_object_offset": 7,
+              "source": "helper slice offset 0 length 32, stack slot -0x148"
+            },
+            {
+              "site": "0x11100b8",
+              "bytes": "02b000b8",
+              "tagged_object_offset": 11,
+              "source": "helper slice offset 157 length 31, stack slot -0x130; if byte156 >0 and <= converted object length, take prefix through 0x4fa504 and 0x4fc2a4"
+            }
+          ],
+          "return": "0x11100c4",
+          "numeric_field_visibility": "not directly stored in the visible returned object; do not infer UI telemetry or field meaning from loads alone"
+        },
+        "caller_selection": {
+          "entry": "0xb50e74",
+          "first": "0xb51044..0xb51058 reads object+7 then checks child+7 nonzero",
+          "second": "0xb5105c..0xb51070 reads object+0xb then checks child+7 nonzero",
+          "fallback": "0xb51074..0xb51078 pool+0xc9a8",
+          "store": "0xb51084 stores selected value into object+0xf; calls 0x532420 at 0xb510c0",
+          "interpretation": "first nonempty string-like field, otherwise second, otherwise constant. Identification-like purpose is hypothesis, not a named field."
+        }
+      },
+      "common_builder": {
+        "entry": "0xb50384",
+        "direct_call_sites": [
+          {
+            "site": "0xb50368",
+            "bytes": "07000094",
+            "arg_x2": 19,
+            "constant_site": "0xb5035c"
+          },
+          {
+            "site": "0xb50e58",
+            "bytes": "4bfdff97",
+            "arg_x2": 18,
+            "constant_site": "0xb50e50"
+          },
+          {
+            "site": "0xb71258",
+            "bytes": "4b7cff97",
+            "note": "additional direct caller, not semantically examined"
+          }
+        ],
+        "local_flow": "argument x2 saved at fp-0x18; low8 masked at 0xb50448 (221c0012), shifted left 1 and stored at 0xb5046c (40f000b8) into allocated array-like object; converted via 0x84a594, 0x50c430 and passed into 0xea3f00 helper at 0xb504c4. Default integer 5000 at 0xb503e4 (017182d2), units and meaning not proven. Later nonnull object returned by 0x858508 (call 0xb5053c), followed by object/callback handling via 0x8d66b0 and 0x10792d8. No verified serialized wire, transport, closure identity or PDT association.",
+        "parallel_callback_pool_offsets": {
+          "parser71": [
+            "0x1c648",
+            "0x1c658",
+            "0x1c668"
+          ],
+          "parser197": [
+            "0x1c6f0",
+            "0x1c700",
+            "0x1c710"
+          ],
+          "note": "similar class-ID checks and null/error branches; pool targets and names remain unresolved."
+        },
+        "interpretation": "same values 18/19 occur in local construction and parser optional prefix tests; strong candidate for related local protocol family, not a proven mapping between wrapper and callback or any external PDT command."
+      },
+      "limits": [
+        "No actual PDT53 request/response implementation or SOC producer localized.",
+        "No identification of temperature, cells, FCC/RMC or SOH semantics; six-element array not proof of six cell voltages.",
+        "No changes to firmware, Service Lab source, protection, charging, no device requests."
+      ]
     }
   ],
   "open_questions": [
