@@ -587,3 +587,27 @@ run_opt_msg line182 code SHA-256 `9fe826f62027032efd364cdf1c207d570315fa702260ad
 **Callback lifetime:** msgbus.AbstractMsgBus.register_handler line1222 stores _DataHandler by name. _DataHandler.__init__ line1101 creates separate ThreadPoolExecutor(max_workers=1) for each registered handler. callback line1114 submits work when executor present. unregister_handler line1225 invokes cancel then DELETE_SUBSCR at38. cancel line1121 calls shutdown(wait=False,cancel_futures=True), clears executor. Pending callbacks can be cancelled; already-running callbacks may finish. Normal dispatch after deletion cannot deliver new late response to that named handler; race/other global logging not excluded. No persistent late-response ledger in these inspected methods. This per-handler executor is not evidence of a shared global or SOC queue.
 
 **Diagnostic interpretation:** archived SOC delays of ~768–880 s vastly exceed nominal client waits. A client timeout can precede SOC handler activity for the same session, but this does not establish a transmitted response, cause of queue delay or a remedy. Client behavior is confirmed for OEM Kit4.11.2.0 only, not Flutter or target SOC. No changes to application code, firmware, charging parameters or protections, no device requests. Next: offline analysis of original full PDT logs and correlation against saved client trace, distinguish handler entry from actual response transmission; continue static SOC-side investigation.
+
+## HM442 stage 9B.9 — full original PDT archive retry-cycle correlation (27.11.2026)
+
+Source HEAD `76b6216d80c30d30e9db21b9c43c9fa672a7a319`. Reopened original `Luba-VAMNCL6A_20261126_151718(1).zip`, 453204126 bytes, SHA-256 `a76adaa72171e1ce1c0f82bf8fed4f3fc770d7247fc66ee5ee7fc46590f042d9`. Read all 14 /pdt/pdt_*.txt members with ZIP CRC checked by zipfile, UTF-8 replacement and splitlines. 347899 lines. Exact marker counts independently reproduce prior stage: queue-full 75269, EMBED_SERVICE fail(-35) 17864, retry 16252, Thread pool forwarding 1652, terminal fail/no response 1612, type252 forwarding to device13 373. Nine req/resp ID matches (PDT2=5, PDT53=4). No actual outgoing session-matched wire response identified. Counts are lines, not unique requests/loss rate.
+
+**110-second cadence now directly supported by original full PDT corpus.** Group consecutive Thread pool forwarding lines in file order; start new group if adjacent timestamp difference >1000 ms. 413 groups, every group exactly four messages (all type10, not type252). Group width median150 ms, range0..800 ms. 399 intra-file group-start intervals: median110002 ms, min110001, max601662; 397/399 within 110000±50 ms. Outliers pdt_20261125_111541.txt lines3601/7115 gap110052 ms, pdt_20261125_151232.txt lines15315/16363 gap601662 ms. No intervals across rotated files. Four-message grouping is not proof of four threads or queue capacity.
+
+Retry test: for every forward in each nonfinal cluster, compare expected timestamps t+10000*k ms (k=1..10) to nearest original retry line with remain retry(11-k). 15960 comparisons, residual min/median/max -35/+1/+52 ms, 15958 within ±50 ms, all within ±1000 ms. Nearest matches can reuse a log line; not individual thread identification. Pattern consistent with retry-bound workload at ~110 s cadence. Type10 subtype27 dominates (989/1652); other subtype counts in JSON. No assumption that type10 tasks are PDT53.
+
+| PDT log | type | type line / ID line | delay ms | nearest forward line / delta ms | preceding fail line / elapsed ms | queue-full lines between session and handler |
+|---|---:|---|---:|---|---|---:|
+| pdt_20261125_122710.txt | 2 | 41187/41192 | 877659 | 41194/0 | 41184/0 | 5012 |
+| pdt_20261125_122710.txt | 53 | 42313/42317 | 767680 | 42316/0 | 42309/0 | 623 |
+| pdt_20261125_122710.txt | 2 | 42319/42324 | 765150 | 42316/0 | 42309/0 | 623 |
+| pdt_20261125_143639.txt | 53 | 41358/41360 | 880115 | 41369/1 | 41355/0 | 3669 |
+| pdt_20261125_143639.txt | 2 | 41362/41367 | 877584 | 41369/1 | 41355/0 | 3669 |
+| pdt_20261126_102225.txt | 53 | 16080/16082 | 872344 | 16084/0 | 16077/1 | 4383 |
+| pdt_20261126_102225.txt | 2 | 16643/16648 | 768021 | 16650/0 | 16640/0 | 3129 |
+| pdt_20261126_102225.txt | 2 | 18269/18274 | 769142 | 18276/0 | 18266/0 | 702 |
+| pdt_20261126_131351.txt | 53 | 22414/22416 | 878915 | 22418/0 | 22411/0 | 981 |
+
+All nine events within 1 ms of nearest type10 forward, each follows an EMBED_SERVICE fail(-35) line at same timestamp or +1 ms. Seven distinct handler timestamps. Confirms strong temporal coupling to cycle boundaries; exact queue ownership, thread scheduling, enqueue/dequeue timestamps and causal direction not established. Nearby type252 ingress within 1680 ms of session creation is temporal evidence only, not matched wire payload. Four PDT53 blocks contain matching IDs but no detailed fields/count; five PDT2 blocks log SOC/state and data_msg_count=2. No confirmed sent response or new LIVE route. No new device requests, source edits, firmware, charging or protection changes.
+
+Next: inspect original embed_service process logs and message bus counters at cycle boundaries, correlate existing passive traces, find root source of repeated sync-send failure. Preserve distinction between observed client timeout, SOC handler log and actual RX.
