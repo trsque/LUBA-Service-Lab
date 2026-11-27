@@ -753,3 +753,48 @@ Shift-by-one integer tagging is visible elsewhere in this path. These are local 
 **Client serialization candidate:** 0x10792d8 captures lookup result and initialized object into context at 0x1079310/318 and calls 0x1079378. Inside, 0x10793f8 reads previous state at object+7, 0x1079474 stores new state there; if old state non-null calls 0x103eb80 at 0x10794a0 (frame capture/suspend-like helper). Callback loaded from object+0x1f and invoked via BLR x2 at 0x10794b8 (40003fd6). Subsequent result class checks and conditional cleanup compare stored state token with current state before clearing (0x10795f8/0x1079678/0x1079714, all 167000b8). Strong lock/serialized async execution candidate, including exceptional cleanup; not a proven named Dart class, FIFO queue or HM442 SOC scheduler. Callback identity and underlying transport remain unresolved.
 
 Direct aligned B/BL target counts: 0xb50384=3, 0xea3f00=316, 0x858508=110, 0x102f0c4=1269, 0x8d66b0=19, 0x8582bc=70, 0x10792d8=87, 0xb71228=1. These count direct immediate matches only, not runtime calls, and demonstrate substantial reuse of generic helpers. No actual PDT53 mapping or new LIVE endpoint established. Next: resolve pool keys and closure code entry using saved Blutter pp/asm/objs outputs; separate OEM client serialization from SOC scheduling and pursue actual PdtInfoRsp path. No robot commands, no executable code, firmware, charging or protection changes.
+
+## HM442 stage 9B.5 — AOT pool references and first-block Zstd failure (27.11.2026)
+
+Source HEAD `36b6c48b36d0c695c05470a64bb6533750a6ba16`. Original ARM64 libapp.so SHA-256 rechecked: `c49e09baa76fe278eaa867724910301cf823aaa50eb4675b1c2a0f947ee21411`. ELF dynamic symbols identify VM snapshot data 0x340, isolate snapshot data 0x45c0, VM instructions 0x4e0000, isolate instructions 0x4f6a80. Blutter pp.txt/objs.txt not found in current runtime. Aligned AArch64 scan of .text 0x4e0000..0x11a56ff matches direct LDR from x27, ADD x27+page then immediate LDR, or ADD page+low offset then LDP. This is bounded pattern matching, not exhaustive indirect reference analysis.
+
+| Pool offset | Pattern matches |
+|---|---:|
+| 0x1160 | 129 |
+| 0x1788 | 129 |
+| 0x19088 | 19 |
+| 0x190a0 | 19 |
+| 0x190c8 | 21 |
+| 0x1ad30 | 3 |
+| 0x1c648 | 1 |
+| 0x1c658 | 1 |
+| 0x1c668 | 1 |
+| 0x1c688 | 3 |
+| 0x1c690 | 1 |
+| 0x1c698 | 1 |
+| 0x1c6f0 | 1 |
+| 0x1c700 | 1 |
+| 0x1c710 | 1 |
+
+LLVM spot checks: 0xb70f24..0xb70f8c and 0x11152ec..0x1115358 both write through 0xea3f00 using the same five pool key slots as builder 0xb50384, with differing values. Descriptor-like slot 0x1ad30 occurs at 0xb50364, 0xb71254 and 0x10f799c (third BL target 0xa93fbc at 0x10f79a0). Common slot 0x1c688 at 0xb506cc, 0xb51110, 0x110f0f8 is stored as first array-like element in logging/error-like paths, with distinct second pool objects 0x1c6a8, 0x1c740, 0x1c690. These support reused client structures, not decoded key names or direct PDT53 association. Serialized isolate snapshot has not been deserialized here.
+
+### New direct SOC OTA evidence
+
+Original `APP-HM442-6.0.0.2252-e8a45c54.ota`, 302049432 bytes, SHA-256 `bf93b8307d1e8e404cc82bfc98506f55d4ae18e2cc05d442613ae096442b5c04` independently reproduced from ZIP. Header bytes 0..31: `41544f59f92600124c4232504c58354d6964576172650000000000001f81cef3`. Modem comparison `19005.1000.00.02.79.10_80514.ota`, 87875269 bytes, SHA-256 `4962645314aa53fdfe524c5f2aaac01649e2f297d2c03342c7254f21966f0438`. Both Zstd magic at file+32. libzstd 1.5.7 ZSTD_getFrameHeader returns 0 (success) for both; ZSTD_decompressStream on first 2 MiB of OTA minus wrapper, 1 MiB output buffer, returns Data corruption detected with input and output positions 0 in both cases.
+
+| Field | MidWare | Modem |
+|---|---|---|
+| Raw frame header incl. magic | 28b52ffd0068 | 28b52ffd845800e96f2d |
+| Frame header length | 6 | 10 |
+| Window bytes | 8388608 | 2097152 |
+| Content size | unknown | 762308864 |
+| Dictionary ID | 0 | 0 |
+| Checksum flag | 0 | 1 |
+| First block file offset | 38 (0x26) | 42 (0x2a) |
+| First block header | 5c0c81 | 5c0700 |
+| Block type | 2 (compressed) | 2 (compressed) |
+| Last-block flag | 0 | 0 |
+| Declared size (LE24 >> 3) | 1057163 | 235 |
+| Maximum block size from library | 131072 | 131072 |
+
+**MidWare specific finding:** raw header word 0x810c5c declares compressed block length 1057163, exceeding maximum by 926091 bytes (8.0655x limit). This is sufficient structural reason why standard Zstd cannot process the stored stream at +32. For modem, first declared block length is valid, yet decoding also fails. Exact reason for modem corruption and intended MidWare bytes remain unknown. This is not proof of encryption, a universal 4-of-32 transformation, or a repair method. No modified OTA generated, no SOC executable recovered. No new LIVE route. No robot commands or Service Lab source/firmware/protection changes.
