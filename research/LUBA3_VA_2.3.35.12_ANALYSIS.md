@@ -357,3 +357,14 @@ Within pdt_20261126_102225.txt, handler timestamps 10:37:05.722 (53), 10:38:55.7
 
 All seven requested source files located in Library. Materialization reported success for current VA ZIP, MamoSuite APK and Kit(4), but local container and Python returned ClientError, so original bytes, new SHA-256, MidWare decompression and AOT disassembly were not verified in this stage. No new firmware offsets, OEM schema or LIVE endpoint asserted. Next: restore actual binary read access, inspect original logs for timing distribution and scheduler anchors; continue MidWare/AOT getRealTimeBmsData and PDT53 dataflow. No robot requests, source-code changes, firmware/charge/protection changes or EXE builds.
 
+## HM442 original research artifacts — private GitHub archive (27.11.2026)
+
+Release: [research-hm442-originals](https://github.com/trsque/LUBA-Service-Lab/releases/tag/research-hm442-originals), release ID 460407380, published pre-release, target codex/luba3-bms-telemetry. GitHub release API confirms three uploaded assets. SHA-256 values below are **GitHub-reported asset digests**, not locally recomputed hashes.
+
+| Asset | Bytes | GitHub SHA-256 |
+|---|---:|---|
+| [Luba-VA_2_3_35_12.zip](https://github.com/trsque/LUBA-Service-Lab/releases/download/research-hm442-originals/Luba-VA_2_3_35_12.zip) | 492590067 | `76325493e5ea55788f9efeddfdec25127eac96d6fc4448de93231088371da822` |
+| [MammotionKit.zip](https://github.com/trsque/LUBA-Service-Lab/releases/download/research-hm442-originals/MammotionKit.zip) | 16253303 | `301853201d9989fa1727c9bf64dce7b0652830236aa44c037909b49da57ab4ef` |
+| [MamoSuite_2.13.1.0.apk](https://github.com/trsque/LUBA-Service-Lab/releases/download/research-hm442-originals/MamoSuite_2.13.1.0.apk) | 339112273 | `d8f2c794de889a2cb2a7a1498a1fa970dbab1f015eb4cd8a3add0554b54bcffc` |
+
+**Provenance discrepancy:** the uploaded VA ZIP has the same size (492590067 bytes) as the previously studied Library archive, but the reported digest `76325493e5ea55788f9efeddfdec25127eac96d6fc4448de93231088371da822` differs from the previously recorded locally calculated SHA-256 `89ba0bd4b0a3e78b540599f31dbeef381c940de420d644d25c8be63ea2d08f5d`. Do not replace the historical hash or assume byte identity. Independently download/read and hash both copies and compare hashes of extracted MidWare, MCU and BMS entries before using the release copy as evidence for stage 9B. The same size of MammotionKit.zip and Library MammotionKit(4).zip is not proof of identity. No original bytes were read or disassembled in this archival step. No changes to application code, firmware, robot settings, safety protections or executable releases.
