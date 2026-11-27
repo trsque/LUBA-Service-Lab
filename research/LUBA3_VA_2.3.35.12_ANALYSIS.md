@@ -341,3 +341,19 @@ Two conditional client decoder concerns, recorded only to prevent future misinte
 Historical registry (PdtFirmwareRegistry.cs 124–149) and docs/MAMMOTION_KIT_4.7.0.9_PROFILE_MATRIX.md describe PDT53 detailed LIVE support generally. That is not equivalent to confirmation on HM442 FW 2.3.35.12 / BmsBwCd6S5P: target evidence remains no matched detailed RX; original historical claim not independently revalidated here. Internal MCU typeCommand53 unknown branch is separate namespace. Client protobuf response contract is distinct from DATATRACE 23-field and AGLX 49-byte serialization.
 
 Next: actual SOC MidWare/official MamoSuite or Kit static inspection to localize getRealTimeBmsData and response producer when binary-analysis runtime available. No new OEM handler or LIVE endpoint established, no requests sent, no firmware, charging parameters, protections, code or EXE changes.
+
+## HM442 stage 9A — SOC PDT handler timing reanalysis (27.11.2026)
+
+**Scope: derived analysis of saved archive evidence, not new binary evidence. Stage 9 binary objectives remain open.** Source HEAD `1744f03c1a3883a5844eb16a89e4c0c21e8846fc`; JSON evidence `hm442_pdt_internal_queue_and_bms_control_counter_conflict_2026_11_26`. Grouped nine preserved events by date, filename and handler timestamp (seven distinct groups), then subtracted session epoch and handler times.
+
+| File / original lines | Types | Same logged handler time | Session creation gap |
+|---|---|---|---:|
+| pdt_20261125_122710.txt:42313,42319 | 53 then 2 | 13:24:02.427 | 2530 ms |
+| pdt_20261125_143639.txt:41358,41362 | 53 then 2 | 15:07:50.101 | 2531 ms |
+
+The delay differences are exactly 2.530 and 2.531 s respectively (at preserved precision). PDT2: n=5, min/median/max 765.150/769.142/877.659 s. PDT53: n=4, 767.680/875.6295/880.115 s. Both types exhibit long delays; selected small sample cannot establish a PDT53-specific latency penalty.
+
+Within pdt_20261126_102225.txt, handler timestamps 10:37:05.722 (53), 10:38:55.724 (2), 10:48:05.703 (2) differ by 110002 and 549979 ms; respective session creation gaps are 214325 and 548858 ms. The handler intervals are close to 1x and 5x 110000 ms (residual +2 and -21 ms). **Candidate only:** investigate shared scheduling, batch release, timestamp reuse/logging batching, and upstream waits. Two intervals cannot establish a 110-second period or queue cause. Matching timestamps do not prove simultaneous execution or outgoing RX. Exact enqueue/dequeue and response transport remain unknown.
+
+All seven requested source files located in Library. Materialization reported success for current VA ZIP, MamoSuite APK and Kit(4), but local container and Python returned ClientError, so original bytes, new SHA-256, MidWare decompression and AOT disassembly were not verified in this stage. No new firmware offsets, OEM schema or LIVE endpoint asserted. Next: restore actual binary read access, inspect original logs for timing distribution and scheduler anchors; continue MidWare/AOT getRealTimeBmsData and PDT53 dataflow. No robot requests, source-code changes, firmware/charge/protection changes or EXE builds.
+
