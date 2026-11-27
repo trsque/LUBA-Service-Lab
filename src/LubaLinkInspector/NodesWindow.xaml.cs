@@ -966,43 +966,8 @@ public partial class NodesWindow : Window
             await RunMamoSuiteUiTestAsync(test);
     }
 
-    private void ApplyMamoSuiteResultToElectronics(MamoSuiteServiceTestResult result)
-    {
-        var keys = result.Key switch
-        {
-            "wheel_forward_factory" or "wheel_back_factory" =>
-                new[] { "PDT_LEFT_MOTOR", "PDT_RIGHT_MOTOR" },
-            "cutter_430_factory" or "cutter_441_factory" or "cutter_442_factory" or
-                "cutter_240_241_factory" or "subcutter432" =>
-                new[] { "PDT_CUTTER_MOTOR" },
-            "lift_down_25_factory" or "lift_up_70_factory" or "lift_down_20_mini_factory" or
-                "lift_up_65_mini_factory" =>
-                new[] { "PDT_LIFT_MOTOR" },
-            _ => Array.Empty<string>()
-        };
-        if (keys.Length == 0) return;
-
-        var verdict = result.Passed switch
-        {
-            true => "PASS",
-            false => "FAIL",
-            _ => "UNVERIFIED"
-        };
-        foreach (var key in keys)
-        {
-            if (!_mamoSuiteConnectivityByKey.TryGetValue(key, out var row) ||
-                row.UnsupportedByModel) continue;
-            row.HardwareStatus = verdict;
-            row.HardwareRaw = $"{result.Label} · {result.Summary}";
-            row.Source = $"MamoSuite self-check · {result.Key} · SET/GET/DONE";
-            row.HardwareUpdatedAt = result.Time;
-        }
-        RefreshElectronicsModuleCards();
-    }
-
     private void ShowMamoSuiteResult(MamoSuiteServiceTestResult result)
     {
-        ApplyMamoSuiteResultToElectronics(result);
         if (result.Key is "lidar442_pps" or "lidar442_sleep")
         {
             if (result.Key == "lidar442_pps") _lidarFactoryPpsPassed = result.Passed;
