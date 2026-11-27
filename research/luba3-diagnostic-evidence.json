@@ -3538,6 +3538,124 @@
         "No identification of temperature, cells, FCC/RMC or SOH semantics; six-element array not proof of six cell voltages.",
         "No changes to firmware, Service Lab source, protection, charging, no device requests."
       ]
+    },
+    {
+      "id": "hm442_mamosuite_map_builder_and_client_serialization_stage9b4_2026_11_27",
+      "status": "confirmed_arm64_local_map_dataflow_and_callback_state; serialized_execution_candidate; external_transport_unresolved",
+      "scope": "STATIC_ONLY_OEM_APP_BINARY",
+      "source_commit": "10bf3385d7b9daf91a35060fa80f9e5577170325",
+      "source": {
+        "apk": "MamoSuite_2.13.1.0.apk",
+        "apk_sha256": "d8f2c794de889a2cb2a7a1498a1fa970dbab1f015eb4cd8a3add0554b54bcffc",
+        "entry": "lib/arm64-v8a/libapp.so",
+        "entry_sha256": "c49e09baa76fe278eaa867724910301cf823aaa50eb4675b1c2a0f947ee21411",
+        "method": "SHA-256 of local APK and extracted ELF, LLVM ARM64 disassembly, readelf .text, independent raw bytes and aligned B/BL target scan. No execution of OEM code. Prior Work Blutter object pool output not found in current runtime."
+      },
+      "map_operations": {
+        "builder": "0xb50384",
+        "initialization": "0xb50414 allocator 0x103a468; zeroes tagged-object +0xb and +0x17, stores allocated array at +0x13",
+        "setter": "0xea3f00",
+        "setter_evidence": [
+          "0xea3fbc indirect dispatch on key class ID +0xaafc (hash-like).",
+          "0xea3ff0 raw a600018a AND hash-like value with array length minus 1.",
+          "0xea4034 raw bf0000eb compares stored hash with current hash, 0xea4068 invokes class-based equality candidate; mismatch follows entry+0x17 chain.",
+          "0xea4080 raw 20b000b8 stores supplied x3 into matched entry+0xb; empty bucket calls 0x51f5f8 at 0xea40f4."
+        ],
+        "writes": [
+          {
+            "call": "0xb504c4",
+            "pool_key_offset": "0x1160",
+            "value": "result of conversion path at 0x50c430; not named"
+          },
+          {
+            "call": "0xb504d4",
+            "pool_key_offset": "0x1788",
+            "raw_tagged_value": 268,
+            "smi_candidate": 134
+          },
+          {
+            "call": "0xb504e8",
+            "pool_key_offset": "0x190a0",
+            "raw_tagged_value": 2,
+            "smi_candidate": 1
+          },
+          {
+            "call": "0xb504fc",
+            "pool_key_offset": "0x19088",
+            "raw_tagged_value": 14,
+            "smi_candidate": 7
+          },
+          {
+            "call": "0xb50510",
+            "pool_key_offset": "0x190c8",
+            "raw_tagged_value": 8,
+            "smi_candidate": 4
+          }
+        ],
+        "note": "Smi decoded integer candidates use the observed shift-by-one tagging convention; exact key identities and actual distinct key count require pool objects. These are local map entries, not serialized wire fields."
+      },
+      "lookup": {
+        "entry": "0x858508",
+        "caller": "0xb5053c",
+        "helper": "0x102f0c4",
+        "evidence": "helper computes masked index and class-dispatched key comparison, returns value from adjacent array slot at 0x102f24c..250. 0x858508 compares against container sentinel and checks class ID 0x860 at 0x858578. Supports generic lookup, not transport."
+      },
+      "third_wrapper": {
+        "entry": "0xb71228",
+        "call": "0xb71258",
+        "raw_call": "4b7cff97",
+        "upstream_entry": "0x111350c",
+        "upstream_call": "0x1113658",
+        "upstream_raw_call": "f476e997",
+        "selector_constant_site": "0xb7124c",
+        "raw_selector": 14,
+        "optional_stack_argument_site": "0xb71244",
+        "raw_tagged_argument": 1800,
+        "smi_candidate": 900,
+        "note": "same argument descriptor pool+0x1ad30 as 0xb50368; raw tagged argument 1800 is consistent with integer 900, not 1800 ms. No confirmation of units, external command or field name."
+      },
+      "parameter_flow": {
+        "default_builder_raw_integer": 5000,
+        "default_builder_site": "0xb503e4",
+        "tagging": "0xb50554 SBFIZ shift by 1; optional argument passed on stack at 0xb5058c",
+        "initializer": "0x8d66b0",
+        "initializer_default_raw_integer": 10000,
+        "initializer_default_site": "0x8d670c",
+        "initializer_parameter_store": "0x8d681c raw 22f001f8, stores selected unboxed integer to object+0x1f",
+        "nested_initializer": "0x8582bc",
+        "nested_default_tagged_value": 20000,
+        "nested_default_site": "0x858324",
+        "nested_parameter_store": "0x858478 stores unboxed value to object+0x1f",
+        "map_object_flow": "builder map saved in x3 before call 0x8d66b0; callee preserves it in x5 at 0x8d66c0; 0x8582bc preserves x5 at fp-0x38 and writes to object+0x17 at 0x858424. Callback/options are carried separately.",
+        "limits": "Optional argument names unresolved; no direct proof of effective runtime value or timeout unit. Do not equate 5000 with SOC handler delay."
+      },
+      "callback_state": {
+        "entry": "0x10792d8",
+        "caller": "0xb505b0",
+        "evidence": [
+          "0x1079310/318 stores looked-up object and initialized object in allocated context; closure allocation-like call 0x1079340, call 0x1079378 at 0x1079358.",
+          "0x10793f8 reads prior field +7, 0x1079474 stores replacement object +7.",
+          "If prior field non-null, calls 0x103eb80 at 0x10794a0; helper has Dart frame capture/suspend-like behavior and is also used after 0x1113658 in third wrapper's upstream path.",
+          "0x10794b4 loads callback entry at object+0x1f; 0x10794b8 BLR x2 raw 40003fd6.",
+          "Class-ID and result type checks; branches compare current field+7 with stored token before clearing it at 0x10795f8/0x1079678/0x1079714, including exception-like cleanup path."
+        ],
+        "interpretation": "Strong candidate for client-side serialized asynchronous execution/lock-like wrapper. No proof of exact Dart class/method names, queue ownership, FIFO behavior, or hardware/SOC task scheduling. Callback body and native transport not resolved."
+      },
+      "aligned_text_direct_b_bl_counts": {
+        "0xb50384": 3,
+        "0xea3f00": 316,
+        "0x858508": 110,
+        "0x102f0c4": 1269,
+        "0x8d66b0": 19,
+        "0x8582bc": 70,
+        "0x10792d8": 87,
+        "0xb71228": 1
+      },
+      "limits": [
+        "No new PDT53 request/response mapping or HM442 LIVE route established.",
+        "No evidence that the candidate client-side serialization mechanism causes the separately observed SOC handler latency.",
+        "No commands sent to robot; no firmware, charging parameters, safety mechanisms or Service Lab source changed."
+      ]
     }
   ],
   "open_questions": [
