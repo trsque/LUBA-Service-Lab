@@ -3656,6 +3656,135 @@
         "No evidence that the candidate client-side serialization mechanism causes the separately observed SOC handler latency.",
         "No commands sent to robot; no firmware, charging parameters, safety mechanisms or Service Lab source changed."
       ]
+    },
+    {
+      "id": "hm442_aot_pool_xrefs_and_midware_zstd_header_stage9b5_2026_11_27",
+      "status": "confirmed_raw_static_observations; pool_identity_and_OTA_transformation_unresolved",
+      "scope": "STATIC_ONLY_OEM_APP_AND_OTA",
+      "source_commit": "36b6c48b36d0c695c05470a64bb6533750a6ba16",
+      "source": {
+        "apk_entry": "lib/arm64-v8a/libapp.so",
+        "entry_sha256": "c49e09baa76fe278eaa867724910301cf823aaa50eb4675b1c2a0f947ee21411",
+        "firmware_zip": "Luba-VA_2_3_35_12.zip",
+        "midware_entry": "APP-HM442-6.0.0.2252-e8a45c54.ota",
+        "midware_sha256": "bf93b8307d1e8e404cc82bfc98506f55d4ae18e2cc05d442613ae096442b5c04",
+        "modem_entry": "19005.1000.00.02.79.10_80514.ota",
+        "modem_sha256": "4962645314aa53fdfe524c5f2aaac01649e2f297d2c03342c7254f21966f0438",
+        "method": "Read original extracted ELF and ZIP entry bytes; SHA-256, LLVM AArch64 disassembly, aligned instruction pattern scan; libzstd 1.5.7 ZSTD_getFrameHeader and ZSTD_decompressStream using first 2 MiB of each OTA minus 32-byte wrapper, 1 MiB output buffer. No OTA bytes altered."
+      },
+      "aot": {
+        "snapshot_symbols": {
+          "vm_data": "0x340",
+          "isolate_data": "0x45c0",
+          "vm_instructions": "0x4e0000",
+          "isolate_instructions": "0x4f6a80"
+        },
+        "pool_scan": {
+          "range": [
+            "0x4e0000",
+            "0x11a5700"
+          ],
+          "patterns": "aligned LDR Xn,[x27,#imm] or ADD Xn,x27,#imm,lsl#12 immediately followed by LDR from same base, or immediate ADD of low offset followed by LDP; counts pattern matches only, not comprehensive xrefs",
+          "counts": {
+            "0x1160": 129,
+            "0x1788": 129,
+            "0x19088": 19,
+            "0x190a0": 19,
+            "0x190c8": 21,
+            "0x1ad30": 3,
+            "0x1c648": 1,
+            "0x1c658": 1,
+            "0x1c668": 1,
+            "0x1c688": 3,
+            "0x1c690": 1,
+            "0x1c698": 1,
+            "0x1c6f0": 1,
+            "0x1c700": 1,
+            "0x1c710": 1
+          }
+        },
+        "verified_examples": [
+          {
+            "range": "0xb70f24..0xb70f8c",
+            "description": "five calls to map setter 0xea3f00 using same five pool key slots as prior builder, with differing values"
+          },
+          {
+            "range": "0x11152ec..0x1115358",
+            "description": "same five pool key slots in second map construction; actual names unresolved"
+          },
+          {
+            "slot": "0x1ad30",
+            "sites": [
+              "0xb50364",
+              "0xb71254",
+              "0x10f799c"
+            ],
+            "description": "third use feeds x4 before BL 0xa93fbc at 0x10f79a0, so descriptor is not unique to 0xb50384."
+          },
+          {
+            "slot": "0x1c688",
+            "sites": [
+              "0xb506cc",
+              "0xb51110",
+              "0x110f0f8"
+            ],
+            "description": "common object loaded into array first element (tagged offset +0xf) in three logging/error-like paths; adjacent second elements come from distinct pool slots 0x1c6a8,0x1c740,0x1c690. String identity unresolved."
+          }
+        ],
+        "limits": "No deserialized Blutter pp.txt/objs.txt in current runtime; no names, target transport, PDT53 mapping or LIVE endpoint inferred."
+      },
+      "ota": {
+        "midware": {
+          "size_bytes": 302049432,
+          "wrapper_hex": "41544f59f92600124c4232504c58354d6964576172650000000000001f81cef3",
+          "magic_offset": 32,
+          "frame_header_hex": "28b52ffd0068",
+          "frame_header_size": 6,
+          "window_size": 8388608,
+          "content_size": "unknown",
+          "dict_id": 0,
+          "checksum_flag": 0,
+          "block_header_offset": 38,
+          "block_header_hex": "5c0c81",
+          "block_type": 2,
+          "last_block": false,
+          "declared_block_size": 1057163,
+          "library_block_size_max": 131072,
+          "oversize_bytes": 926091,
+          "stream_result": "Data corruption detected",
+          "stream_input_pos": 0,
+          "stream_output_pos": 0,
+          "interpretation": "Parsed frame header succeeds. First raw compressed-block size exceeds library's maximum by >8x. Standard Zstd stream is structurally invalid as stored starting at offset 32; invalid first block header is sufficient to explain rejection, not a reconstruction of intended format."
+        },
+        "modem": {
+          "size_bytes": 87875269,
+          "wrapper_hex": "41544f0fc9f43c054e4c363638414d00000000000000000000000000496c2a54",
+          "magic_offset": 32,
+          "frame_header_hex": "28b52ffd845800e96f2d",
+          "frame_header_size": 10,
+          "window_size": 2097152,
+          "content_size": 762308864,
+          "dict_id": 0,
+          "checksum_flag": 1,
+          "block_header_offset": 42,
+          "block_header_hex": "5c0700",
+          "block_type": 2,
+          "last_block": false,
+          "declared_block_size": 235,
+          "library_block_size_max": 131072,
+          "stream_result": "Data corruption detected",
+          "stream_input_pos": 0,
+          "stream_output_pos": 0,
+          "interpretation": "First block header is within declared maximum; same error cannot be attributed to oversize first block in this image. Exact failing compressed-content field not localized."
+        },
+        "limits": "ZSTD_getFrameHeader result 0 for both. Prefix input is enough to observe failure but not a full integrity test of any reconstructed stream. No proof of universal periodic transformation, encryption, or correct replacement bytes. No unpacked SOC executable or PDT handler established."
+      },
+      "next": [
+        "Obtain saved Blutter pp/objs and annotated disassembly for symbol mapping.",
+        "Inspect additional original version or documented container format for independent evidence; do not assume periodic transformations or repair raw bytes blindly.",
+        "Continue static PDT53 handler/telemetry provenance separately."
+      ],
+      "safety": "No robot commands, no firmware modifications, no changes to application source, protections or charge settings."
     }
   ],
   "open_questions": [
