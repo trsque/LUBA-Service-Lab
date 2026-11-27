@@ -15,7 +15,45 @@
     "firmware": "2.3.35.12",
     "application_baseline": "0.61.91-test",
     "latest_reported_application": "0.61.99-test",
-    "mamosuite": "2.13.1.0"
+    "mamosuite": "2.13.1.0",
+    "original_research_release": {
+      "verified_date": "2026-11-27",
+      "tag": "research-hm442-originals",
+      "release_id": 460407380,
+      "url": "https://github.com/trsque/LUBA-Service-Lab/releases/tag/research-hm442-originals",
+      "prerelease": true,
+      "draft": false,
+      "target": "codex/luba3-bms-telemetry",
+      "assets": [
+        {
+          "name": "Luba-VA_2_3_35_12.zip",
+          "size_bytes": 492590067,
+          "sha256_reported_by_github": "76325493e5ea55788f9efeddfdec25127eac96d6fc4448de93231088371da822",
+          "state": "uploaded",
+          "url": "https://github.com/trsque/LUBA-Service-Lab/releases/download/research-hm442-originals/Luba-VA_2_3_35_12.zip"
+        },
+        {
+          "name": "MammotionKit.zip",
+          "size_bytes": 16253303,
+          "sha256_reported_by_github": "301853201d9989fa1727c9bf64dce7b0652830236aa44c037909b49da57ab4ef",
+          "state": "uploaded",
+          "url": "https://github.com/trsque/LUBA-Service-Lab/releases/download/research-hm442-originals/MammotionKit.zip"
+        },
+        {
+          "name": "MamoSuite_2.13.1.0.apk",
+          "size_bytes": 339112273,
+          "sha256_reported_by_github": "d8f2c794de889a2cb2a7a1498a1fa970dbab1f015eb4cd8a3add0554b54bcffc",
+          "state": "uploaded",
+          "url": "https://github.com/trsque/LUBA-Service-Lab/releases/download/research-hm442-originals/MamoSuite_2.13.1.0.apk"
+        }
+      ],
+      "verification": "GitHub API metadata only; no local rehash or binary inspection",
+      "firmware_zip_previous_sha256": "89ba0bd4b0a3e78b540599f31dbeef381c940de420d644d25c8be63ea2d08f5d",
+      "firmware_zip_digest_match": false,
+      "firmware_zip_same_size": true,
+      "identity_status": "unresolved; verify both archives and individual extracted OTA hashes before stage 9B",
+      "kit_identity_status": "same size as Library MammotionKit(4).zip; identity not proven"
+    }
   },
   "evidence": [
     {
