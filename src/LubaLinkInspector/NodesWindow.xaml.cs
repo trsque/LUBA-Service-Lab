@@ -1841,8 +1841,10 @@ public partial class NodesWindow : Window
     private void RefreshElectronicsModuleCards()
     {
         if (ElectronicsModuleCards is null) return;
+        // Always render the supported module inventory. A missing PDT54
+        // response is a NO DATA verdict, not an empty module list.
         var rows = _mamoSuiteConnectivityRows
-            .Where(row => !row.UnsupportedByModel && row.HardwareUpdatedAt is not null)
+            .Where(row => !row.UnsupportedByModel && ElectronicsModuleKeys.Contains(row.Key))
             .OrderBy(row => row.Group).ThenBy(row => row.Name).ToArray();
         if (ElectronicsModuleCards.ItemsSource is not MamoSuiteConnectivityRow[] shown ||
             !shown.SequenceEqual(rows))
