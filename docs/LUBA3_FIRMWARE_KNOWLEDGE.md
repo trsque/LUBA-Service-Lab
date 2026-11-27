@@ -690,3 +690,42 @@ Exact ASCII anchors in original ELF: getRealTimeBmsData failed: code= at file+0x
 Result object allocated at 0x110f870, normal return at 0x110f8f4: 10 stores at tagged-object offsets +7,+f,+17,+1f,+27,+2f,+37,+3f,+47,+4f, corresponding to input offsets 0,4,8,14,54,56,58,60,67,69 via local stack slots. The 26+2*i array is not stored in this visible result. Do not equate all reads with exported telemetry; no names or units assigned. Adjacent parser 0x110fa3c (direct caller 0xb50ff4) independently checks length >=198 and first byte 0x12 to skip one; minimum remaining 197, slices 197 bytes. No semantic mapping yet.
 
 **Conclusion:** a fixed-layout response/data parsing path is demonstrated in original MamoSuite; not proof of PDT53 protobuf decoder or a new LIVE route. No evidence that this 71-byte block is HM442-specific, AGLX 49-byte or DATATRACE payload. Need Blutter object pool/asm mapping to recover actual caller and response types, trace request construction and transport separately; investigate 197-byte parser and SOC MidWare independently. No robot commands, no source changes, no firmware/protection changes.
+
+## HM442 stage 9B.3 — MamoSuite 197-byte parser and common construction path (27.11.2026)
+
+Rechecked original extracted ARM64 libapp.so SHA-256 `c49e09baa76fe278eaa867724910301cf823aaa50eb4675b1c2a0f947ee21411`; LLVM -D, readelf and raw B/BL scan of .text. Prior Blutter output still not mounted. Stage 9B.2 source HEAD `2ae3a7a4e72d8d6e301188eb4c1687e02122b2f4`.
+
+Parser 0x110fa3c: direct call 0xb50ff4 raw 92fa1694 from parent function 0xb50e74 (only direct B/BL match in .text). Guard length>=198 and first byte==0x12 selects skip=1, otherwise zero; reject remaining <197. Slice 197 bytes. No external command identity inferred.
+
+**String-like fields:** all six direct calls to helper 0x1110184 are (offset,length) (157,31) at 0x110fbdc, (0,32) at 0x110fc68, (32,16) at 0x110fc84, (60,16) at 0x110fd18, (78,16) at 0x110fd5c, (94,32) at 0x110fd78. Helper scans bounded bytes until NUL (0x1110214 raw 005e4039 LDRB; 0x1110218 raw 800000b4 CBZ), then slicing/conversion via 0x5a4dac, 0x500c6c, 0x4fc2a4. Exact encoding unresolved. Byte156 (LDRB 0x110fbb4 raw 49686138) conditionally limits converted field157 length if >0 and <= current converted length; prefix path calls 0x4fa504 and 0x4fc2a4.
+
+| Offset (decimal) | Type | Native load VA |
+|---|---|---|
+| 48 | u16 | 0x110fcac |
+| 50 | u16 | 0x110fcc0 |
+| 52 | u32 | 0x110fcd4 |
+| 56 | u16 | 0x110fce8 |
+| 58 | i16 | 0x110fcfc |
+| 76 | u16 | 0x110fd40 |
+| 126+2*i | u16 | 0x110fe2c |
+| 138 | f32 | 0x110fe64 |
+| 142 | f32 | 0x110fea8 |
+| 146 | u32 | 0x110ff54 |
+| 150 | u32 | 0x110ff68 |
+| 154 | u16 | 0x110ff7c |
+| 156 | u8 | 0x110fbb4 |
+| 188 | u16 | 0x110ffa4 |
+| 190 | u16 | 0x110ffcc |
+| 192 | u8 | 0x110fff4 |
+| 193 | u8 | 0x111001c |
+| 194 | u8 | 0x1110044 |
+| 195 | u8 | 0x111006c |
+| 196 | u8 | 0x1110094 |
+
+Signed load at 0x110fcfc raw 4a68a178 = LDRSH. At 0x110fd9c x2=6 before allocation call 0x4f9704; loop 0x110fde8 uses allocated object length and reads 126+2*i at 0x110fe2c raw 28686078, LDRH. Six-element candidate, not confirmed cell voltages. Float32 loads at 138/142 convert to doubles. No physical units assigned.
+
+**Visible result:** allocation 0x11100a0 -> 0x1110178, only two normal-return stores at 0x11100ac (raw 027000b8, tagged object+7 from stack -0x148, field 0..31) and 0x11100b8 (raw 02b000b8, tagged object+0xb from stack -0x130, field157..187 with conditional length processing). Numeric loads not directly stored in returned object. Parent 0xb50e74: 0xb51044..58 checks first child+7 nonzero, 0xb5105c..70 checks second, otherwise pool+0xc9a8 at 0xb51074..78. Chosen value stored at 0xb51084, later call 0x532420 at 0xb510c0. This supports a string-selection path; identification/serial/firmware interpretation remains hypothesis.
+
+**New common construction path:** wrapper 0xb5035c MOV x2,#0x13 -> BL 0xb50384 at 0xb50368 (07000094); wrapper 0xb50e50 MOV x2,#0x12 (420280d2) -> same BL at 0xb50e58 (4bfdff97). Third direct call 0xb71258 not semantically investigated. Common function preserves x2 at fp-0x18, masks low8 at 0xb50448 (221c0012), shifts left one and stores tagged value into allocated array-like object at 0xb5046c (40f000b8). Conversion helpers 0x84a594 and 0x50c430; result passed to 0xea3f00 at 0xb504c4. Default 5000 at 0xb503e4 (017182d2); cannot yet assert milliseconds or timeout. Later 0x858508 at 0xb5053c, nonnull path calls 0x8d66b0 and 0x10792d8. Their transport/serialization roles remain unknown. Parallel response-like callback paths use unresolved pool slots 0x1c648/658/668 (71 bytes) and 0x1c6f0/700/710 (197 bytes), with similar class-ID tests. The matching 18/19 constants are strong local family evidence, not proof of direct wrapper-to-callback binding or PDT53 mapping. No command construction for execution and no robot interaction.
+
+Next: resolve pool/closure names using Blutter output, trace common builder's object type and official transport separately, and seek actual PDT53/PdtInfoRsp path rather than assuming these fixed blocks are that protocol. No new LIVE route or HM442 SOC handler established. No source/firmware/charge/protection changes.
