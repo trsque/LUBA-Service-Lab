@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated": "2026-11-26",
+  "updated": "2026-11-27",
   "scope": "LUBA 3 HM442 battery and temperature diagnostics, offline evidence and existing live telemetry",
   "provenance": {
     "chat_title": "Разбор прошивки LUBA 3",
@@ -2788,6 +2788,114 @@
         "Continue independent BMS data provenance for FCC/RMC/cell values."
       ],
       "changes": "Documentation only; no firmware, charging parameters, safety mechanisms, application or EXE changes."
+    },
+    {
+      "id": "hm442_pdt53_client_contract_audit_2026_11_27",
+      "status": "repository_source_verified_not_new_firmware_evidence",
+      "scope": "STATIC_CLIENT_REFERENCE_ONLY",
+      "source_commit": "6bcd54d067627d3c966aad9398bde2d0e83f2ade",
+      "method": "Direct read of pinned GitHub source and historical reports. No executable, device request, new APK extraction or MCU/SOC binary disassembly in this stage. Local binary-analysis runtime unavailable.",
+      "sources": [
+        {
+          "path": "src/LubaLinkInspector/Protocol/LubaProtocol.cs",
+          "lines": "225-238,359-372,427-440"
+        },
+        {
+          "path": "src/LubaLinkInspector/Protocol/ProtocolDecoder.cs",
+          "lines": "92-115,1382-1435,1456-1579"
+        },
+        {
+          "path": "src/LubaLinkInspector/Services/PdtInfoCorrelationLedger.cs",
+          "lines": "75-80,128-180"
+        },
+        {
+          "path": "src/LubaLinkInspector/Models/PdtFirmwareRegistry.cs",
+          "lines": "124-149,204-207"
+        },
+        {
+          "path": "docs/MAMMOTION_KIT_4.7.0.9_PROFILE_MATRIX.md",
+          "note": "Historical detailed-BMS live claim, not qualified by raw capture or target firmware in that paragraph."
+        },
+        {
+          "path": "research/LUBA3_VA_2.3.35.12_ANALYSIS.md",
+          "note": "Prior Kit static get_bms_info findings and target-firmware negative RX."
+        }
+      ],
+      "contract": {
+        "source": "Service Lab expected contract; not newly extracted OEM SOC schema",
+        "outer_type": 252,
+        "outer_pdt_field": 19,
+        "response_field": 2,
+        "session_field": 1,
+        "data_container_field": 3,
+        "data_msg_field": 1,
+        "data_state_field": 2,
+        "request_variants": [
+          {
+            "function": "CreateBmsRequest",
+            "session_prefix": "bat_req_",
+            "nested_type": 53
+          },
+          {
+            "function": "CreatePdtInfoProbeRequest",
+            "session_prefix": "pdt_probe_53_",
+            "nested_type": 53
+          }
+        ],
+        "decoder_differences": [
+          {
+            "property": "outer type guard",
+            "dedicated": "252",
+            "generic": "252"
+          },
+          {
+            "property": "response containers",
+            "dedicated": "ProtoReader.Find(response,3) only first",
+            "generic": "response.Where(field.Number==3...) all nonempty"
+          },
+          {
+            "property": "session prefix",
+            "dedicated": "bat_req_ ordinal case-sensitive",
+            "generic": "pdt_probe_ case-insensitive, type derived from session string"
+          },
+          {
+            "property": "text parsing",
+            "dedicated": "Split each field1 string at first colon",
+            "generic": "Regex for colon or equals key/value and multiple keys"
+          },
+          {
+            "property": "data_state",
+            "dedicated": "not parsed by DecodePdtBms",
+            "generic": "parsed from item field2"
+          },
+          {
+            "property": "result",
+            "dedicated": "BmsSnapshot and early return before generic parser",
+            "generic": "PdtInfoSnapshot including empty containers"
+          }
+        ],
+        "limitations": "Both are client expectations; OEM schema, actual HM442 extended payload and SOC handler are not independently confirmed. Existing exact session checking in BLE path is referenced by tools/verify_protocol.py lines 540-544; not a claim that dedicated replies lack all correlation."
+      },
+      "static_candidate_issues": [
+        {
+          "id": "mixed_cell_index",
+          "source": "ProtocolDecoder.cs:1525-1552",
+          "fact": "rawIndex > 0 ? rawIndex - 1 : rawIndex maps raw index 0 and 1 to canonical index 0, and rewrites canonical keys; pure zero-based indices 0..5 become 0,0,1,2,3,4.",
+          "impact": "Conditional collision and possible omission of sixth canonical cell in a zero-based indexed response. Not a verified HM442 live bug, no target response available."
+        },
+        {
+          "id": "soc_one",
+          "source": "ProtocolDecoder.cs:1576",
+          "fact": "level > 0 and <= 1 multiplied by 100",
+          "impact": "Ambiguous 1% vs fractional 1.0; only a conditional decoder risk, not an explanation for missing RX."
+        }
+      ],
+      "historical_claims": "PdtFirmwareRegistry.cs:149 and earlier profile matrix broadly describe detailed PDT53 as live-confirmed; target FW 2.3.35.12 evidence remains no matched detailed RX. Do not promote generic/historical claims to verified target support. Prior internal MCU typeCommand53 unknown branch belongs to separate namespace.",
+      "conclusion": "Client contract is now explicitly distinguished from internal MCU DATATRACE and AGLX serialization. Decoder limitations matter only when a response reaches the client; they cannot explain absent RAW RX. No firmware or LIVE endpoint discovery in this stage.",
+      "next": [
+        "Resume actual original MidWare/APK/Kit binary inspection when runtime available. Locate getRealTimeBmsData and PdtInfoRsp producer with independently verifiable evidence.",
+        "No changes to polling, decoder, commands, firmware, charge settings, protections or EXE during firmware-only research."
+      ]
     }
   ],
   "open_questions": [

@@ -589,3 +589,25 @@ Dispatcher candidate entry 0x08025cc4. Intact 0x08025d5a..69 raw `98 f8 01 20 90
 **Не подтверждено:** тождество internal typeCommand53 и внешнего protobuf PDT_MOD_BATTERY=53 (LubaMsg type252, subtype19, receiver13). Предыдущие логи SOC показывают внутренние PDT53 handlers с совпадающими session IDs и задержками ~768–880 s, поэтому нельзя заключить, что робот вообще не обрабатывает PDT53. Возможный отдельный SOC handler или трансляция в другой MCU selector — гипотеза. Не менять таймауты/polling на основании статической таблицы и не отправлять неподтверждённые команды.
 
 Следующий приоритет: исследовать SOC-side PDT обработку и официальные Kit/APK/MidWare артефакты только статически, а не повторять поиск числового 53 в этом MCU диспетчере. Отдельно продолжать provenance FCC/RMC/cell. Нового LIVE endpoint или полного PDT53 payload нет. Только Markdown/JSON; firmware, приложение, настройки зарядки, защиты, EXE не изменялись.
+
+## HM442 — PDT53 client contract cross-check, stage 8 (27.11.2026)
+
+**Scope: repository-source static reference only; not new firmware binary evidence.** Pinned HEAD 6bcd54d. Original archives listed in Library, but binary-analysis runtime unavailable in this stage; MidWare and MamoSuite not newly extracted or disassembled. No new firmware offsets asserted.
+
+Cross-check `src/LubaLinkInspector/Protocol/LubaProtocol.cs` lines 225–238, 359–372, 427–440 and `ProtocolDecoder.cs` lines 92–115, 1382–1435, 1456–1579. Both CreateBmsRequest (bat_req_) and generic CreatePdtInfoProbeRequest (pdt_probe_53_) use outer type252, field19, nested PDT type53. Expected response: LubaMsg.field19 → PdtMessage.field2 → PdtInfoRsp.field1 session, field3 PdtItem → repeated field1 text dataMsg, field2 RAW dataState. Consistent with prior Kit report; does not prove OEM HM442 SOC response producer.
+
+| Client decoder | Dedicated DecodePdtBms | Generic DecodePdtInfoProbe |
+|---|---|---|
+| Prefix | bat_req_ (ordinal) | pdt_probe_ (case-insensitive) |
+| Field3 container | First via Find | All nonempty via Where |
+| Data text | First colon per string | Regex colon/equal, multiple keys |
+| dataState | Not parsed here | Parsed |
+| Return | BmsSnapshot, early return | PdtInfoSnapshot, including empty |
+
+This documents distinct client paths, not two proven HM442 LIVE routes. Existing BLE exact-session validation is referenced in tools/verify_protocol.py lines 540–544; no assertion that dedicated BMS lacks all correlation. Generic ledger retains timed-out requests for default 30 minutes and classifies late/stale/orphan/duplicate (PdtInfoCorrelationLedger.cs 75–80,128–180).
+
+Two conditional client decoder concerns, recorded only to prevent future misinterpretation of a real OEM payload: ProtocolDecoder.cs 1525–1552 maps rawIndex>0 to index−1, so a genuinely zero-based sequence 0..5 maps to 0,0,1,2,3,4; collision and rewritten canonical keys possible. Line 1576 scales SOC in (0,1] ×100, ambiguous at 1%. These are static code findings, not reproduced HM442 live failures. They cannot explain absent RAW RX. No application changes in firmware-only scope.
+
+Historical registry (PdtFirmwareRegistry.cs 124–149) and docs/MAMMOTION_KIT_4.7.0.9_PROFILE_MATRIX.md describe PDT53 detailed LIVE support generally. That is not equivalent to confirmation on HM442 FW 2.3.35.12 / BmsBwCd6S5P: target evidence remains no matched detailed RX; original historical claim not independently revalidated here. Internal MCU typeCommand53 unknown branch is separate namespace. Client protobuf response contract is distinct from DATATRACE 23-field and AGLX 49-byte serialization.
+
+Next: actual SOC MidWare/official MamoSuite or Kit static inspection to localize getRealTimeBmsData and response producer when binary-analysis runtime available. No new OEM handler or LIVE endpoint established, no requests sent, no firmware, charging parameters, protections, code or EXE changes.
