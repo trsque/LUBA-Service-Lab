@@ -1871,6 +1871,9 @@ public partial class NodesWindow : Window
     {
         if (!_connectCheckingBusy || time < _connectCheckingCaptureStartedAt) return;
         if (!_mamoSuiteConnectivityByKey.TryGetValue(key, out var row) || row.UnsupportedByModel) return;
+        // A responsive controller can continue sending telemetry while its native
+        // self-check reports a fault. RX must never erase the active fault latch.
+        if (row.LiveStatus is "FAULT" or "ERROR") return;
         if (row.LiveStatus == "LIVE RX" && row.LiveUpdatedAt is { } last &&
             time - last < TimeSpan.FromSeconds(1)) return;
         var newlyVisible = row.LiveStatus != "LIVE RX";
