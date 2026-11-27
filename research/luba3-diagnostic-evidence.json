@@ -5117,6 +5117,206 @@
         "Compare exact request/response semantics and counters using existing passive traces; identify cause of PDT process PID changes and RSS increase from monitor logs.",
         "Preserve distinction between timing correlation and actual reply."
       ]
+    },
+    {
+      "id": "hm442_oem_sys57_msgbus_and_four_thread_pool_stage9b11_2026_11_27",
+      "status": "confirmed_original_OEM_descriptor_and_archive_log_observations; causal_mechanism_unresolved",
+      "scope": "STATIC_ONLY_OEM_CLIENT_AND_OFFLINE_LOGS",
+      "source_commit": "811434d807cef9ae8fe0897082b98c14ab8a6c5c",
+      "source": {
+        "pyz_sha256": "900cb2b3721a5f605c1f8bc0d74a0298fc2a6ce75aaac81f5adf24ecfb3e5afb",
+        "archive": "Luba-VAMNCL6A_20261126_151718(1).zip",
+        "archive_sha256_previous_stage": "a76adaa72171e1ce1c0f82bf8fed4f3fc770d7247fc66ee5ee7fc46590f042d9",
+        "method": "Rehashed saved original PYZ; parsed embedded protobuf descriptor as inert data, inspected original wordcode using previously extracted CPython 3.10 marshal reader; reread all 14 original PDT ZIP members with CRC checked on full read. No OEM execution."
+      },
+      "descriptor": {
+        "module": "msgbus.pb.mctrl_sys_pb2",
+        "marshal_sha256": "4bb2d676a1607e3b5bd9c4a6b7863884742044ecf916f311cee38cd2e6c5396b",
+        "descriptor_offset_in_marshal": 3054,
+        "descriptor_size": 17787,
+        "descriptor_sha256": "a7f7b9d493074715444a51d782c610a5d02d9957104675485e72fb195e53f96e",
+        "fields": {
+          "LubaMsg": {
+            "sys": 10,
+            "pdt": 19
+          },
+          "MctlSys": {
+            "to_dev_msgbus": 57,
+            "to_app_msgbus": 58,
+            "bms_ctrl_info_msg": 78
+          },
+          "MsgCmdType": {
+            "MSG_CMD_TYPE_EMBED_SYS": 244,
+            "MSG_CMD_TYPE_PDT_PB": 252
+          }
+        },
+        "msgbus_pkt_schema": [
+          [
+            "type",
+            1,
+            "int32"
+          ],
+          [
+            "typeCommand",
+            2,
+            "int32"
+          ],
+          [
+            "recvDeviceId",
+            3,
+            "int32"
+          ],
+          [
+            "sendDeviceId",
+            4,
+            "int32"
+          ],
+          [
+            "dataLength",
+            5,
+            "int32"
+          ],
+          [
+            "data",
+            6,
+            "string"
+          ],
+          [
+            "ctrl",
+            7,
+            "int32"
+          ],
+          [
+            "flag",
+            8,
+            "int32"
+          ],
+          [
+            "seqs",
+            9,
+            "int32"
+          ]
+        ],
+        "limits": "OEM Kit schema establishes field identities, not actual HM442 wire payload or mapping of every numeric log namespace."
+      },
+      "pool": {
+        "explicit_initialization_lines": 10,
+        "all_reported_threads": 4,
+        "anchors": [
+          [
+            "pdt_20261125_100433.txt",
+            175
+          ],
+          [
+            "pdt_20261125_111541.txt",
+            195
+          ],
+          [
+            "pdt_20261125_142512.txt",
+            173
+          ],
+          [
+            "pdt_20261125_143639.txt",
+            175
+          ],
+          [
+            "pdt_19700101_080027.txt",
+            175
+          ],
+          [
+            "pdt_20261126_090831.txt",
+            175
+          ],
+          [
+            "pdt_20261126_094401.txt",
+            184
+          ],
+          [
+            "pdt_20261126_100118.txt",
+            180
+          ],
+          [
+            "pdt_20261126_101109.txt",
+            184
+          ],
+          [
+            "pdt_20261126_102225.txt",
+            190
+          ]
+        ],
+        "prior_group_evidence": "413 groups of four forwarding events, previous stage 9B.9",
+        "limit": "Initialization count does not prove exact active worker count at all times, queue capacity, individual worker IDs or PID change causes."
+      },
+      "ingress_and_drop": {
+        "counts": {
+          "type244": 76853,
+          "type252": 373,
+          "queue_full": 75269
+        },
+        "method": "For each queue-full line, strip ANSI color codes and skip blank preceding lines, classify nearest preceding nonempty line if it matches msg_rx_hdr_other_pb; same-ms subgroup uses identical timestamp text. No packet/session matching, possible intervening concurrent work.",
+        "preceding_ingress": {
+          "type244": 74594,
+          "type252": 355,
+          "other": 320
+        },
+        "same_timestamp": {
+          "type244": 61055,
+          "type252": 304
+        },
+        "examples": [
+          {
+            "file": "pdt_20261125_100433.txt",
+            "lines": [
+              375,
+              377
+            ],
+            "time": "10:04:42.843",
+            "type": 252,
+            "description": "ingress then queue-full at identical timestamp"
+          },
+          {
+            "file": "pdt_20261125_100433.txt",
+            "lines": [
+              390,
+              392
+            ],
+            "time": "10:04:44.493",
+            "type": 252,
+            "description": "ingress then queue-full at identical timestamp"
+          }
+        ],
+        "recv_subtype58_exact_marker": 0,
+        "interpretation": "Dominant proximity to type244 system ingress; 355 type252-adjacent drops, including 304 same-ms, indicate possible diagnostic task loss but do not establish unique dropped request count or loss probability. Exact subtype58 marker absent in PDT logs; no proof of absence of wire response."
+      },
+      "timing_example": {
+        "file": "pdt_20261125_100433.txt",
+        "first_forward_lines": [
+          177,
+          181,
+          185,
+          189
+        ],
+        "first_fail_lines": [
+          382,
+          384,
+          386,
+          388
+        ],
+        "first_retry_lines": [
+          383,
+          385,
+          387,
+          389
+        ],
+        "first_forward_time": "10:04:34.052",
+        "first_fail_time": "10:04:44.052",
+        "interpretation": "First failure is 10 s after first forwarding; coincidence of later fail and embed recv timestamps may reflect new retry or next task rather than immediate failure of same received packet."
+      },
+      "limits": [
+        "No new live route, exact -35 meaning, matched outgoing reply or queue ownership established.",
+        "No further verified cause of PDT PID changes or RSS increase in this stage.",
+        "No robot commands, no source changes except research documentation, no firmware/protection/charging modifications."
+      ]
     }
   ],
   "open_questions": [
