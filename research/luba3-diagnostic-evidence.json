@@ -5317,6 +5317,198 @@
         "No further verified cause of PDT PID changes or RSS increase in this stage.",
         "No robot commands, no source changes except research documentation, no firmware/protection/charging modifications."
       ]
+    },
+    {
+      "id": "hm442_ble_connection_ingress_and_residual_pdt_stage9b12_2026_11_27",
+      "status": "confirmed_original_archive_temporal_association; client_identity_not_resolved",
+      "scope": "OFFLINE_ARCHIVE_LOG_ANALYSIS_AND_PREVIOUS_TRACE_METADATA",
+      "source_commit": "96e65675a20fc754bd7afe8a910446df9cda119e",
+      "source": {
+        "archive": "Luba-VAMNCL6A_20261126_151718(1).zip",
+        "bytes": 453204126,
+        "sha256": "a76adaa72171e1ce1c0f82bf8fed4f3fc770d7247fc66ee5ee7fc46590f042d9",
+        "method": "Read original PDT and bluetoothd text members using zipfile (full-entry CRC validation), parse timestamp and exact ingress type244/252 and BTD connected/disconnected markers. Date filter 25/26 Nov 2026, interpret time as UTC for comparison consistent with earlier archive study. Sort events and classify ingress by last observed BLE connection state on same date. No assumption of initial connected state; no cross-day carry. One distinct logged peer, identifier omitted. Count markers without deduplication.",
+        "trace_access": "Materialization of original five Project JSONL traces failed: no authorized raw-byte path; files.read returned internal error. Only prior repository capture start/end and TX counts used, not new direct trace evidence."
+      },
+      "dated_ingress": {
+        "type244": 76835,
+        "type252": 371,
+        "excluded_undated_vs_prior": {
+          "type244": 18,
+          "type252": 2
+        },
+        "ble_events": {
+          "connected": 26,
+          "disconnected": 26,
+          "distinct_peer_count": 1
+        },
+        "by_date": {
+          "2026-11-25": {
+            "connected": {
+              "244": 57362,
+              "252": 171
+            },
+            "disconnected": {
+              "244": 0,
+              "252": 0
+            },
+            "unknown": {
+              "244": 0,
+              "252": 0
+            }
+          },
+          "2026-11-26": {
+            "connected": {
+              "244": 19232,
+              "252": 191
+            },
+            "disconnected": {
+              "244": 0,
+              "252": 0
+            },
+            "unknown": {
+              "244": 241,
+              "252": 9
+            }
+          }
+        },
+        "type244_length_histogram": {
+          "31": 1557,
+          "32": 1782,
+          "33": 8260,
+          "41": 2,
+          "48": 418,
+          "49": 6976,
+          "52": 1346,
+          "53": 34326,
+          "56": 171,
+          "57": 3006,
+          "60": 3,
+          "61": 73,
+          "64": 653,
+          "65": 16998,
+          "72": 50,
+          "73": 1212,
+          "81": 2
+        },
+        "max_observed_type244_per_calendar_second": 24,
+        "interpretation": "All dated ingress during known state occurs while connected. Strong temporal association, no individual payload/source attribution; other interfaces or log omissions not excluded."
+      },
+      "disconnected_gaps": {
+        "count": 25,
+        "total_ms": 5915963,
+        "method": "Consecutive observed disconnect->connect events within same day, interval [disconnect,connect). Counts exact markers in original PDT logs, not unique tasks. No assumption that PDT logs cover every second of interval.",
+        "ingress244": 0,
+        "ingress252": 0,
+        "forward": 36,
+        "fail35": 468,
+        "retry": 428,
+        "queue_full": 0,
+        "long_example": {
+          "start": "2026-11-25T16:32:52.862Z",
+          "end": "2026-11-25T16:56:50.955Z",
+          "duration_ms": 1438093,
+          "bluetooth_file": "bluetoothd_20261125_151233.txt",
+          "bluetooth_lines": [
+            255,
+            331
+          ],
+          "pdt_file": "pdt_20261125_151232.txt",
+          "first_marker_line": 13276,
+          "last_marker_line": 15528,
+          "forward": 32,
+          "fail35": 380,
+          "retry": 344,
+          "ingress244": 0,
+          "ingress252": 0
+        },
+        "limits": "Residual retries and forwarding while no logged new ingress are compatible with backlog/previously queued tasks. No direct task identity, queue capacity, or proof of continued service for entire interval."
+      },
+      "trace_window_comparison": {
+        "source": "Previously stored evidence entries hm442_discovery_trace6..10. Original JSONL files inaccessible this turn; counts are prior TX summary vs newly counted robot log events. Windows rounded to milliseconds; no packet/session match.",
+        "rows": [
+          {
+            "trace": 6,
+            "start": "09:44:19.474",
+            "end": "09:46:27.408",
+            "previous_tx": 13,
+            "ingress244": 19,
+            "ingress252": 1,
+            "fail35": 52,
+            "retry": 48,
+            "queue_full": 16,
+            "forward": 4
+          },
+          {
+            "trace": 7,
+            "start": "10:01:56.592",
+            "end": "10:04:10.578",
+            "previous_tx": 17,
+            "ingress244": 23,
+            "ingress252": 2,
+            "fail35": 56,
+            "retry": 52,
+            "queue_full": 21,
+            "forward": 4
+          },
+          {
+            "trace": 8,
+            "start": "10:16:48.758",
+            "end": "10:19:02.333",
+            "previous_tx": 17,
+            "ingress244": 22,
+            "ingress252": 2,
+            "fail35": 56,
+            "retry": 52,
+            "queue_full": 20,
+            "forward": 4
+          },
+          {
+            "trace": 9,
+            "start": "10:32:52.257",
+            "end": "10:35:05.787",
+            "previous_tx": 17,
+            "ingress244": 20,
+            "ingress252": 2,
+            "fail35": 56,
+            "retry": 52,
+            "queue_full": 18,
+            "forward": 4
+          },
+          {
+            "trace": 10,
+            "start": "11:27:53.386",
+            "end": "11:30:07.976",
+            "previous_tx": 23,
+            "ingress244": 6,
+            "ingress252": 2,
+            "fail35": 56,
+            "retry": 52,
+            "queue_full": 6,
+            "forward": 4
+          }
+        ],
+        "interpretation": "Total previous client TX87; robot ingress244=90 and252=9 in these five windows. Different counting layers and unverified clock alignment, no one-to-one attribution. These five short windows do not identify origin of other bulk traffic."
+      },
+      "source_crosscheck": {
+        "file": "src/LubaLinkInspector/Protocol/LubaProtocol.cs",
+        "commit": "96e65675a20fc754bd7afe8a910446df9cda119e",
+        "anchors": [
+          17,
+          180,
+          193,
+          196,
+          197,
+          381,
+          396
+        ],
+        "finding": "Static source defines MessageTypeEmbeddedSystem=244 and wrapped MessageBus construction with field57; several read-only diagnostic methods use wrapper. This establishes Service Lab capability, not actual traffic generation frequency or sender attribution."
+      },
+      "limits": [
+        "No proof whether OEM Kit, Service Lab, another client or robot-internal traffic originates all type244 messages. Original trace bytes unavailable; no fabricated wire match.",
+        "No new SOC producer or LIVE route; exact -35 meaning unresolved.",
+        "No device requests, no code changes outside research documentation, no firmware/protection/charging modifications."
+      ]
     }
   ],
   "open_questions": [
