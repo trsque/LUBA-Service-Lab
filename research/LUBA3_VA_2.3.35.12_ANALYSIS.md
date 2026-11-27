@@ -611,3 +611,25 @@ Retry test: for every forward in each nonfinal cluster, compare expected timesta
 All nine events within 1 ms of nearest type10 forward, each follows an EMBED_SERVICE fail(-35) line at same timestamp or +1 ms. Seven distinct handler timestamps. Confirms strong temporal coupling to cycle boundaries; exact queue ownership, thread scheduling, enqueue/dequeue timestamps and causal direction not established. Nearby type252 ingress within 1680 ms of session creation is temporal evidence only, not matched wire payload. Four PDT53 blocks contain matching IDs but no detailed fields/count; five PDT2 blocks log SOC/state and data_msg_count=2. No confirmed sent response or new LIVE route. No new device requests, source edits, firmware, charging or protection changes.
 
 Next: inspect original embed_service process logs and message bus counters at cycle boundaries, correlate existing passive traces, find root source of repeated sync-send failure. Preserve distinction between observed client timeout, SOC handler log and actual RX.
+
+## HM442 stage 9B.10 — EMBED_SERVICE cross-log correlation and process lifetime (27.11.2026)
+
+Source HEAD `aa49036e1ca8e67a862b0e81838dafcb2e9d4df1`. Reopened original archive `Luba-VAMNCL6A_20261126_151718(1).zip`, 453204126 bytes, SHA-256 `a76adaa72171e1ce1c0f82bf8fed4f3fc770d7247fc66ee5ee7fc46590f042d9`. Read all 46 embed_service text members (CRC checked), 1174009 lines. Exact marker scan: 3163 GET BAT INFO, 52804 infrInfo get fail, 3564 truepoint_connect fail, 17904 recv pb sys msg(subtype:57), all 17904 followed by literal redirect sys on same line, 5 subtype83, 20 fail(-35) lines in embed logs. Counts are log lines, not unique transactions.
+
+**Cross-process correlation:** nearest EMBED_SERVICE subtype57 timestamp for every PDT marker in same parent folder (time-of-day ms, includes unsynchronized folder, nearest matches may reuse a line; no packet ID). 
+
+| PDT marker | n | Exact ms | Within 1 ms | Within 50 ms |
+|---|---:|---:|---:|---:|
+| sync_send EMBED_SERVICE fail(-35) | 17864 | 10985 | 17520 | 17859 |
+| Thread pool forward | 1652 | 1107 | 1630 | 1652 |
+| recv LubaMsg_sys_tag subtype57 | 1652 | 1091 | 1630 | 1652 |
+
+Example folder 68_20261126_131351: pdt_20261126_131351.txt lines22411..22418 at 15:12:06.146 log fail(-35), terminal failure, PDT53 and exact matching req/resp ID, recv subtype57 and type10 forward. embed_service_20261126_131351.txt lines65265..65266 same timestamp logs recv pb sys msg and recv pb sys msg(subtype:57), redirect sys. This is strong temporal association, not proof of identical packet or an outgoing response. Complete EMBED_SERVICE unavailability is inconsistent with continued logging/receive activity; sync reply/dispatch path unresolved.
+
+**Earlier firmware baseline:** folder sequence <61: 38 files,390830 lines,99 reports of 2.3.31.69,99 infrInfo errors,62 truepoint failures,2328 GET BAT INFO,8 fail(-35),zero recv57. >=61: 8 files,783179 lines,34 reports of 2.3.35.12,52705 infrInfo errors,3502 truepoint failures,835 GET BAT INFO,12 fail(-35),17904 recv57. Unequal durations, use and log availability; do not infer regression causality from counts. Earliest embed -35 in this corpus: folder59, embed_service_20261122_151735.txt line5004, 22 Nov15:28:22.078, SSC ssc_result_get_form_msg-120 to MSGBUS_DEV_MC_MCU; other old failures to SOC_MODULE_PROXY_DATA. Different caller/direction, no equivalence with PDT-to-embed. First new firmware report folder61 line116 at22 Nov15:31:51.639. First subtype57 in folder63 line13102 at25 Nov10:04:34.052. First observed marker not necessarily onset. 18 exit_sig_15 marker filenames, no evidence of crash from filename alone.
+
+**Port counters:** all 3371 embed_service port:pdt snapshots (2486 before folder61,885 after) report zero tx_fail, tx_bufffull, rx_buffull, unpk_msg_err, unpk_hdr_err, unpk_leng_err, unpk_alloc_err. Example lines65119/65814 of embed_service_20261126_131351.txt at15:11:53.788 and15:12:53.789: tx_num525->529, rx_num8828->8852 across the PDT53 event. No visible low-level error in sampled fields, not proof of successful sync reply or every packet delivery.
+
+**Process snapshots:** exact executable paths in monitor_system.log ps-style root rows (exclude mdnsd). On 25 Nov folders63/64/65, EMBED_SERVICE PID1596 in 15/15/14 samples; PDT PIDs6065/15334,6065/23769,23769 respectively. On 26 Nov folders67/68, EMBED_SERVICE PID1635 in22/11 samples; PDT PIDs3808,18280,19912,23405,26196 in folder67, only26196 in folder68. In final folder68, embed RSS first19972 ->19076 KiB; PDT RSS323736 ->448928 KiB (increase125192 KiB), ps-style CPU36.9..38.3%. PID snapshots are not continuous tracking; no demonstrated EMBED_SERVICE restart at each cycle, no proof of memory leak or exact restart cause. PDT process changes merit investigation separately.
+
+No new LIVE path or actual SOC reply identified. -35 semantics, causal direction and exact queue ownership remain unknown. Next: OEM system protobuf subtype57 classification, saved passive trace and process restart/RSS analysis. No robot commands, no source, firmware, charging or protection changes.
