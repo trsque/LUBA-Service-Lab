@@ -4223,6 +4223,190 @@
         "Use saved Blutter output to establish MamoSuite path independently; SOC MidWare handler remains open."
       ],
       "safety": "No execution of OEM application, no robot requests, no changes to firmware, Service Lab source, protection, charging or executable releases."
+    },
+    {
+      "id": "hm442_oem_kit_model_routing_timeout_callback_lifetime_stage9b8_2026_11_27",
+      "status": "confirmed_original_OEM_Kit_client_model_routing_and_wait_lifetime; SOC_causality_unresolved",
+      "scope": "STATIC_ONLY_OEM_WINDOWS_CLIENT",
+      "source_commit": "ce8a6a76d11b424512ec0aca75d655e39139052a",
+      "source": {
+        "archive": "MammotionKit(3).zip",
+        "archive_sha256": "cfd588626498649deeb742b76e8e607f972b7ac11d4fff4074c1f6001cfcb158",
+        "exe_sha256": "cab71c8a41cbd0833a7a5df66d4b1424242fb8ac107b5057ca1704f6cbbea5cd",
+        "pyz_sha256": "900cb2b3721a5f605c1f8bc0d74a0298fc2a6ce75aaac81f5adf24ecfb3e5afb",
+        "version": "4.11.2.0",
+        "method": "Rehashed original Library ZIP, read EXE entry, rehashed saved PYZ, parsed selected CPython 3.10 marshal objects as inert data, inspected wordcode and function-default tuples in enclosing class bodies; no execution of OEM modules.",
+        "module_marshal_sha256": {
+          "mammotion": "d7e09203781740603c5f65503e1e53423933ae9a22878e73e9fadd4cf50dbed8",
+          "mammotion.prod": "0283421b0cef0a89b224b2c3f4bcd0632373b90efadef09f06f8b3e21ab424ca",
+          "mammotion.prod_as": "29d860c83b0c9d8a4c5f8455faca11fb17c5978e2eef79dc77e592f5f41afba1",
+          "mammotion.subdev": "6244939cc240c2cf1e98873dc01026efe3e830729db0a4df6e420e0db056252c",
+          "msgbus": "b8a13ca30b44e34e14254bda42091045e00fcd8753652bede581010029ca750c"
+        }
+      },
+      "routing": {
+        "model_selection": {
+          "module": "mammotion.prod",
+          "module_code_sha256": "127ae83deae5ae45c1c1ebe02f929d609521f20278489be0ab99b6b33a43de3c",
+          "class_inheritance_offsets": [
+            12340,
+            12358
+          ],
+          "mapping_offsets": [
+            12612,
+            12618
+          ],
+          "mapping": "ProductionClass[ProductType.HM442] = HM442; HM442 derives AbstractNetProduction",
+          "setup": {
+            "method": "Session._DevConnectionPromise.__setup_production",
+            "line": 327,
+            "code_sha256": "1a68f095454a6dfe3cecdfd7e8030789fffad33806b877e0d56ec25aa0c460a7",
+            "finding": "product_type selected by DeviceProxy.get_product_type or get_product_type_by_single, ProductionClass.get at 260..268"
+          },
+          "hm442_init": {
+            "line": 5672,
+            "code_sha256": "7667c32d1f1ffec2ef80e905efe371431e83fbe23c99bea4a259199783980729",
+            "finding": "register_sub_devices includes BMS_DEVICE at 30..32, SOC_MODULE_PDT at 44..46, MSG_DEV_BMS_BAK at 62..64"
+          },
+          "model_method": {
+            "method": "AbstractNetProduction.get_bms_info",
+            "line": 4118,
+            "code_sha256": "be0f848210764af8764e69dfadeeaaaf8428dfca4e3b41546b3130f60387d778",
+            "finding": "loads sub_device(Device.SOC_MODULE_PDT), calls get_bms_info with zero explicit arguments at 10..12; wrapper timeout parameter not forwarded; enclosing class default tuple (3,) at 1274..1288"
+          }
+        },
+        "physical_transport": {
+          "method": "Session.__create_msgbus",
+          "line": 533,
+          "code_sha256": "9c0761ace5a1ce265b44fe615813b9c94a8b48627e43c643b452ff150f8a3eae",
+          "finding": "SERIAL -> SerialMessageBus; NET -> UdpBridgeBus; BLE and DevType.ASTOOL -> BlufiProtoBus; other BLE -> BlufiMixBus. Model class and physical bus separate; no claim that all combinations work on specific firmware."
+        },
+        "ble_proto": {
+          "method": "AbstractBleProduction.x3_x5_set",
+          "line": 4410,
+          "code_sha256": "320dfaa16299b52af090cac64e772e8d00d82d4e2e070fdbae1494af69bc10d7",
+          "finding": "ProductType.HM442 included in X5BleProtoFun selection at 72..110; X5BleProtoFun derives AbstractBleProtoFun and has no get_bms_info override. Astool.get_bms_info line5238 delegates timeout to proto_fnc. This is separate from ProductionClass[HM442] path; actual session class not inferred from BLE alone."
+        }
+      },
+      "waits": {
+        "ble": {
+          "method": "AbstractBleProtoFun.run_opt_msg",
+          "line": 182,
+          "code_sha256": "9fe826f62027032efd364cdf1c207d570315fa702260add7251e98e86061e11a",
+          "defaults": {
+            "timeout_seconds": 3,
+            "retry_total": 3
+          },
+          "defaults_class_offsets": [
+            48,
+            66
+          ],
+          "get_bms_info_default_class_offsets": [
+            954,
+            968
+          ],
+          "get_bms_info_call_offsets": [
+            180,
+            198
+          ],
+          "attempt_rule": "timeout <= 5 -> retry_total + 1; else 1",
+          "attempt_rule_offsets": [
+            18,
+            36
+          ],
+          "register_offsets": [
+            4,
+            16
+          ],
+          "write_offsets": [
+            50,
+            60
+          ],
+          "queue_get_offsets": [
+            64,
+            72
+          ],
+          "retry_on_empty_offsets": [
+            120,
+            184
+          ],
+          "normal_default_attempts": 4,
+          "nominal_queue_wait_total_seconds": 12,
+          "notes": "registration once; same ping_msg and result_queue reused within retry loop; timeout=3 explicitly forwarded by get_bms_info; no explicit retry_total override. Unregister on success and exhaustion/exception, no late-response ledger in examined method."
+        },
+        "model": {
+          "method": "SubModulePdt.get_bms_info",
+          "line": 2677,
+          "code_sha256": "c9c89ad8a9d025ed7ce3637be96e5b55e9fc3f385a19b927e73cdeb7f65dbfcd",
+          "default_timeout_seconds": 3,
+          "defaults_class_offsets": [
+            314,
+            328
+          ],
+          "register_offsets": [
+            222,
+            234
+          ],
+          "write_offsets": [
+            236,
+            246
+          ],
+          "queue_get_offsets": [
+            248,
+            256
+          ],
+          "success_unregister_offsets": [
+            264,
+            274
+          ],
+          "other_unregister_offsets": [
+            [
+              410,
+              420
+            ],
+            [
+              450,
+              460
+            ]
+          ],
+          "attempts": 1,
+          "nominal_queue_wait_total_seconds": 3,
+          "note": "single write and queue.get in inspected method; outer layers or runtime may add delays; no proof of actual elapsed time."
+        }
+      },
+      "callback_lifetime": {
+        "register": {
+          "line": 1222,
+          "code_sha256": "fc23c12db037e39b9aa7557ee8d648bacb6559e690e81600aba10cdf4d6f3dc5",
+          "finding": "creates _DataHandler stored by name in data_handlers"
+        },
+        "init": {
+          "line": 1101,
+          "code_sha256": "4046dd6bfc566af7ae5e1e7fea99329761fce4d7d95de26d500d91d6defcf793",
+          "finding": "one ThreadPoolExecutor(max_workers=1) per registered handler, not one globally shared SOC queue"
+        },
+        "callback": {
+          "line": 1114,
+          "code_sha256": "87d64220b1467f6b162d63611caeda32f226cb77860906ee6325ecfaa7a145e6",
+          "finding": "submits _no_error_running and msg to executor, if present"
+        },
+        "unregister": {
+          "line": 1225,
+          "code_sha256": "7947df653428ffcb30bb9b644e4889fc2ceaaa2d25ece7f2303ce7a78db5badc",
+          "finding": "cancel then DELETE_SUBSCR at offset38"
+        },
+        "cancel": {
+          "line": 1121,
+          "code_sha256": "2c6ccc102e7302fb6289e2ac15cf484d806bb2d4cee474c8ae9cabd56382c337",
+          "finding": "shutdown(wait=False,cancel_futures=True) offsets 2..16; clears single_executor; pending callbacks cancelled, already-running tasks may finish"
+        },
+        "interpretation": "After unregister, a new late response cannot be routed to this deleted named handler through normal registry dispatch. A callback already running/race is possible. No long-lived correlation ledger in these paths, no assertion that other global logging cannot see late frames."
+      },
+      "limits": [
+        "Existing archived SOC handler latency 768–880 s cannot be explained by 3 s/12 s client waits alone. Client timeout can precede delayed SOC handling if same session, but no confirmed outgoing response or causality.",
+        "No new HM442 LIVE response, no SOC producer, no link to AGLX/DATATRACE established.",
+        "No OEM code executed, no robot commands, no firmware/protection/charging or Service Lab source changes."
+      ]
     }
   ],
   "open_questions": [
