@@ -2283,7 +2283,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         await SafeStopStressActuatorsAsync();
     }
 
-    // ???????? ?? ?????? ????????? — manual stop remains priority.
+    // Режущий тест: моторы работают до ручной остановки; manual stop remains priority.
     private async Task SafeStopStressActuatorsAsync()
     {
         // Fail-stop is deliberately best-effort: one failed stop packet must not prevent the
