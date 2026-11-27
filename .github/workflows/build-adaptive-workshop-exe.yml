@@ -1,6 +1,6 @@
 name: Build Adaptive Workshop v2 test EXE
 
-# Manual rebuild after protocol guard fix; version remains unchanged.
+# Manual rebuild after navigation guard fixes; version remains unchanged.
 on:
   push:
     branches:
