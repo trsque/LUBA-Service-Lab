@@ -47,12 +47,13 @@
           "url": "https://github.com/trsque/LUBA-Service-Lab/releases/download/research-hm442-originals/MamoSuite_2.13.1.0.apk"
         }
       ],
-      "verification": "GitHub API metadata only; no local rehash or binary inspection",
+      "verification": "GitHub asset digests independently match local SHA-256 for all three exact-name Library copies; ZIP CRC tests pass; binary static analysis in progress.",
       "firmware_zip_previous_sha256": "89ba0bd4b0a3e78b540599f31dbeef381c940de420d644d25c8be63ea2d08f5d",
       "firmware_zip_digest_match": false,
       "firmware_zip_same_size": true,
-      "identity_status": "unresolved; verify both archives and individual extracted OTA hashes before stage 9B",
-      "kit_identity_status": "same size as Library MammotionKit(4).zip; identity not proven"
+      "identity_status": "content_identity_confirmed_for_all_22_entries; outer archive differs only by ZIP entry DOS timestamps; all compressed streams and uncompressed entry SHA-256 match",
+      "kit_identity_status": "Library copy SHA-256 equals GitHub asset digest",
+      "mamosuite_identity_status": "Library copy SHA-256 equals GitHub asset digest"
     }
   },
   "evidence": [
@@ -3027,6 +3028,47 @@
       "next": [
         "Recover actual MidWare/APK binary read access; verify source hashes and inspect container/ELF and AOT call paths.",
         "Inspect all original PDT log events for common timestamps, full intervals, logging semantics, and scheduler/queue anchors; test candidate 110 s grid against larger offline sample without device requests."
+      ]
+    },
+    {
+      "id": "hm442_release_asset_and_zip_integrity_stage9b_2026_11_27",
+      "status": "confirmed_asset_digests_and_timestamp_only_archive_difference",
+      "scope": "STATIC_ONLY_INPUT_INTEGRITY",
+      "source_hashes": {
+        "release_firmware_zip": "76325493e5ea55788f9efeddfdec25127eac96d6fc4448de93231088371da822",
+        "previous_firmware_zip": "89ba0bd4b0a3e78b540599f31dbeef381c940de420d644d25c8be63ea2d08f5d",
+        "mammotionkit": "301853201d9989fa1727c9bf64dce7b0652830236aa44c037909b49da57ab4ef",
+        "mamosuite_apk": "d8f2c794de889a2cb2a7a1498a1fa970dbab1f015eb4cd8a3add0554b54bcffc"
+      },
+      "sizes_bytes": {
+        "firmware_zip": 492590067,
+        "mammotionkit_zip": 16253303,
+        "mamosuite_apk": 339112273
+      },
+      "method": "GitHub Release API asset digests checked against locally materialized exact-name Library copies; sha256sum; unzip -t on all three containers; ZIP central-directory comparison and SHA-256 over every uncompressed entry and compressed stream. Direct browser download did not complete; no browser-policy workaround.",
+      "firmware_archive_comparison": {
+        "entries_old": 22,
+        "entries_release": 22,
+        "same_names": true,
+        "all_entry_size_crc_sha256_equal": true,
+        "all_compressed_streams_byte_identical": true,
+        "old_timestamp_range_utc": "2026-11-18 10:14–10:15",
+        "release_timestamp_range_utc": "2026-11-27 09:35–09:36",
+        "changed_zip_metadata": [
+          "per-entry DOS timestamps"
+        ],
+        "interpretation": "outer ZIP digest differs because entry timestamps changed; contents and compressed data unchanged"
+      },
+      "key_inner_ota_sha256": {
+        "gps_chassis": "48fd5f806b9a5bbc61ed49c66f28763664b8ff68fabf4450dc87467d6d0cb4e3",
+        "chassis": "5a7efe7740e7f73c42db6085cd9400710de16e25e8ce6d4216521e50bab219d4",
+        "bms_6s5p": "61b74deae29f5479b574af95ee1a020d4576498348e56b361bd2d1c6dfe2a7c9",
+        "x5_midware_ota": "bf93b8307d1e8e404cc82bfc98506f55d4ae18e2cc05d442613ae096442b5c04"
+      },
+      "interpretation": "The earlier firmware ZIP archive hash is not byte-identical as a ZIP container, but all 22 compressed entry streams and extracted contents match. The three MCU/BMS OTA hashes from the prior study are reproduced exactly. The new MidWare inner OTA is now pinned by its SHA-256.",
+      "next": [
+        "Static ATOY wrapper and zstd frame analysis.",
+        "Extract and disassemble MamoSuite ARM64 libapp.so; locate getRealTimeBmsData and SOC PDT response classes."
       ]
     }
   ],
