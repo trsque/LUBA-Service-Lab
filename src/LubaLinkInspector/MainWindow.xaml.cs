@@ -14,6 +14,8 @@ using WpfCursors = System.Windows.Input.Cursors;
 
 namespace LubaLinkInspector;
 
+// Нет входящих пакетов — watchdog официального приложения не должен молча перехватывать BLE-сеанс.
+
 public partial class MainWindow : Window
 {
     private sealed class RobotTabState
