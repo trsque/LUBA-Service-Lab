@@ -4847,6 +4847,276 @@
         "Inspect original message bus counters and saved trace for actual outgoing response, distinguish callback logging from transmission.",
         "Resolve SOC-side producer independently; avoid modifying request rate or timeouts based solely on correlation."
       ]
+    },
+    {
+      "id": "hm442_embed_service_cross_log_and_process_lifetime_stage9b10_2026_11_27",
+      "status": "confirmed_original_cross_log_temporal_association_and_sampled_process_lifetime; sync_reply_cause_unresolved",
+      "scope": "OFFLINE_ARCHIVE_LOG_ANALYSIS",
+      "source_commit": "aa49036e1ca8e67a862b0e81838dafcb2e9d4df1",
+      "source": {
+        "archive": "Luba-VAMNCL6A_20261126_151718(1).zip",
+        "bytes": 453204126,
+        "sha256": "a76adaa72171e1ce1c0f82bf8fed4f3fc770d7247fc66ee5ee7fc46590f042d9",
+        "method": "Read original ZIP members via zipfile with CRC on full entry read, UTF-8 replacement, splitlines. Exact case-sensitive marker counts, nearest timestamp comparison in same full log parent directory. Parse process rows matching exact executable suffix, not mdnsd. Hash entire original ZIP independently."
+      },
+      "embed_corpus": {
+        "files": 46,
+        "lines": 1174009,
+        "counts": {
+          "GET_BAT_INFO": 3163,
+          "infrInfo_get_fail": 52804,
+          "truepoint_connect_fail": 3564,
+          "recv_pb_sys_subtype57_redirect_sys": 17904,
+          "recv_pb_sys_subtype83": 5,
+          "fail35": 20
+        },
+        "before_after": {
+          "split": "folder sequence <61 vs >=61; includes unsynchronized 1970 folders, not equal exposure durations",
+          "before": {
+            "files": 38,
+            "lines": 390830,
+            "fw_2_3_31_69_reports": 99,
+            "infrInfo_get_fail": 99,
+            "truepoint_connect_fail": 62,
+            "GET_BAT_INFO": 2328,
+            "fail35": 8,
+            "recv57": 0
+          },
+          "after": {
+            "files": 8,
+            "lines": 783179,
+            "fw_2_3_35_12_reports": 34,
+            "infrInfo_get_fail": 52705,
+            "truepoint_connect_fail": 3502,
+            "GET_BAT_INFO": 835,
+            "fail35": 12,
+            "recv57": 17904
+          }
+        },
+        "first_old_fail": {
+          "folder": "59_20261122_151735",
+          "file": "embed_service_20261122_151735.txt",
+          "line": 5004,
+          "time": "11-22 15:28:22.078",
+          "message": "ssc_result_get_form_msg-120 msgbus_sync_send to MSGBUS_DEV_MC_MCU fail(-35). goto retry, remain retry(1)",
+          "other_lines": [
+            5017,
+            5026,
+            5034,
+            5237,
+            5239,
+            5243,
+            5245
+          ],
+          "other_destination": "SOC_MODULE_PROXY_DATA",
+          "note": "Different direction and caller from PDT-to-embed error; do not identify their causes."
+        },
+        "first_new_fw": {
+          "folder": "61_20261122_153126",
+          "file": "embed_service_20261122_153126.txt",
+          "line": 116,
+          "time": "11-22 15:31:51.639",
+          "reported": "2.3.35.12"
+        },
+        "first_sys57": {
+          "folder": "63_20261125_093447",
+          "file": "embed_service_20261125_093448.txt",
+          "line": 13102,
+          "time": "11-25 10:04:34.052"
+        },
+        "exit_sig15_markers": 18,
+        "note": "Markers are filenames, not proof of process crash; first observed occurrence is not onset. Before/after sampling durations, use and PDT availability differ."
+      },
+      "cross_correlation": {
+        "method": "For each timestamped PDT failure/forward/recv marker, use nearest embed recv pb sys msg(subtype:57) timestamp in same parent folder, time-of-day in ms, no matching packet ID, allow reuse. Same-folder date assumption, including 1970 folder. Counts are not unique paired transactions.",
+        "fail35": {
+          "n": 17864,
+          "exact": 10985,
+          "within1ms": 17520,
+          "within50ms": 17859,
+          "median_signed_ms": 0,
+          "min_signed_ms": -10000,
+          "max_signed_ms": 51
+        },
+        "forward": {
+          "n": 1652,
+          "exact": 1107,
+          "within1ms": 1630,
+          "within50ms": 1652,
+          "median_signed_ms": 0,
+          "min_signed_ms": -1,
+          "max_signed_ms": 41
+        },
+        "pdt_recv57": {
+          "n": 1652,
+          "exact": 1091,
+          "within1ms": 1630,
+          "within50ms": 1652,
+          "median_signed_ms": 0,
+          "min_signed_ms": -1,
+          "max_signed_ms": 41
+        },
+        "example": {
+          "folder": "68_20261126_131351",
+          "pdt_file": "pdt_20261126_131351.txt",
+          "pdt_lines": [
+            22411,
+            22412,
+            22413,
+            22414,
+            22415,
+            22416,
+            22417,
+            22418
+          ],
+          "embed_file": "embed_service_20261126_131351.txt",
+          "embed_lines": [
+            65265,
+            65266
+          ],
+          "time": "11-26 15:12:06.146",
+          "interpretation": "PDT fail and handler type53/session ID and next type10 forward logged at same ms as embed recv and redirect sys. Does not prove request identity or reply."
+        }
+      },
+      "port_counters": {
+        "marker": "MSGBUS msg_port_read_counter-45 port:pdt,",
+        "all_rows": 3371,
+        "pre_folder61_rows": 2486,
+        "post_folder61_rows": 885,
+        "fields_all_zero": [
+          "tx_fail",
+          "tx_bufffull",
+          "rx_buffull",
+          "unpk_msg_err",
+          "unpk_hdr_err",
+          "unpk_leng_err",
+          "unpk_alloc_err"
+        ],
+        "examples": [
+          {
+            "file": "embed_service_20261126_131351.txt",
+            "line": 65119,
+            "time": "15:11:53.788",
+            "tx_num": 525,
+            "rx_num": 8828
+          },
+          {
+            "file": "embed_service_20261126_131351.txt",
+            "line": 65814,
+            "time": "15:12:53.789",
+            "tx_num": 529,
+            "rx_num": 8852
+          }
+        ],
+        "limits": "Sampled counters at embed port; not proof of all deliveries or sync replies. No visible low-level counter error in these fields; higher-layer timeout remains plausible."
+      },
+      "process_monitor": {
+        "method": "Parse root ps-style rows from monitor_system.log with exact /app/pkgs/embed_service/embed_service or /app/pkgs/pdt/pdt executable; excludes mdnsd. PID snapshots not continuous tracking; CPU values are ps-style, not instantaneous whole-SoC load.",
+        "folders": [
+          {
+            "folder": "63_20261125_093447",
+            "embed": {
+              "n": 15,
+              "pids": [
+                1596
+              ]
+            },
+            "pdt": {
+              "n": 7,
+              "pids": [
+                6065,
+                15334
+              ]
+            }
+          },
+          {
+            "folder": "64_20261125_122709",
+            "embed": {
+              "n": 15,
+              "pids": [
+                1596
+              ]
+            },
+            "pdt": {
+              "n": 14,
+              "pids": [
+                6065,
+                23769
+              ]
+            }
+          },
+          {
+            "folder": "65_20261125_151232",
+            "embed": {
+              "n": 14,
+              "pids": [
+                1596
+              ]
+            },
+            "pdt": {
+              "n": 14,
+              "pids": [
+                23769
+              ]
+            }
+          },
+          {
+            "folder": "67_20261126_090336",
+            "embed": {
+              "n": 22,
+              "pids": [
+                1635
+              ]
+            },
+            "pdt": {
+              "n": 22,
+              "pids": [
+                3808,
+                18280,
+                19912,
+                23405,
+                26196
+              ]
+            }
+          },
+          {
+            "folder": "68_20261126_131351",
+            "embed": {
+              "n": 11,
+              "pids": [
+                1635
+              ],
+              "cpu_pct_range": [
+                7.8,
+                7.8
+              ],
+              "rss_kib_first": 19972,
+              "rss_kib_last": 19076
+            },
+            "pdt": {
+              "n": 11,
+              "pids": [
+                26196
+              ],
+              "cpu_pct_range": [
+                36.9,
+                38.3
+              ],
+              "rss_kib_first": 323736,
+              "rss_kib_last": 448928,
+              "first_line": 186,
+              "last_line": 12465
+            }
+          }
+        ],
+        "interpretation": "Same sampled embed PID within each date across log rotations; PDT PID changes on 25/26 Nov but stable final folder, RSS growth +125192 KiB in final folder is observed, not proof of leak. No evidence of embed restart at each 110 s boundary. Restart cause and exact uptime not reconstructed."
+      },
+      "conclusion": "EMBED_SERVICE continues logging subtype57 receipt/redirect with strong timing association to PDT sync failures, basic battery info and other service activity. Supports investigation of sync response semantics/dispatch rather than complete process failure. -35 meaning unknown; no actual packet ID match, response ACK or SOC queue causality established. No new LIVE route. No device requests, source or firmware edits.",
+      "next": [
+        "Inspect saved OEM system protobuf descriptor and relevant subtype57 routing to clarify message identity, without executing requests.",
+        "Compare exact request/response semantics and counters using existing passive traces; identify cause of PDT process PID changes and RSS increase from monitor logs.",
+        "Preserve distinction between timing correlation and actual reply."
+      ]
     }
   ],
   "open_questions": [
