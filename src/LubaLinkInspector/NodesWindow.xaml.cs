@@ -1841,39 +1841,32 @@ public partial class NodesWindow : Window
     private void RefreshElectronicsModuleCards()
     {
         if (ElectronicsModuleCards is null) return;
-        var rows = _mamoSuiteConnectivityRows.Where(row => !row.UnsupportedByModel &&
-            (row.IsFailure ||
-             row.LiveUpdatedAt is not null ||
-             (row.HardwareUpdatedAt is not null &&
-              row.HardwareStatus.Equals("PASS", StringComparison.OrdinalIgnoreCase))))
+        var rows = _mamoSuiteConnectivityRows
+            .Where(row => !row.UnsupportedByModel && row.HardwareUpdatedAt is not null)
             .OrderBy(row => row.Group).ThenBy(row => row.Name).ToArray();
-        // Preserve WPF containers when only a timestamp/status changes. Replacing
-        // ItemsSource every five seconds caused visible card flicker.
         if (ElectronicsModuleCards.ItemsSource is not MamoSuiteConnectivityRow[] shown ||
             !shown.SequenceEqual(rows))
             ElectronicsModuleCards.ItemsSource = rows;
         ElectronicsModuleEmptyText.Visibility = rows.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+
         var eligible = _mamoSuiteConnectivityRows.Count(row => !row.UnsupportedByModel &&
             ElectronicsModuleKeys.Contains(row.Key));
         var observed = rows.Count(row => ElectronicsModuleKeys.Contains(row.Key));
         var failed = rows.Count(row => ElectronicsModuleKeys.Contains(row.Key) && row.IsFailure);
-        var live = rows.Count(row => ElectronicsModuleKeys.Contains(row.Key) &&
-            !row.IsFailure && row.LiveStatus == "LIVE RX");
-        var factoryPass = rows.Count(row => ElectronicsModuleKeys.Contains(row.Key) &&
-            row.HardwareStatus == "PASS" && row.LiveStatus != "LIVE RX");
+        var passed = rows.Count(row => ElectronicsModuleKeys.Contains(row.Key) &&
+            row.HardwareStatus.Equals("PASS", StringComparison.OrdinalIgnoreCase));
         ElectronicsModuleSummaryText.Text =
             _connectCheckingCaptureStartedAt == DateTimeOffset.MinValue
-                ? "Нажмите «Проверить модули» для разового снимка"
-                : $"Снимок {_connectCheckingCaptureStartedAt:HH:mm:ss} · RX {live} · заводской PASS {factoryPass} · FAIL {failed} · без проверки {Math.Max(0, eligible - observed)}";
+                ? "Нажмите «Проверить модули» для заводского PDT_INFO 54"
+                : $"MamoSuite Connect Checking · снимок {_connectCheckingCaptureStartedAt:HH:mm:ss} · " +
+                  $"результатов {observed} · PASS {passed} · FAIL {failed} · " +
+                  $"NO DATA {Math.Max(0, eligible - observed)}";
     }
 
     private void MarkElectronicsModuleLive(string key, string detail, DateTimeOffset time)
     {
         if (!_connectCheckingBusy || time < _connectCheckingCaptureStartedAt) return;
         if (!_mamoSuiteConnectivityByKey.TryGetValue(key, out var row) || row.UnsupportedByModel) return;
-        // A responsive controller can continue sending telemetry while its native
-        // self-check reports a fault. RX must never erase the active fault latch.
-        if (row.LiveStatus is "FAULT" or "ERROR") return;
         if (row.LiveStatus == "LIVE RX" && row.LiveUpdatedAt is { } last &&
             time - last < TimeSpan.FromSeconds(1)) return;
         var newlyVisible = row.LiveStatus != "LIVE RX";
@@ -1881,47 +1874,6 @@ public partial class NodesWindow : Window
         row.LiveStatus = "LIVE RX";
         row.LiveUpdatedAt = time;
         if (newlyVisible) RefreshElectronicsModuleCards();
-    }
-
-    private void ApplyNativeMotorFaultToElectronics(int selfCheckStatus, DateTimeOffset time)
-    {
-        void SetFault(string key, string detail)
-        {
-            if (!_mamoSuiteConnectivityByKey.TryGetValue(key, out var row) || row.UnsupportedByModel) return;
-            row.LiveStatus = "FAULT";
-            row.LiveDetails = detail;
-            row.LiveUpdatedAt = time;
-        }
-
-        void ClearFault(string key)
-        {
-            if (!_mamoSuiteConnectivityByKey.TryGetValue(key, out var row) ||
-                row.LiveStatus is not ("FAULT" or "ERROR")) return;
-            row.LiveStatus = "NO DATA";
-            row.LiveDetails = "Нативный motor self-check вернулся в нормальное состояние.";
-            row.LiveUpdatedAt = null;
-        }
-
-        if (selfCheckStatus == 10)
-        {
-            ClearFault("PDT_LEFT_MOTOR");
-            ClearFault("PDT_RIGHT_MOTOR");
-            ClearFault("PDT_CUTTER_MOTOR");
-        }
-        else if (selfCheckStatus == 26)
-        {
-            const string detail = "selfCheckStatus=26 · неисправность группы приводов колёс; сторона и конкретное колесо этим кодом не определены.";
-            SetFault("PDT_LEFT_MOTOR", detail);
-            SetFault("PDT_RIGHT_MOTOR", detail);
-        }
-        else if (selfCheckStatus == 27)
-        {
-            SetFault("PDT_CUTTER_MOTOR",
-                "selfCheckStatus=27 · неисправность группы режущих моторов; конкретный мотор этим кодом не определён.");
-        }
-        else return;
-
-        RefreshElectronicsModuleCards();
     }
 
     private void RefreshElectronicsLiveSummary()
@@ -4020,7 +3972,6 @@ public partial class NodesWindow : Window
                 _nativeWheelSelfCheckFault = _nativeCutterSelfCheckFault = false;
             else if (nativeSelfCheck == 26) _nativeWheelSelfCheckFault = true;
             else if (nativeSelfCheck == 27) _nativeCutterSelfCheckFault = true;
-            ApplyNativeMotorFaultToElectronics(nativeSelfCheck, now);
         }
         RefreshMotorSelfChecks(now);
         if (_stressRecording)
