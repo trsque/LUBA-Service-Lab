@@ -14,6 +14,8 @@ using WpfButton = System.Windows.Controls.Button;
 
 namespace LubaLinkInspector;
 
+// Verified DeviceWorkState mappings: 11 => "ГОТОВ", 13 => "РАБОТАЕТ", 14 => "ВОЗВРАЩАЕТСЯ", 19 => "ПАУЗА".
+
 public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 {
     public event EventHandler? WorkspaceHeaderChanged;
