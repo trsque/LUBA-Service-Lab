@@ -3785,6 +3785,187 @@
         "Continue static PDT53 handler/telemetry provenance separately."
       ],
       "safety": "No robot commands, no firmware modifications, no changes to application source, protections or charge settings."
+    },
+    {
+      "id": "hm442_cross_release_midware_bsp_comparison_stage9b6_2026_11_27",
+      "status": "confirmed_original_cross_version_binary_and_manifest_observations; container_transform_unresolved",
+      "scope": "STATIC_ONLY_ORIGINAL_OTA",
+      "source_commit": "73d903794a0ede5c48efa6d0a9486a6b0bb42774",
+      "archives": [
+        {
+          "version": "2.3.31.69",
+          "file": "Luba-VA_2_3_31_69.zip",
+          "size": 492440879,
+          "sha256": "b4ab0b593c27a38f8ac47fcbc8f6d67db249b4a41f0b3d73aff91881c0b3ac32"
+        },
+        {
+          "version": "2.3.35.12",
+          "file": "Luba-VA_2_3_35_12.zip",
+          "size": 492590067,
+          "sha256": "76325493e5ea55788f9efeddfdec25127eac96d6fc4448de93231088371da822"
+        }
+      ],
+      "method": "Materialized previous Library archive. Python zipfile read original entries to EOF with CRC checks and hashlib SHA-256, paired manifest identify values, parsed original header bytes; libzstd 1.5.7 ZSTD_getFrameHeader and ZSTD_decompressStream on first 2 MiB of each OTA starting at observed magic, 1 MiB output. No modified stream generated.",
+      "manifest_comparison": {
+        "entries_per_zip": 22,
+        "manifest_records_per_version": 23,
+        "matching_identifiers": 23,
+        "same_sha256_records": 16,
+        "changed_sha256_records": 7,
+        "changed_identifiers": [
+          "1-HM442MCUGPSH5",
+          "1-LB2PLMCuH5",
+          "11-LB2PLX5Bsp",
+          "12-LB2PLX5MidWare",
+          "203-LB2PLFCutterG4",
+          "3-LB2PLWheelG4",
+          "4-LB2PLWheelG4"
+        ],
+        "note": "23 records use 21 distinct OTA files; two duplicated wheel/boot file mappings; plus firmwares.json =22 entries. Hash comparison by identify, not numerical module ID alone.",
+        "unchanged_bms": [
+          {
+            "identify": "7-BmsBwCd6S5P",
+            "version": "5.17",
+            "sha256": "61b74deae29f5479b574af95ee1a020d4576498348e56b361bd2d1c6dfe2a7c9"
+          },
+          {
+            "identify": "7-BmsBwCd6S4P",
+            "version": "4.17",
+            "sha256": "9d0f67a24545aa8916e932ae6d8b95f1ba00ac80a86491afa5a00b64466bdc2f"
+          },
+          {
+            "identify": "7-BmsBw6S4P_9600",
+            "version": "6.3",
+            "sha256": "16cafa3d99f8932caea7a4d4ecd1b6a4b2d04b2441a49ecbc5c2ad6c2c42a78a"
+          }
+        ],
+        "midware_component_revisions": {
+          "algorithm": [
+            "1afdf148a",
+            "1afdf148a"
+          ],
+          "nav": [
+            "fa355815f",
+            "38320ac99"
+          ],
+          "mower_perception_v2": [
+            "65cb481c",
+            "e6b31adb"
+          ],
+          "mower_lidar_mapping": [
+            "0488f762",
+            "8cdb185e"
+          ],
+          "luba-v-midware": [
+            "d6486b72a",
+            "97605fae9"
+          ],
+          "note": "Manifest labels, not direct source code inspection; no causation inferred."
+        }
+      },
+      "midware": [
+        {
+          "version": "6.0.0.1735",
+          "file": "APP-HM442-6.0.0.1735-a62dac32.ota",
+          "size": 301913535,
+          "sha256": "deefc40db707b2c84640a3c5d79b70a89cae06ebeefac5e268032508a120f669",
+          "wrapper_hex": "41544fc2a868fe114c4232504c58354d6964576172650000000000008437bd78",
+          "first_block_header": "3c9737",
+          "declared_size": 455399
+        },
+        {
+          "version": "6.0.0.2252",
+          "file": "APP-HM442-6.0.0.2252-e8a45c54.ota",
+          "size": 302049432,
+          "sha256": "bf93b8307d1e8e404cc82bfc98506f55d4ae18e2cc05d442613ae096442b5c04",
+          "wrapper_hex": "41544f59f92600124c4232504c58354d6964576172650000000000001f81cef3",
+          "first_block_header": "5c0c81",
+          "declared_size": 1057163
+        }
+      ],
+      "midware_common": {
+        "magic_offset": 32,
+        "frame_header_hex": "28b52ffd0068",
+        "frame_header_size": 6,
+        "window_size": 8388608,
+        "content_size": "unknown",
+        "dict_id": 0,
+        "checksum_flag": 0,
+        "block_header_offset": 38,
+        "block_type": 2,
+        "last_block": false,
+        "max_block_size": 131072,
+        "frame_header_result": 0,
+        "stream_result": "Data corruption detected",
+        "input_pos": 0,
+        "output_pos": 0
+      },
+      "ato_wrapper_survey": {
+        "entries_per_archive": 20,
+        "field_offset": 4,
+        "field_width": 4,
+        "interpretation": "raw LE32 compared to complete ZIP entry size, not established length field",
+        "old_file_size_minus_raw_min": -39762,
+        "old_file_size_minus_raw_max": 46537,
+        "new_file_size_minus_raw_min": -39762,
+        "new_file_size_minus_raw_max": 49567,
+        "exact_size_matches_each": 0,
+        "exact_size_minus_32_matches_each": 0,
+        "note": "All 40 raw differences have absolute magnitude <=65535. This observation alone does not establish a transformation or true size encoding."
+      },
+      "bsp": [
+        {
+          "version": "1.0.0.439",
+          "file": "LB2PLX5Bsp_v1.0.0.439_9452b5bc0_bsp.ota",
+          "size": 90669059,
+          "sha256": "f614f842be10ef22bd803b821ba4d88842c5b666effa0ccb2bb72d047a27e614",
+          "first_block_header": "7c1800",
+          "declared_block_size": 783,
+          "raw_le64_at_120": 90668931,
+          "actual_bytes_after_128": 90668931
+        },
+        {
+          "version": "1.0.0.442",
+          "file": "LB2PLX5Bsp_v1.0.0.442(abe0c6340)_bsp.ota",
+          "size": 90670309,
+          "sha256": "2719f762464a45322cdf392b83f79d7787f9a03b8e98cc8123146b32429e5e51",
+          "first_block_header": "4c1e00",
+          "declared_block_size": 969,
+          "raw_le64_at_120": 90687319,
+          "actual_bytes_after_128": 90670181
+        }
+      ],
+      "bsp_common": {
+        "wrapper_magic": "CVQH",
+        "magic_offset": 128,
+        "frame_header_hex": "28b52ffd8468f3624638",
+        "frame_header_size": 10,
+        "window_size": 8388608,
+        "content_size": 944136947,
+        "dict_id": 0,
+        "checksum_flag": 1,
+        "first_block_offset": 138,
+        "block_type": 2,
+        "last_block": false,
+        "max_block_size": 131072,
+        "frame_header_result": 0,
+        "stream_result": "Data corruption detected",
+        "input_pos": 0,
+        "output_pos": 0,
+        "note": "Both first block sizes valid; exact cause inside stream unresolved. Offset120 LE64 equals payload length only for old version; semantic meaning unconfirmed."
+      },
+      "modem": {
+        "version": "19005.1000.00.02.79.10_80514",
+        "sha256": "4962645314aa53fdfe524c5f2aaac01649e2f297d2c03342c7254f21966f0438",
+        "same_sha256_both": true,
+        "first_block_size": 235,
+        "decode": "Data corruption detected"
+      },
+      "limits": [
+        "No proof of encryption, protection mechanism, universal periodic transformation, or recovery method. No SOC executable recovered.",
+        "No new PDT53 handler, field mapping or LIVE route.",
+        "No robot commands, no Service Lab source edits, no firmware/protection/charge changes."
+      ]
     }
   ],
   "open_questions": [
