@@ -368,3 +368,27 @@ Release: [research-hm442-originals](https://github.com/trsque/LUBA-Service-Lab/r
 | [MamoSuite_2.13.1.0.apk](https://github.com/trsque/LUBA-Service-Lab/releases/download/research-hm442-originals/MamoSuite_2.13.1.0.apk) | 339112273 | `d8f2c794de889a2cb2a7a1498a1fa970dbab1f015eb4cd8a3add0554b54bcffc` |
 
 **Provenance discrepancy:** the uploaded VA ZIP has the same size (492590067 bytes) as the previously studied Library archive, but the reported digest `76325493e5ea55788f9efeddfdec25127eac96d6fc4448de93231088371da822` differs from the previously recorded locally calculated SHA-256 `89ba0bd4b0a3e78b540599f31dbeef381c940de420d644d25c8be63ea2d08f5d`. Do not replace the historical hash or assume byte identity. Independently download/read and hash both copies and compare hashes of extracted MidWare, MCU and BMS entries before using the release copy as evidence for stage 9B. The same size of MammotionKit.zip and Library MammotionKit(4).zip is not proof of identity. No original bytes were read or disassembled in this archival step. No changes to application code, firmware, robot settings, safety protections or executable releases.
+
+
+## HM442 stage 9B.1 — release asset and archive integrity (27.11.2026)
+
+Binary bytes were obtained from the exact-name Library copies previously uploaded by the user, then independently compared against the SHA-256 values exposed by GitHub Release `research-hm442-originals`. Direct browser download was blocked by the cloud browser's URL-policy gate; no alternate browser path was used. The local copies match the release digests byte-for-byte, so they are valid copies of the published assets.
+
+| Release asset | Size | GitHub SHA-256 | Local SHA-256 | Result |
+|---|---:|---|---|---|
+| `Luba-VA_2_3_35_12.zip` | 492,590,067 | `76325493e5ea55788f9efeddfdec25127eac96d6fc4448de93231088371da822` | same | MATCH |
+| `MammotionKit.zip` | 16,253,303 | `301853201d9989fa1727c9bf64dce7b0652830236aa44c037909b49da57ab4ef` | same | MATCH |
+| `MamoSuite_2.13.1.0.apk` | 339,112,273 | `d8f2c794de889a2cb2a7a1498a1fa970dbab1f015eb4cd8a3add0554b54bcffc` | same | MATCH |
+
+All three outer ZIP/APK archives pass `unzip -t` with no CRC errors. The earlier firmware ZIP copy has SHA-256 `89ba0bd4b0a3e78b540599f31dbeef381c940de420d644d25c8be63ea2d08f5d`; the release copy has `76325493e5ea55788f9efeddfdec25127eac96d6fc4448de93231088371da822`. Both are 492,590,067 bytes. Their entry names/count (22), sizes, CRCs and SHA-256 values all match. Each entry's compressed byte stream is also identical. The changed ZIP metadata is the per-entry DOS timestamp: old entries are dated 18 Nov 2026 (10:14–10:15), release entries 27 Nov 2026 (09:35–09:36). This timestamp-only packaging change explains the outer-archive digest difference; no firmware content changed.
+
+Key inner OTA SHA-256 values independently recomputed from the release-copy ZIP:
+
+| Entry | Bytes | SHA-256 | Comparison with prior record |
+|---|---:|---|---|
+| `442_gps_chassis_h562_v5.1.2.3048(21d398ac9)_20261026123414.ota` | 363,232 | `48fd5f806b9a5bbc61ed49c66f28763664b8ff68fabf4450dc87467d6d0cb4e3` | identical |
+| `442_chassis_h562_v5.1.2.3048(21d398ac9)_20261026123414.ota` | 378,368 | `5a7efe7740e7f73c42db6085cd9400710de16e25e8ce6d4216521e50bab219d4` | identical |
+| `26AZ010(SL-6S5P)-02-0C-APP_CRC_V517_BmsBwCd6S5P.ota` | 54,308 | `61b74deae29f5479b574af95ee1a020d4576498348e56b361bd2d1c6dfe2a7c9` | identical |
+| `APP-HM442-6.0.0.2252-e8a45c54.ota` | 302,049,432 | `bf93b8307d1e8e404cc82bfc98506f55d4ae18e2cc05d442613ae096442b5c04` | new baseline |
+
+Evidence status: confirmed for asset identity, CRC integrity and all 22 firmware ZIP entry bytes. No firmware was executed or modified. Next: inspect ATOY MidWare container and ARM64 Flutter AOT statically.
