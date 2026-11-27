@@ -1,5 +1,6 @@
 name: Build Adaptive Workshop v2 test EXE
 
+# Manual rebuild requested from the current feature branch; version remains unchanged.
 on:
   push:
     branches:
