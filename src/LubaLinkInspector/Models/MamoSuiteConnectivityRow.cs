@@ -59,10 +59,12 @@ public sealed class MamoSuiteConnectivityRow : INotifyPropertyChanged
     public bool IsHardwareEnabled => !UnsupportedByModel;
     public bool IsFailure => !UnsupportedByModel &&
         (HardwareStatus.Equals("FAIL", StringComparison.OrdinalIgnoreCase) ||
-         HardwareStatus.Equals("ERROR", StringComparison.OrdinalIgnoreCase));
+         HardwareStatus.Equals("ERROR", StringComparison.OrdinalIgnoreCase) ||
+         LiveStatus.Equals("FAULT", StringComparison.OrdinalIgnoreCase) ||
+         LiveStatus.Equals("ERROR", StringComparison.OrdinalIgnoreCase));
     public double RowOpacity => UnsupportedByModel ? 0.40 : 1;
     public string DisplayHardwareStatus => UnsupportedByModel ? "NOT SUPPORTED" : HardwareStatus;
-    public string ElectronicsCardStatus => HardwareStatus.Equals("FAIL", StringComparison.OrdinalIgnoreCase)
+    public string ElectronicsCardStatus => IsFailure
         ? "FAIL" : LiveStatus == "LIVE RX" ? "LIVE RX" : HardwareStatus == "PASS"
         ? "PASS" : "NO DATA";
     public string ElectronicsCardIcon => Key.ToUpperInvariant() switch
@@ -74,17 +76,21 @@ public sealed class MamoSuiteConnectivityRow : INotifyPropertyChanged
         var key when key.Contains("IMU") || key.Contains("RTK") => "⌖",
         _ => "▣"
     };
-    public string ElectronicsCardDetail => HardwareStatus.Equals("FAIL", StringComparison.OrdinalIgnoreCase)
-        ? HardwareRaw : LiveUpdatedAt is not null && LiveStatus == "LIVE RX"
-            ? LiveDetails : HardwareStatus == "PASS" ? Group : HardwareRaw;
-    public string ElectronicsCardTimeText => HardwareStatus.Equals("FAIL", StringComparison.OrdinalIgnoreCase)
-        ? HardwareTimeText : LiveUpdatedAt is not null && LiveStatus == "LIVE RX"
-            ? LiveTimeText : HardwareStatus == "PASS" ? HardwareTimeText : LiveTimeText;
-    public MediaBrush ElectronicsCardBrush => HardwareStatus.Equals("FAIL", StringComparison.OrdinalIgnoreCase)
-        ? HardwareBrush : LiveStatus == "LIVE RX" ? LiveBrush : HardwareStatus == "PASS"
+    public string ElectronicsCardDetail => LiveStatus is "FAULT" or "ERROR"
+        ? LiveDetails : HardwareStatus.Equals("FAIL", StringComparison.OrdinalIgnoreCase)
+            ? HardwareRaw : LiveUpdatedAt is not null && LiveStatus == "LIVE RX"
+                ? LiveDetails : HardwareStatus == "PASS" ? Group : HardwareRaw;
+    public string ElectronicsCardTimeText => LiveStatus is "FAULT" or "ERROR"
+        ? LiveTimeText : HardwareStatus.Equals("FAIL", StringComparison.OrdinalIgnoreCase)
+            ? HardwareTimeText : LiveUpdatedAt is not null && LiveStatus == "LIVE RX"
+                ? LiveTimeText : HardwareStatus == "PASS" ? HardwareTimeText : LiveTimeText;
+    public MediaBrush ElectronicsCardBrush => IsFailure
+        ? StatusBrush("FAIL") : LiveStatus == "LIVE RX" ? LiveBrush : HardwareStatus == "PASS"
             ? HardwareBrush : LiveBrush;
-    public string ElectronicsCardTooltip => LiveUpdatedAt is not null && LiveStatus == "LIVE RX" &&
-                                             !HardwareStatus.Equals("FAIL", StringComparison.OrdinalIgnoreCase)
+    public string ElectronicsCardTooltip => LiveStatus is "FAULT" or "ERROR"
+        ? $"FAIL · активная нативная диагностика робота. {LiveDetails} · {LiveTimeText}."
+        : LiveUpdatedAt is not null && LiveStatus == "LIVE RX" &&
+          !HardwareStatus.Equals("FAIL", StringComparison.OrdinalIgnoreCase)
             ? $"LIVE RX · {LiveDetails} · {LiveTimeText}. Телеметрия получена; это не заводской PASS."
             : HardwareTooltip;
     public int SortPriority => UnsupportedByModel ? 9 : HardwareStatus.ToUpperInvariant() switch
