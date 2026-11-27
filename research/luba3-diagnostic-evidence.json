@@ -3070,6 +3070,238 @@
         "Static ATOY wrapper and zstd frame analysis.",
         "Extract and disassemble MamoSuite ARM64 libapp.so; locate getRealTimeBmsData and SOC PDT response classes."
       ]
+    },
+    {
+      "id": "hm442_mamosuite_arm64_fixed_block_parser_stage9b2_2026_11_27",
+      "status": "confirmed_local_arm64_instruction_dataflow; protocol_and_semantics_unresolved",
+      "scope": "STATIC_ONLY_OEM_APP_BINARY",
+      "source": {
+        "apk": "MamoSuite_2.13.1.0.apk",
+        "apk_sha256": "d8f2c794de889a2cb2a7a1498a1fa970dbab1f015eb4cd8a3add0554b54bcffc",
+        "entry": "lib/arm64-v8a/libapp.so",
+        "entry_bytes": 18547600,
+        "entry_sha256": "c49e09baa76fe278eaa867724910301cf823aaa50eb4675b1c2a0f947ee21411",
+        "elf": "ELF64 little-endian AArch64 ET_DYN",
+        "text_start": "0x4e0000",
+        "text_end_exclusive": "0x11a5700",
+        "file_offset_equals_elf_va": true,
+        "method": "readelf, llvm-objdump -D, independent original-byte reads and aligned AArch64 B/BL immediate scan over .text; no execution of app or robot firmware",
+        "blutter": "Dart 3.12.2 and completed work9b/blutter/out reported by operator; directory not present in current runtime; pool symbols not independently recovered"
+      },
+      "string_offsets": {
+        "getRealTimeBmsData_failed_code": "0xada3d",
+        "PDT_MOD_BATTERY": "0x632d2",
+        "PdtInfoRsp": "0x5dc62",
+        "PdtItem": "0x62b6c",
+        "toAppGetPdtInfoRsp": "0xab4b5",
+        "bmsCtrlInfoMsg": "0x77fc5",
+        "PoolBatteryInfoPage": [
+          "0xef643",
+          "0x11e929"
+        ],
+        "PdtInfoRspDetails": "no exact contiguous ASCII hit; not proof class absent"
+      },
+      "call_edges": [
+        {
+          "site": "0x110f0b8",
+          "target": "0xb50624",
+          "bytes": "5b05e997"
+        },
+        {
+          "site": "0xb50668",
+          "target": "0x110f1e4",
+          "bytes": "dffa1694"
+        },
+        {
+          "site": "0x11130b4",
+          "target": "0x110f1e4",
+          "bytes": "4cf0ff97"
+        }
+      ],
+      "handler": {
+        "entry": "0x110ef34",
+        "direct_B_BL_callers_found": 0,
+        "indirect_call_pool_offsets": [
+          "0x1c648",
+          "0x1c658",
+          "0x1c668",
+          "0x1c698"
+        ],
+        "error_branch": "0x110f0c0",
+        "error_anchor": "0x110f100 is ADD x16,x27,#0x1c,lsl#12; following LDR reads pool+0x1c690 and stores object into allocated container. Not literal string storage; pool contents unresolved.",
+        "type_check": "0x103c42c checks class IDs 0x74..0x77; not request sender"
+      },
+      "parser": {
+        "entry": "0x110f1e4",
+        "input_guard": "0x110f210 compares length with 72, at 0x110f230 first byte compared with 0x13; skip=1 only if both conditions hold. 0x110f250 compares length-skip with 71; returns null-like value if smaller. Slice start=skip, end=skip+71 (0x110f284..0x110f2a4). 0x13 is a conditional byte discriminator, not a proven command.",
+        "read_offsets_relative_to_slice": [
+          {
+            "offset": 0,
+            "type": "f32",
+            "site": "0x110f3ec"
+          },
+          {
+            "offset": 4,
+            "type": "f32",
+            "site": "0x110f420"
+          },
+          {
+            "offset": 8,
+            "type": "f32",
+            "site": "0x110f448"
+          },
+          {
+            "offsets": [
+              12,
+              14,
+              16
+            ],
+            "type": "u16",
+            "sites": [
+              "0x110f470",
+              "0x110f494",
+              "0x110f4b8"
+            ]
+          },
+          {
+            "offsets": [
+              18,
+              22
+            ],
+            "type": "u32",
+            "sites": [
+              "0x110f4dc",
+              "0x110f500"
+            ]
+          },
+          {
+            "offset_formula": "26+2*i",
+            "type": "u16",
+            "site": "0x110f384",
+            "note": "allocation call at 0x110f2f8 with x2=6; loop bound loaded from returned object; no semantic cell mapping established"
+          },
+          {
+            "offset": 38,
+            "type": "u16",
+            "site": "0x110f524"
+          },
+          {
+            "offsets": [
+              40,
+              44
+            ],
+            "type": "f32",
+            "sites": [
+              "0x110f548",
+              "0x110f59c"
+            ]
+          },
+          {
+            "offsets": [
+              48,
+              50,
+              52,
+              54,
+              56,
+              58,
+              60
+            ],
+            "type": "u16",
+            "sites": [
+              "0x110f65c",
+              "0x110f684",
+              "0x110f6ac",
+              "0x110f6d4",
+              "0x110f6fc",
+              "0x110f724",
+              "0x110f74c"
+            ]
+          },
+          {
+            "offsets": [
+              62,
+              63,
+              64,
+              65,
+              66
+            ],
+            "type": "u8",
+            "sites": [
+              "0x110f774",
+              "0x110f79c",
+              "0x110f7c4",
+              "0x110f7ec",
+              "0x110f814"
+            ]
+          },
+          {
+            "offsets": [
+              67,
+              69
+            ],
+            "type": "u16",
+            "sites": [
+              "0x110f83c",
+              "0x110f864"
+            ]
+          }
+        ],
+        "result_object": "0x110f870 calls allocator stub 0x110fa30; normal return stores 10 values, mapped below from local stack slots; three doubles plus seven integer words.",
+        "verified_return_stores": [
+          {
+            "input": 0,
+            "output": "0x7"
+          },
+          {
+            "input": 4,
+            "output": "0xf"
+          },
+          {
+            "input": 8,
+            "output": "0x17"
+          },
+          {
+            "input": 14,
+            "output": "0x1f"
+          },
+          {
+            "input": 54,
+            "output": "0x27"
+          },
+          {
+            "input": 56,
+            "output": "0x2f"
+          },
+          {
+            "input": 58,
+            "output": "0x37"
+          },
+          {
+            "input": 60,
+            "output": "0x3f"
+          },
+          {
+            "input": 67,
+            "output": "0x47"
+          },
+          {
+            "input": 69,
+            "output": "0x4f"
+          }
+        ],
+        "result_note": "output offsets use tagged object pointer; not wire offsets. The 26+2*i array is not stored in the visible returned object. Other reads may survive due to bounds/type semantics; cannot assume all decoded fields reach UI."
+      },
+      "adjacent_candidate": {
+        "entry": "0x110fa3c",
+        "caller": "0xb50ff4",
+        "guard": "length >=198 and first byte 0x12 -> skip 1, remaining length >=197; slices 197 bytes",
+        "semantics": "unresolved; not equate 0x12 or 0x13 with PDT selectors"
+      },
+      "limits": [
+        "No proof of getRealTimeBmsData request method, PDT53 protobuf parsing, transport, HM442 applicability, field names/units or SOC-side producer.",
+        "Fixed-layout parser is distinct in structure from known 49-byte AGLX and text PdtItem; no relationship established.",
+        "No commands sent; no app/firmware/protection changes."
+      ]
     }
   ],
   "open_questions": [
