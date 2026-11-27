@@ -1,6 +1,6 @@
 name: Build Adaptive Workshop v2 test EXE
 
-# Manual rebuild after manual-stop guard fix; version remains unchanged.
+# Manual rebuild after work-state guard fix; version remains unchanged.
 on:
   push:
     branches:
