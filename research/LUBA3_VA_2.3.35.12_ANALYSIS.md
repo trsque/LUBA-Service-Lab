@@ -392,3 +392,29 @@ Key inner OTA SHA-256 values independently recomputed from the release-copy ZIP:
 | `APP-HM442-6.0.0.2252-e8a45c54.ota` | 302,049,432 | `bf93b8307d1e8e404cc82bfc98506f55d4ae18e2cc05d442613ae096442b5c04` | new baseline |
 
 Evidence status: confirmed for asset identity, CRC integrity and all 22 firmware ZIP entry bytes. No firmware was executed or modified. Next: inspect ATOY MidWare container and ARM64 Flutter AOT statically.
+
+## HM442 stage 9B.2 — MamoSuite ARM64 fixed-layout response parser (27.11.2026)
+
+Original APK SHA-256 independently reproduced: `d8f2c794de889a2cb2a7a1498a1fa970dbab1f015eb4cd8a3add0554b54bcffc`. Extracted ARM64 libapp.so: 18,547,600 bytes, SHA-256 `c49e09baa76fe278eaa867724910301cf823aaa50eb4675b1c2a0f947ee21411`. ELF64 LE AArch64; .text VA/file offset 0x4e0000..0x11a56ff. Used readelf, llvm-objdump -D, raw instruction bytes and aligned B/BL scan. Prior Work report: Blutter built and run for Dart 3.12.2; its work9b/blutter/out directory is not available in this runtime. Names from that report remain provisional; no need to redo archive integrity stage.
+
+Exact ASCII anchors in original ELF: getRealTimeBmsData failed: code= at file+0xada3d; PDT_MOD_BATTERY 0x632d2; PdtInfoRsp 0x5dc62; PdtItem 0x62b6c; toAppGetPdtInfoRsp 0xab4b5; bmsCtrlInfoMsg 0x77fc5. PdtInfoRspDetails exact ASCII absent (limited negative result). 0x110f100 is code, not literal string storage: ADD x16,x27,#0x1c,lsl#12 followed by LDR pool+0x1c690 and store. Exact pool resolution still required. 0x110ef34 prologue verified; no direct aligned B/BL callers found; indirect closure dispatch possible.
+
+**New direct call chain:** 0x110f0b8 raw 5b05e997 BL 0xb50624; 0xb50668 raw dffa1694 BL 0x110f1e4. Second direct caller 0x11130b4 raw 4cf0ff97 BL 0x110f1e4. Whole .text aligned B/BL scan found these two direct edges to parser. At 0x110f0ac helper 0x103c42c checks class IDs 0x74..0x77, not evidence of request send. Unresolved indirect pool calls at offsets 0x1c648, 0x1c658, 0x1c668, 0x1c698.
+
+**Fixed binary parser 0x110f1e4:** length >=72 and first byte ==0x13 -> skip=1; otherwise skip=0. Remaining length <71 returns null-like value. At 0x110f284..0x110f2a4 uses slice bounds skip and skip+71. Original CMP bytes at 0x110f210/230/250: 7f2001f1 / 3f4c00f1 / 3f1c01f1. Not a proven packet ID or external command. Reads fixed fields relative to 71-byte slice:
+
+| Offset(s), decimal | Native load | Instruction VA |
+|---|---|---|
+| 0,4,8 | float32 -> double | 0x110f3ec/420/448 |
+| 12,14,16 | u16 | 0x110f470/494/4b8 |
+| 18,22 | u32 | 0x110f4dc/500 |
+| 26+2*i | u16 loop (allocation argument 6; bound from object) | 0x110f384 raw 2b686078 |
+| 38 | u16 | 0x110f524 |
+| 40,44 | float32 -> double | 0x110f548/59c |
+| 48,50,52,54,56,58,60 | u16 | 0x110f65c/684/6ac/6d4/6fc/724/74c |
+| 62..66 | u8 | 0x110f774/79c/7c4/7ec/814 |
+| 67,69 | u16 | 0x110f83c/864 |
+
+Result object allocated at 0x110f870, normal return at 0x110f8f4: 10 stores at tagged-object offsets +7,+f,+17,+1f,+27,+2f,+37,+3f,+47,+4f, corresponding to input offsets 0,4,8,14,54,56,58,60,67,69 via local stack slots. The 26+2*i array is not stored in this visible result. Do not equate all reads with exported telemetry; no names or units assigned. Adjacent parser 0x110fa3c (direct caller 0xb50ff4) independently checks length >=198 and first byte 0x12 to skip one; minimum remaining 197, slices 197 bytes. No semantic mapping yet.
+
+**Conclusion:** a fixed-layout response/data parsing path is demonstrated in original MamoSuite; not proof of PDT53 protobuf decoder or a new LIVE route. No evidence that this 71-byte block is HM442-specific, AGLX 49-byte or DATATRACE payload. Need Blutter object pool/asm mapping to recover actual caller and response types, trace request construction and transport separately; investigate 197-byte parser and SOC MidWare independently. No robot commands, no source changes, no firmware/protection changes.
