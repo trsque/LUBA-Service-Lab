@@ -1896,7 +1896,10 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         SetLiftHeightButton.IsEnabled = false;
         try
         {
-            await RunUiActionAsync(() => SetLiftHeightFromNodesAsync(height));
+            if (_demoMode)
+                await SetLiftHeightFromNodesAsync(height);
+            else
+                await RunUiActionAsync(() => SetLiftHeightFromNodesAsync(height));
         }
         finally
         {
