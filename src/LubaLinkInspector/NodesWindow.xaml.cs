@@ -10613,7 +10613,7 @@ public partial class NodesWindow : Window
         _liftCommandDebounce?.Cancel();
         _liftCommandDebounce?.Dispose();
         _liftCommandDebounce = new CancellationTokenSource();
-        _lastLiftCommandTarget = (int)Math.Round(height, MidpointRounding.AwayFromZero);
+        _lastLiftCommandTarget = height;
         _lastLiftCommandAt = DateTimeOffset.Now;
         UpdateLiftRulerVisual(height, _lastLiftHeight);
         if (_lastLiftHeight is not null && Math.Abs(height - _lastLiftHeight.Value) > 1.0)
@@ -12496,7 +12496,7 @@ public partial class NodesWindow : Window
     public void ApplyDemoLiftHeight(double height)
     {
         var now = DateTimeOffset.Now;
-        _lastLiftCommandTarget = height;
+        _lastLiftCommandTarget = (int)Math.Round(height, 0, MidpointRounding.AwayFromZero);
         _lastLiftCommandAt = now;
         _lastLiftHeight = height;
         _lastLiftAt = now;
