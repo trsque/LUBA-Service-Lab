@@ -496,7 +496,8 @@
 <Viewbox x:Name="ServiceDashboardViewbox" Stretch="Uniform" StretchDirection="Both"
          Width="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType={x:Type ScrollViewer}}}"
          Height="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType={x:Type ScrollViewer}}}"
-         HorizontalAlignment="Stretch" VerticalAlignment="Top" Margin="0,0,0,6">
+         HorizontalAlignment="Stretch" VerticalAlignment="Top" Margin="0,0,0,6"
+         MaxWidth="1510" MaxHeight="738">
 <Grid Width="1410" Height="687" Background="#091727">
 <Grid.RowDefinitions>
 <RowDefinition Height="42"/><RowDefinition Height="122"/><RowDefinition Height="523"/><RowDefinition Height="0"/>
