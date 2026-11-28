@@ -379,7 +379,7 @@
                             <Button x:Name="NavForensicButton" Tag="forensic" Content="⌕  Forensic Lab"
                                     Style="{StaticResource ServiceSidebarButtonStyle}" Click="WorkspaceNavigationButton_Click"
                                     ToolTip="????????? ?????? ??????? ??????: ?????????, ???? ? ??????????" />
-                            <Button x:Name="NavLogsButton" Tag="ai" Content="✦  ChatGPT логи"
+                            <Button x:Name="NavLogsButton" Tag="ai" Content="✖  ChatGPT логи"
                                     Style="{StaticResource ServiceSidebarButtonStyle}" Click="WorkspaceNavigationButton_Click" />
                             <Button x:Name="NavMamoSuiteButton" Tag="mamosuite" Visibility="Collapsed" Content="?  MamoSuite 2.10"
                                     Style="{StaticResource ServiceSidebarButtonStyle}" Click="WorkspaceNavigationButton_Click"
