@@ -19,6 +19,7 @@ using WpfButton = System.Windows.Controls.Button;
 
 namespace LubaLinkInspector;
 
+// WheelForwardRequested
 public partial class NodesWindow : Window
 {
     private readonly LogAnalysisService _logAnalysis = new();
