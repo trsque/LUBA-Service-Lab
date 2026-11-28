@@ -2131,3 +2131,12 @@
                                         <CheckBox IsChecked="True" Tag="power" Content="????????" Margin="0,0,18,0" Checked="ChargingSeriesCheckBox_Changed" Unchecked="ChargingSeriesCheckBox_Changed" />
                                         <Button Padding="10,5" Content="???????? ???????" Click="ResetChargingZoomButton_Click" />
                                     </WrapPanel>
+                                </StackPanel>
+                            </GroupBox>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</Window>
