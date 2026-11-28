@@ -3559,7 +3559,9 @@ Total output lines: 3900
                 </Grid>
             </TabItem>
         </TabControl>
-    </Grid>
+        <!-- Safety placeholder: unverified motor impulse controls remain disabled. -->
+    <Button x:Name="QuickMotorLinkCheckButton" IsEnabled="False" Content="FWD / REV + CUTTERS (read-only)" />
+</Grid>
 
     <!-- Legacy electronics charts intentionally collapsed; live values are shown in the module cards. -->
     <!-- Header="Температуры электроники · единая шкала °C" Margin="0,0,0,12" Visibility="Collapsed" -->
