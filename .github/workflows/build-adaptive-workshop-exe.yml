@@ -1,6 +1,6 @@
 name: Build Adaptive Workshop v2 test EXE
 
-# Manual rebuild after XAML restoration; version remains unchanged.
+# Manual rebuild after final UI marker restoration; version remains unchanged.
 on:
   push:
     branches:
