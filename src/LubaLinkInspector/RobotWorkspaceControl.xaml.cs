@@ -720,7 +720,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         // Dedicated MamoSuite catalog page is temporarily hidden; service tests are integrated into Electronics.
         (NavBatteryButton, "?", "???????????"),
         (NavErrorsButton, "?", "??????? ??????"),
-        (NavForensicButton, "?", "Forensic Lab"),
+        (NavForensicButton, "⌕", "Forensic Lab"),
         (NavLogsButton, "✦", "ChatGPT логи")
     ];
 
