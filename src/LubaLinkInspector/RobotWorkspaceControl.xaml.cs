@@ -22,13 +22,13 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private Window OwnerWindow => Window.GetWindow(this) ?? System.Windows.Application.Current.MainWindow
         ?? throw new InvalidOperationException("Robot workspace is not attached to a window.");
 
-    public string WorkspaceRobotName => _connectedDevice?.Name ?? "Новый робот";
-    public string WorkspaceProductName => ProductNameHeaderText?.Text is { Length: > 0 } model && model != "—" ? model : string.Empty;
-    public bool WorkspaceConnected => _robot.IsConnected;
+    public string WorkspaceRobotName => _demoMode ? "LUBA DEMO ROBOT" : _connectedDevice?.Name ?? "Новый робот";
+    public string WorkspaceProductName => _demoMode ? "LUBA 3 · SIMULATION" : ProductNameHeaderText?.Text is { Length: > 0 } model && model != "—" ? model : string.Empty;
+    public bool WorkspaceConnected => _demoMode || _robot.IsConnected;
     public ulong? WorkspaceDeviceAddress => _connectedDevice?.Address;
-    public double? WorkspaceSoc => ResolveWorkspaceSoc();
-    public string WorkspaceRtk => DescribeRtkStatus(_lastRtkStatus);
-    public string WorkspaceRobotState => GetFriendlyRobotState().ToUpperInvariant();
+    public double? WorkspaceSoc => _demoMode ? _demoSoc : ResolveWorkspaceSoc();
+    public string WorkspaceRtk => _demoMode ? "FIX · 21 SV" : DescribeRtkStatus(_lastRtkStatus);
+    public string WorkspaceRobotState => _demoMode ? "DEMO · SIMULATION" : GetFriendlyRobotState().ToUpperInvariant();
     public bool? WorkspaceWifiConnected => _workspaceWifiConnected;
     public bool? WorkspaceCellularConnected => _workspaceCellularConnected;
     public bool? WorkspaceVioHealthy => _workspaceVioStatus is null ? null : _workspaceVioStatus == 2;
@@ -229,6 +229,10 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         Interval = TimeSpan.FromMilliseconds(100)
     };
     private readonly NodesWindow _nodesWindow;
+    private System.Windows.Threading.DispatcherTimer? _demoTimer;
+    private bool _demoMode;
+    private int _demoTick;
+    private double _demoSoc = 72;
     private readonly ObservableCollection<BleDeviceItem> _visibleDevices = [];
     private readonly ObservableCollection<DiagnosticEvent> _packets = [];
     private readonly ObservableCollection<RobotErrorOccurrence> _activeErrors = [];
@@ -6386,6 +6390,42 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         return $"{value:0.0} {units[index]}";
     }
 
+    public void ToggleDemoSimulation()
+    {
+        if (_demoMode)
+        {
+            _demoMode = false;
+            _demoTimer?.Stop();
+            _demoTimer = null;
+            _nodesWindow.ResetDemoDashboard();
+            WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
+        _demoMode = true;
+        _demoTick = 0;
+        _demoSoc = 72;
+        _demoTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(750) };
+        _demoTimer.Tick += (_, _) =>
+        {
+            _demoTick++;
+            var phase = _demoTick / 8.0;
+            var charging = (_demoTick / 24) % 4 == 3;
+            var moving = !charging && (_demoTick / 12) % 3 != 2;
+            var voltage = charging ? 25.3 : 24.8 + Math.Sin(phase) * .25;
+            var current = charging ? 5.8 + Math.Sin(phase * 1.7) * .4
+                : moving ? -(1.8 + Math.Abs(Math.Sin(phase)) * 2.1) : -.18;
+            _demoSoc = Math.Clamp(_demoSoc + current * 0.004, 8, 100);
+            _nodesWindow.ApplyDemoDashboardFrame(_demoSoc, voltage, current, voltage * current,
+                27 + Math.Abs(Math.Sin(phase)) * 5,
+                charging ? "CHARGING" : moving ? "MOVING / MOWING" : "IDLE", moving);
+            WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
+        };
+        _nodesWindow.ApplyDemoDashboardFrame(_demoSoc, 24.8, -.18, -4.5, 29, "IDLE", false);
+        _demoTimer.Start();
+        WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
+    }
+
     public async Task ShutdownAsync()
     {
         if (_isShuttingDown) return;
@@ -6394,6 +6434,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
         _connectionHealthTimer.Stop();
         _telemetryUiTimer.Stop();
+        _demoTimer?.Stop();
+        _demoTimer = null;
         _reconnectCancellation?.Cancel();
         _complexScenarioCancellation?.Cancel();
         _stressTestCancellation?.Cancel();

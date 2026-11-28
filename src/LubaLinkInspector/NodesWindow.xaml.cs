@@ -12361,6 +12361,30 @@ public partial class NodesWindow : Window
 
     public void ApplyDemoDashboardFrame(double soc, double voltage, double current, double power, double temperature, string state, bool moving)
     {
+        // Demo uses the same embedded workspace controls as a real robot; no second window.
+        ConnectedRobotText.Text = "LUBA DEMO ROBOT · SIMULATED CONNECTION";
+        AutoPollStatusText.Text = "DEMO STREAM · 750 ms";
+        FirmwareNodeText.Text = "LUBA 3 · DEMO FIRMWARE";
+        WarrantyStatusText.Text = "SIMULATION · LOCAL DATA";
+        MamoSuiteConnectivityStatusText.Text = "CONNECTED · DEMO LINK";
+        ConnectionChecksSummaryText.Text = "COMMUNICATION OK · SIMULATED";
+        CommunicationDiagnosticStatusText.Text = "PASS · BLE LINK SIMULATED";
+        ElectronicsModuleSummaryText.Text = "ALL MODULES · SIMULATED DATA";
+        ElectronicsModuleEmptyText.Text = "";
+        ElectronicsWifiValue.Text = "CONNECTED · DEMO";
+        ElectronicsCellularValue.Text = "CONNECTED · DEMO";
+        ElectronicsUltrasonicStatus.Text = "OK · 4 SENSORS";
+        ElectronicsBumperStatus.Text = "OK · 3 SWITCHES";
+        ElectronicsRainStatus.Text = "OK · DRY";
+        ElectronicsButtonsStatusText.Text = "OK · INPUTS";
+        MotorSelfCheckSummaryText.Text = moving ? "SIMULATED · MOTION" : "SIMULATED · STANDBY";
+        Check4GModuleText.Text = "PASS · DEMO";
+        CheckWifiText.Text = "PASS · DEMO";
+        CheckBmsText.Text = "PASS · DEMO";
+        CheckRtkText.Text = "PASS · DEMO";
+        CheckLeftMotorText.Text = "PASS · DEMO";
+        CheckRightMotorText.Text = "PASS · DEMO";
+        ElectronicsPdtInfoText.Text = "DEMO PDT · COMMUNICATION ONLY";
         DashboardLiveLinkText.Text = "DEMO · LIVE SIMULATION";
         DashboardMonitorVoltageValueText.Text = $"{voltage:0.00} V";
         DashboardMonitorCurrentValueText.Text = $"{current:0.00} A";
@@ -12380,6 +12404,27 @@ public partial class NodesWindow : Window
         SocNodeText.Text = $"{soc:0.0} %";
         RobotStateNodeText.Text = "DEMO · " + state;
         RtkNodeText.Text = "FIX · 21 SV";
+    }
+
+    public void ResetDemoDashboard()
+    {
+        ConnectedRobotText.Text = "Робот не подключён";
+        AutoPollStatusText.Text = "Ожидание подключения";
+        MamoSuiteConnectivityStatusText.Text = "NO DATA";
+        ConnectionChecksSummaryText.Text = "Проверка связи не запускалась";
+        CommunicationDiagnosticStatusText.Text = "NO DATA";
+        ElectronicsModuleSummaryText.Text = "Модули не получены";
+        ElectronicsWifiValue.Text = "NO DATA";
+        ElectronicsCellularValue.Text = "NO DATA";
+        ElectronicsUltrasonicStatus.Text = "NO DATA";
+        ElectronicsBumperStatus.Text = "NO DATA";
+        ElectronicsRainStatus.Text = "NO DATA";
+        ElectronicsButtonsStatusText.Text = "NO DATA";
+        MotorSelfCheckSummaryText.Text = "NO DATA · ПРОВЕРКА СВЯЗИ";
+        foreach (var text in new[] { Check4GModuleText, CheckWifiText, CheckBmsText, CheckRtkText,
+                                     CheckLeftMotorText, CheckRightMotorText })
+            text.Text = "NO DATA";
+        ElectronicsPdtInfoText.Text = "NO DATA";
     }
 
 }

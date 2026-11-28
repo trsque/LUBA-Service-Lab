@@ -49,57 +49,12 @@ public partial class MainWindow : Window
 
     private void AddRobotButton_Click(object sender, RoutedEventArgs e) => AddWorkspace(select: true);
 
-    private NodesWindow? _demoWindow;
-
     private void DemoButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_demoWindow is not null)
-        {
-            _demoWindow.Activate();
-            return;
-        }
-
-        // Separate presentation-only instance: no RobotWorkspaceControl, BLE,
-        // service command subscriptions, capture or real robot identity.
-        var preview = new NodesWindow
-        {
-            Owner = this,
-            Title = "LUBA Service Lab — DEMO / SIMULATION ONLY"
-        };
-        _demoWindow = preview;
-        if (preview.Content is System.Windows.UIElement content)
-            content.IsEnabled = false;
-        int tick = 0;
-        double soc = 72;
-        var timer = new System.Windows.Threading.DispatcherTimer
-        {
-            Interval = TimeSpan.FromMilliseconds(750)
-        };
-        void Paint()
-        {
-            tick++;
-            double phase = tick / 8.0;
-            bool charging = (tick / 24) % 4 == 3;
-            bool moving = !charging && (tick / 12) % 3 != 2;
-            double voltage = charging ? 25.3 : 24.8 + Math.Sin(phase) * .25;
-            double current = charging ? 5.8 + Math.Sin(phase * 1.7) * .4
-                : moving ? -(1.8 + Math.Abs(Math.Sin(phase)) * 2.1) : -.18;
-            soc = Math.Clamp(soc + current * 0.004, 8, 100);
-            preview.ApplyDemoDashboardFrame(soc, voltage, current, voltage * current,
-                27 + Math.Abs(Math.Sin(phase)) * 5,
-                charging ? "CHARGING" : moving ? "MOVING / MOWING" : "IDLE", moving);
-        }
-        timer.Tick += (_, _) => Paint();
-        preview.Closed += (_, _) =>
-        {
-            timer.Stop();
-            _demoWindow = null;
-        };
-        preview.Show();
-        Paint();
-        timer.Start();
+        var workspace = _selectedWorkspace ?? AddWorkspace(select: true);
+        workspace.ToggleDemoSimulation();
+        UpdateTabHeader(workspace, _workspaceOrder.IndexOf(workspace) + 1);
     }
-
 
     private RobotWorkspaceControl AddWorkspace(bool select)
     {
