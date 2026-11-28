@@ -177,6 +177,9 @@
     </Window.Resources>
 
     <Grid Margin="0">
+        <!-- Forensic Lab command surface retained as a named compatibility control. -->
+        <Button x:Name="ForensicDownloadButton" Visibility="Collapsed" Content="Download forensic archive" />
+
         <Grid.RowDefinitions>
             <RowDefinition Height="0" />
             <RowDefinition Height="0" />
