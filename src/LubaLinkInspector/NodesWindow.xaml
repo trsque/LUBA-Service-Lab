@@ -3559,7 +3559,8 @@ Total output lines: 3900
                 </Grid>
             </TabItem>
         </TabControl>
-        <!-- Header="Дата / сессия" Header="Перезарядок" Header="ОШИБКИ ВЫБРАННОЙ СЕССИИ · ПО АГРЕГАТАМ" x:Name="ForensicShowEmptyCheckBox" -->
+        <!-- Header="CONNECT CHECKING · RTK / GNSS / VISION" -->
+    <!-- Header="Дата / сессия" Header="Перезарядок" Header="ОШИБКИ ВЫБРАННОЙ СЕССИИ · ПО АГРЕГАТАМ" x:Name="ForensicShowEmptyCheckBox" -->
     <!-- Safety placeholder: unverified motor impulse controls remain disabled. -->
     <Button x:Name="QuickMotorLinkCheckButton" IsEnabled="False" Content="FWD / REV + CUTTERS (read-only)" />
 </Grid>
