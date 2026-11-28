@@ -8833,6 +8833,29 @@ public partial class NodesWindow : Window
         RefreshServiceDashboard(now);
     }
 
+    public void ApplyDemoDashboardFrame(double soc, double voltage, double current, double power, double temperature, string state, bool moving)
+    {
+        DashboardLiveLinkText.Text = "DEMO · LIVE SIMULATION";
+        DashboardMonitorVoltageValueText.Text = $"{voltage:0.00} V";
+        DashboardMonitorCurrentValueText.Text = $"{current:0.00} A";
+        DashboardMonitorPowerValueText.Text = $"{power:0.0} W";
+        DashboardMonitorSocValueText.Text = $"{soc:0.0} %";
+        DashboardMonitorHealthText.Text = "SIMULATED · LOCAL DATA";
+        DashboardMonitorSchemeBatteryTemperatureText.Text = $"Battery {temperature:0.0} °C";
+        DashboardMonitorRobotStateText.Text = state;
+        DashboardMonitorRecordingStatusText.Text = "DEMO STREAM · 750 ms";
+        DashboardMonitorPositionRtkText.Text = "FIX · 21 satellites";
+        DashboardMonitorPositionVioText.Text = "OK · 98 % confidence";
+        DashboardMonitorSchemeLidarText.Text = "OK · 240 points";
+        DashboardMonitorSchemeRtkQualityText2.Text = "GOOD";
+        DashboardDriveSummaryText.Text = moving ? "4 WHEELS · SIMULATED MOTION" : "MOTORS STANDBY";
+        NodeBmsLiveText.Text = $"{soc:0.0}% · {voltage:0.00} V · {current:0.00} A";
+        NodeBmsCurrentText.Text = $"{current:0.00} A";
+        SocNodeText.Text = $"{soc:0.0} %";
+        RobotStateNodeText.Text = state;
+        RtkNodeText.Text = "FIX · 21 SV";
+    }
+
     public void ConfigureWorkspace(string bindIp, string logFolder, object packetSource)
     {
         BindIpBox.Text = bindIp;
