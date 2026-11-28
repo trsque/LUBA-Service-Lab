@@ -8,6 +8,11 @@ Assert(transport.WasExecuted("sync") && transport.WasExecuted("stress.stop"), "a
 Assert(transport.LiftHeight == 55, "lift state must be shared");
 Assert(transport.WheelSpeed == 0, "wheel stop must update shared state");
 Assert(!transport.CuttersRunning, "cutter stop must update shared state");
+await transport.SendAsync("battery.set:81");
+await transport.SendAsync("polling.on");
+await transport.SendAsync("scenario.start:LiftCycle");
+Assert(transport.BatterySoc == 81 && transport.AutoPolling && transport.ActiveScenario == "LiftCycle",
+    "battery, polling and scenario state must share the same transport");
 Console.WriteLine($"DEMO transport regression: PASS ({commands.Length} commands; no BLE/network dependencies)");
 
 static void Assert(bool condition, string message)

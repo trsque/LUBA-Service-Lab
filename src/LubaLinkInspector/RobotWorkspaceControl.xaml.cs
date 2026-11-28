@@ -26,7 +26,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     public string WorkspaceProductName => _demoMode ? "LUBA 3 · SIMULATION" : ProductNameHeaderText?.Text is { Length: > 0 } model && model != "—" ? model : string.Empty;
     public bool WorkspaceConnected => _demoMode || _robot.IsConnected;
     public ulong? WorkspaceDeviceAddress => _connectedDevice?.Address;
-    public double? WorkspaceSoc => _demoMode ? _demoSoc : ResolveWorkspaceSoc();
+    public double? WorkspaceSoc => _demoMode ? _demoTransport.BatterySoc : ResolveWorkspaceSoc();
     public string WorkspaceRtk => _demoMode ? "FIX · 21 SV" : DescribeRtkStatus(_lastRtkStatus);
     public string WorkspaceRobotState => _demoMode ? "DEMO · SIMULATION" : GetFriendlyRobotState().ToUpperInvariant();
     public bool? WorkspaceWifiConnected => _workspaceWifiConnected;
@@ -233,7 +233,6 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private System.Windows.Threading.DispatcherTimer? _demoTimer;
     private bool _demoMode;
     private int _demoTick;
-    private double _demoSoc = 72;
     private readonly ObservableCollection<BleDeviceItem> _visibleDevices = [];
     private readonly ObservableCollection<DiagnosticEvent> _packets = [];
     private readonly ObservableCollection<RobotErrorOccurrence> _activeErrors = [];
@@ -452,7 +451,11 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _nodesWindow.LidarModelRequested += () => _demoMode ? DemoCommandAsync("lidar.model") : RunUiActionAsync(_robot.RequestLidarModelAsync);
         _nodesWindow.LidarHealthRequested += () => _demoMode ? DemoCommandAsync("lidar.health") : RunUiActionAsync(_robot.RequestLidarHealthAsync);
         _nodesWindow.LidarUartRequested += () => _demoMode ? DemoCommandAsync("lidar.uart") : RunUiActionAsync(_robot.RunLidarUartTestAsync);
-        _nodesWindow.AutoPollingChanged += enabled => AutoPollCheckBox.IsChecked = enabled;
+        _nodesWindow.AutoPollingChanged += enabled =>
+        {
+            AutoPollCheckBox.IsChecked = enabled;
+            if (_demoMode) _ = DemoCommandAsync(enabled ? "polling.on" : "polling.off");
+        };
         _nodesWindow.ChooseLogFolderRequested += ChooseLogFolderFromNodes;
         _nodesWindow.DownloadLogsRequested += DownloadLogsFromNodesAsync;
         _nodesWindow.DownloadAndAnalyzeLogsRequested += DownloadAndAnalyzeConnectedRobotAsync;
@@ -1496,7 +1499,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private async Task RunGuidedDiagnosticAsync(GuidedDiagnosticKind kind)
     {
-        if (_demoMode) { await DemoCommandAsync($"guided:{kind}"); _nodesWindow.ApplyDemoDashboardFrame(_demoSoc, 24.8, -.18, -4.5, 29, $"GUIDED {kind} · PASS", false); return; }
+        if (_demoMode) { await DemoCommandAsync($"guided:{kind}"); _nodesWindow.ApplyDemoDashboardFrame(_demoTransport.BatterySoc, 24.8, -.18, -4.5, 29, $"GUIDED {kind} · PASS", false); return; }
         if (!_robot.IsConnected)
         {
             _nodesWindow.ApplyGuidedDiagnosticFailure(kind, "Сначала подключите робота по BLE.");
@@ -1859,7 +1862,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         if (_demoMode)
         {
             await _demoTransport.ExecuteAsync($"lift.set:{height}");
-            _nodesWindow.ApplyDemoDashboardFrame(_demoSoc, 24.8, 0, 0, 30, $"LIFT · {height} mm", false);
+            _nodesWindow.ApplyDemoDashboardFrame(_demoTransport.BatterySoc, 24.8, 0, 0, 30, $"LIFT · {height} mm", false);
             WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
             return;
         }
@@ -1979,7 +1982,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         {
             await _demoTransport.ExecuteAsync("cutters.start");
             _cuttersStartedByApp = true;
-            _nodesWindow.ApplyDemoDashboardFrame(_demoSoc, 24.8, 3.2, 79.4, 36, "CUTTERS · RUNNING", true);
+            _nodesWindow.ApplyDemoDashboardFrame(_demoTransport.BatterySoc, 24.8, 3.2, 79.4, 36, "CUTTERS · RUNNING", true);
             WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
             return;
         }
@@ -2051,7 +2054,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         {
             await _demoTransport.ExecuteAsync("cutters.stop");
             _cuttersStartedByApp = false;
-            _nodesWindow.ApplyDemoDashboardFrame(_demoSoc, 24.8, 0, 0, 30, "CUTTERS · STOPPED", false);
+            _nodesWindow.ApplyDemoDashboardFrame(_demoTransport.BatterySoc, 24.8, 0, 0, 30, "CUTTERS · STOPPED", false);
             WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
             return;
         }
@@ -2085,7 +2088,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         {
             await _demoTransport.ExecuteAsync($"wheel.start:{signedSpeed:0.0}");
             _wheelsStartedByApp = true;
-            _nodesWindow.ApplyDemoDashboardFrame(_demoSoc, 24.8, Math.Abs(signedSpeed) * 1.4, 24.8 * Math.Abs(signedSpeed) * 1.4, 31, "WHEELS · RUNNING", true);
+            _nodesWindow.ApplyDemoDashboardFrame(_demoTransport.BatterySoc, 24.8, Math.Abs(signedSpeed) * 1.4, 24.8 * Math.Abs(signedSpeed) * 1.4, 31, "WHEELS · RUNNING", true);
             WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
             return;
         }
@@ -2155,7 +2158,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         {
             await _demoTransport.ExecuteAsync("wheel.stop");
             _wheelsStartedByApp = false;
-            _nodesWindow.ApplyDemoDashboardFrame(_demoSoc, 24.8, 0, 0, 29, "WHEELS · STOPPED", false);
+            _nodesWindow.ApplyDemoDashboardFrame(_demoTransport.BatterySoc, 24.8, 0, 0, 29, "WHEELS · STOPPED", false);
             WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
             return;
         }
@@ -6461,7 +6464,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             SafeDiagnosticCommand.LiftMechanism => "LIFT MECHANISM",
             _ => command.ToString().ToUpperInvariant()
         };
-        _nodesWindow.ApplyDemoDashboardFrame(_demoSoc, 24.8, -.18, -4.5, 29,
+        _nodesWindow.ApplyDemoDashboardFrame(_demoTransport.BatterySoc, 24.8, -.18, -4.5, 29,
             $"TEST {label} · PASS", false);
         WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -6471,7 +6474,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         if (!_demoMode) throw new InvalidOperationException("DEMO transport is not active.");
         await _demoTransport.SendAsync(command);
         _nodesWindow.AddComplexScenarioEvent($"DEMO RX · {command} · state={_demoTransport.LiftHeight:0}mm/{_demoTransport.WheelSpeed:0.0}/{(_demoTransport.CuttersRunning ? "CUTTERS" : "IDLE")}");
-        _nodesWindow.ApplyDemoDashboardFrame(_demoSoc, 24.8,
+        _nodesWindow.ApplyDemoDashboardFrame(_demoTransport.BatterySoc, 24.8,
             Math.Abs(_demoTransport.WheelSpeed) > 0.01 ? -1.8 : 0,
             Math.Abs(_demoTransport.WheelSpeed) > 0.01 ? -44.6 : 0,
             29, "DEMO · " + command.ToUpperInvariant(),
@@ -6493,7 +6496,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
         _demoMode = true;
         _demoTick = 0;
-        _demoSoc = 72;
+        _ = _demoTransport.ExecuteAsync("battery.set:72");
         _demoTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(750) };
         _demoTimer.Tick += (_, _) =>
         {
@@ -6504,13 +6507,13 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             var voltage = charging ? 25.3 : 24.8 + Math.Sin(phase) * .25;
             var current = charging ? 5.8 + Math.Sin(phase * 1.7) * .4
                 : moving ? -(1.8 + Math.Abs(Math.Sin(phase)) * 2.1) : -.18;
-            _demoSoc = Math.Clamp(_demoSoc + current * 0.004, 8, 100);
-            _nodesWindow.ApplyDemoDashboardFrame(_demoSoc, voltage, current, voltage * current,
+            _ = _demoTransport.ExecuteAsync($"battery.tick:{current * 0.004:0.000}");
+            _nodesWindow.ApplyDemoDashboardFrame(_demoTransport.BatterySoc, voltage, current, voltage * current,
                 27 + Math.Abs(Math.Sin(phase)) * 5,
                 charging ? "CHARGING" : moving ? "MOVING / MOWING" : "IDLE", moving);
             WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
         };
-        _nodesWindow.ApplyDemoDashboardFrame(_demoSoc, 24.8, -.18, -4.5, 29, "IDLE", false);
+        _nodesWindow.ApplyDemoDashboardFrame(_demoTransport.BatterySoc, 24.8, -.18, -4.5, 29, "IDLE", false);
         _demoTimer.Start();
         WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
     }
