@@ -101,3 +101,5 @@ jobs:
 # rebuild after complete XAML restoration
 
 # rebuild after bumper handler fix
+
+# rebuild after main code-behind handler fix
