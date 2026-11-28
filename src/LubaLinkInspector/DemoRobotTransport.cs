@@ -1,11 +1,9 @@
 using System.Collections.Concurrent;
+using LubaLinkInspector.Services;
 
 namespace LubaLinkInspector;
 
-/// <summary>
-/// In-memory robot transport used by DEMO. It never opens BLE, sockets, or hardware.
-/// Commands complete with deterministic virtual responses so the normal UI flow can run.
-/// </summary>
+/// <summary>In-memory robot transport for DEMO; it never opens BLE or hardware.</summary>
 public sealed class DemoRobotTransport
 {
     private readonly ConcurrentDictionary<SafeDiagnosticCommand, DateTimeOffset> _lastCommands = new();
