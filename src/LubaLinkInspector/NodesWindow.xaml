@@ -1604,7 +1604,7 @@ Total output lines: 3900
                                 </StackPanel>
                             </Border>
                         </UniformGrid>
-                        <GroupBox Header="?????????????? ?????? ??????? � PDT_INFO 8 / 9 / 11 / 12 / 50" Margin="0,0,0,10" Visibility="Collapsed">
+                        <GroupBox Header="Подтверждённые ответы модулей · PDT_INFO 8 / 9 / 11 / 12 / 50" Margin="0,0,0,10" Visibility="Collapsed">
                             <StackPanel Margin="10,8">
                                 <TextBlock Text="?????????? ?????? ?????? ? ???????? RAW ????????? - ?? ??????????? IP, ?????? ???????? ??? ??????? ? ????????????? ???????? ????????."
                                            TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8"/>
@@ -1623,7 +1623,7 @@ Total output lines: 3900
                                            Text="PDT_INFO 50: ????????? ??????? ?? ?????? ????????????? ????????? ? 130/24 ? 130/25." TextWrapping="Wrap"/>
                             </StackPanel>
                         </GroupBox>
-                        <GroupBox Header="Firmware BMS � ???????? ???? ???????" Margin="0,0,0,10" Visibility="Collapsed">
+                        <GroupBox Header="Firmware BMS · нативные поля батареи" Margin="0,0,0,10" Visibility="Collapsed">
                             <StackPanel Margin="10,8">
                                 <WrapPanel Margin="0" Visibility="Collapsed"><Button Tag="battery_telemetry" Content="???????? Battery PDT 46" Click="FirmwarePdtProbeButton_Click"/></WrapPanel>
                                 <TextBlock x:Name="FirmwareBmsDetailsText" TextWrapping="Wrap" FontFamily="Consolas" FontSize="13"
@@ -1656,7 +1656,7 @@ Total output lines: 3900
                                 <TextBlock x:Name="MaintenanceUsageText" FontFamily="Consolas" TextWrapping="Wrap" Text="Mileage - � Work time - � Battery cycles -&#x0a;Blade used - � Blade interval -"/>
                             </StackPanel>
                         </Border>
-                        <GroupBox Header="Firmware sensors / chassis � read-only probes" Margin="0,0,0,10" Visibility="Collapsed">
+                        <GroupBox Header="Firmware sensors / chassis · read-only probes" Margin="0,0,0,10" Visibility="Collapsed">
                             <StackPanel Margin="10,8">
                                 <WrapPanel Margin="0,0,0,8">
                                     <Button Tag="rain" Content="Rain 47" Click="FirmwarePdtProbeButton_Click"/>
@@ -2231,7 +2231,7 @@ Total output lines: 3900
                                 </StackPanel>
                             </Border>
                         </UniformGrid>
-                        <GroupBox Header="LIVE � ?????????? / ??? / ????? � ?????? ???????? ?????????" Margin="0,0,0,10" Visibility="Collapsed">
+                        <GroupBox Header="LIVE · напряжение / ток / заряд · только реальные измерения" Margin="0,0,0,10" Visibility="Collapsed">
                             <controls:RealtimeChart x:Name="BatteryDiagnosticsChart" Height="340"/>
                         </GroupBox>
                     </StackPanel>
@@ -2312,7 +2312,7 @@ Total output lines: 3900
 
                     <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
                         <StackPanel>
-                            <GroupBox Header="Firmware charging diagnostics � MamoSuite 2.10.1 � 6 / 9 / 40 / 62 / 67 / 68" Margin="0,0,0,10" Visibility="Collapsed">
+                            <GroupBox Header="Firmware charging diagnostics · MamoSuite 2.10.1 · 6 / 9 / 40 / 62 / 67 / 68" Margin="0,0,0,10" Visibility="Collapsed">
                                 <StackPanel Margin="10,8">
                                     <WrapPanel Margin="0,0,0,8">
                                         <Button Tag="station_ir_alignment" Content="IR Align 6" Click="FirmwarePdtProbeButton_Click"
@@ -2740,7 +2740,7 @@ Total output lines: 3900
                         </Border>
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,4,0,0">
                       <StackPanel>
-                        <GroupBox Header="Firmware Wheel PDT 24 � ?????? live readout" Margin="0,0,0,10" Visibility="Collapsed">
+                        <GroupBox Header="Firmware Wheel PDT 24 · полный live readout" Margin="0,0,0,10" Visibility="Collapsed">
                             <StackPanel Margin="10,8">
                                 <WrapPanel Margin="0,0,0,8"><Button Tag="wheels" Content="???????? wheelShow 24" Click="FirmwarePdtProbeButton_Click"/></WrapPanel>
                                 <TextBlock x:Name="WheelDriverStatusText" FontFamily="Consolas" Margin="0,0,0,8" TextWrapping="Wrap"
@@ -2838,7 +2838,7 @@ Total output lines: 3900
                         </Border>
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,4,0,0">
                       <StackPanel>
-                        <GroupBox Header="Firmware Cutter PDT 25 � ?????? live readout" Margin="0,0,0,10" Visibility="Collapsed">
+                        <GroupBox Header="Firmware Cutter PDT 25 · полный live readout" Margin="0,0,0,10" Visibility="Collapsed">
                             <StackPanel Margin="10,8">
                                 <WrapPanel Margin="0,0,0,8"><Button Tag="cutting" Content="???????? knifeShow 25" Click="FirmwarePdtProbeButton_Click"/></WrapPanel>
                                 <TextBlock x:Name="CuttingDriverStatusText" Visibility="Collapsed" FontFamily="Consolas" Margin="0,0,0,8" TextWrapping="Wrap"
@@ -3020,7 +3020,7 @@ Total output lines: 3900
                     </StackPanel>
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,4,0,0">
                       <StackPanel>
-                        <GroupBox Header="Firmware Lift handler � live + extended telemetry" Margin="0,0,0,10" Visibility="Collapsed">
+                        <GroupBox Header="Firmware Lift handler · live + extended telemetry" Margin="0,0,0,10" Visibility="Collapsed">
                             <StackPanel Margin="10,8">
                                 <WrapPanel Margin="0,0,0,8"><Button Content="???????? liftMotorShow" Click="RefreshLiftFirmwareButton_Click"/></WrapPanel>
                                 <TextBlock x:Name="FirmwareLiftDetailsText" FontFamily="Consolas" TextWrapping="Wrap"
