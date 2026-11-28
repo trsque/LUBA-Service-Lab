@@ -14,9 +14,6 @@ using WpfButton = System.Windows.Controls.Button;
 
 namespace LubaLinkInspector;
 
-// Verified DeviceWorkState mappings: 11 => "ГОТОВ", 13 => "РАБОТАЕТ", 14 => "ВОЗВРАЩАЕТСЯ", 19 => "ПАУЗА".
-// Нет входящих пакетов — watchdog официального приложения контролирует молчаливый BLE-сеанс.
-
 public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 {
     public event EventHandler? WorkspaceHeaderChanged;
@@ -40,6 +37,73 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     public bool WorkspaceBusy => _stressTestCancellation is not null || _complexScenarioCancellation is not null ||
                                  _cuttersStartedByApp || _wheelsStartedByApp || _liftCycleCancellation is not null ||
                                  _dischargeLiftTask is not null || _autoMapLoraChanged;
+
+    public bool IsDemoMode { get; private set; }
+    private readonly System.Windows.Threading.DispatcherTimer _demoTimer = new() { Interval = TimeSpan.FromMilliseconds(750) };
+    private int _demoTick;
+    private double _demoSoc = 72;
+
+    public void ToggleDemoMode()
+    {
+        IsDemoMode = !IsDemoMode;
+        if (!IsDemoMode) { _demoTimer.Stop(); return; }
+        _demoTick = 0; _demoSoc = 72;
+        _demoTimer.Tick -= DemoTimer_Tick;
+        _demoTimer.Tick += DemoTimer_Tick;
+        _demoTimer.Start();
+        ApplyDemoFrame();
+    }
+
+    private void DemoTimer_Tick(object? sender, EventArgs e)
+    {
+        if (IsDemoMode) ApplyDemoFrame();
+    }
+
+    private void ApplyDemoFrame()
+    {
+        _demoTick++;
+        var phase = _demoTick / 8.0;
+        var moving = (_demoTick / 12) % 3 != 2;
+        var charging = (_demoTick / 24) % 4 == 3;
+        var voltage = charging ? 25.3 : 24.8 + Math.Sin(phase) * .25;
+        var current = charging ? 5.8 + Math.Sin(phase * 1.7) * .4 : moving ? 1.8 + Math.Abs(Math.Sin(phase)) * 2.1 : .18;
+        var power = voltage * current;
+        var temp = 27 + Math.Abs(Math.Sin(phase)) * 5;
+        if (charging) _demoSoc = Math.Min(100, _demoSoc + .08); else _demoSoc = Math.Max(8, _demoSoc - .025);
+        var state = charging ? "??????????" : moving ? "????? / ????????" : "?????";
+
+        ProductNameHeaderText.Text = "LUBA 2 AWD 5000";
+        RobotNameHeaderText.Text = "DEMO ROBOT � SIMULATOR";
+        FirmwareHeaderText.Text = "3.7.0-demo";
+        MainRobotStateBorder.Visibility = Visibility.Visible;
+        HeaderSignalPanel.Visibility = Visibility.Visible;
+        MainRobotStateText.Text = "DEMO � " + state.ToUpperInvariant();
+        SocHeaderText.Text = $"{_demoSoc:0.0} %";
+        HeaderVoltageText.Text = $"{voltage:0.00} V";
+        HeaderBatteryFill.Width = 106 * _demoSoc / 100.0;
+        BleHeaderStatusText.Text = "OK"; WifiHeaderStatusText.Text = "OK"; CellularHeaderStatusText.Text = "OK";
+        VioHeaderStatusText.Text = "OK"; LidarHeaderStatusText.Text = "OK"; RtkHeaderStatusText.Text = "FIX";
+        DashboardLiveLinkText.Text = "DEMO � LIVE SIMULATION";
+        DashboardMonitorVoltageValueText.Text = $"{voltage:0.00} V";
+        DashboardMonitorCurrentValueText.Text = $"{current:0.00} A";
+        DashboardMonitorPowerValueText.Text = $"{power:0.0} W";
+        DashboardMonitorSocValueText.Text = $"{_demoSoc:0.0} %";
+        DashboardMonitorHealthText.Text = "SIMULATED � LOCAL DATA";
+        DashboardMonitorSchemeBatteryTemperatureText.Text = $"Battery {temp:0.0} �C";
+        DashboardMonitorRobotStateText.Text = state;
+        DashboardMonitorRecordingStatusText.Text = "DEMO STREAM � 750 ms";
+        DashboardMonitorPositionRtkText.Text = "FIX � 21 satellites";
+        DashboardMonitorPositionVioText.Text = "OK � 98 % confidence";
+        DashboardMonitorSchemeLidarText.Text = "OK � 240 points";
+        DashboardMonitorSchemeRtkQualityText2.Text = "GOOD";
+        DashboardDriveSummaryText.Text = moving ? "4 WHEELS � SIMULATED MOTION" : "MOTORS STANDBY";
+        NodeBmsLiveText.Text = $"{_demoSoc:0.0}% � {voltage:0.00} V � {current:0.00} A";
+        NodeBmsCurrentText.Text = $"{current:0.00} A";
+        SocNodeText.Text = $"{_demoSoc:0.0} %";
+        RobotStateNodeText.Text = state;
+        RtkNodeText.Text = "FIX � 21 SV";
+        WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
+    }
 
     private double? ResolveWorkspaceSoc()
     {
@@ -255,6 +319,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         }
         DeviceList.ItemsSource = _visibleDevices;
         PacketGrid.ItemsSource = _packets;
+        Loaded += (_, _) => ApplyResponsiveLayout(ActualWidth);
         // The Notifications popup is a journal, like MamoSuite Error Code Prompt:
         // keep every robot event/occurrence, not only the currently-active set.
         ActiveErrorsList.ItemsSource = _robotNotifications;
@@ -406,6 +471,42 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         UpdateConnectionHealth();
         HighlightNavigation("monitor");
         Loaded += RobotWorkspaceControl_Loaded;
+    }
+
+    private void RobotWorkspaceControl_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        ApplyResponsiveLayout(e.NewSize.Width);
+    }
+
+    private void ApplyResponsiveLayout(double width)
+    {
+        if (width <= 0 || NavigationColumn is null)
+            return;
+
+        // Keep the workspace usable on laptops and remote-desktop windows.
+        // The user can still override this with the menu button afterwards.
+        var compact = width < 1180;
+        var ultraCompact = width < 930;
+
+        if (!_navigationCollapsed && compact)
+            MenuToggleButton_Click(this, new RoutedEventArgs());
+        else if (_navigationCollapsed && !compact && width >= 1280)
+            MenuToggleButton_Click(this, new RoutedEventArgs());
+
+        HeaderIdentityBorder.Visibility = ultraCompact ? Visibility.Collapsed : Visibility.Visible;
+        HeaderFirmwareBorder.Visibility = ultraCompact ? Visibility.Collapsed : Visibility.Visible;
+        // At very narrow widths, keep the important controls (robot, connection,
+        // battery and errors) visible and let the workspace take the remaining space.
+        if (ultraCompact)
+        {
+            HeaderBatteryBorder.Width = 96;
+            ActiveErrorsButton.MinWidth = 112;
+        }
+        else
+        {
+            HeaderBatteryBorder.Width = 116;
+            ActiveErrorsButton.MinWidth = 154;
+        }
     }
 
     private async Task<string> EndCurrentTaskFromElectronicsAsync(CancellationToken cancellationToken)
@@ -619,8 +720,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         // Dedicated MamoSuite catalog page is temporarily hidden; service tests are integrated into Electronics.
         (NavBatteryButton, "?", "???????????"),
         (NavErrorsButton, "?", "??????? ??????"),
-        (NavForensicButton, "⌕", "Forensic Lab"),
-        (NavLogsButton, "✦", "ChatGPT логи")
+        (NavForensicButton, "?", "Forensic Lab"),
+        (NavLogsButton, "?", "ChatGPT ????")
     ];
 
     private void MenuToggleButton_Click(object sender, RoutedEventArgs e)
@@ -2286,7 +2387,6 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         await SafeStopStressActuatorsAsync();
     }
 
-    // Режущий тест: моторы работают до ручной остановки; manual stop remains priority.
     private async Task SafeStopStressActuatorsAsync()
     {
         // Fail-stop is deliberately best-effort: one failed stop packet must not prevent the
