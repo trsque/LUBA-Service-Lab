@@ -421,8 +421,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _robot.ConnectionChanged += RobotOnConnectionChanged;
         _logReceiver.ProgressChanged += LogReceiverOnProgressChanged;
         _chargingSessions.SessionChanged += ChargingSessionOnChanged;
-        _nodesWindow.SyncRequested += () => RunUiActionAsync(_robot.SendSyncAsync);
-        _nodesWindow.SnapshotRequested += () => RunUiActionAsync(_robot.RequestSystemSnapshotAsync);
+        _nodesWindow.SyncRequested += () => _demoMode ? DemoCommandAsync("sync") : RunUiActionAsync(_robot.SendSyncAsync);
+        _nodesWindow.SnapshotRequested += () => _demoMode ? DemoCommandAsync("snapshot") : RunUiActionAsync(_robot.RequestSystemSnapshotAsync);
         _nodesWindow.BatteryRequested += () => RunUiActionAsync(() => _demoMode
             ? RunDemoDiagnosticAsync(SafeDiagnosticCommand.Battery)
             : _robot.RequestDiagnosticAsync(SafeDiagnosticCommand.Battery));
@@ -449,9 +449,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             _nodesWindow.ShowAndActivate(OwnerWindow, "history");
             await RefreshErrorHistoryAsync(showFailure: true);
         };
-        _nodesWindow.LidarModelRequested += () => RunUiActionAsync(_robot.RequestLidarModelAsync);
-        _nodesWindow.LidarHealthRequested += () => RunUiActionAsync(_robot.RequestLidarHealthAsync);
-        _nodesWindow.LidarUartRequested += () => RunUiActionAsync(_robot.RunLidarUartTestAsync);
+        _nodesWindow.LidarModelRequested += () => _demoMode ? DemoCommandAsync("lidar.model") : RunUiActionAsync(_robot.RequestLidarModelAsync);
+        _nodesWindow.LidarHealthRequested += () => _demoMode ? DemoCommandAsync("lidar.health") : RunUiActionAsync(_robot.RequestLidarHealthAsync);
+        _nodesWindow.LidarUartRequested += () => _demoMode ? DemoCommandAsync("lidar.uart") : RunUiActionAsync(_robot.RunLidarUartTestAsync);
         _nodesWindow.AutoPollingChanged += enabled => AutoPollCheckBox.IsChecked = enabled;
         _nodesWindow.ChooseLogFolderRequested += ChooseLogFolderFromNodes;
         _nodesWindow.DownloadLogsRequested += DownloadLogsFromNodesAsync;
@@ -809,6 +809,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private async Task StartAutoMapRunAsync(AutoMapRunRequest request)
     {
+        if (_demoMode) { await DemoCommandAsync($"automap.start:{request.Variant}"); return; }
         EnsureStressStopConfirmed();
         if (!_robot.IsConnected) throw new InvalidOperationException("Сначала подключите робот по BLE.");
         if (_lastRobotSystemStatus == 4)
@@ -846,6 +847,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private async Task StopAutoMapRunAsync()
     {
+        if (_demoMode) { await DemoCommandAsync("automap.stop"); return; }
         try { await _robot.StopAutoMapRunAsync(); }
         finally { await RestoreAutoMapLoraAsync(); }
     }
@@ -1494,6 +1496,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private async Task RunGuidedDiagnosticAsync(GuidedDiagnosticKind kind)
     {
+        if (_demoMode) { await DemoCommandAsync($"guided:{kind}"); _nodesWindow.ApplyDemoDashboardFrame(_demoSoc, 24.8, -.18, -4.5, 29, $"GUIDED {kind} · PASS", false); return; }
         if (!_robot.IsConnected)
         {
             _nodesWindow.ApplyGuidedDiagnosticFailure(kind, "Сначала подключите робота по BLE.");
@@ -1886,6 +1889,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private async Task StartLiftCycleAsync(int cycles, int pauseSeconds, int stepMillimeters)
     {
+        if (_demoMode) { await DemoCommandAsync($"lift.cycle:{cycles}:{stepMillimeters}"); return; }
         EnsureStressStopConfirmed();
         if (!_robot.IsConnected)
         {
@@ -1961,6 +1965,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private Task StopLiftCycleAsync()
     {
+        if (_demoMode) return DemoCommandAsync("lift.stop");
         _liftCycleCancellation?.Cancel();
         return Task.CompletedTask;
     }
@@ -1973,6 +1978,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         if (_demoMode)
         {
             await _demoTransport.ExecuteAsync("cutters.start");
+            _cuttersStartedByApp = true;
             _nodesWindow.ApplyDemoDashboardFrame(_demoSoc, 24.8, 3.2, 79.4, 36, "CUTTERS · RUNNING", true);
             WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
             return;
@@ -2044,6 +2050,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         if (_demoMode)
         {
             await _demoTransport.ExecuteAsync("cutters.stop");
+            _cuttersStartedByApp = false;
             _nodesWindow.ApplyDemoDashboardFrame(_demoSoc, 24.8, 0, 0, 30, "CUTTERS · STOPPED", false);
             WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
             return;
@@ -2076,7 +2083,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     {
         if (_demoMode)
         {
-            await _demoTransport.ExecuteAsync("wheel.start");
+            await _demoTransport.ExecuteAsync($"wheel.start:{signedSpeed:0.0}");
+            _wheelsStartedByApp = true;
             _nodesWindow.ApplyDemoDashboardFrame(_demoSoc, 24.8, Math.Abs(signedSpeed) * 1.4, 24.8 * Math.Abs(signedSpeed) * 1.4, 31, "WHEELS · RUNNING", true);
             WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
             return;
@@ -2146,6 +2154,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         if (_demoMode)
         {
             await _demoTransport.ExecuteAsync("wheel.stop");
+            _wheelsStartedByApp = false;
             _nodesWindow.ApplyDemoDashboardFrame(_demoSoc, 24.8, 0, 0, 29, "WHEELS · STOPPED", false);
             WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
             return;
@@ -2231,6 +2240,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private async Task StartDischargeLoadAsync(DischargeLoadOptions options)
     {
+        if (_demoMode) { await DemoCommandAsync($"discharge.start:{options.WheelSpeed:0.0}"); return; }
         EnsureStressStopConfirmed();
         if (!_robot.IsConnected)
             throw new InvalidOperationException("Сначала подключитесь к роботу.");
@@ -2268,6 +2278,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private async Task UpdateDischargeWheelSpeedAsync(double speed)
     {
+        if (_demoMode) { await DemoCommandAsync($"discharge.speed:{speed:0.0}"); return; }
         if (!_wheelsStartedByApp)
             throw new InvalidOperationException("Колёсные моторы не включены в текущий тест.");
         await _robot.UpdateWheelMotorTestSpeedAsync(speed);
@@ -2353,6 +2364,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private async Task StopDischargeLoadAsync()
     {
+        if (_demoMode) { await DemoCommandAsync("discharge.stop"); return; }
         _liftCycleCancellation?.Cancel();
         if (_dischargeLiftTask is not null)
         {
@@ -2372,6 +2384,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private async Task StartStressTestAsync(StressTestRequest request)
     {
+        if (_demoMode) { await DemoCommandAsync("stress.start"); return; }
         if (_stressStopUnconfirmed)
             throw new InvalidOperationException("ОСТАНОВКА НЕ ПОДТВЕРЖДЕНА. Нажмите STOP на роботе и подтвердите остановку повторной проверкой.");
         if (_stressTestCancellation is not null)
@@ -2956,6 +2969,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private async Task StopStressTestAsync()
     {
+        if (_demoMode) { await DemoCommandAsync("stress.stop"); return; }
         _stressTestCancellation?.Cancel();
         if (_stressTestCancellation is null && _stressStopTask?.IsCompleted == true)
             _stressStopTask = null;
@@ -3036,6 +3050,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private async Task StartComplexScenarioAsync(ComplexScenarioRequest request)
     {
+        if (_demoMode) { await DemoCommandAsync($"scenario.start:{request.Kind}"); return; }
         EnsureStressStopConfirmed();
         if (_complexScenarioCancellation is not null)
             throw new InvalidOperationException("Другой комплексный сценарий уже выполняется.");
@@ -3833,6 +3848,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private Task StopComplexScenarioAsync()
     {
+        if (_demoMode) return DemoCommandAsync("scenario.stop");
         _complexScenarioCancellation?.Cancel();
         return Task.CompletedTask;
     }
@@ -3906,6 +3922,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private async Task DownloadLogsFromNodesAsync()
     {
+        if (_demoMode) { await DemoCommandAsync("logs.download"); return; }
         var folder = PickArchiveDestination();
         if (folder is not null)
             _ = await DownloadLogsAsync(_nodesWindow.BindIp, folder, true);
@@ -3913,6 +3930,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private async Task DownloadAndAnalyzeConnectedRobotAsync()
     {
+        if (_demoMode) { await DemoCommandAsync("logs.analyze"); return; }
         var folder = PickArchiveDestination();
         if (folder is null) return;
         var path = await DownloadLogsAsync(_nodesWindow.BindIp, folder, false);
@@ -4152,6 +4170,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private async Task DeleteChargingSessionAsync(string sessionId)
     {
+        if (_demoMode) { await DemoCommandAsync($"charging.delete:{sessionId}"); return; }
         if (!await _chargingSessions.DeleteAsync(sessionId))
             throw new InvalidOperationException("Файл выбранного сеанса не найден.");
         if (_connectedIdentity is not null)
@@ -4161,6 +4180,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private async Task CompleteChargingSessionAsync()
     {
+        if (_demoMode) { await DemoCommandAsync("charging.complete"); return; }
         await _chargingSessions.CompleteActiveAsync("Диагностический сеанс завершён оператором");
         if (_connectedIdentity is not null)
             _nodesWindow.SetChargingSessions(_chargingSessions.LoadSessions(
@@ -6443,6 +6463,19 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         };
         _nodesWindow.ApplyDemoDashboardFrame(_demoSoc, 24.8, -.18, -4.5, 29,
             $"TEST {label} · PASS", false);
+        WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private async Task DemoCommandAsync(string command)
+    {
+        if (!_demoMode) throw new InvalidOperationException("DEMO transport is not active.");
+        await _demoTransport.SendAsync(command);
+        _nodesWindow.AddComplexScenarioEvent($"DEMO RX · {command} · state={_demoTransport.LiftHeight:0}mm/{_demoTransport.WheelSpeed:0.0}/{(_demoTransport.CuttersRunning ? "CUTTERS" : "IDLE")}");
+        _nodesWindow.ApplyDemoDashboardFrame(_demoSoc, 24.8,
+            Math.Abs(_demoTransport.WheelSpeed) > 0.01 ? -1.8 : 0,
+            Math.Abs(_demoTransport.WheelSpeed) > 0.01 ? -44.6 : 0,
+            29, "DEMO · " + command.ToUpperInvariant(),
+            Math.Abs(_demoTransport.WheelSpeed) > 0.01 || _demoTransport.CuttersRunning);
         WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
     }
 
