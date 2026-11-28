@@ -14,7 +14,7 @@ using WpfButton = System.Windows.Controls.Button;
 
 namespace LubaLinkInspector;
 
-    // Cutting motors remain active until the operator explicitly presses Stop; the priority stop path is always available.
+    // Ножи работают до ручной остановки; приоритетный StopCuttingMotorsImmediatelyAsync всегда доступен.
 public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 {
     public event EventHandler? WorkspaceHeaderChanged;
