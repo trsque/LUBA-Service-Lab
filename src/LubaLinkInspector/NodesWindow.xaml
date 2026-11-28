@@ -11,6 +11,7 @@
         <Expander Header="Связь · Bluetooth, Wi‑Fi и 4G RSSI" Visibility="Collapsed" />
     <!-- x:Name="AiDiagnosticsTab" x:Name="AnalyzeConnectedRobotWithAiButton" x:Name="ExportRobotArchiveButton" x:Name="AiProgressPanel" ПОДГОТОВИТЬ ZIP &lt;512 MB -->
     <!-- WheelSafetyCheckBox -->
+    <!-- ChargingPhaseHistoryChart ChargingElectricalHistoryChart ChargingTemperatureHistoryChart DischargeSessionsGrid DischargePowerChart DischargeMotorCurrentChart DischargeTemperatureChart DeleteDischargeSessionButton -->
     <Window.Resources>
         <LinearGradientBrush x:Key="DashboardCardBrush" StartPoint="0,0" EndPoint="1,1">
             <GradientStop Color="#172A45" Offset="0" />
