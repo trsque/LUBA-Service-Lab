@@ -43,18 +43,63 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        Title = $"LUBA Service Lab v{typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "-"}";
+        Title = $"LUBA Service Lab v{typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "—"}";
         AddWorkspace(select: true);
     }
 
     private void AddRobotButton_Click(object sender, RoutedEventArgs e) => AddWorkspace(select: true);
 
+    private NodesWindow? _demoWindow;
+
     private void DemoButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_selectedWorkspace is null) return;
-        _selectedWorkspace.ToggleDemoMode();
-        DemoButton.Content = _selectedWorkspace.IsDemoMode ? "STOP DEMO" : "DEMO";
+        if (_demoWindow is not null)
+        {
+            _demoWindow.Activate();
+            return;
+        }
+
+        // Separate presentation-only instance: no RobotWorkspaceControl, BLE,
+        // service command subscriptions, capture or real robot identity.
+        var preview = new NodesWindow
+        {
+            Owner = this,
+            Title = "LUBA Service Lab — DEMO / SIMULATION ONLY"
+        };
+        _demoWindow = preview;
+        if (preview.Content is System.Windows.UIElement content)
+            content.IsEnabled = false;
+        int tick = 0;
+        double soc = 72;
+        var timer = new System.Windows.Threading.DispatcherTimer
+        {
+            Interval = TimeSpan.FromMilliseconds(750)
+        };
+        void Paint()
+        {
+            tick++;
+            double phase = tick / 8.0;
+            bool charging = (tick / 24) % 4 == 3;
+            bool moving = !charging && (tick / 12) % 3 != 2;
+            double voltage = charging ? 25.3 : 24.8 + Math.Sin(phase) * .25;
+            double current = charging ? 5.8 + Math.Sin(phase * 1.7) * .4
+                : moving ? -(1.8 + Math.Abs(Math.Sin(phase)) * 2.1) : -.18;
+            soc = Math.Clamp(soc + current * 0.004, 8, 100);
+            preview.ApplyDemoDashboardFrame(soc, voltage, current, voltage * current,
+                27 + Math.Abs(Math.Sin(phase)) * 5,
+                charging ? "CHARGING" : moving ? "MOVING / MOWING" : "IDLE", moving);
+        }
+        timer.Tick += (_, _) => Paint();
+        preview.Closed += (_, _) =>
+        {
+            timer.Stop();
+            _demoWindow = null;
+        };
+        preview.Show();
+        Paint();
+        timer.Start();
     }
+
 
     private RobotWorkspaceControl AddWorkspace(bool select)
     {
@@ -76,22 +121,22 @@ public partial class MainWindow : Window
     {
         var title = new TextBlock
         {
-            Text = $"????? {workspaceNumber}", FontWeight = FontWeights.SemiBold, FontSize = 13.5,
+            Text = $"РОБОТ {workspaceNumber}", FontWeight = FontWeights.SemiBold, FontSize = 13.5,
             TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 390, VerticalAlignment = VerticalAlignment.Center
         };
         var close = new WpfButton
         {
-            Content = "�", Tag = workspace, Width = 24, Height = 24, Padding = new Thickness(0), Margin = new Thickness(8, 0, 0, 0),
-            ToolTip = "??????? ??? ??????? ? ????????? ?????? ????? ??????", Background = WpfBrushes.Transparent,
+            Content = "×", Tag = workspace, Width = 24, Height = 24, Padding = new Thickness(0), Margin = new Thickness(8, 0, 0, 0),
+            ToolTip = "Закрыть эту вкладку и отключить только этого робота", Background = WpfBrushes.Transparent,
             Foreground = (WpfBrush)FindResource("MutedBrush"), FontSize = 16, FontWeight = FontWeights.Normal,
             VerticalAlignment = VerticalAlignment.Center, Focusable = false
         };
         close.Click += CloseRobotTab_Click;
 
-        var stateText = MakeStatusText("????????", 10.5, FontWeights.SemiBold);
-        var soc = MakeStatusText("-%", 10.5, FontWeights.SemiBold);
+        var stateText = MakeStatusText("ОТКЛЮЧЁН", 10.5, FontWeights.SemiBold);
+        var soc = MakeStatusText("—%", 10.5, FontWeights.SemiBold);
         var ble = MakeIndicator("BT", "Bluetooth");
-        var wifi = MakeIndicator("WiFi", "Wi-Fi");
+        var wifi = MakeIndicator("WiFi", "Wi‑Fi");
         var cellular = MakeIndicator("4G", "4G / Cellular");
         var vio = MakeIndicator("VIO", "VIO / INS");
         var lidar = MakeIndicator("LiDAR", "LiDAR");
@@ -123,7 +168,7 @@ public partial class MainWindow : Window
             BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10),
             Margin = new Thickness(0, 0, 7, 0), MinWidth = 330, MaxWidth = 500, Height = 56,
             VerticalAlignment = VerticalAlignment.Center, Child = content, Cursor = WpfCursors.Hand,
-            Tag = workspace, ToolTip = "???????? ? ??????"
+            Tag = workspace, ToolTip = "Сведения о роботе"
         };
         chrome.MouseLeftButtonDown += RobotTabChrome_MouseLeftButtonDown;
         chrome.MouseEnter += (_, _) =>
@@ -161,7 +206,7 @@ public partial class MainWindow : Window
 
     private TextBlock MakeSeparator() => new()
     {
-        Text = "�", Margin = new Thickness(5, 0, 2, 0), FontSize = 10,
+        Text = "·", Margin = new Thickness(5, 0, 2, 0), FontSize = 10,
         Foreground = (WpfBrush)FindResource("MutedBrush"), VerticalAlignment = VerticalAlignment.Center
     };
 
@@ -172,9 +217,9 @@ public partial class MainWindow : Window
         if (workspace.WorkspaceBusy)
         {
             var answer = MessageBox.Show(this,
-                "? ???? ??????? ??????????? ???????? ???? ??? ?????????? ?????????.\n\n" +
-                "???????? ??????? ????????? ???????? ??????? ? ???????? ?????? ????? ??????. ???????????",
-                "??????? ??????? ??????", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+                "В этой вкладке выполняется активный тест или управление приводами.\n\n" +
+                "Закрытие вкладки остановит активные команды и отключит только этого робота. Продолжить?",
+                "Закрыть вкладку робота", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
             if (answer != MessageBoxResult.Yes) return;
         }
         await RemoveWorkspaceAsync(workspace);
@@ -221,7 +266,7 @@ public partial class MainWindow : Window
         try { await workspace.ShutdownAsync(); }
         catch (Exception error)
         {
-            MessageBox.Show(this, $"?? ??????? ????????? ????????? ??????? ??????:\n{error.Message}",
+            MessageBox.Show(this, $"Не удалось полностью завершить вкладку робота:\n{error.Message}",
                 "LUBA Service Lab", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally
@@ -272,7 +317,7 @@ public partial class MainWindow : Window
 
     private static string CompactRobotName(string name)
     {
-        if (string.IsNullOrWhiteSpace(name)) return "-";
+        if (string.IsNullOrWhiteSpace(name)) return "—";
         return name.StartsWith("Luba-", StringComparison.OrdinalIgnoreCase) ? name[5..] : name;
     }
 
@@ -282,10 +327,10 @@ public partial class MainWindow : Window
         var robotName = CompactRobotName(workspace.WorkspaceRobotName);
         var product = workspace.WorkspaceProductName;
         state.Title.Text = workspace.WorkspaceConnected
-            ? string.IsNullOrWhiteSpace(product) ? robotName : $"{product}  �  {robotName}"
-            : $"????? {Math.Max(1, workspaceNumber)}";
+            ? string.IsNullOrWhiteSpace(product) ? robotName : $"{product}  ·  {robotName}"
+            : $"РОБОТ {Math.Max(1, workspaceNumber)}";
 
-        state.Soc.Text = workspace.WorkspaceSoc is double battery ? $"{battery:0}%" : "-%";
+        state.Soc.Text = workspace.WorkspaceSoc is double battery ? $"{battery:0}%" : "—%";
         state.Soc.Foreground = workspace.WorkspaceSoc switch
         {
             < 15 => (WpfBrush)FindResource("ErrorBrush"),
@@ -294,7 +339,7 @@ public partial class MainWindow : Window
             _ => (WpfBrush)FindResource("MutedBrush")
         };
 
-        state.State.Text = workspace.WorkspaceConnected ? workspace.WorkspaceRobotState : "????????";
+        state.State.Text = workspace.WorkspaceConnected ? workspace.WorkspaceRobotState : "ОТКЛЮЧЁН";
         state.State.Foreground = StateBrush(state.State.Text);
         SetIndicator(state.Ble, workspace.WorkspaceConnected ? true : false, "BT", false);
         SetIndicator(state.Wifi, workspace.WorkspaceWifiConnected, "WiFi", false);
@@ -302,17 +347,17 @@ public partial class MainWindow : Window
         SetIndicator(state.Vio, workspace.WorkspaceVioHealthy, "VIO", true);
         SetIndicator(state.Lidar, workspace.WorkspaceLidarHealthy, "LiDAR", false);
         SetRtkIndicator(state.Rtk, workspace.WorkspaceRtk);
-        state.Issues.Text = workspace.WorkspaceUnreadErrors > 0 ? $"   ? {workspace.WorkspaceUnreadErrors}" : string.Empty;
+        state.Issues.Text = workspace.WorkspaceUnreadErrors > 0 ? $"   ⚠ {workspace.WorkspaceUnreadErrors}" : string.Empty;
         UpdateTabChromeSelection(workspace);
     }
 
     private WpfBrush StateBrush(string state)
     {
-        if (state.Contains("????", StringComparison.OrdinalIgnoreCase) ||
-            state.Contains("????", StringComparison.OrdinalIgnoreCase)) return (WpfBrush)FindResource("ErrorBrush");
-        if (state.Contains("????????", StringComparison.OrdinalIgnoreCase) ||
-            state.Contains("????", StringComparison.OrdinalIgnoreCase)) return (WpfBrush)FindResource("WarnBrush");
-        if (state.Contains("????", StringComparison.OrdinalIgnoreCase)) return (WpfBrush)FindResource("MutedBrush");
+        if (state.Contains("ОШИБ", StringComparison.OrdinalIgnoreCase) ||
+            state.Contains("АВАР", StringComparison.OrdinalIgnoreCase)) return (WpfBrush)FindResource("ErrorBrush");
+        if (state.Contains("НЕИЗВЕСТ", StringComparison.OrdinalIgnoreCase) ||
+            state.Contains("ПАУЗ", StringComparison.OrdinalIgnoreCase)) return (WpfBrush)FindResource("WarnBrush");
+        if (state.Contains("ОТКЛ", StringComparison.OrdinalIgnoreCase)) return (WpfBrush)FindResource("MutedBrush");
         return (WpfBrush)FindResource("AccentBrush");
     }
 
@@ -334,10 +379,10 @@ public partial class MainWindow : Window
         target.Foreground = rtk switch
         {
             "FIX" => (WpfBrush)FindResource("AccentBrush"),
-            "??? ??????" => (WpfBrush)FindResource("MutedBrush"),
+            "НЕТ ДАННЫХ" => (WpfBrush)FindResource("MutedBrush"),
             _ => (WpfBrush)FindResource("WarnBrush")
         };
-        target.Opacity = rtk == "??? ??????" ? 0.5 : 1;
+        target.Opacity = rtk == "НЕТ ДАННЫХ" ? 0.5 : 1;
         target.ToolTip = $"RTK / GNSS: {rtk}";
     }
 
@@ -368,4 +413,3 @@ public partial class MainWindow : Window
         System.Windows.Application.Current.Shutdown();
     }
 }
-
