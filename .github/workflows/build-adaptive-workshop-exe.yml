@@ -87,3 +87,5 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Unable to upload test EXE' }
           Write-Host "TEST_EXE_URL=https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag/$name"
 # Manual EXE build trigger: main-only release check after navigation label; version unchanged.
+
+# audit-complete exe build trigger
