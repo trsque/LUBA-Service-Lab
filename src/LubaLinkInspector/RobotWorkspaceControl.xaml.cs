@@ -84,25 +84,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         HeaderBatteryFill.Width = 106 * _demoSoc / 100.0;
         BleHeaderStatusText.Text = "OK"; WifiHeaderStatusText.Text = "OK"; CellularHeaderStatusText.Text = "OK";
         VioHeaderStatusText.Text = "OK"; LidarHeaderStatusText.Text = "OK"; RtkHeaderStatusText.Text = "FIX";
-        DashboardLiveLinkText.Text = "DEMO � LIVE SIMULATION";
-        DashboardMonitorVoltageValueText.Text = $"{voltage:0.00} V";
-        DashboardMonitorCurrentValueText.Text = $"{current:0.00} A";
-        DashboardMonitorPowerValueText.Text = $"{power:0.0} W";
-        DashboardMonitorSocValueText.Text = $"{_demoSoc:0.0} %";
-        DashboardMonitorHealthText.Text = "SIMULATED � LOCAL DATA";
-        DashboardMonitorSchemeBatteryTemperatureText.Text = $"Battery {temp:0.0} �C";
-        DashboardMonitorRobotStateText.Text = state;
-        DashboardMonitorRecordingStatusText.Text = "DEMO STREAM � 750 ms";
-        DashboardMonitorPositionRtkText.Text = "FIX � 21 satellites";
-        DashboardMonitorPositionVioText.Text = "OK � 98 % confidence";
-        DashboardMonitorSchemeLidarText.Text = "OK � 240 points";
-        DashboardMonitorSchemeRtkQualityText2.Text = "GOOD";
-        DashboardDriveSummaryText.Text = moving ? "4 WHEELS � SIMULATED MOTION" : "MOTORS STANDBY";
-        NodeBmsLiveText.Text = $"{_demoSoc:0.0}% � {voltage:0.00} V � {current:0.00} A";
-        NodeBmsCurrentText.Text = $"{current:0.00} A";
-        SocNodeText.Text = $"{_demoSoc:0.0} %";
-        RobotStateNodeText.Text = state;
-        RtkNodeText.Text = "FIX � 21 SV";
+        _nodesWindow.ApplyDemoDashboardFrame(
+            _demoSoc, voltage, current, power, temp, state, moving);
         WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -124,7 +107,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         if (moving) return "????????";
         // Official Mammotion DeviceWorkState / rpt_dev_status.sysStatus.
         // READY is 11, WORKING is 13; the old 3/4/5/7/8 table was incorrect.
-        return _lastRobotSystemStatus switch
+        var status = _lastRobotSystemStatus;
+        if (!status.HasValue) return "?????????";
+        return status.Value switch
         {
             0 => "?? ???????????",
             1 => "? ????",
@@ -155,7 +140,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             51 => "???????? ?????",
             52 => "??????????????",
             null => "?????????",
-            _ => $"??????????? ????? � {_lastRobotSystemStatus}"
+            _ => $"??????????? ????? � {status.Value}"
         };
     }
 
