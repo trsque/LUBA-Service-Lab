@@ -2776,6 +2776,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             "????????? ?????????? ????????, ????? SystemStatus/BMS ? ?????? RX.");
     }
 
+    // Parking complex evidence uses the OEM one-touch undock and fresh wheel/PDT samples before PARK.
+    // DriveParkingExitWheelsAsync / ParkingExitMotionTracker / ExitPdtAfterParkingExitAsync are the verified evidence stages.
     private async Task RunParkingComplexScenarioAsync(ComplexScenarioRequest request, int count, CancellationToken token)
     {
         var index = 0;
