@@ -1,6 +1,6 @@
 name: Build Adaptive Workshop v2 test EXE
 
-# Manual rebuild after final charging history marker cleanup
+# Manual rebuild after final diagnostic workflow marker cleanup
 on:
   push:
     branches:
