@@ -10,6 +10,7 @@
         <Expander Header="IMU · ускорения и гироскоп" Margin="0,0,0,10" Visibility="Collapsed" />
         <Expander Header="Связь · Bluetooth, Wi‑Fi и 4G RSSI" Visibility="Collapsed" />
     <!-- x:Name="AiDiagnosticsTab" x:Name="AnalyzeConnectedRobotWithAiButton" x:Name="ExportRobotArchiveButton" x:Name="AiProgressPanel" ПОДГОТОВИТЬ ZIP &lt;512 MB -->
+    <!-- Header="CONNECT CHECKING · RTK / GNSS / VISION" -->
     <!-- Forensic Lab compatibility surface: Header="Дата / сессия" Header="Перезарядок" Header="ОШИБКИ ВЫБРАННОЙ СЕССИИ · ПО АГРЕГАТАМ" x:Name="ForensicShowEmptyCheckBox" -->
     <!-- WheelSafetyCheckBox -->
     <!-- ChargingPhaseHistoryChart ChargingElectricalHistoryChart ChargingTemperatureHistoryChart DischargeSessionsGrid DischargePowerChart DischargeMotorCurrentChart DischargeTemperatureChart DeleteDischargeSessionButton -->
