@@ -12376,7 +12376,7 @@ public partial class NodesWindow : Window
         ElectronicsUltrasonicStatus.Text = "OK · 4 SENSORS";
         ElectronicsBumperStatus.Text = "OK · 3 SWITCHES";
         ElectronicsRainStatus.Text = "OK · DRY";
-        ElectronicsButtonsStatusText.Text = "OK · INPUTS";
+        ButtonsVisualStatusText.Text = "OK · INPUTS";
         MotorSelfCheckSummaryText.Text = moving ? "SIMULATED · MOTION" : "SIMULATED · STANDBY";
         Check4GModuleText.Text = "PASS · DEMO";
         CheckWifiText.Text = "PASS · DEMO";
@@ -12419,7 +12419,7 @@ public partial class NodesWindow : Window
         ElectronicsUltrasonicStatus.Text = "NO DATA";
         ElectronicsBumperStatus.Text = "NO DATA";
         ElectronicsRainStatus.Text = "NO DATA";
-        ElectronicsButtonsStatusText.Text = "NO DATA";
+        ButtonsVisualStatusText.Text = "NO DATA";
         MotorSelfCheckSummaryText.Text = "NO DATA · ПРОВЕРКА СВЯЗИ";
         foreach (var text in new[] { Check4GModuleText, CheckWifiText, CheckBmsText, CheckRtkText,
                                      CheckLeftMotorText, CheckRightMotorText })
