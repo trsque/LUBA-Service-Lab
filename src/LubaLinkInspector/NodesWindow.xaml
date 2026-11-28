@@ -3429,7 +3429,7 @@ Total output lines: 3900
                                 </ComboBox>
                                 <Button x:Name="DownloadAndAnalyzeButton" Content="????????? ? ?????????????"
                                         Click="DownloadAndAnalyzeButton_Click" />
-                                <Button x:Name="DownloadLogsPrimaryButton" Content="?????? ????????? ????"
+                                <Button x:Name="DownloadLogsPrimaryButton" Content="Выгрузить и анализировать"
                                         Style="{StaticResource SecondaryButtonStyle}"
                                         Click="DownloadLogsButton_Click" />
                                 <Button Content="??????? ?????" Click="ChooseAnalysisArchiveButton_Click" />
