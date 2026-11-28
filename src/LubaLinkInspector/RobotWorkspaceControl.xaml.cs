@@ -229,6 +229,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         Interval = TimeSpan.FromMilliseconds(100)
     };
     private readonly NodesWindow _nodesWindow;
+    private readonly DemoRobotTransport _demoTransport = new();
     private System.Windows.Threading.DispatcherTimer? _demoTimer;
     private bool _demoMode;
     private int _demoTick;
@@ -422,14 +423,18 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _chargingSessions.SessionChanged += ChargingSessionOnChanged;
         _nodesWindow.SyncRequested += () => RunUiActionAsync(_robot.SendSyncAsync);
         _nodesWindow.SnapshotRequested += () => RunUiActionAsync(_robot.RequestSystemSnapshotAsync);
-        _nodesWindow.BatteryRequested += () => RunUiActionAsync(
-            () => _robot.RequestDiagnosticAsync(SafeDiagnosticCommand.Battery));
-        _nodesWindow.WheelsRequested += () => RunUiActionAsync(
-            () => _robot.RequestDiagnosticAsync(SafeDiagnosticCommand.WheelMotors));
-        _nodesWindow.CuttersRequested += () => RunUiActionAsync(
-            () => _robot.RequestDiagnosticAsync(SafeDiagnosticCommand.CuttingMotors));
-        _nodesWindow.LiftRequested += () => RunUiActionAsync(
-            () => _robot.RequestDiagnosticAsync(SafeDiagnosticCommand.LiftMechanism));
+        _nodesWindow.BatteryRequested += () => RunUiActionAsync(() => _demoMode
+            ? RunDemoDiagnosticAsync(SafeDiagnosticCommand.Battery)
+            : _robot.RequestDiagnosticAsync(SafeDiagnosticCommand.Battery));
+        _nodesWindow.WheelsRequested += () => RunUiActionAsync(() => _demoMode
+            ? RunDemoDiagnosticAsync(SafeDiagnosticCommand.WheelMotors)
+            : _robot.RequestDiagnosticAsync(SafeDiagnosticCommand.WheelMotors));
+        _nodesWindow.CuttersRequested += () => RunUiActionAsync(() => _demoMode
+            ? RunDemoDiagnosticAsync(SafeDiagnosticCommand.CuttingMotors)
+            : _robot.RequestDiagnosticAsync(SafeDiagnosticCommand.CuttingMotors));
+        _nodesWindow.LiftRequested += () => RunUiActionAsync(() => _demoMode
+            ? RunDemoDiagnosticAsync(SafeDiagnosticCommand.LiftMechanism)
+            : _robot.RequestDiagnosticAsync(SafeDiagnosticCommand.LiftMechanism));
         _nodesWindow.LiftHeightRequested += SetLiftHeightFromNodesAsync;
         _nodesWindow.LiftCycleRequested += StartLiftCycleAsync;
         _nodesWindow.StopLiftCycleRequested += StopLiftCycleAsync;
@@ -6388,6 +6393,22 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         var index = 0;
         while (value >= 1024 && index < units.Length - 1) { value /= 1024; index++; }
         return $"{value:0.0} {units[index]}";
+    }
+
+    private async Task RunDemoDiagnosticAsync(SafeDiagnosticCommand command)
+    {
+        await _demoTransport.ExecuteDiagnosticAsync(command);
+        var label = command switch
+        {
+            SafeDiagnosticCommand.Battery => "BMS / BATTERY",
+            SafeDiagnosticCommand.WheelMotors => "WHEEL MOTORS",
+            SafeDiagnosticCommand.CuttingMotors => "CUTTING MOTORS",
+            SafeDiagnosticCommand.LiftMechanism => "LIFT MECHANISM",
+            _ => command.ToString().ToUpperInvariant()
+        };
+        _nodesWindow.ApplyDemoDashboardFrame(_demoSoc, 24.8, -.18, -4.5, 29,
+            $"TEST {label} · PASS", false);
+        WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
     }
 
     public void ToggleDemoSimulation()
