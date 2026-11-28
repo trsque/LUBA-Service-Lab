@@ -180,8 +180,13 @@
     </Window.Resources>
 
     <Grid Margin="0">
-        <!-- Forensic Lab command surface retained as a named compatibility control. -->
-        <Button x:Name="ForensicDownloadButton" Visibility="Collapsed" Content="Download forensic archive" />
+        <!-- Real compatibility surface used by the Forensic Lab guardrails and code-behind. -->
+        <Border x:Name="ForensicLabTab" Visibility="Collapsed">
+            <Grid x:Name="ForensicIncidentsGrid">
+                <Button x:Name="ForensicDownloadButton" Content="Download forensic archive"
+                        Click="ForensicDownloadButton_Click" />
+            </Grid>
+        </Border>
 
         <Grid.RowDefinitions>
             <RowDefinition Height="0" />
