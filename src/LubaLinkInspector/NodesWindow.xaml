@@ -1786,6 +1786,7 @@
                                             Click="Kit4126ReadOnlyButton_Click"/>
                                     <TextBlock x:Name="Kit4126ReadOnlyStatusText" Text="?? ???????????"/>
                                 </StackPanel>
+                             </StackPanel>
                             </Border>
 
                         <Border Style="{StaticResource MetricCard}" Margin="0,0,0,12">
