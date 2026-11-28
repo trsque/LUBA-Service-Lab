@@ -6397,7 +6397,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private async Task RunDemoDiagnosticAsync(SafeDiagnosticCommand command)
     {
-        await _demoTransport.ExecuteDiagnosticAsync(command);
+        await _demoTransport.ExecuteDiagnosticAsync(command.ToString());
         var label = command switch
         {
             SafeDiagnosticCommand.Battery => "BMS / BATTERY",
