@@ -1718,17 +1718,19 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     }
 
     private async void SyncButton_Click(object sender, RoutedEventArgs e) =>
-        await RunUiActionAsync(_robot.SendSyncAsync);
+        await (_demoMode ? DemoCommandAsync("sync") : RunUiActionAsync(_robot.SendSyncAsync));
 
     private async void SnapshotButton_Click(object sender, RoutedEventArgs e) =>
-        await RunUiActionAsync(_robot.RequestSystemSnapshotAsync);
+        await (_demoMode ? DemoCommandAsync("snapshot") : RunUiActionAsync(_robot.RequestSystemSnapshotAsync));
 
     private async void BatteryButton_Click(object sender, RoutedEventArgs e)
     {
         BatteryButton.IsEnabled = false;
         try
         {
-            await RunUiActionAsync(() => _robot.RequestDiagnosticAsync(SafeDiagnosticCommand.Battery));
+            await (_demoMode
+                ? RunDemoDiagnosticAsync(SafeDiagnosticCommand.Battery)
+                : RunUiActionAsync(() => _robot.RequestDiagnosticAsync(SafeDiagnosticCommand.Battery)));
         }
         finally
         {
@@ -1737,13 +1739,19 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     }
 
     private async void WheelsButton_Click(object sender, RoutedEventArgs e) =>
-        await RunUiActionAsync(() => _robot.RequestDiagnosticAsync(SafeDiagnosticCommand.WheelMotors));
+        await (_demoMode
+            ? RunDemoDiagnosticAsync(SafeDiagnosticCommand.WheelMotors)
+            : RunUiActionAsync(() => _robot.RequestDiagnosticAsync(SafeDiagnosticCommand.WheelMotors)));
 
     private async void CuttersButton_Click(object sender, RoutedEventArgs e) =>
-        await RunUiActionAsync(() => _robot.RequestDiagnosticAsync(SafeDiagnosticCommand.CuttingMotors));
+        await (_demoMode
+            ? RunDemoDiagnosticAsync(SafeDiagnosticCommand.CuttingMotors)
+            : RunUiActionAsync(() => _robot.RequestDiagnosticAsync(SafeDiagnosticCommand.CuttingMotors)));
 
     private async void LiftButton_Click(object sender, RoutedEventArgs e) =>
-        await RunUiActionAsync(() => _robot.RequestDiagnosticAsync(SafeDiagnosticCommand.LiftMechanism));
+        await (_demoMode
+            ? RunDemoDiagnosticAsync(SafeDiagnosticCommand.LiftMechanism)
+            : RunUiActionAsync(() => _robot.RequestDiagnosticAsync(SafeDiagnosticCommand.LiftMechanism)));
 
     private void OpenNodesWindowButton_Click(object sender, RoutedEventArgs e) =>
         _nodesWindow.ShowAndActivate(OwnerWindow);
