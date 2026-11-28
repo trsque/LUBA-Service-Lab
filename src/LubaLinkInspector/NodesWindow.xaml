@@ -1729,6 +1729,20 @@ Total output lines: 3900
                                 <TextBlock x:Name="MamoSuiteConnectivityStatusText" Margin="0,0,0,8"
                                            Foreground="{StaticResource MutedBrush}" Text="?????? ????? � ??????? �???????? Connect Checking�"/>
                                 <TextBlock x:Name="ConnectionChecksSummaryText" Margin="0,0,0,7" Foreground="#AEC3DC" Text="" TextWrapping="Wrap"/>
+                                <ItemsControl x:Name="ElectronicsModuleCards">
+                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Background="#102B3F" BorderBrush="{Binding ElectronicsCardBrush}" BorderThickness="1" CornerRadius="7" Width="175" Padding="7,5" Margin="2" ToolTip="{Binding ElectronicsCardTooltip}">
+                                                <StackPanel>
+                                                    <DockPanel LastChildFill="False"><TextBlock DockPanel.Dock="Right" Text="{Binding ElectronicsCardStatus}" Foreground="{Binding ElectronicsCardBrush}" FontSize="10" FontWeight="Bold"/><TextBlock DockPanel.Dock="Left" Text="{Binding ElectronicsCardIcon}" Foreground="{Binding ElectronicsCardBrush}" FontSize="15" Margin="0,0,5,0"/><TextBlock DockPanel.Dock="Left" Text="{Binding Name}" FontWeight="Bold" FontSize="12" TextTrimming="CharacterEllipsis" MaxWidth="82"/></DockPanel>
+                                                    <TextBlock Text="{Binding ElectronicsCardDetail}" Foreground="#A9C4D8" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Text="{Binding ElectronicsCardTimeText}" Foreground="#829FB5" FontSize="10"/>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
                                 <ItemsControl x:Name="MamoSuiteConnectivityCards" Visibility="Collapsed">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate><StackPanel/></ItemsPanelTemplate>
