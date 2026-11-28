@@ -1841,32 +1841,22 @@ public partial class NodesWindow : Window
     private void RefreshElectronicsModuleCards()
     {
         if (ElectronicsModuleCards is null) return;
-        var rows = _mamoSuiteConnectivityRows.Where(row => !row.UnsupportedByModel &&
-            (row.HardwareStatus.Equals("FAIL", StringComparison.OrdinalIgnoreCase) ||
-             row.LiveUpdatedAt is not null ||
-             (row.HardwareUpdatedAt is not null &&
-              row.HardwareStatus.Equals("PASS", StringComparison.OrdinalIgnoreCase))))
+        // The supported inventory stays visible even when the factory check has
+        // not returned. Passive telemetry is evidence, never a hardware PASS.
+        var rows = _mamoSuiteConnectivityRows
+            .Where(row => !row.UnsupportedByModel && ElectronicsModuleKeys.Contains(row.Key))
             .OrderBy(row => row.Group).ThenBy(row => row.Name).ToArray();
-        // Preserve WPF containers when only a timestamp/status changes. Replacing
-        // ItemsSource every five seconds caused visible card flicker.
         if (ElectronicsModuleCards.ItemsSource is not MamoSuiteConnectivityRow[] shown ||
             !shown.SequenceEqual(rows))
             ElectronicsModuleCards.ItemsSource = rows;
         ElectronicsModuleEmptyText.Visibility = rows.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        var eligible = _mamoSuiteConnectivityRows.Count(row => !row.UnsupportedByModel &&
-            ElectronicsModuleKeys.Contains(row.Key));
-        var observed = rows.Count(row => ElectronicsModuleKeys.Contains(row.Key));
-        var failed = rows.Count(row => ElectronicsModuleKeys.Contains(row.Key) &&
-            row.HardwareStatus.Equals("FAIL", StringComparison.OrdinalIgnoreCase));
-        var live = rows.Count(row => ElectronicsModuleKeys.Contains(row.Key) &&
-            !row.HardwareStatus.Equals("FAIL", StringComparison.OrdinalIgnoreCase) &&
-            row.LiveStatus == "LIVE RX");
-        var factoryPass = rows.Count(row => ElectronicsModuleKeys.Contains(row.Key) &&
-            row.HardwareStatus == "PASS" && row.LiveStatus != "LIVE RX");
+        var passed = rows.Count(row => row.HardwareStatus.Equals("PASS", StringComparison.OrdinalIgnoreCase));
+        var failed = rows.Count(row => row.IsFailure);
+        var unknown = rows.Length - passed - failed;
         ElectronicsModuleSummaryText.Text =
             _connectCheckingCaptureStartedAt == DateTimeOffset.MinValue
                 ? "Нажмите «Проверить модули» для разового снимка"
-                : $"Снимок {_connectCheckingCaptureStartedAt:HH:mm:ss} · RX {live} · заводской PASS {factoryPass} · FAIL {failed} · без проверки {Math.Max(0, eligible - observed)}";
+                : $"Снимок {_connectCheckingCaptureStartedAt:HH:mm:ss} · PASS {passed} · FAIL {failed} · NO DATA / OTHER {unknown}";
     }
 
     private void MarkElectronicsModuleLive(string key, string detail, DateTimeOffset time)

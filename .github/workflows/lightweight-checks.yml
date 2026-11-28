@@ -34,6 +34,8 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+      - name: Verify WPF source integrity
+        run: python3 tools/verify_wpf_integrity.py
       - name: Verify protocol and command safety
         run: python3 tools/verify_protocol.py
       - name: Verify UI architecture
