@@ -2248,6 +2248,19 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         {
             if (generation != Volatile.Read(ref _wheelTestCommandGeneration) || !_wheelsStartedByApp)
                 return;
+            if (_demoMode)
+            {
+                await _demoTransport.ExecuteAsync($"wheel.start:{signedSpeed:0.0}");
+                _currentWheelTestSpeed = signedSpeed;
+                _nodesWindow.ApplyDemoDashboardFrame(_demoTransport.EffectiveBatterySoc, 24.8,
+                    Math.Abs(signedSpeed) * 1.4, 24.8 * Math.Abs(signedSpeed) * 1.4,
+                    31, "WHEELS · RUNNING", true);
+                _nodesWindow.SetWheelRunState(true,
+                    $"КОЛЁСА ЗАПУЩЕНЫ {(signedSpeed > 0 ? "ВПЕРЁД" : "НАЗАД")} · скорость {Math.Abs(signedSpeed):0.0}");
+                _nodesWindow.SetWheelCommandDirection(signedSpeed);
+                WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
+                return;
+            }
             if (Math.Sign(signedSpeed) != Math.Sign(_currentWheelTestSpeed))
             {
                 // Reversing under load would jerk the chassis. Stop first, then
