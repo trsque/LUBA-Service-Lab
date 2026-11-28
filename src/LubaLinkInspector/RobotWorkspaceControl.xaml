@@ -376,7 +376,7 @@
                             <Button x:Name="NavLiftButton" Tag="lift" Content="↕  ???? ???????"
                                     Style="{StaticResource ServiceSidebarButtonStyle}" Click="WorkspaceNavigationButton_Click" />
                             <TextBlock x:Name="NavAnalyticsGroupLabel" Text="?????????" Margin="14,10,0,4" FontSize="10.5" FontWeight="Bold" Foreground="#7397B6"/>
-                            <Button x:Name="NavForensicButton" Tag="forensic" Content="?  Forensic Lab"
+                            <Button x:Name="NavForensicButton" Tag="forensic" Content="⌕  Forensic Lab"
                                     Style="{StaticResource ServiceSidebarButtonStyle}" Click="WorkspaceNavigationButton_Click"
                                     ToolTip="????????? ?????? ??????? ??????: ?????????, ???? ? ??????????" />
                             <Button x:Name="NavLogsButton" Tag="ai" Content="✦  ChatGPT логи"
