@@ -1,12 +1,12 @@
-Warning: truncated output (original token count: 101133)
-Total output lines: 3899
+Warning: truncated output (original token count: 101161)
+Total output lines: 3900
 
 <Window x:Class="LubaLinkInspector.NodesWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:LubaLinkInspector.Controls"
         Title="LUBA Diagnostic Lab - ??????????????? ?????" Height="920" Width="1540"
-        MinHeight="680" MinWidth="1050" WindowStartupLocation="CenterOwner"
+        MinHeight="560" MinWidth="760" WindowStartupLocation="CenterOwner"
         WindowState="Maximized">
     <Window.Resources>
         <LinearGradientBrush x:Key="DashboardCardBrush" StartPoint="0,0" EndPoint="1,1">
@@ -486,6 +486,7 @@ Total output lines: 3899
      The 1410x687 design geometry and all RX/layout controls are preserved. -->
 <Viewbox x:Name="ServiceDashboardViewbox" Stretch="Uniform" StretchDirection="Both"
          Width="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType={x:Type ScrollViewer}}}"
+         Height="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType={x:Type ScrollViewer}}}"
          HorizontalAlignment="Stretch" VerticalAlignment="Top" Margin="0,0,0,6">
 <Grid Width="1410" Height="687" Background="#091727">
 <Grid.RowDefinitions>
@@ -1837,9 +1838,7 @@ Total output lines: 3899
                                                                    FontSize="17" FontWeight="Bold"
                                                                    VerticalAlignment="Center"/>
                                                     </Border>
-                                                </DataTemplate>
-                                            </DataGridTemplateColumn.CellTemplate>
-             …1133 tokens truncated…mn="3" Text="??? ??????" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Right" TextAlignment="Right" VerticalAlignment="Center"/>
+                                                </Dat…1161 tokens truncated…mn="3" Text="??? ??????" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Right" TextAlignment="Right" VerticalAlignment="Center"/>
                                         </Grid>
                                     </Border>
                                     <Border Background="#0E1D30" CornerRadius="8" Padding="10" Margin="4">
