@@ -89,3 +89,4 @@ jobs:
 # Manual EXE build trigger: main-only release check after navigation label; version unchanged.
 
 # audit-complete exe build trigger
+# forensic guard control restored
