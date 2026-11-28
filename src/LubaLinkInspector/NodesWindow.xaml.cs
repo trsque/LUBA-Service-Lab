@@ -12493,6 +12493,24 @@ public partial class NodesWindow : Window
         }
     }
 
+    public void ApplyDemoLiftHeight(double height)
+    {
+        var now = DateTimeOffset.Now;
+        _lastLiftCommandTarget = height;
+        _lastLiftCommandAt = now;
+        _lastLiftHeight = height;
+        _lastLiftAt = now;
+        _liftDirection = "HOLD";
+        LiftCommandStatusText.Text = $"DEMO · POSITION {height:0} mm · CONFIRMED";
+        FirmwareLiftDetailsText.Text = $"LIFT · {height:0} mm · SIMULATED · CONFIRMED";
+        UpdateLiftRulerVisual(height, height);
+        LiftHeightChart.AddSample(now, new Dictionary<string, double>
+        {
+            ["actual"] = height,
+            ["target"] = height
+        });
+    }
+
     public void ResetDemoDashboard()
     {
         ConnectedRobotText.Text = "Робот не подключён";

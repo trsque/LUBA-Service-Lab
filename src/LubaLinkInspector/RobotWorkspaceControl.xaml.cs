@@ -1912,6 +1912,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         if (_demoMode)
         {
             await _demoTransport.ExecuteAsync($"lift.set:{height}");
+            _nodesWindow.ApplyDemoLiftHeight(_demoTransport.LiftHeight);
             _nodesWindow.ApplyDemoDashboardFrame(_demoTransport.EffectiveBatterySoc, 24.8, 0, 0, 30, $"LIFT · {height} mm", false, _demoTransport.LiftHeight);
             WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
             return;
