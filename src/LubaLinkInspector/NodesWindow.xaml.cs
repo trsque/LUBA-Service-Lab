@@ -12383,4 +12383,9 @@ public partial class NodesWindow : Window
         await RunElectronicsFastProbeTickAsync();
     }
 
+
+    private async void UltrasonicRefreshButton_Click(object sender, RoutedEventArgs e)
+    {
+        await RunElectronicsFastProbeTickAsync();
+    }
 }
