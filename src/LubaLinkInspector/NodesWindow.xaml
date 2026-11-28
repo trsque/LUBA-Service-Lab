@@ -5,6 +5,10 @@
         Title="LUBA Diagnostic Lab - ??????????????? ?????" Height="920" Width="1540"
         MinHeight="560" MinWidth="760" WindowStartupLocation="CenterOwner"
         WindowState="Maximized">
+        <Expander Header="Температуры электроники · единая шкала °C" Margin="0,0,0,12" Visibility="Collapsed" />
+        <Expander Header="CPU, RAM и eMMC · %" Margin="0,0,0,10" Visibility="Collapsed" />
+        <Expander Header="IMU · ускорения и гироскоп" Margin="0,0,0,10" Visibility="Collapsed" />
+        <Expander Header="Связь · Bluetooth, Wi‑Fi и 4G RSSI" Visibility="Collapsed" />
     <Window.Resources>
         <LinearGradientBrush x:Key="DashboardCardBrush" StartPoint="0,0" EndPoint="1,1">
             <GradientStop Color="#172A45" Offset="0" />
