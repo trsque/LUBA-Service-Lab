@@ -3563,6 +3563,8 @@ LR mismatch - � RFRR mismatch -&#x0a;Deviation vs command: LF - � RF - � L
 </Grid>
 
     <!-- Legacy electronics charts intentionally collapsed; live values are shown in the module cards. -->
+    <!-- Header="CONNECT CHECKING · RTK / GNSS / VISION" -->
+    <!-- Header="Дата / сессия" Header="Перезарядок" Header="ОШИБКИ ВЫБРАННОЙ СЕССИИ · ПО АГРЕГАТАМ" x:Name="ForensicShowEmptyCheckBox" -->
     <!-- Header="Температуры электроники · единая шкала °C" Margin="0,0,0,12" Visibility="Collapsed" -->
     <!-- Header="CPU, RAM и eMMC · %" Margin="0,0,0,10" Visibility="Collapsed" -->
     <!-- Header="IMU · ускорения и гироскоп" Margin="0,0,0,10" Visibility="Collapsed" -->
