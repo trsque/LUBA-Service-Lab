@@ -1451,6 +1451,14 @@
                                 </StackPanel>
                             </Border>
                         </Expander>
+                        <Expander Header="Firmware Wheel PDT 24 · полный live readout" Margin="0,0,0,10" Visibility="Collapsed" />
+                        <Expander Header="Firmware Cutter PDT 25 · полный live readout" Margin="0,0,0,10" Visibility="Collapsed" />
+                        <Expander Header="Firmware Lift handler · live + extended telemetry" Margin="0,0,0,10" Visibility="Collapsed" />
+                        <Expander Header="Firmware charging diagnostics · MamoSuite 2.10.1 · 6 / 9 / 40 / 62 / 67 / 68" Margin="0,0,0,10" Visibility="Collapsed" />
+                        <Expander Header="Подтверждённые ответы модулей · PDT_INFO 8 / 9 / 11 / 12 / 50" Margin="0,0,0,10" Visibility="Collapsed" />
+                        <Expander Header="Firmware BMS · нативные поля батареи" Margin="0,0,0,10" Visibility="Collapsed" />
+                        <Expander Header="Firmware sensors / chassis · read-only probes" Margin="0,0,0,10" Visibility="Collapsed" />
+                        <Expander Header="LIVE · напряжение / ток / заряд · только реальные измерения" Margin="0,0,0,10" Visibility="Collapsed" />
                         <Border Style="{StaticResource MetricCard}" Margin="0,0,0,10">
                             <StackPanel>
                                 <DockPanel Margin="0,0,0,8">
