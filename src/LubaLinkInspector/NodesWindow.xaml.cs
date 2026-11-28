@@ -19,7 +19,6 @@ using WpfButton = System.Windows.Controls.Button;
 
 namespace LubaLinkInspector;
 
-// WheelForwardRequested
 public partial class NodesWindow : Window
 {
     private readonly LogAnalysisService _logAnalysis = new();
@@ -53,7 +52,6 @@ public partial class NodesWindow : Window
         Interval = TimeSpan.FromMilliseconds(250)
     };
     private bool _connectCheckingBusy;
-    private string? _autoConnectCheckingRobotKey;
     private DateTimeOffset _connectCheckingCaptureStartedAt = DateTimeOffset.MinValue;
     private bool _electronicsFastProbeBusy;
     private bool _electronicsFastProbeBumperTurn;
@@ -1469,13 +1467,6 @@ public partial class NodesWindow : Window
             compared.StartsWith("MATCH", StringComparison.Ordinal) ? "AccentBrush" : "WarnBrush");
     }
 
-    private async Task RunAutomaticConnectCheckingAsync()
-    {
-        await Task.Delay(700);
-        if (!IsLoaded || _connectCheckingBusy || ConnectCheckingRequested is null) return;
-        await RunConnectCheckingAsync();
-    }
-
     private async void RunConnectCheckingButton_Click(object sender, RoutedEventArgs e) =>
         await RunConnectCheckingAsync();
 
@@ -1850,8 +1841,8 @@ public partial class NodesWindow : Window
     private void RefreshElectronicsModuleCards()
     {
         if (ElectronicsModuleCards is null) return;
-        // Always render the supported module inventory. A missing PDT54
-        // response is a NO DATA verdict, not an empty module list.
+        // The supported inventory stays visible even when the factory check has
+        // not returned. Passive telemetry is evidence, never a hardware PASS.
         var rows = _mamoSuiteConnectivityRows
             .Where(row => !row.UnsupportedByModel && ElectronicsModuleKeys.Contains(row.Key))
             .OrderBy(row => row.Group).ThenBy(row => row.Name).ToArray();
@@ -1859,19 +1850,13 @@ public partial class NodesWindow : Window
             !shown.SequenceEqual(rows))
             ElectronicsModuleCards.ItemsSource = rows;
         ElectronicsModuleEmptyText.Visibility = rows.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-
-        var eligible = _mamoSuiteConnectivityRows.Count(row => !row.UnsupportedByModel &&
-            ElectronicsModuleKeys.Contains(row.Key));
-        var observed = rows.Count(row => ElectronicsModuleKeys.Contains(row.Key));
-        var failed = rows.Count(row => ElectronicsModuleKeys.Contains(row.Key) && row.IsFailure);
-        var passed = rows.Count(row => ElectronicsModuleKeys.Contains(row.Key) &&
-            row.HardwareStatus.Equals("PASS", StringComparison.OrdinalIgnoreCase));
+        var passed = rows.Count(row => row.HardwareStatus.Equals("PASS", StringComparison.OrdinalIgnoreCase));
+        var failed = rows.Count(row => row.IsFailure);
+        var unknown = rows.Length - passed - failed;
         ElectronicsModuleSummaryText.Text =
             _connectCheckingCaptureStartedAt == DateTimeOffset.MinValue
-                ? "Нажмите «Проверить модули» для заводского PDT_INFO 54"
-                : $"MamoSuite Connect Checking · снимок {_connectCheckingCaptureStartedAt:HH:mm:ss} · " +
-                  $"результатов {observed} · PASS {passed} · FAIL {failed} · " +
-                  $"NO DATA {Math.Max(0, eligible - observed)}";
+                ? "Нажмите «Проверить модули» для разового снимка"
+                : $"Снимок {_connectCheckingCaptureStartedAt:HH:mm:ss} · PASS {passed} · FAIL {failed} · NO DATA / OTHER {unknown}";
     }
 
     private void MarkElectronicsModuleLive(string key, string detail, DateTimeOffset time)
@@ -2017,6 +2002,34 @@ public partial class NodesWindow : Window
         RefreshElectronicsLiveSummary();
     }
 
+    private bool _manualUltrasonicProbe;
+
+    private async void FrontBumperRefreshButton_Click(object sender, RoutedEventArgs e)
+        => await RunManualElectronicsProbeAsync(ultrasonic: false);
+
+    private async void UltrasonicRefreshButton_Click(object sender, RoutedEventArgs e)
+        => await RunManualElectronicsProbeAsync(ultrasonic: true);
+
+    private async Task RunManualElectronicsProbeAsync(bool ultrasonic)
+    {
+        if (_bmsDiscoveryCancellation is not null || _electronicsFastProbeBusy) return;
+        if (_robotProfile.IsLuba3)
+        {
+            if (MamoSuiteTestRequested is null) return;
+            await RunVaElectronicsProbeAsync(ultrasonic, !ultrasonic);
+            return;
+        }
+        _manualUltrasonicProbe = ultrasonic;
+        try
+        {
+            await RunElectronicsProbeAsync(ultrasonic ? "pdtinfo:4" : "pdtinfo:5", automatic: false);
+        }
+        finally
+        {
+            _manualUltrasonicProbe = false;
+        }
+    }
+
     private async Task RunElectronicsFastProbeTickAsync()
     {
         if (_bmsDiscoveryCancellation is not null) return;
@@ -2114,7 +2127,7 @@ public partial class NodesWindow : Window
         finally
         {
             _electronicsFastProbeBusy = false;
-            if (!isBumper && UltrasonicAutoPollCheckBox.IsChecked != true)
+            if (automatic && !isBumper && UltrasonicAutoPollCheckBox.IsChecked != true)
                 ResetUltrasonicAutoReadout();
         }
     }
@@ -4492,7 +4505,7 @@ public partial class NodesWindow : Window
                     Value(info.Values, "ultra_fl"), Value(info.Values, "ultra_fr"),
                     Value(info.Values, "ultra_left"), Value(info.Values, "ultra_right")
                 };
-                if (UltrasonicAutoPollCheckBox.IsChecked == true)
+                if (UltrasonicAutoPollCheckBox.IsChecked == true || _manualUltrasonicProbe)
                 {
                     UltrasonicFrontLeftText.Text = UltrasonicDisplay(ultrasonicValues[0]);
                     UltrasonicFrontRightText.Text = UltrasonicDisplay(ultrasonicValues[1]);
@@ -8833,29 +8846,6 @@ public partial class NodesWindow : Window
         RefreshServiceDashboard(now);
     }
 
-    public void ApplyDemoDashboardFrame(double soc, double voltage, double current, double power, double temperature, string state, bool moving)
-    {
-        DashboardLiveLinkText.Text = "DEMO · LIVE SIMULATION";
-        DashboardMonitorVoltageValueText.Text = $"{voltage:0.00} V";
-        DashboardMonitorCurrentValueText.Text = $"{current:0.00} A";
-        DashboardMonitorPowerValueText.Text = $"{power:0.0} W";
-        DashboardMonitorSocValueText.Text = $"{soc:0.0} %";
-        DashboardMonitorHealthText.Text = "SIMULATED · LOCAL DATA";
-        DashboardMonitorSchemeBatteryTemperatureText.Text = $"Battery {temperature:0.0} °C";
-        DashboardMonitorRobotStateText.Text = state;
-        DashboardMonitorRecordingStatusText.Text = "DEMO STREAM · 750 ms";
-        DashboardMonitorPositionRtkText.Text = "FIX · 21 satellites";
-        DashboardMonitorPositionVioText.Text = "OK · 98 % confidence";
-        DashboardMonitorSchemeLidarText.Text = "OK · 240 points";
-        DashboardMonitorSchemeRtkQualityText2.Text = "GOOD";
-        DashboardDriveSummaryText.Text = moving ? "4 WHEELS · SIMULATED MOTION" : "MOTORS STANDBY";
-        NodeBmsLiveText.Text = $"{soc:0.0}% · {voltage:0.00} V · {current:0.00} A";
-        NodeBmsCurrentText.Text = $"{current:0.00} A";
-        SocNodeText.Text = $"{soc:0.0} %";
-        RobotStateNodeText.Text = state;
-        RtkNodeText.Text = "FIX · 21 SV";
-    }
-
     public void ConfigureWorkspace(string bindIp, string logFolder, object packetSource)
     {
         BindIpBox.Text = bindIp;
@@ -8948,15 +8938,6 @@ public partial class NodesWindow : Window
         SetDischargeSessions(_diagnosticRuns.Load("Discharge", identity.StableKey, identity.RobotName));
         ChargingHistoryExpander.Header =
             $"История зарядных сессий · {identity.RobotName} · {identity.ProductName}";
-
-        // Start one safe, non-motion MamoSuite Connect Checking snapshot when a
-        // robot is newly connected. Motor rotation tests remain explicit/manual.
-        if (!string.Equals(_autoConnectCheckingRobotKey, identity.StableKey,
-                           StringComparison.OrdinalIgnoreCase))
-        {
-            _autoConnectCheckingRobotKey = identity.StableKey;
-            _ = Dispatcher.BeginInvoke(new Action(() => _ = RunAutomaticConnectCheckingAsync()));
-        }
     }
 
     public void ConfigureProductModel(string? productModelName, int liftMinimum, int liftMaximum)
@@ -12378,14 +12359,27 @@ public partial class NodesWindow : Window
         }
     }
 
-    private async void FrontBumperRefreshButton_Click(object sender, RoutedEventArgs e)
+    public void ApplyDemoDashboardFrame(double soc, double voltage, double current, double power, double temperature, string state, bool moving)
     {
-        await RunElectronicsFastProbeTickAsync();
+        DashboardLiveLinkText.Text = "DEMO · LIVE SIMULATION";
+        DashboardMonitorVoltageValueText.Text = $"{voltage:0.00} V";
+        DashboardMonitorCurrentValueText.Text = $"{current:0.00} A";
+        DashboardMonitorPowerValueText.Text = $"{power:0.0} W";
+        DashboardMonitorSocValueText.Text = $"{soc:0.0} %";
+        DashboardMonitorHealthText.Text = "SIMULATED · LOCAL DATA";
+        DashboardMonitorSchemeBatteryTemperatureText.Text = $"Battery {temperature:0.0} °C";
+        DashboardMonitorRobotStateText.Text = "DEMO · " + state;
+        DashboardMonitorRecordingStatusText.Text = "DEMO STREAM · 750 ms";
+        DashboardMonitorPositionRtkText.Text = "FIX · 21 satellites";
+        DashboardMonitorPositionVioText.Text = "OK · 98 % confidence";
+        DashboardMonitorSchemeLidarText.Text = "OK · 240 points";
+        DashboardMonitorSchemeRtkQualityText2.Text = "GOOD";
+        DashboardDriveSummaryText.Text = moving ? "4 WHEELS · SIMULATED MOTION" : "MOTORS STANDBY";
+        NodeBmsLiveText.Text = $"{soc:0.0}% · {voltage:0.00} V · {current:0.00} A";
+        NodeBmsCurrentText.Text = $"{current:0.00} A";
+        SocNodeText.Text = $"{soc:0.0} %";
+        RobotStateNodeText.Text = "DEMO · " + state;
+        RtkNodeText.Text = "FIX · 21 SV";
     }
 
-
-    private async void UltrasonicRefreshButton_Click(object sender, RoutedEventArgs e)
-    {
-        await RunElectronicsFastProbeTickAsync();
-    }
 }
