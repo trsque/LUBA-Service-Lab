@@ -97,3 +97,5 @@ jobs:
 # main exe build requested
 
 # rebuild after XAML XML fix
+
+# rebuild after complete XAML restoration
