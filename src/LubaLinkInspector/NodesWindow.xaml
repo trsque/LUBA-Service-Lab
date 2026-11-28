@@ -1973,7 +1973,7 @@ Total output lines: 3900
                             </Grid>
                         </Border>
                         <TextBlock FontSize="18" FontWeight="Bold" Margin="2,4,0,8" Text="???????????" Visibility="Collapsed"/>
-                        <GroupBox Header="??????????? ??????????? � ?????? ????? �C" Margin="0,0,0,12" Visibility="Collapsed"><controls:RealtimeChart x:Name="SystemTemperatureChart" Height="300"/></GroupBox>
+                        <GroupBox Header="Температуры электроники · единая шкала °C" Margin="0,0,0,12" Visibility="Collapsed"><controls:RealtimeChart x:Name="SystemTemperatureChart" Height="300"/></GroupBox>
                         <TextBlock FontSize="18" FontWeight="Bold" Margin="2,4,0,8" Text="????????? ?????????" Visibility="Collapsed"/>
                         <GroupBox Header="CPU, RAM и eMMC · %" Margin="0,0,0,10" Visibility="Collapsed"><controls:RealtimeChart x:Name="SystemComputeChart" Height="260"/></GroupBox>
                         <GroupBox Header="IMU · ускорения и гироскоп" Margin="0,0,0,10" Visibility="Collapsed"><controls:RealtimeChart x:Name="SystemImuChart" Height="280"/></GroupBox>
