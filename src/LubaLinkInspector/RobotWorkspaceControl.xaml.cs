@@ -1912,7 +1912,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         if (_demoMode)
         {
             await _demoTransport.ExecuteAsync($"lift.set:{height}");
-            _nodesWindow.ApplyDemoDashboardFrame(_demoTransport.EffectiveBatterySoc, 24.8, 0, 0, 30, $"LIFT · {height} mm", false);
+            _nodesWindow.ApplyDemoDashboardFrame(_demoTransport.EffectiveBatterySoc, 24.8, 0, 0, 30, $"LIFT · {height} mm", false, _demoTransport.LiftHeight);
             WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
             return;
         }
@@ -6571,7 +6571,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             Math.Abs(_demoTransport.WheelSpeed) > 0.01 ? -1.8 : 0,
             Math.Abs(_demoTransport.WheelSpeed) > 0.01 ? -44.6 : 0,
             29, "DEMO · " + command.ToUpperInvariant(),
-            Math.Abs(_demoTransport.WheelSpeed) > 0.01 || _demoTransport.CuttersRunning);
+            Math.Abs(_demoTransport.WheelSpeed) > 0.01 || _demoTransport.CuttersRunning,
+            _demoTransport.LiftHeight);
         _nodesWindow.ApplyDemoFaultState(_demoTransport.Faults);
         WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
     }

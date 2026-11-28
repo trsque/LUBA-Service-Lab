@@ -12356,7 +12356,7 @@ public partial class NodesWindow : Window
         }
     }
 
-    public void ApplyDemoDashboardFrame(double soc, double voltage, double current, double power, double temperature, string state, bool moving)
+    public void ApplyDemoDashboardFrame(double soc, double voltage, double current, double power, double temperature, string state, bool moving, double? liftHeight = null)
     {
         // Demo uses the same embedded workspace controls as a real robot; no second window.
         ConnectedRobotText.Text = "LUBA DEMO ROBOT · SIMULATED CONNECTION";
@@ -12410,7 +12410,7 @@ public partial class NodesWindow : Window
         RobotRightCutterRpmText.Text = moving ? "2,830 RPM" : "0 RPM";
         RobotLeftCutterCurrentText.Text = moving ? "3.2 A" : "0.0 A";
         RobotRightCutterCurrentText.Text = moving ? "3.1 A" : "0.0 A";
-        LiftCommandStatusText.Text = "DEMO · POSITION 0 mm";
+        LiftCommandStatusText.Text = $"DEMO · POSITION {(liftHeight ?? 0):0} mm";
         FirmwareLiftDetailsText.Text = "LIFT · ONLINE · SIMULATED";
         LidarStatusText.Text = "OK · 240 points · DEMO";
         PositioningLidarText.Text = "FIX · 240 points";
