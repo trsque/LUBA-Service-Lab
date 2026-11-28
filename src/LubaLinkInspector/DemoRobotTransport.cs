@@ -10,6 +10,17 @@ public interface IRobotTransport
     Task SendAsync(string command, CancellationToken cancellationToken = default);
 }
 
+public enum DemoFaultScenario
+{
+    BatteryLow,
+    WheelOvercurrent,
+    CutterStall,
+    LiftStuck,
+    LidarDegraded,
+    BleTimeout,
+    NetworkUnavailable
+}
+
 /// <summary>Deterministic virtual robot; it has no BLE, socket, HTTP, process or device dependencies.</summary>
 public sealed class DemoRobotTransport : IRobotTransport
 {
@@ -22,6 +33,7 @@ public sealed class DemoRobotTransport : IRobotTransport
     private bool _autoPolling;
     private string? _activeScenario;
     private string _lastCommand = "—";
+    private readonly HashSet<string> _faults = new(StringComparer.OrdinalIgnoreCase);
     public event EventHandler? StateChanged;
     public bool IsConnected => true;
     public double LiftHeight { get { lock (_gate) return _liftHeight; } }
@@ -31,6 +43,20 @@ public sealed class DemoRobotTransport : IRobotTransport
     public bool AutoPolling { get { lock (_gate) return _autoPolling; } }
     public string? ActiveScenario { get { lock (_gate) return _activeScenario; } }
     public string LastCommand { get { lock (_gate) return _lastCommand; } }
+    public IReadOnlyCollection<string> Faults { get { lock (_gate) return _faults.ToArray(); } }
+    public bool LidarHealthy => !HasFault(DemoFaultScenario.LidarDegraded);
+    public bool ConnectivityHealthy => !HasFault(DemoFaultScenario.BleTimeout);
+    public double EffectiveBatterySoc => HasFault(DemoFaultScenario.BatteryLow) ? Math.Min(BatterySoc, 12) : BatterySoc;
+
+    public Task SetFaultScenarioAsync(DemoFaultScenario? scenario, CancellationToken cancellationToken = default)
+    {
+        return SendAsync(scenario is null ? "fault.clear-all" : "fault.inject:" + scenario, cancellationToken);
+    }
+
+    private bool HasFault(DemoFaultScenario scenario)
+    {
+        lock (_gate) return _faults.Contains(scenario.ToString());
+    }
     public IReadOnlyCollection<string> Commands => _commands.Keys.ToArray();
     public Task ExecuteDiagnosticAsync(string command) => SendAsync("diagnostic:" + command);
     public Task ExecuteAsync(string command) => SendAsync(command);
@@ -54,6 +80,9 @@ public sealed class DemoRobotTransport : IRobotTransport
                 case "polling.off": _autoPolling = false; break;
                 case "scenario.start" when parts.Length == 2: _activeScenario = parts[1]; break;
                 case "scenario.stop": _activeScenario = null; break;
+                case "fault.inject" when parts.Length == 2: _faults.Add(parts[1]); break;
+                case "fault.clear" when parts.Length == 2: _faults.Remove(parts[1]); break;
+                case "fault.clear-all": _faults.Clear(); break;
             }
         }
         _commands[command] = DateTimeOffset.UtcNow;

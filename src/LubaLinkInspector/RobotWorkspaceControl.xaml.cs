@@ -26,7 +26,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     public string WorkspaceProductName => _demoMode ? "LUBA 3 · SIMULATION" : ProductNameHeaderText?.Text is { Length: > 0 } model && model != "—" ? model : string.Empty;
     public bool WorkspaceConnected => _demoMode || _robot.IsConnected;
     public ulong? WorkspaceDeviceAddress => _connectedDevice?.Address;
-    public double? WorkspaceSoc => _demoMode ? _demoTransport.BatterySoc : ResolveWorkspaceSoc();
+    public double? WorkspaceSoc => _demoMode ? _demoTransport.EffectiveBatterySoc : ResolveWorkspaceSoc();
     public string WorkspaceRtk => _demoMode ? "FIX · 21 SV" : DescribeRtkStatus(_lastRtkStatus);
     public string WorkspaceRobotState => _demoMode ? "DEMO · SIMULATION" : GetFriendlyRobotState().ToUpperInvariant();
     public bool? WorkspaceWifiConnected => _workspaceWifiConnected;
@@ -445,6 +445,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _nodesWindow.StopWheelsRequested += StopWheelTestAsync;
         _nodesWindow.ErrorHistoryRequested += async () =>
         {
+            if (_demoMode) { await DemoCommandAsync("error-history"); return; }
             _nodesWindow.ShowAndActivate(OwnerWindow, "history");
             await RefreshErrorHistoryAsync(showFailure: true);
         };
@@ -476,22 +477,31 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _nodesWindow.GuidedDiagnosticRequested += RunGuidedDiagnosticAsync;
         // Manual/automatic electronics probes need the real task result so the UI can
         // distinguish RX, timeout and disconnect without reporting a false success.
-        _nodesWindow.FirmwarePdtProbeRequested += key =>
-            RunServiceRequestAsync(() => _robot.RequestFirmwarePdtProbeAsync(key));
-        _nodesWindow.MamoSuiteTestRequested += (key, token) =>
-            key == "rain_auto"
+        _nodesWindow.FirmwarePdtProbeRequested += key => _demoMode
+            ? DemoCommandAsync($"firmware-pdt:{key}")
+            : RunServiceRequestAsync(() => _robot.RequestFirmwarePdtProbeAsync(key));
+        _nodesWindow.MamoSuiteTestRequested += (key, token) => _demoMode
+            ? RunDemoMamoSuiteAsync(key, token)
+            : key == "rain_auto"
                 ? _robot.RunMamoSuiteServiceTestAsync(key, token)
                 : RunServiceRequestAsync(() => _robot.RunMamoSuiteServiceTestAsync(key, token));
-        _nodesWindow.MamoSuiteEndpointProbeRequested += ProbeMamoSuiteEndpointAsync;
+        _nodesWindow.MamoSuiteEndpointProbeRequested += (path, token) => _demoMode
+            ? RunDemoEndpointProbeAsync(path, token) : ProbeMamoSuiteEndpointAsync(path, token);
         // The VA32XZEJ / LUBA 3 firmware 2.3.31.69 did not reply to PDT_INFO
         // type 54 in two live captures even while 130/24,25,43,46 kept answering.
         // Never equate missing OEM connectivity report to dead motors.
         // The Connect Checking window owns the explicit read-only factory-test
         // batch, so a timeout here must not trigger passive wheel/cutter RX probes.
-        _nodesWindow.ConnectCheckingRequested += () =>
-            RunServiceRequestAsync(() => _robot.RequestConnectivityCheckAsync());
+        _nodesWindow.ConnectCheckingRequested += () => _demoMode
+            ? DemoCommandAsync("connect-checking")
+            : RunServiceRequestAsync(() => _robot.RequestConnectivityCheckAsync());
         _nodesWindow.QuickMotorLinksRequested += async () =>
         {
+            if (_demoMode)
+            {
+                await DemoCommandAsync("quick-motor-links");
+                return;
+            }
             using var serviceTraffic = _bleWorkload.Enter(BleWorkloadMode.Service);
             if (!_robot.IsConnected) throw new InvalidOperationException("Робот не подключён по BLE.");
             try { await _robot.RequestConnectivityCheckAsync(); }
@@ -507,11 +517,13 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         };
         _nodesWindow.BmsDiscoveryRequested += RunBmsDiscoveryFromTestingAsync;
         _nodesWindow.TestingEndTaskRequested += EndCurrentTaskFromTestingAsync;
-        _nodesWindow.TestingCloudErrorHistoryRequested += (name, token) =>
-            _mammotionService.GetCloudErrorHistoryAsync(name, token);
+        _nodesWindow.TestingCloudErrorHistoryRequested += (name, token) => _demoMode
+            ? RunDemoCloudErrorHistoryAsync(name, token)
+            : _mammotionService.GetCloudErrorHistoryAsync(name, token);
         _nodesWindow.StartAutoMapRunRequested += StartAutoMapRunAsync;
         _nodesWindow.StopAutoMapRunRequested += StopAutoMapRunAsync;
-        _nodesWindow.ResetAutoMapRunRequested += variant => _robot.ResetAutoMapRunAsync(variant);
+        _nodesWindow.ResetAutoMapRunRequested += variant => _demoMode
+            ? DemoCommandAsync($"automap.reset:{variant}") : _robot.ResetAutoMapRunAsync(variant);
         _nodesWindow.StartStressTestRequested += StartStressTestAsync;
         _nodesWindow.StopStressTestRequested += StopStressTestAsync;
         _nodesWindow.NavigationChanged += HighlightNavigation;
@@ -550,6 +562,12 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private async Task RunBmsDiscoveryFromTestingAsync(int channel, int seconds,
         BmsDiscoveryCapture capture, IProgress<string> progress, CancellationToken token)
     {
+        if (_demoMode)
+        {
+            await DemoCommandAsync($"bms-discovery:{channel}:{seconds}");
+            progress.Report("DEMO RX · BMS discovery · PASS");
+            return;
+        }
         var generation = Interlocked.Read(ref _connectedRobotGeneration);
         bool SameWorkspace() => generation == Interlocked.Read(ref _connectedRobotGeneration);
         string? SafetyBlocker()
@@ -657,6 +675,12 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private async Task<string> EndCurrentTaskFromTestingAsync(
         TaskEndTestingOptions options, IProgress<string> trace, CancellationToken cancellationToken)
     {
+        if (_demoMode)
+        {
+            await DemoCommandAsync($"task-end:{options.Mode}");
+            trace.Report("DEMO RX · TASK ENDED");
+            return "TASK ENDED · DEMO";
+        }
         // One END TASK can be in flight for each workspace, shared by the
         // TESTING tab and the top-row shortcut. Never duplicate a send.
         if (Interlocked.CompareExchange(ref _taskEndCommandBusy, 1, 0) != 0)
@@ -1499,7 +1523,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private async Task RunGuidedDiagnosticAsync(GuidedDiagnosticKind kind)
     {
-        if (_demoMode) { await DemoCommandAsync($"guided:{kind}"); _nodesWindow.ApplyDemoDashboardFrame(_demoTransport.BatterySoc, 24.8, -.18, -4.5, 29, $"GUIDED {kind} · PASS", false); return; }
+        if (_demoMode) { await DemoCommandAsync($"guided:{kind}"); _nodesWindow.ApplyDemoDashboardFrame(_demoTransport.EffectiveBatterySoc, 24.8, -.18, -4.5, 29, $"GUIDED {kind} · PASS", false); return; }
         if (!_robot.IsConnected)
         {
             _nodesWindow.ApplyGuidedDiagnosticFailure(kind, "Сначала подключите робота по BLE.");
@@ -1862,7 +1886,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         if (_demoMode)
         {
             await _demoTransport.ExecuteAsync($"lift.set:{height}");
-            _nodesWindow.ApplyDemoDashboardFrame(_demoTransport.BatterySoc, 24.8, 0, 0, 30, $"LIFT · {height} mm", false);
+            _nodesWindow.ApplyDemoDashboardFrame(_demoTransport.EffectiveBatterySoc, 24.8, 0, 0, 30, $"LIFT · {height} mm", false);
             WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
             return;
         }
@@ -1982,7 +2006,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         {
             await _demoTransport.ExecuteAsync("cutters.start");
             _cuttersStartedByApp = true;
-            _nodesWindow.ApplyDemoDashboardFrame(_demoTransport.BatterySoc, 24.8, 3.2, 79.4, 36, "CUTTERS · RUNNING", true);
+            _nodesWindow.ApplyDemoDashboardFrame(_demoTransport.EffectiveBatterySoc, 24.8, 3.2, 79.4, 36, "CUTTERS · RUNNING", true);
             WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
             return;
         }
@@ -2054,7 +2078,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         {
             await _demoTransport.ExecuteAsync("cutters.stop");
             _cuttersStartedByApp = false;
-            _nodesWindow.ApplyDemoDashboardFrame(_demoTransport.BatterySoc, 24.8, 0, 0, 30, "CUTTERS · STOPPED", false);
+            _nodesWindow.ApplyDemoDashboardFrame(_demoTransport.EffectiveBatterySoc, 24.8, 0, 0, 30, "CUTTERS · STOPPED", false);
             WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
             return;
         }
@@ -2088,7 +2112,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         {
             await _demoTransport.ExecuteAsync($"wheel.start:{signedSpeed:0.0}");
             _wheelsStartedByApp = true;
-            _nodesWindow.ApplyDemoDashboardFrame(_demoTransport.BatterySoc, 24.8, Math.Abs(signedSpeed) * 1.4, 24.8 * Math.Abs(signedSpeed) * 1.4, 31, "WHEELS · RUNNING", true);
+            _nodesWindow.ApplyDemoDashboardFrame(_demoTransport.EffectiveBatterySoc, 24.8, Math.Abs(signedSpeed) * 1.4, 24.8 * Math.Abs(signedSpeed) * 1.4, 31, "WHEELS · RUNNING", true);
             WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
             return;
         }
@@ -2158,7 +2182,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         {
             await _demoTransport.ExecuteAsync("wheel.stop");
             _wheelsStartedByApp = false;
-            _nodesWindow.ApplyDemoDashboardFrame(_demoTransport.BatterySoc, 24.8, 0, 0, 29, "WHEELS · STOPPED", false);
+            _nodesWindow.ApplyDemoDashboardFrame(_demoTransport.EffectiveBatterySoc, 24.8, 0, 0, 29, "WHEELS · STOPPED", false);
             WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
             return;
         }
@@ -3943,6 +3967,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private async Task<string?> DownloadFullArchiveForForensicAsync(IProgress<AiWorkflowProgress> progress)
     {
+        if (_demoMode) return await DemoArchiveAsync(progress, "logs.forensic");
         // Forensic analysis requires the complete original archive, including
         // MINI BlackBox and sensorpub RAW; it must not use the lossy GPT ZIP flow.
         var folder = PickArchiveDestination("Выберите папку для ПОЛНОГО исходного архива робота");
@@ -3954,6 +3979,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private Task<string?> DownloadRobotArchiveForAiAsync(IProgress<AiWorkflowProgress> progress)
     {
+        if (_demoMode) return DemoArchiveAsync(progress, "logs.ai");
         // The destination is the final ZIP location; the original is downloaded to staging.
         var folder = PickArchiveDestination("Куда сохранить подготовленный ZIP-архив?");
         if (folder is null) return Task.FromResult<string?>(null);
@@ -3967,6 +3993,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private async Task<string?> ExportRobotArchiveWithFolderChoiceAsync(IProgress<AiWorkflowProgress> progress)
     {
+        if (_demoMode) return await DemoArchiveAsync(progress, "logs.export");
         using var dialog = new System.Windows.Forms.FolderBrowserDialog
         {
             Description = "Куда сохранить полный сервисный архив LUBA",
@@ -6464,17 +6491,44 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             SafeDiagnosticCommand.LiftMechanism => "LIFT MECHANISM",
             _ => command.ToString().ToUpperInvariant()
         };
-        _nodesWindow.ApplyDemoDashboardFrame(_demoTransport.BatterySoc, 24.8, -.18, -4.5, 29,
+        _nodesWindow.ApplyDemoDashboardFrame(_demoTransport.EffectiveBatterySoc, 24.8, -.18, -4.5, 29,
             $"TEST {label} · PASS", false);
         WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private async Task<MamoSuiteServiceTestResult> RunDemoMamoSuiteAsync(string key, CancellationToken token)
+    {
+        await DemoCommandAsync($"mamosuite:{key}");
+        return new MamoSuiteServiceTestResult(key, $"DEMO · {key}", true, DateTimeOffset.Now,
+            "Виртуальный ответ получен", "DEMO_NO_NETWORK", new Dictionary<string, string> { ["transport"] = "demo" });
+    }
+
+    private async Task<MamoSuiteEndpointProbeResult> RunDemoEndpointProbeAsync(string path, CancellationToken token)
+    {
+        await DemoCommandAsync($"mamosuite.endpoint:{path}");
+        return new MamoSuiteEndpointProbeResult(path, DateTimeOffset.Now, "{\"transport\":\"demo\"}");
+    }
+
+    private async Task<MammotionCloudErrorHistory> RunDemoCloudErrorHistoryAsync(string name, CancellationToken token)
+    {
+        await DemoCommandAsync("cloud-error-history:" + name);
+        return new MammotionCloudErrorHistory(name, DateTimeOffset.Now, Array.Empty<MammotionCloudErrorEntry>());
+    }
+
+    private async Task<string?> DemoArchiveAsync(IProgress<AiWorkflowProgress> progress, string command)
+    {
+        await DemoCommandAsync(command);
+        progress.Report(new AiWorkflowProgress(100, "DEMO", "Сетевой архив не запрашивался; виртуальный результат готов."));
+        return null;
     }
 
     private async Task DemoCommandAsync(string command)
     {
         if (!_demoMode) throw new InvalidOperationException("DEMO transport is not active.");
         await _demoTransport.SendAsync(command);
-        _nodesWindow.AddComplexScenarioEvent($"DEMO RX · {command} · state={_demoTransport.LiftHeight:0}mm/{_demoTransport.WheelSpeed:0.0}/{(_demoTransport.CuttersRunning ? "CUTTERS" : "IDLE")}");
-        _nodesWindow.ApplyDemoDashboardFrame(_demoTransport.BatterySoc, 24.8,
+        var faults = _demoTransport.Faults.Count == 0 ? "NO_FAULTS" : string.Join(',', _demoTransport.Faults);
+        _nodesWindow.AddComplexScenarioEvent($"DEMO RX · {command} · state={_demoTransport.LiftHeight:0}mm/{_demoTransport.WheelSpeed:0.0}/{(_demoTransport.CuttersRunning ? "CUTTERS" : "IDLE")} · faults={faults}");
+        _nodesWindow.ApplyDemoDashboardFrame(_demoTransport.EffectiveBatterySoc, 24.8,
             Math.Abs(_demoTransport.WheelSpeed) > 0.01 ? -1.8 : 0,
             Math.Abs(_demoTransport.WheelSpeed) > 0.01 ? -44.6 : 0,
             29, "DEMO · " + command.ToUpperInvariant(),
@@ -6497,6 +6551,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _demoMode = true;
         _demoTick = 0;
         _ = _demoTransport.ExecuteAsync("battery.set:72");
+        _ = _demoTransport.ExecuteAsync("fault.clear-all");
         _demoTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(750) };
         _demoTimer.Tick += (_, _) =>
         {
@@ -6508,14 +6563,21 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             var current = charging ? 5.8 + Math.Sin(phase * 1.7) * .4
                 : moving ? -(1.8 + Math.Abs(Math.Sin(phase)) * 2.1) : -.18;
             _ = _demoTransport.ExecuteAsync($"battery.tick:{current * 0.004:0.000}");
-            _nodesWindow.ApplyDemoDashboardFrame(_demoTransport.BatterySoc, voltage, current, voltage * current,
+            _nodesWindow.ApplyDemoDashboardFrame(_demoTransport.EffectiveBatterySoc, voltage, current, voltage * current,
                 27 + Math.Abs(Math.Sin(phase)) * 5,
                 charging ? "CHARGING" : moving ? "MOVING / MOWING" : "IDLE", moving);
             WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
         };
-        _nodesWindow.ApplyDemoDashboardFrame(_demoTransport.BatterySoc, 24.8, -.18, -4.5, 29, "IDLE", false);
+        _nodesWindow.ApplyDemoDashboardFrame(_demoTransport.EffectiveBatterySoc, 24.8, -.18, -4.5, 29, "IDLE", false);
         _demoTimer.Start();
         WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Injects a deterministic failure into the virtual robot for DEMO training.</summary>
+    public async Task SetDemoFaultScenarioAsync(DemoFaultScenario? scenario)
+    {
+        if (!_demoMode) throw new InvalidOperationException("Сначала включите DEMO.");
+        await DemoCommandAsync(scenario is null ? "fault.clear-all" : $"fault.inject:{scenario}");
     }
 
     public async Task ShutdownAsync()
