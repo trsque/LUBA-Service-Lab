@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
-using System.Globalization;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
@@ -22,8 +21,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private Window OwnerWindow => Window.GetWindow(this) ?? System.Windows.Application.Current.MainWindow
         ?? throw new InvalidOperationException("Robot workspace is not attached to a window.");
 
-    public string WorkspaceRobotName => _connectedDevice?.Name ?? "Новый робот";
-    public string WorkspaceProductName => ProductNameHeaderText?.Text is { Length: > 0 } model && model != "—" ? model : string.Empty;
+    public string WorkspaceRobotName => _connectedDevice?.Name ?? "????? ?????";
+    public string WorkspaceProductName => ProductNameHeaderText?.Text is { Length: > 0 } model && model != "-" ? model : string.Empty;
     public bool WorkspaceConnected => _robot.IsConnected;
     public ulong? WorkspaceDeviceAddress => _connectedDevice?.Address;
     public double? WorkspaceSoc => ResolveWorkspaceSoc();
@@ -39,6 +38,73 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                                  _cuttersStartedByApp || _wheelsStartedByApp || _liftCycleCancellation is not null ||
                                  _dischargeLiftTask is not null || _autoMapLoraChanged;
 
+    public bool IsDemoMode { get; private set; }
+    private readonly System.Windows.Threading.DispatcherTimer _demoTimer = new() { Interval = TimeSpan.FromMilliseconds(750) };
+    private int _demoTick;
+    private double _demoSoc = 72;
+
+    public void ToggleDemoMode()
+    {
+        IsDemoMode = !IsDemoMode;
+        if (!IsDemoMode) { _demoTimer.Stop(); return; }
+        _demoTick = 0; _demoSoc = 72;
+        _demoTimer.Tick -= DemoTimer_Tick;
+        _demoTimer.Tick += DemoTimer_Tick;
+        _demoTimer.Start();
+        ApplyDemoFrame();
+    }
+
+    private void DemoTimer_Tick(object? sender, EventArgs e)
+    {
+        if (IsDemoMode) ApplyDemoFrame();
+    }
+
+    private void ApplyDemoFrame()
+    {
+        _demoTick++;
+        var phase = _demoTick / 8.0;
+        var moving = (_demoTick / 12) % 3 != 2;
+        var charging = (_demoTick / 24) % 4 == 3;
+        var voltage = charging ? 25.3 : 24.8 + Math.Sin(phase) * .25;
+        var current = charging ? 5.8 + Math.Sin(phase * 1.7) * .4 : moving ? 1.8 + Math.Abs(Math.Sin(phase)) * 2.1 : .18;
+        var power = voltage * current;
+        var temp = 27 + Math.Abs(Math.Sin(phase)) * 5;
+        if (charging) _demoSoc = Math.Min(100, _demoSoc + .08); else _demoSoc = Math.Max(8, _demoSoc - .025);
+        var state = charging ? "??????????" : moving ? "????? / ????????" : "?????";
+
+        ProductNameHeaderText.Text = "LUBA 2 AWD 5000";
+        RobotNameHeaderText.Text = "DEMO ROBOT � SIMULATOR";
+        FirmwareHeaderText.Text = "3.7.0-demo";
+        MainRobotStateBorder.Visibility = Visibility.Visible;
+        HeaderSignalPanel.Visibility = Visibility.Visible;
+        MainRobotStateText.Text = "DEMO � " + state.ToUpperInvariant();
+        SocHeaderText.Text = $"{_demoSoc:0.0} %";
+        HeaderVoltageText.Text = $"{voltage:0.00} V";
+        HeaderBatteryFill.Width = 106 * _demoSoc / 100.0;
+        BleHeaderStatusText.Text = "OK"; WifiHeaderStatusText.Text = "OK"; CellularHeaderStatusText.Text = "OK";
+        VioHeaderStatusText.Text = "OK"; LidarHeaderStatusText.Text = "OK"; RtkHeaderStatusText.Text = "FIX";
+        DashboardLiveLinkText.Text = "DEMO � LIVE SIMULATION";
+        DashboardMonitorVoltageValueText.Text = $"{voltage:0.00} V";
+        DashboardMonitorCurrentValueText.Text = $"{current:0.00} A";
+        DashboardMonitorPowerValueText.Text = $"{power:0.0} W";
+        DashboardMonitorSocValueText.Text = $"{_demoSoc:0.0} %";
+        DashboardMonitorHealthText.Text = "SIMULATED � LOCAL DATA";
+        DashboardMonitorSchemeBatteryTemperatureText.Text = $"Battery {temp:0.0} �C";
+        DashboardMonitorRobotStateText.Text = state;
+        DashboardMonitorRecordingStatusText.Text = "DEMO STREAM � 750 ms";
+        DashboardMonitorPositionRtkText.Text = "FIX � 21 satellites";
+        DashboardMonitorPositionVioText.Text = "OK � 98 % confidence";
+        DashboardMonitorSchemeLidarText.Text = "OK � 240 points";
+        DashboardMonitorSchemeRtkQualityText2.Text = "GOOD";
+        DashboardDriveSummaryText.Text = moving ? "4 WHEELS � SIMULATED MOTION" : "MOTORS STANDBY";
+        NodeBmsLiveText.Text = $"{_demoSoc:0.0}% � {voltage:0.00} V � {current:0.00} A";
+        NodeBmsCurrentText.Text = $"{current:0.00} A";
+        SocNodeText.Text = $"{_demoSoc:0.0} %";
+        RobotStateNodeText.Text = state;
+        RtkNodeText.Text = "FIX � 21 SV";
+        WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
+    }
+
     private double? ResolveWorkspaceSoc()
     {
         if (_lastBmsLevel is >= 0 and <= 100) return _lastBmsLevel;
@@ -48,48 +114,47 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private string GetFriendlyRobotState()
     {
-        if (_stressStopUnconfirmed) return "ОСТАНОВКА НЕ ПОДТВЕРЖДЕНА";
-        if (!_robot.IsConnected) return _reconnectInProgress ? "ПОДКЛЮЧЕНИЕ" : "ОТКЛЮЧЁН";
-        if (IsChargingConfirmed()) return "ЗАРЯЖАЕТСЯ";
+        if (!_robot.IsConnected) return _reconnectInProgress ? "???????????" : "????????";
+        if (IsChargingConfirmed()) return "??????????";
         var cutting = Math.Abs(_lastCutterRpm ?? 0) > 100 || _cuttersStartedByApp;
         var moving = Math.Abs(_lastWheelSpeedAbs ?? 0) > 0.01 || _wheelsStartedByApp;
-        if (cutting && moving) return "РАБОТАЕТ · ДВИЖЕНИЕ И НОЖИ";
-        if (cutting) return "РАБОТАЮТ НОЖИ";
-        if (moving) return "ДВИЖЕНИЕ";
+        if (cutting && moving) return "???????? � ???????? ? ????";
+        if (cutting) return "???????? ????";
+        if (moving) return "????????";
         // Official Mammotion DeviceWorkState / rpt_dev_status.sysStatus.
         // READY is 11, WORKING is 13; the old 3/4/5/7/8 table was incorrect.
         return _lastRobotSystemStatus switch
         {
-            0 => "НЕ АКТИВИРОВАН",
-            1 => "В СЕТИ",
-            2 => "НЕ В СЕТИ",
-            3 => "ВЫКЛЮЧЕН",
-            8 => "ОТКЛЮЧЁН",
-            10 => "ИНИЦИАЛИЗАЦИЯ",
-            11 => "ГОТОВ",
-            12 => "НЕТ ПОДКЛЮЧЕНИЯ",
-            13 => "РАБОТАЕТ",
-            14 => "ВОЗВРАЩАЕТСЯ",
-            15 => "ЗАРЯЖАЕТСЯ",
-            16 => "ОБНОВЛЕНИЕ",
-            17 => "ЗАБЛОКИРОВАН",
-            18 => "СИСТЕМНАЯ ОШИБКА",
-            19 => "ПАУЗА",
-            20 => "РУЧНОЕ КОШЕНИЕ",
-            22 => "ОБНОВЛЕНИЕ ЗАВЕРШЕНО",
-            23 => "ОШИБКА ОБНОВЛЕНИЯ",
-            31 or 32 or 34 or 35 or 36 or 38 or 43 or 44 => "РЕДАКТИРОВАНИЕ КАРТЫ",
-            37 => "ОШИБКА ПОЗИЦИОНИРОВАНИЯ",
-            39 => "ПАУЗА ВОЗВРАТА",
-            45 => "АВТОКАРТИРОВАНИЕ",
-            46 => "ПАУЗА КАРТИРОВАНИЯ",
-            47 => "ВОЗВРАТ С КАРТИРОВАНИЯ",
-            48 => "СОН",
-            50 => "СБРОС ЗАРЯДКИ",
-            51 => "ДВИЖЕНИЕ НАЗАД",
-            52 => "ВОССТАНОВЛЕНИЕ",
-            null => "ПОДКЛЮЧЁН",
-            _ => $"НЕИЗВЕСТНЫЙ РЕЖИМ · {_lastRobotSystemStatus}"
+            0 => "?? ???????????",
+            1 => "? ????",
+            2 => "?? ? ????",
+            3 => "????????",
+            8 => "????????",
+            10 => "?????????????",
+            11 => "?????",
+            12 => "??? ???????????",
+            13 => "????????",
+            14 => "????????????",
+            15 => "??????????",
+            16 => "??????????",
+            17 => "????????????",
+            18 => "????????? ??????",
+            19 => "?????",
+            20 => "?????? ???????",
+            22 => "?????????? ?????????",
+            23 => "?????? ??????????",
+            31 or 32 or 34 or 35 or 36 or 38 or 43 or 44 => "?????????????? ?????",
+            37 => "?????? ????????????????",
+            39 => "????? ????????",
+            45 => "????????????????",
+            46 => "????? ????????????",
+            47 => "??????? ? ????????????",
+            48 => "???",
+            50 => "????? ???????",
+            51 => "???????? ?????",
+            52 => "??????????????",
+            null => "?????????",
+            _ => $"??????????? ????? � {_lastRobotSystemStatus}"
         };
     }
 
@@ -99,105 +164,26 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         var state = GetFriendlyRobotState();
         MainRobotStateText.Text = state;
         var brushKey = !_robot.IsConnected ? "MutedBrush" :
-            state.Contains("НЕИЗВЕСТ", StringComparison.OrdinalIgnoreCase) || state.Contains("ПАУЗ", StringComparison.OrdinalIgnoreCase)
+            state.Contains("????????", StringComparison.OrdinalIgnoreCase) || state.Contains("????", StringComparison.OrdinalIgnoreCase)
                 ? "WarnBrush" :
-            state.Contains("ОШИБ", StringComparison.OrdinalIgnoreCase) || state.Contains("АВАР", StringComparison.OrdinalIgnoreCase)
+            state.Contains("????", StringComparison.OrdinalIgnoreCase) || state.Contains("????", StringComparison.OrdinalIgnoreCase)
                 ? "ErrorBrush" : "AccentBrush";
         var brush = (System.Windows.Media.Brush)FindResource(brushKey);
         MainRobotStateText.Foreground = brush;
         MainRobotStateDot.Fill = brush;
         MainRobotStateBorder.BorderBrush = brush;
         MainRobotStateBorder.ToolTip = _lastRobotSystemStatus is null
-            ? "Ожидание системного статуса робота"
-            : $"Mammotion DeviceWorkState: {_lastRobotSystemStatus}. Код проверяется по таблице состояний прошивки.";
-        RefreshHeaderEndTaskAvailability();
-    }
-
-    private int _taskEndCommandBusy;
-
-    private void RefreshHeaderEndTaskAvailability()
-    {
-        if (HeaderEndTaskButton is null) return;
-        var now = DateTimeOffset.Now;
-        var active = TaskEndStateVerifier.CanOfferHeaderAction(
-            _robot.IsConnected, WorkspaceBusy, Volatile.Read(ref _taskEndCommandBusy) != 0,
-            _lastRobotSystemStatus, _lastSystemStatusAt, now);
-        HeaderEndTaskButton.IsEnabled = active;
-        HeaderEndTaskButton.ToolTip = active
-            ? $"Завершить текущее задание (state {_lastRobotSystemStatus}) через Navigation Controller 17."
-            : !_robot.IsConnected ? "Недоступно: робот не подключён."
-            : Volatile.Read(ref _taskEndCommandBusy) != 0 ? "END TASK уже выполняется."
-            : _lastRobotSystemStatus == 11 ? "Задание завершено: READY (11)."
-            : !TaskEndStateVerifier.IsActiveJob(_lastRobotSystemStatus)
-                ? "Нет активного задания."
-                : "Ожидается свежий статус задания или завершение другого сервисного теста.";
-    }
-
-    private async void HeaderEndTaskButton_Click(object sender, RoutedEventArgs e)
-    {
-        RefreshHeaderEndTaskAvailability();
-        if (!HeaderEndTaskButton.IsEnabled) return;
-
-        var confirmed = MessageBox.Show(OwnerWindow,
-            "Завершить текущее задание робота?\n\n" +
-            "Для обычного задания используется NavTaskCtrl action=4 через receiver=17; " +
-            "для приостановленного Auto Map — OEM PDT Reset.\n" +
-            "Прогресс задания может быть удалён. Это НЕ аварийный STOP.",
-            "END TASK · подтверждение", MessageBoxButton.YesNo,
-            MessageBoxImage.Warning, MessageBoxResult.No);
-        if (confirmed != MessageBoxResult.Yes) return;
-
-        // Avoid stale status/robot-switch during the modal confirmation.
-        RefreshHeaderEndTaskAvailability();
-        if (!HeaderEndTaskButton.IsEnabled) return;
-        using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(65));
-        var progress = new Progress<string>(line =>
-        {
-            if (line.Contains("TX_WRITTEN", StringComparison.Ordinal) ||
-                line.Contains("TASK_LIFECYCLE_RX", StringComparison.Ordinal) ||
-                line.Contains("FINAL_VERDICT", StringComparison.Ordinal))
-                StatusText.Text = "END TASK · " + line;
-        });
-        try
-        {
-            var variant = _robot.Profile.Capabilities.Lidar ? 16 : 2;
-            var outcome = await EndCurrentTaskFromTestingAsync(
-                new TaskEndTestingOptions(TaskEndTestingMode.Automatic,
-                    TaskEndTestingReceiver.Navigation17, variant), progress, cancellation.Token);
-            StatusText.Text = "END TASK · " + outcome;
-            if (!outcome.StartsWith("TASK ENDED", StringComparison.Ordinal))
-                MessageBox.Show(OwnerWindow,
-                    outcome + "\n\nДля диагностики откройте журнал TESTING или capture.",
-                    "END TASK · результат не подтверждён", MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
-        catch (OperationCanceledException)
-        {
-            StatusText.Text = "END TASK · истекло время ожидания; проверьте состояние робота.";
-        }
-        catch (Exception error)
-        {
-            StatusText.Text = "END TASK ERROR · " + error.Message;
-            MessageBox.Show(OwnerWindow, error.Message, "END TASK ERROR",
-                MessageBoxButton.OK, MessageBoxImage.Error);
-        }
-        finally { RefreshHeaderEndTaskAvailability(); }
+            ? "???????? ?????????? ??????? ??????"
+            : $"Mammotion DeviceWorkState: {_lastRobotSystemStatus}. ??? ??????????? ?? ??????? ????????? ????????.";
     }
 
     private readonly BleRobotClient _robot = new();
     private readonly BleWorkloadController _bleWorkload = new();
     private int _parkingReturnPending;
-    private volatile bool _parkingScenarioPolling;
     private readonly CaptureStore _capture = new();
 
-    private void CaptureUiMarker(string summary, string? details = null)
-    {
+    private void CaptureUiMarker(string summary, string? details = null) =>
         _ = _capture.AppendAsync(new DiagnosticEvent(DateTimeOffset.Now, "UI", summary, string.Empty, details));
-        if (summary.StartsWith("BLE LINK", StringComparison.Ordinal) ||
-            summary.StartsWith("BLE RECONNECT", StringComparison.Ordinal) ||
-            summary.StartsWith("BLE IDLE", StringComparison.Ordinal) ||
-            summary.StartsWith("BLE FF02", StringComparison.Ordinal))
-            _activeBmsDiscoveryCapture?.Note(summary + " · " + details);
-    }
     private readonly LocalLogReceiver _logReceiver = new();
     private readonly ChargingSessionStore _chargingSessions = new();
     private readonly WarrantyStore _warrantyStore = new();
@@ -226,7 +212,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private string _lastTelemetryFlushSlowSegments = "";
     private readonly System.Windows.Threading.DispatcherTimer _telemetryUiTimer = new()
     {
-        Interval = TimeSpan.FromMilliseconds(100)
+        Interval = TimeSpan.FromMilliseconds(200)
     };
     private readonly NodesWindow _nodesWindow;
     private readonly ObservableCollection<BleDeviceItem> _visibleDevices = [];
@@ -250,7 +236,6 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private bool _wheelsStartedByApp;
     private bool _highSpeedTelemetry;
     private double? _lastBmsCurrent;
-    private DateTimeOffset? _lastBmsCurrentSampleAt;
     private double? _lastBmsChargeState;
     private double? _lastBmsLevel;
     private DateTimeOffset? _lastBmsSampleAt;
@@ -258,7 +243,6 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private DateTimeOffset? _lastRobotReportedSocAt;
     private DateTimeOffset _lastPacketListUpdate = DateTimeOffset.MinValue;
     private double? _lastWheelSpeedAbs;
-    private double? _lastWheelLinearSpeedAbs;
     private double? _lastCutterRpm;
     private DateTimeOffset? _lastWheelSampleAt;
     private DateTimeOffset? _lastCutterSampleAt;
@@ -268,7 +252,6 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private DateTimeOffset? _lastRobotWifiReportedAt;
     private readonly ProtectedWifiCredentialStore _wifiPasswords = new();
     private CancellationTokenSource? _preferredWifiCheckCancellation;
-    private bool _preferredWifiDeferred;
     private string? _wifiCredentialStorageWarning;
     private bool? _workspaceCellularConnected;
     private int? _workspaceVioStatus;
@@ -292,10 +275,6 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private int? _lastBatteryCycles;
     private CancellationTokenSource? _complexScenarioCancellation;
     private CancellationTokenSource? _stressTestCancellation;
-    private bool _stressStopUnconfirmed;
-    private Task<bool>? _stressStopTask;
-    private DateTimeOffset? _completeWheelStopEvidenceAt;
-    private DateTimeOffset? _completeCutterStopEvidenceAt;
     private DateTimeOffset _lastPacketReceivedAt = DateTimeOffset.MinValue;
     private int? _lastRtkStatus;
     private int _unreadRobotNotifications;
@@ -303,41 +282,17 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private bool _robotNotificationToastShowing;
     private bool _robotNotificationToastClosing;
     private CancellationTokenSource? _reconnectCancellation;
-    private Task? _reconnectTask;
     private bool _reconnectInProgress;
     private long _connectedRobotGeneration;
     private string? _loadedLocalErrorHistoryKey;
     private DateTimeOffset _lastWatchdogReconnectAt = DateTimeOffset.MinValue;
     private string? _autoMapOwnerLora;
     private bool _autoMapLoraChanged;
-    private const int TelemetryStaleReconnectSeconds = 8; // retain the active-test watchdog
-    private const int IdleTransportStaleReconnectSeconds = 30;
-    private const int IdleBleLossGraceSeconds = 3;
-    private const int IdleHeartbeatSeconds = 10;
-    private const int IdleFf02VerifySeconds = 8;
-    private long _idleBleGeneration = -1;
-    private DateTimeOffset _idleBleSince;
-    private DateTimeOffset? _idleObservedRaw;
-    private DateTimeOffset _nextIdleHeartbeatAt;
-    private DateTimeOffset? _idleFf02AttemptAt;
-    private int _idleProbesWithoutRx;
-    private CancellationTokenSource? _idleMaintenanceCancellation;
-    private bool _idleMaintenanceInProgress;
-    private bool CanMaintainIdleBle() => _connectedDevice is not null && _robot.IsConnected &&
-        !_reconnectInProgress && !_manualDisconnectInProgress && !_isShuttingDown &&
-        !BleSafetyCritical && !_prioritySystemDiagnosticPending && !_robot.IsErrorHistoryReadActive &&
-        _bleWorkload.CurrentMode != BleWorkloadMode.Archive &&
-        (!_bmsDiscoveryActive || _robot.DiscoveryRxWindowActive);
-    private bool _bleWasEstablished;
-    private DateTimeOffset? _bleLossSince;
-    private bool BleSafetyCritical => WorkspaceBusy || _highSpeedTelemetry ||
-        _parkingScenarioPolling || _stressStopUnconfirmed || _robot.ReadOnlyFieldMode;
+    private const int TelemetryStaleReconnectSeconds = 8;
     private bool _manualDisconnectInProgress;
     private bool _isShuttingDown;
     private double? _lastLiftHeightMm;
     private DateTimeOffset? _lastLiftHeightAt;
-    private (DateTimeOffset At, double Amps)? _stressLiftDirect;
-    private (DateTimeOffset At, double Raw)? _stressLiftRaw;
     private double _lastLiftSpeedMmPerSecond;
     private List<(DateTimeOffset Time, int? Rtk, int? Vio, int? Gps, int? L2)>? _positioningTestSamples;
     private readonly System.Windows.Threading.DispatcherTimer _connectionHealthTimer = new()
@@ -348,7 +303,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     public RobotWorkspaceControl()
     {
         InitializeComponent();
-        AppVersionText.Text = $"v{typeof(RobotWorkspaceControl).Assembly.GetName().Version?.ToString(3) ?? "—"}";
+        AppVersionText.Text = $"v{typeof(RobotWorkspaceControl).Assembly.GetName().Version?.ToString(3) ?? "-"}";
         _nodesWindow = new NodesWindow();
         var workspace = _nodesWindow.Content;
         _nodesWindow.Content = null;
@@ -359,11 +314,12 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         catch (Exception error) when (error is IOException or UnauthorizedAccessException
                                       or System.Security.Cryptography.CryptographicException)
         {
-            _wifiCredentialStorageWarning = "Windows не разрешила сохранить Wi-Fi пароль: " +
+            _wifiCredentialStorageWarning = "Windows ?? ????????? ????????? Wi-Fi ??????: " +
                                             error.GetType().Name;
         }
         DeviceList.ItemsSource = _visibleDevices;
         PacketGrid.ItemsSource = _packets;
+        Loaded += (_, _) => ApplyResponsiveLayout(ActualWidth);
         // The Notifications popup is a journal, like MamoSuite Error Code Prompt:
         // keep every robot event/occurrence, not only the currently-active set.
         ActiveErrorsList.ItemsSource = _robotNotifications;
@@ -386,7 +342,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 var started = Stopwatch.GetTimestamp();
                 _nodesWindow.ApplyPdtInfoObservation(observation, DateTimeOffset.Now);
                 var applyMs = (Stopwatch.GetTimestamp() - started) * 1000d / Stopwatch.Frequency;
-                CaptureUiMarker("PDT_INFO PROFILE · UI UPDATE",
+                CaptureUiMarker("PDT_INFO PROFILE � UI UPDATE",
                     $"type={observation.Snapshot.PdtType}; sessionId={observation.Snapshot.SessionId}; disposition={observation.Disposition}; " +
                     $"dispatcher_wait_ms={(DateTimeOffset.UtcNow - queuedAt).TotalMilliseconds:0.0}; apply_ms={applyMs:0.0}");
             }));
@@ -407,8 +363,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             _ = Dispatcher.BeginInvoke(new Action(() =>
             {
                 if (Volatile.Read(ref _parkingReturnPending) != 1) return;
-                var message = $"PARK ACK · type={ack.Type}, action={ack.Action}, result RAW={ack.ResultCode}, navState={ack.NavState}";
-                CaptureUiMarker("PARK · NAV ACK CANDIDATE", message);
+                var message = $"PARK ACK � type={ack.Type}, action={ack.Action}, result RAW={ack.ResultCode}, navState={ack.NavState}";
+                CaptureUiMarker("PARK � NAV ACK CANDIDATE", message);
                 _nodesWindow.AddComplexScenarioEvent(message);
             }));
         };
@@ -433,13 +389,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _nodesWindow.StopCuttersRequested += StopCuttingTestAsync;
         _nodesWindow.WheelForwardRequested += speed => StartWheelTestAsync(speed);
         _nodesWindow.WheelBackwardRequested += speed => StartWheelTestAsync(-speed);
-        _nodesWindow.WheelCommandChanged += UpdateWheelTestCommandAsync;
         _nodesWindow.StopWheelsRequested += StopWheelTestAsync;
-        _nodesWindow.ErrorHistoryRequested += async () =>
-        {
-            _nodesWindow.ShowAndActivate(OwnerWindow, "history");
-            await RefreshErrorHistoryAsync(showFailure: true);
-        };
+        _nodesWindow.ErrorHistoryRequested += OpenErrorHistoryAsync;
         _nodesWindow.LidarModelRequested += () => RunUiActionAsync(_robot.RequestLidarModelAsync);
         _nodesWindow.LidarHealthRequested += () => RunUiActionAsync(_robot.RequestLidarHealthAsync);
         _nodesWindow.LidarUartRequested += () => RunUiActionAsync(_robot.RunLidarUartTestAsync);
@@ -467,9 +418,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _nodesWindow.FirmwarePdtProbeRequested += key =>
             RunServiceRequestAsync(() => _robot.RequestFirmwarePdtProbeAsync(key));
         _nodesWindow.MamoSuiteTestRequested += (key, token) =>
-            key == "rain_auto"
-                ? _robot.RunMamoSuiteServiceTestAsync(key, token)
-                : RunServiceRequestAsync(() => _robot.RunMamoSuiteServiceTestAsync(key, token));
+            RunServiceRequestAsync(() => _robot.RunMamoSuiteServiceTestAsync(key, token));
         _nodesWindow.MamoSuiteEndpointProbeRequested += ProbeMamoSuiteEndpointAsync;
         // The VA32XZEJ / LUBA 3 firmware 2.3.31.69 did not reply to PDT_INFO
         // type 54 in two live captures even while 130/24,25,43,46 kept answering.
@@ -481,7 +430,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _nodesWindow.QuickMotorLinksRequested += async () =>
         {
             using var serviceTraffic = _bleWorkload.Enter(BleWorkloadMode.Service);
-            if (!_robot.IsConnected) throw new InvalidOperationException("Робот не подключён по BLE.");
+            if (!_robot.IsConnected) throw new InvalidOperationException("????? ?? ????????? ?? BLE.");
             try { await _robot.RequestConnectivityCheckAsync(); }
             catch (TimeoutException)
             {
@@ -493,10 +442,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             // Short receive window, no motor movement command.
             await Task.Delay(350);
         };
-        _nodesWindow.BmsDiscoveryRequested += RunBmsDiscoveryFromTestingAsync;
-        _nodesWindow.TestingEndTaskRequested += EndCurrentTaskFromTestingAsync;
-        _nodesWindow.TestingCloudErrorHistoryRequested += (name, token) =>
-            _mammotionService.GetCloudErrorHistoryAsync(name, token);
+        _nodesWindow.ElectronicsEndTaskRequested += EndCurrentTaskFromElectronicsAsync;
         _nodesWindow.StartAutoMapRunRequested += StartAutoMapRunAsync;
         _nodesWindow.StopAutoMapRunRequested += StopAutoMapRunAsync;
         _nodesWindow.ResetAutoMapRunRequested += variant => _robot.ResetAutoMapRunAsync(variant);
@@ -515,277 +461,176 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 now - _lastUiLagWarningAt > TimeSpan.FromSeconds(15))
             {
                 _lastUiLagWarningAt = now;
-                CaptureUiMarker("UI PERFORMANCE · slow health timer",
+                CaptureUiMarker("UI PERFORMANCE � slow health timer",
                     $"WPF health/connection/header refresh {elapsed.TotalMilliseconds:0} ms");
             }
         };
         _connectionHealthTimer.Start();
-        _telemetryUiTimer.Tick += (_, _) =>
-        {
-            FlushPendingTelemetryToUiSafely();
-            _nodesWindow.TickChargingUiClock(DateTimeOffset.Now);
-        };
+        _telemetryUiTimer.Tick += (_, _) => FlushPendingTelemetryToUiSafely();
         _telemetryUiTimer.Start();
         UpdateConnectionHealth();
         HighlightNavigation("monitor");
         Loaded += RobotWorkspaceControl_Loaded;
     }
 
-    private bool _bmsDiscoveryActive;
-    private bool _bmsDiscoverySessionRunning;
-    private BmsDiscoveryCapture? _activeBmsDiscoveryCapture;
-
-    private async Task RunBmsDiscoveryFromTestingAsync(int channel, int seconds,
-        BmsDiscoveryCapture capture, IProgress<string> progress, CancellationToken token)
+    private void RobotWorkspaceControl_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        var generation = Interlocked.Read(ref _connectedRobotGeneration);
-        bool SameWorkspace() => generation == Interlocked.Read(ref _connectedRobotGeneration);
-        string? SafetyBlocker()
+        ApplyResponsiveLayout(e.NewSize.Width);
+    }
+
+    private void ApplyResponsiveLayout(double width)
+    {
+        if (width <= 0 || NavigationColumn is null)
+            return;
+
+        // Keep the workspace usable on laptops and remote-desktop windows.
+        // The user can still override this with the menu button afterwards.
+        var compact = width < 1180;
+        var ultraCompact = width < 930;
+
+        if (!_navigationCollapsed && compact)
+            MenuToggleButton_Click(this, new RoutedEventArgs());
+        else if (_navigationCollapsed && !compact && width >= 1280)
+            MenuToggleButton_Click(this, new RoutedEventArgs());
+
+        HeaderIdentityBorder.Visibility = ultraCompact ? Visibility.Collapsed : Visibility.Visible;
+        HeaderFirmwareBorder.Visibility = ultraCompact ? Visibility.Collapsed : Visibility.Visible;
+        // At very narrow widths, keep the important controls (robot, connection,
+        // battery and errors) visible and let the workspace take the remaining space.
+        if (ultraCompact)
         {
-            if (!SameWorkspace()) return "Robot / workspace changed";
-            if (WorkspaceBusy || _highSpeedTelemetry || _parkingScenarioPolling ||
-                _stressStopUnconfirmed || _robot.ReadOnlyFieldMode)
-                return "Workshop / actuator / field mode active";
-            if (_robot.IsConnected && _lastRobotSystemStatus is { } state && state is not (11 or 15))
-                return $"DeviceWorkState={state}";
-            var now = DateTimeOffset.Now;
-            if (_lastWheelSampleAt is { } wheelAt && now - wheelAt < TimeSpan.FromSeconds(10) &&
-                Math.Abs(_lastWheelSpeedAbs ?? 0) >= 0.02) return "Wheel motion";
-            if (_lastCutterSampleAt is { } cutterAt && now - cutterAt < TimeSpan.FromSeconds(10) &&
-                Math.Abs(_lastCutterRpm ?? 0) >= 100) return "Cutter motion";
-            return null;
+            HeaderBatteryBorder.Width = 96;
+            ActiveErrorsButton.MinWidth = 112;
         }
-        string? Blocker()
+        else
         {
-            if (!_robot.IsConnected || !SameWorkspace())
-                return "BLE disconnected / connection changed";
-            if (!_robot.SupportsBmsDiscovery)
-                return $"Unsupported profile: {_robot.Profile.ProductName} / {_robot.Profile.HardwareCode}";
-            if (WorkspaceBusy || _highSpeedTelemetry || _parkingScenarioPolling)
-                return "Another workshop / motor test is active";
-            var now = DateTimeOffset.Now;
-            if (_lastWheelSampleAt is { } wheelAt && now - wheelAt < TimeSpan.FromSeconds(10) &&
-                Math.Abs(_lastWheelSpeedAbs ?? 0) >= 0.02)
-                return $"Wheel motion detected: {_lastWheelSpeedAbs:0.000}";
-            if (_lastCutterSampleAt is { } cutterAt && now - cutterAt < TimeSpan.FromSeconds(10) &&
-                Math.Abs(_lastCutterRpm ?? 0) >= 100)
-                return $"Cutter motion detected: {_lastCutterRpm:0} rpm";
-            return null;
-        }
-        void Note(string line) { capture.Note(line); progress.Report(line); }
-        string? SendBlocker() => Blocker() ??
-            (_lastRobotSystemStatus is not (11 or 15)
-                ? $"DeviceWorkState={_lastRobotSystemStatus?.ToString() ?? "unknown"}"
-                : _robot.ReadOnlyFieldMode ? "Read-only field mode / active job" : null);
-        bool SafeIdle() => SendBlocker() is null;
-        if (_bmsDiscoverySessionRunning) throw new InvalidOperationException("Discovery already running.");
-        Note($"PROFILE · {_robot.Profile.ProductName} / {_robot.Profile.HardwareCode} · FW {FirmwareHeaderText.Text} · state={_lastRobotSystemStatus?.ToString() ?? "unknown"}");
-        if (Blocker() is { } initialBlocker) throw new InvalidOperationException(initialBlocker);
-        _bmsDiscoverySessionRunning = true;
-        _bmsDiscoveryActive = true;
-        _activeBmsDiscoveryCapture = capture;
-        try
-        {
-            Note("Background polling paused · cancelling and draining existing requests");
-            _preferredWifiCheckCancellation?.Cancel();
-            _preferredWifiDeferred = true;
-            await StopAutomaticPollingAsync();
-            await StopSystemMonitoringAsync();
-            // Restart in paused state so a genuine safety-state change can restore monitoring.
-            StartAutomaticPolling();
-            StartSystemMonitoring();
-            // An in-flight automatic diagnostic is transient contention, not a failed
-            // safety check. Pause new work and wait for the existing transaction.
-            var drainDeadline = DateTimeOffset.UtcNow.AddSeconds(45);
-            while (_prioritySystemDiagnosticPending || _robot.IsErrorHistoryReadActive)
-            {
-                token.ThrowIfCancellationRequested();
-                if (Blocker() is { } blocker) throw new InvalidOperationException(blocker);
-                if (DateTimeOffset.UtcNow >= drainDeadline)
-                    throw new InvalidOperationException("Preflight: existing diagnostic still busy; retry after it completes.");
-                await Task.Delay(250, token);
-            }
-            await Task.Delay(500, token);
-            var requestedAt = DateTimeOffset.Now;
-            Note("PREFLIGHT · requesting fresh DeviceWorkState");
-            await _robot.RequestTaskStateOnlyAsync(token);
-            for (var i = 0; i < 40 &&
-                 !(_lastSystemStatusAt is { } rx && rx >= requestedAt); i++)
-            {
-                token.ThrowIfCancellationRequested();
-                if (Blocker() is { } blocker) throw new InvalidOperationException(blocker);
-                await Task.Delay(250, token);
-            }
-            if (_lastSystemStatusAt is not { } fresh || fresh < requestedAt)
-                throw new InvalidOperationException("Preflight: no fresh DeviceWorkState RX after request; retry.");
-            Note($"PREFLIGHT RX · state={_lastRobotSystemStatus} · readOnly={_robot.ReadOnlyFieldMode} · wheel={_lastWheelSpeedAbs?.ToString("0.000") ?? "N/A"} · cutter={_lastCutterRpm?.ToString("0") ?? "N/A"}");
-            if (!SafeIdle())
-                throw new InvalidOperationException(Blocker() ??
-                    $"Preflight blocked: state={_lastRobotSystemStatus}, readOnly={_robot.ReadOnlyFieldMode}; requires READY(11) or CHARGING(15), no active job.");
-            await _robot.RunBmsDiscoveryAsync(channel, seconds, capture, progress, SendBlocker,
-                SafetyBlocker, SameWorkspace, () => _reconnectInProgress,
-                () =>
-                {
-                    // Only the passive listener remains after an idle/model/actuator change.
-                    // Resume normal telemetry and safety monitoring immediately.
-                    _bmsDiscoveryActive = false;
-                }, token);
-        }
-        finally
-        {
-            _bmsDiscoveryActive = false;
-            _bmsDiscoverySessionRunning = false;
-            _activeBmsDiscoveryCapture = null;
-            if (SameWorkspace() && _robot.IsConnected && !_reconnectInProgress)
-                ResumeDeferredRobotWifiCheck();
-            capture.Note("Workspace polling restored");
+            HeaderBatteryBorder.Width = 116;
+            ActiveErrorsButton.MinWidth = 154;
         }
     }
 
-    private async Task<string> EndCurrentTaskFromTestingAsync(
-        TaskEndTestingOptions options, IProgress<string> trace, CancellationToken cancellationToken)
+    private async Task<string> EndCurrentTaskFromElectronicsAsync(CancellationToken cancellationToken)
     {
-        // One END TASK can be in flight for each workspace, shared by the
-        // TESTING tab and the top-row shortcut. Never duplicate a send.
-        if (Interlocked.CompareExchange(ref _taskEndCommandBusy, 1, 0) != 0)
-            return "BUSY · END TASK уже выполняется.";
-        RefreshHeaderEndTaskAvailability();
-        try { return await RunEndTaskCoreAsync(options, trace, cancellationToken); }
-        finally
-        {
-            Interlocked.Exchange(ref _taskEndCommandBusy, 0);
-            RefreshHeaderEndTaskAvailability();
-        }
-    }
-
-    private async Task<string> RunEndTaskCoreAsync(
-        TaskEndTestingOptions options, IProgress<string> trace, CancellationToken cancellationToken)
-    {
-        void Record(string stage, string detail)
-        {
-            var line = $"{DateTimeOffset.Now:HH:mm:ss.fff} | {stage} | {detail}";
-            CaptureUiMarker("TESTING END TASK · " + stage, detail);
-            trace.Report(line);
-        }
-
-        if (!_robot.IsConnected) return "BLE LOST · подключите робота.";
+        if (!_robot.IsConnected)
+            return "BLE LOST � ?????????? ??????.";
         if (WorkspaceBusy)
-            throw new InvalidOperationException("END TASK недоступен во время других сервисных испытаний.");
+            throw new InvalidOperationException("END TASK ?????????? ??? ???????? ????????? ??????????.");
 
-        var generation = Interlocked.Read(ref _connectedRobotGeneration);
+        var identityGeneration = Interlocked.Read(ref _connectedRobotGeneration);
         bool SameRobot() => _robot.IsConnected &&
-            generation == Interlocked.Read(ref _connectedRobotGeneration);
-        Record("PROFILE_RESOLVED", $"session={generation}; model={_robot.Profile.ProductName}; " +
-            $"hardwareProfile={_robot.Profile.HardwareCode}; firmware={FirmwareHeaderText.Text}; " +
-            $"mode={options.Mode}; selectedReceiver={options.Receiver}");
+            identityGeneration == Interlocked.Read(ref _connectedRobotGeneration);
 
-        var prePoll = DateTimeOffset.Now;
-        Record("PRE_STATE_POLL", $"requestAt={prePoll:O}");
+        // Never authorize cancellation on a cached pre-connection status or an
+        // uncorrelated packet (e.g. Wi-Fi, LoRa, sensor or battery only).
+        var prePollAt = DateTimeOffset.Now;
+        CaptureUiMarker("END TASK � PRE POLL", $"robotGeneration={identityGeneration}");
         await _robot.RequestTaskStateOnlyAsync(cancellationToken);
         for (var i = 0; i < 16 && SameRobot() &&
-             !(_lastSystemStatusAt is { } rx && rx > prePoll); i++)
+             !(_lastSystemStatusAt is { } preRx && preRx > prePollAt); i++)
             await Task.Delay(250, cancellationToken);
-        if (!SameRobot()) return "BLE LOST · статус до команды неизвестен.";
-        if (_lastSystemStatusAt is not { } freshAt || freshAt <= prePoll)
+        if (!SameRobot()) return "BLE LOST � ????????? ?? ??????? ?? ????????????.";
+        if (_lastSystemStatusAt is not { } freshAt || freshAt <= prePollAt)
         {
-            Record("BLOCKED", "NO DATA · no fresh DeviceWorkState");
-            return "NO DATA · нет свежего DeviceWorkState; команда не отправлена.";
+            CaptureUiMarker("END TASK � BLOCKED", "NO DATA � no fresh DeviceWorkState response");
+            return "NO DATA � ????? ?? ??????? ?????? ????????. ??????? ?? ??????????.";
         }
 
         var before = _lastRobotSystemStatus;
-        Record("PRE_STATE_RX", $"state={before}; rx={freshAt:O}; " +
-            $"wheel={_lastWheelSpeedAbs?.ToString("0.000") ?? "NO DATA"}; " +
-            $"cutter={_lastCutterRpm?.ToString("0") ?? "NO DATA"}");
         if (!TaskEndStateVerifier.IsActiveJob(before))
         {
-            Record("BLOCKED", $"NO ACTIVE TASK · status={before}");
-            return $"NO ACTIVE TASK · статус {before}, команда не отправлена.";
+            CaptureUiMarker("END TASK � BLOCKED", $"NO ACTIVE TASK � status={before}");
+            return $"NO ACTIVE TASK � ?????? {before?.ToString() ?? "?"}. " +
+                   "?????????? ?? ??????????: ???????? ??????? ?? ????????????.";
         }
 
-        var reset = options.Mode == TaskEndTestingMode.PausedAutoMapReset ||
-                    (options.Mode == TaskEndTestingMode.Automatic &&
-                     TaskEndStateVerifier.UseAutoMapReset(before));
-        if (reset && !TaskEndStateVerifier.UseAutoMapReset(before))
-        {
-            Record("BLOCKED", $"Auto Map PDT Reset requires paused mapping 46, actual={before}");
-            return "BLOCKED · MamoSuite Auto Map Reset предназначен только для state 46.";
-        }
-        if (reset && (_lastWheelSpeedAbs is > 0.02 || _lastCutterRpm is > 100))
-        {
-            Record("BLOCKED", "PDT reset during active motor movement");
-            return "BLOCKED · колёса/ножи ещё движутся.";
-        }
-
-        var receiver = options.Receiver == TaskEndTestingReceiver.Navigation17 ? 17 : 1;
+        // This maps only paused auto-mapping to the existing OEM MamoSuite
+        // Auto Map Run Reset: PdtTestReq(action=0). For normal mowing/return/
+        // manual control use verified NavTaskCtrl(type=1/action=4), NEVER a
+        // guessed generic PDT Reset opcode. Active moving Auto Map continues
+        // through ordinary END TASK, not a PDT mode switch during movement.
+        var pausedAutoMap = TaskEndStateVerifier.UseAutoMapReset(before);
         var commandAt = DateTimeOffset.Now;
-        Task<RobotTaskControlAck?>? pendingAck = null;
-        Record("COMMAND_SELECTED", reset
-            ? $"MamoSuite PdtTestReq action=0; variant={options.ResetVariant}; receiver=13"
-            : $"LubaMsg type=240 sender=7 receiver={receiver}; MctlNav field37; NavTaskCtrl type=1/action=4");
+        var route = pausedAutoMap ? "MamoSuite Auto Map Run Reset � PDT action=0"
+                                  : "MamoSuite NavTaskCtrl � type=1/action=4";
+        CaptureUiMarker("END TASK � OPERATOR CONFIRMED", $"pre={before}; route={route}; readOnly={_robot.ReadOnlyFieldMode}");
+        RobotTaskControlAck? ack = null;
         try
         {
-            if (reset)
+            if (pausedAutoMap)
             {
-                Record("TX_DISPATCH", $"Auto Map Reset · {options.ResetVariant}");
-                await _robot.ResetAutoMapRunAsync((AutoMapRunVariant)options.ResetVariant, cancellationToken);
+                if (_lastWheelSpeedAbs is > 0.02 || _lastCutterRpm is > 100)
+                    return "BLOCKED � ????? ??? ????????/??????? ????. " +
+                           "????????? PDT Reset ?? ????? ???????? ????????.";
+                var variant = _robot.Profile.Capabilities.Lidar
+                    ? AutoMapRunVariant.VisionNoStar : AutoMapRunVariant.OutdoorRtk;
+                CaptureUiMarker("END TASK � PDT RESET TX", $"variant={variant}; pre={before}");
+                await _robot.ResetAutoMapRunAsync(variant, cancellationToken);
             }
             else
             {
-                // An ACK is optional and often absent: begin post-state polling
-                // immediately after the physical BLE write, not 9 seconds later.
-                pendingAck = await _robot.BeginEndTaskTestingAsync(
-                    options.Receiver == TaskEndTestingReceiver.Navigation17,
-                    cancellationToken, allowReadOnlyForTaskEnd: true);
-                Record("TX_WRITTEN", $"receiver={receiver}; action=4; ACK monitoring independent");
+                CaptureUiMarker("END TASK � NAV TX", $"type=1; action=4; pre={before}; firmware={_robot.Profile.HardwareCode}");
+                ack = await _robot.EndCurrentTaskAsync(cancellationToken, allowReadOnlyForTaskEnd: true);
+                CaptureUiMarker("END TASK � NAV ACK", ack is null
+                    ? "NO ACK" : $"type={ack.Type}; action={ack.Action}; result RAW={ack.ResultCode}; nav={ack.NavState}");
             }
         }
         catch (InvalidOperationException) when (!SameRobot())
         {
-            return "BLE LOST · результат TX неизвестен.";
+            return "BLE LOST � ????????? ??????? ??????????.";
         }
-        if (!SameRobot()) return "BLE LOST · post-state не подтверждён.";
+        if (!SameRobot()) return "BLE LOST � ????????? ??????? ??????????.";
 
+        // No NavTaskCtrl ACK is expected from the separate PDT Auto Map Reset
+        // transport; for normal END TASK, a missing ACK stays explicitly visible.
         var evidence = new TaskEndStateEvidence(commandAt);
         for (var attempt = 0; attempt < 18; attempt++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!SameRobot()) return "BLE LOST · post-state неизвестен.";
+            if (!SameRobot())
+                return "BLE LOST � ??????? ??????????, ?? ????????? ?? ???????????.";
+
             var requestTime = DateTimeOffset.Now;
             try { await _robot.RequestTaskStateOnlyAsync(cancellationToken); }
             catch (InvalidOperationException) when (!SameRobot())
-            { return "BLE LOST · post-state неизвестен."; }
-            for (var n = 0; n < 4 && SameRobot() &&
-                 !(_lastSystemStatusAt is { } rx && rx > requestTime); n++)
+            { return "BLE LOST � ??????? ??????????, ?? ????????? ?? ???????????."; }
+            // Wait for a NEW status RX, not a stale field or unrelated frame.
+            for (var j = 0; j < 4 && SameRobot() &&
+                 !(_lastSystemStatusAt is { } responseAt && responseAt > requestTime); j++)
                 await Task.Delay(200, cancellationToken);
-            if (!SameRobot()) return "BLE LOST · post-state неизвестен.";
+            if (!SameRobot()) return "BLE LOST � ????????? ?? ???????????.";
             if (_lastSystemStatusAt is { } received && received > requestTime)
             {
                 evidence.Observe(received, _lastRobotSystemStatus);
-                Record("TASK_LIFECYCLE_RX", $"sample={attempt + 1}; " +
-                    $"state={_lastRobotSystemStatus}; rx={received:O}; " +
-                    $"readyStreak={evidence.ConsecutiveReadyReports}");
+                CaptureUiMarker("END TASK � POST STATE",
+                    $"attempt={attempt + 1}; status={_lastRobotSystemStatus}; rx={received:O}; readySamples={evidence.ConsecutiveReadyReports}");
                 if (evidence.ConfirmedEnded)
                 {
-                    var ack = pendingAck?.IsCompletedSuccessfully == true ? pendingAck.Result : null;
-                    Record("NAV_ACK_RAW", reset ? "PDT ACK not verified" :
-                        ack is null ? "NO ACK / PENDING" :
-                        $"type={ack.Type}; action={ack.Action}; RAW result={ack.ResultCode}; nav={ack.NavState}");
-                    var outcome = TaskEndStateVerifier.VerifiedOutcome(true, ack is not null, reset);
-                    Record("FINAL_VERDICT", $"state={before}->11; two fresh READY; {outcome}");
-                    return $"{outcome} · {before} → READY 11, два свежих RX. " +
-                           "Физический STOP и исчезновение job ID отдельно не подтверждались.";
+                    var ackInfo = pausedAutoMap ? "PDT Reset (????????? ACK ?? ???????????)" :
+                                  ack is null ? "NO ACK" :
+                                  $"ACK result RAW={ack.ResultCode}, nav={ack.NavState?.ToString() ?? "?"}";
+                    // VA32XZEJ / LUBA 3: NavTaskCtrl sometimes sends no ACK even
+                    // though two fresh post-command DeviceWorkState reports prove READY.
+                    // Distinguish verified lifecycle state from an unobserved command ACK.
+                    var outcome = TaskEndStateVerifier.VerifiedOutcome(
+                        evidence.ConfirmedEnded, ack is not null, pausedAutoMap);
+                    CaptureUiMarker("END TASK � TERMINAL STATE", $"pre={before}; post=11; {ackInfo}; result={outcome}");
+                    // Physical STOP is a separate safety action. READY is lifecycle
+                    // evidence only; do not silently disable global READ ONLY here.
+                    return $"{outcome} � ?????? {before}  READY (11), 2 ?????? RX; {ackInfo}. " +
+                           "????????? ??????? ???? ?????? ???????? ?? ??????????????.";
                 }
             }
-            await Task.Delay(250, cancellationToken);
+            await Task.Delay(350, cancellationToken);
         }
-        var finalAck = pendingAck is null ? null : await pendingAck;
-        Record("NAV_ACK_RAW", reset ? "PDT Reset ACK not verified" :
-            finalAck is null ? "NO ACK" :
-            $"type={finalAck.Type}; action={finalAck.Action}; RAW result={finalAck.ResultCode}; nav={finalAck.NavState}");
-        Record("FINAL_VERDICT", $"INCONCLUSIVE · state={before}→{_lastRobotSystemStatus}; " +
-                               $"readyStreak={evidence.ConsecutiveReadyReports}");
-        return $"INCONCLUSIVE · state {before} → {_lastRobotSystemStatus?.ToString() ?? "NO DATA"}; " +
-               "задание не подтверждено завершённым, автоповторов нет.";
+        var ackSummary = pausedAutoMap ? "PDT Reset TX" :
+                          ack is null ? "NO ACK" :
+                          $"ACK result RAW={ack.ResultCode}, nav={ack.NavState?.ToString() ?? "?"}";
+        var final = ack is null && !pausedAutoMap ? "NO ACK / NO STATE CHANGE" : "NO STATE CHANGE";
+        CaptureUiMarker("END TASK � INCONCLUSIVE",
+            $"pre={before}; post={_lastRobotSystemStatus}; route={route}; {ackSummary}; result={final}");
+        return $"{final} � {ackSummary}; ?????? {before}  " +
+               $"{_lastRobotSystemStatus?.ToString() ?? "NO DATA"}. " +
+               "??????? ?? ???????????? ???????????. ??????????? ???.";
     }
 
     private async Task<MamoSuiteEndpointProbeResult> ProbeMamoSuiteEndpointAsync(
@@ -793,24 +638,23 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     {
         var deviceName = _connectedDevice?.Name ?? _connectedIdentity?.RobotName;
         if (string.IsNullOrWhiteSpace(deviceName))
-            throw new InvalidOperationException("Сначала подключите робота по BLE.");
+            throw new InvalidOperationException("??????? ?????????? ?????? ?? BLE.");
         return await _mammotionService.ProbeMamoSuiteReadEndpointAsync(
             deviceName, path, cancellationToken);
     }
 
     private async Task StartAutoMapRunAsync(AutoMapRunRequest request)
     {
-        EnsureStressStopConfirmed();
-        if (!_robot.IsConnected) throw new InvalidOperationException("Сначала подключите робот по BLE.");
+        if (!_robot.IsConnected) throw new InvalidOperationException("??????? ?????????? ????? ?? BLE.");
         if (_lastRobotSystemStatus == 4)
             throw new InvalidOperationException(
-                "Робот находится в режиме «Пауза / возврат». Сначала завершите или сбросьте остаточное задание на роботе, затем повторите запуск Auto Map Run.");
+                "????? ????????? ? ?????? �????? / ???????�. ??????? ????????? ??? ???????? ?????????? ??????? ?? ??????, ????? ????????? ?????? Auto Map Run.");
         if (!IsChargingConfirmed())
             throw new InvalidOperationException(
-                "Auto Map Run запускается со станции: установите робот на зарядные контакты и дождитесь подтверждения зарядки.");
+                "Auto Map Run ??????????? ?? ???????: ?????????? ????? ?? ???????? ???????? ? ????????? ????????????? ???????.");
         if (_lastRtkStatus != 4 && request.Variant == AutoMapRunVariant.OutdoorRtk)
             throw new InvalidOperationException(
-                "RTK не готова: для наружного Auto Map Run требуется статус FIX и связь с опорной станцией.");
+                "RTK ?? ??????: ??? ????????? Auto Map Run ????????? ?????? FIX ? ????? ? ??????? ????????.");
         var ownerLora = request.ClientLoraNumber;
         if (request.TemporarilySwitchLora && string.IsNullOrWhiteSpace(ownerLora))
             ownerLora = await _robot.ReadLoraNumberAsync();
@@ -821,7 +665,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             if (request.TemporarilySwitchLora)
             {
                 if (string.IsNullOrWhiteSpace(_autoMapOwnerLora) || string.IsNullOrWhiteSpace(request.TestLoraNumber))
-                    throw new InvalidOperationException("Не удалось получить LoRa владельца либо не указан номер сервисной RTK.");
+                    throw new InvalidOperationException("?? ??????? ???????? LoRa ????????? ???? ?? ?????? ????? ????????? RTK.");
                 await _robot.SetLoraNumberAsync(request.TestLoraNumber);
                 _autoMapLoraChanged = true;
                 await Task.Delay(500);
@@ -857,34 +701,34 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         if (saved is null) return;
         ServerClientIdBox.Text = saved.Username;
         ServerStatusText.Foreground = (System.Windows.Media.Brush)FindResource("WarnBrush");
-        ServerStatusText.Text = "Автоматический вход в Mammotion Service…";
+        ServerStatusText.Text = "?????????????? ???? ? Mammotion Service.";
         await ConnectServerAsync(saved.Username, saved.Password, saveCredentials: false, automatic: true);
     }
 
     private (WpfButton Button, string Icon, string Label)[] NavigationItems =>
     [
-        (NavMonitorButton, "⌂", "Главный экран"),
-        (NavTestingButton, "⚗", "TESTING"),
-        (NavComplexButton, "◆", "Комплексные тесты"),
-        (NavStressButton, "⚙", "Стресс-тест"),
-        (NavChargingButton, "⚡", "Тест зарядки"),
-        (NavDischargeButton, "▾", "Тест разрядки"),
-        (NavWheelButton, "◉", "Тест колёс"),
-        (NavCuttingButton, "✣", "Тест ножей"),
-        (NavLiftButton, "↕", "Тест подъёма"),
-        (NavPositioningButton, "⌖", "Позиционирование"),
-        (NavSystemsButton, "▦", "Электроника"),
+        (NavMonitorButton, "", "??????? ?????"),
+        (NavComplexButton, "?", "??????????? ?????"),
+        (NavStressButton, "?", "??????-????"),
+        (NavChargingButton, "?", "???? ???????"),
+        (NavDischargeButton, "?", "???? ????????"),
+        (NavWheelButton, "?", "???? ?????"),
+        (NavCuttingButton, "?", "???? ?????"),
+        (NavLiftButton, "", "???? ???????"),
+        (NavPositioningButton, "?", "????????????????"),
+        (NavSystemsButton, "?", "???????????"),
         // Dedicated MamoSuite catalog page is temporarily hidden; service tests are integrated into Electronics.
-        (NavErrorsButton, "⚠", "История ошибок"),
-        (NavForensicButton, "⌕", "Forensic Lab"),
-        (NavLogsButton, "✦", "ChatGPT логи")
+        (NavBatteryButton, "?", "???????????"),
+        (NavErrorsButton, "?", "??????? ??????"),
+        (NavForensicButton, "?", "Forensic Lab"),
+        (NavLogsButton, "?", "ChatGPT ????")
     ];
 
     private void MenuToggleButton_Click(object sender, RoutedEventArgs e)
     {
         _navigationCollapsed = !_navigationCollapsed;
         NavigationColumn.Width = new GridLength(_navigationCollapsed ? 66 : 220);
-        MenuToggleButton.Content = _navigationCollapsed ? "☰" : "☰  Свернуть меню";
+        MenuToggleButton.Content = _navigationCollapsed ? "?" : "?  ???????? ????";
         MenuToggleButton.HorizontalContentAlignment = _navigationCollapsed
             ? System.Windows.HorizontalAlignment.Center : System.Windows.HorizontalAlignment.Left;
         // Section headings have no meaning in the narrow icon-only navigation.
@@ -907,7 +751,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         if (!RobotWifiPopup.IsOpen) return;
         if (!_robot.IsConnected)
         {
-            RobotWifiStatusText.Text = "Нет BLE-подключения к роботу. Доступные сети компьютера не используются.";
+            RobotWifiStatusText.Text = "??? BLE-??????????? ? ??????. ????????? ???? ?????????? ?? ????????????.";
             RobotWifiConnectButton.IsEnabled = false;
             return;
         }
@@ -923,14 +767,14 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         RobotWifiConnectButton.IsEnabled = false;
         RobotWifiNetworksList.ItemsSource = null;
         RobotWifiPasswordBox.Clear();
-        RobotWifiStatusText.Text = "Запрос сканирования Wi-Fi отправлен роботу по BLE…";
+        RobotWifiStatusText.Text = "?????? ???????????? Wi-Fi ????????? ?????? ?? BLE.";
         try
         {
             var networks = await _robot.ScanRobotWifiAsync();
             RobotWifiNetworksList.ItemsSource = networks;
             RobotWifiStatusText.Text = networks.Count == 0
-                ? "Робот ответил, но не обнаружил Wi-Fi сетей."
-                : $"Робот обнаружил {networks.Count} сетей. Выберите сеть 2.4 GHz.";
+                ? "????? ???????, ?? ?? ????????? Wi-Fi ?????."
+                : $"????? ????????? {networks.Count} ?????. ???????? ???? 2.4 GHz.";
         }
         catch (Exception error)
         {
@@ -947,7 +791,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         var selected = RobotWifiNetworksList.SelectedItem as RobotWifiNetwork;
         RobotWifiPasswordBox.Clear();
         RobotWifiPasswordBox.IsEnabled = selected?.HasPassword == true;
-        RobotWifiConnectButton.IsEnabled = selected is { IsSupportedBand: true } && CanConfigureRobotWifi();
+        RobotWifiConnectButton.IsEnabled = selected is { IsSupportedBand: true } && _robot.IsConnected
+            && !_robot.ReadOnlyFieldMode;
         RobotWifiForgetPasswordButton.IsEnabled = false;
         if (selected is null) return;
         var workshop = string.Equals(selected.Ssid, WorkshopWifiSettings.Ssid, StringComparison.Ordinal);
@@ -967,12 +812,10 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             }
         }
         RobotWifiStatusText.Text = !selected.IsSupportedBand
-            ? $"{selected.Ssid}: сеть 5 GHz недоступна для робота. Выберите 2.4 GHz."
-            : !CanConfigureRobotWifi()
-            ? "Подключение отложено: робот выполняет задание или движется. На зарядке кнопка станет доступна."
-            : $"Выбрана {selected.Ssid} · {selected.BandLabel}. " +
-              (knownPassword ? "Пароль подставлен автоматически."
-               : selected.HasPassword ? "Введите пароль." : "Сеть без пароля.");
+            ? $"{selected.Ssid}: ???? 5 GHz ?????????? ??? ??????. ???????? 2.4 GHz."
+            : $"??????? {selected.Ssid} � {selected.BandLabel}. " +
+              (knownPassword ? "?????? ?????????? ?????????????."
+               : selected.HasPassword ? "??????? ??????." : "???? ??? ??????.");
         if (workshop && _wifiCredentialStorageWarning is not null)
             RobotWifiStatusText.Text += " " + _wifiCredentialStorageWarning;
     }
@@ -983,22 +826,22 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _wifiPasswords.Forget(selected.Ssid);
         RobotWifiPasswordBox.Clear();
         RobotWifiForgetPasswordButton.IsEnabled = false;
-        RobotWifiStatusText.Text = $"Пароль сети «{selected.Ssid}» удалён из хранилища приложения.";
+        RobotWifiStatusText.Text = $"?????? ???? �{selected.Ssid}� ?????? ?? ????????? ??????????.";
     }
 
     private async void RobotWifiConnectButton_Click(object sender, RoutedEventArgs e)
     {
         if (RobotWifiNetworksList.SelectedItem is not RobotWifiNetwork selected ||
-            !selected.IsSupportedBand || !CanConfigureRobotWifi()) return;
+            !selected.IsSupportedBand || !_robot.IsConnected) return;
         var password = RobotWifiPasswordBox.Password;
         if (selected.HasPassword && password.Length < 8)
         {
-            RobotWifiStatusText.Text = "Введите пароль Wi-Fi (не меньше 8 символов).";
+            RobotWifiStatusText.Text = "??????? ?????? Wi-Fi (?? ?????? 8 ????????).";
             return;
         }
         RobotWifiConnectButton.IsEnabled = false;
         RobotWifiScanButton.IsEnabled = false;
-        RobotWifiStatusText.Text = $"Подключаю робот к «{selected.Ssid}»…";
+        RobotWifiStatusText.Text = $"????????? ????? ? �{selected.Ssid}�.";
         try
         {
             // Persist before network I/O, even if the mower's acknowledgement times out.
@@ -1008,13 +851,12 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException
                                               or System.Security.Cryptography.CryptographicException)
                 {
-                    _wifiCredentialStorageWarning = "Windows не разрешила сохранить Wi-Fi пароль: " +
+                    _wifiCredentialStorageWarning = "Windows ?? ????????? ????????? Wi-Fi ??????: " +
                                                     error.GetType().Name;
                 }
             }
             var result = await _robot.ConnectRobotWifiAsync(
-                selected.Ssid, password, selected.HasPassword,
-                allowReadOnlyWhenDocked: _robot.ReadOnlyFieldMode && HasFreshDockEvidence());
+                selected.Ssid, password, selected.HasPassword);
             if (!result.IsSuccess)
             {
                 RobotWifiStatusText.Text = result.Description;
@@ -1023,54 +865,32 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
             // The ESP connection response confirms the attempt, not independently
             // that the full current robot snapshot already reports the new SSID.
-            RobotWifiStatusText.Text = "ESP подтвердил Wi-Fi. Проверяю состояние робота…";
+            RobotWifiStatusText.Text = "ESP ?????????? Wi-Fi. ???????? ????????? ??????.";
             await _robot.RequestSystemSnapshotAsync();
             await Task.Delay(900);
             if (_workspaceWifiConnected == true &&
                 string.Equals(_lastRobotWifiSsid, selected.Ssid, StringComparison.Ordinal))
-                RobotWifiStatusText.Text = $"ПОДКЛЮЧЕНО · «{selected.Ssid}» · подтверждено состоянием робота.";
+                RobotWifiStatusText.Text = $"?????????? � �{selected.Ssid}� � ???????????? ?????????? ??????.";
             else
-                RobotWifiStatusText.Text = $"ESP сообщил CONNECT_SUCCESS для «{selected.Ssid}». " +
-                    "Новый SSID пока не подтверждён общим состоянием — перепроверьте через Mammotion App.";
+                RobotWifiStatusText.Text = $"ESP ??????? CONNECT_SUCCESS ??? �{selected.Ssid}�. " +
+                    "????? SSID ???? ?? ??????????? ????? ?????????? - ????????????? ????? Mammotion App.";
         }
         catch (Exception error)
         {
-            RobotWifiStatusText.Text = $"Подключение: {error.Message}";
+            RobotWifiStatusText.Text = $"???????????: {error.Message}";
         }
         finally
         {
             // Retain the entered password for retry, and re-populate it on next scan.
             password = string.Empty;
             RobotWifiScanButton.IsEnabled = _robot.IsConnected;
-            RobotWifiConnectButton.IsEnabled = CanConfigureRobotWifi() && selected.IsSupportedBand;
+            RobotWifiConnectButton.IsEnabled = _robot.IsConnected && !_robot.ReadOnlyFieldMode
+                && selected.IsSupportedBand;
         }
-    }
-
-    private bool CanConfigureRobotWifi() =>
-        _robot.IsConnected && !_bmsDiscoveryActive && !WorkspaceBusy &&
-        (_lastRobotSystemStatus is not (13 or 14 or 19 or 20 or 39 or 45 or 46 or 47) ||
-         _lastRobotSystemStatus == 19 && HasFreshDockEvidence()) &&
-        _lastWheelSpeedAbs is not > 0.02 && _lastCutterRpm is not > 100 &&
-        (!_robot.ReadOnlyFieldMode || HasFreshDockEvidence());
-
-    private void RefreshRobotWifiConnectAvailability()
-    {
-        if (!RobotWifiPopup.IsOpen || RobotWifiNetworksList.SelectedItem is not RobotWifiNetwork selected)
-            return;
-        RobotWifiConnectButton.IsEnabled = selected.IsSupportedBand && CanConfigureRobotWifi();
-    }
-
-    private void ResumeDeferredRobotWifiCheck()
-    {
-        if (!_preferredWifiDeferred || !CanConfigureRobotWifi()) return;
-        _preferredWifiDeferred = false;
-        BeginPreferredRobotWifiCheck(Interlocked.Read(ref _connectedRobotGeneration));
     }
 
     private void BeginPreferredRobotWifiCheck(long generation)
     {
-        if (_bmsDiscoveryActive) { _preferredWifiDeferred = true; return; }
-        _preferredWifiDeferred = false;
         _preferredWifiCheckCancellation?.Cancel();
         var cancellation = new CancellationTokenSource();
         _preferredWifiCheckCancellation = cancellation;
@@ -1087,7 +907,10 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         bool IsCurrent() =>
             !token.IsCancellationRequested && !_isShuttingDown && !_manualDisconnectInProgress &&
             _robot.IsConnected && generation == Interlocked.Read(ref _connectedRobotGeneration);
-        bool IsBusy() => !CanConfigureRobotWifi();
+        bool IsBusy() =>
+            _robot.ReadOnlyFieldMode || WorkspaceBusy ||
+            _lastRobotSystemStatus is 13 or 14 or 19 or 20 or 39 or 45 or 46 or 47 ||
+            _lastWheelSpeedAbs is > 0.02 || _lastCutterRpm is > 100;
         void Report(string message)
         {
             if (!IsCurrent()) return;
@@ -1112,51 +935,46 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 associated = _lastRobotWifiSsid;
             if (string.Equals(associated, WorkshopWifiSettings.Ssid, StringComparison.Ordinal))
             {
-                Report($"Wi-Fi проверен: робот уже подключён к «{WorkshopWifiSettings.Ssid}».");
+                Report($"Wi-Fi ????????: ????? ??? ????????? ? �{WorkshopWifiSettings.Ssid}�.");
                 return;
             }
-            // Some firmware replies with no SSID even while radio telemetry says
-            // Wi-Fi is ON. A missing/empty network-info reply cannot prove that
-            // the workshop SSID is already associated. Continue to the mower's
-            // own scan; never infer association from a nearby access point.
+            // Unknown network state must not overwrite a mower's existing configuration.
+            if (string.IsNullOrWhiteSpace(associated) && _workspaceWifiConnected != false)
+            {
+                Report("???????????? Wi-Fi: ??????? SSID ??????????; ???? ?????? ?? ??????????.");
+                return;
+            }
             if (IsBusy())
             {
-                _preferredWifiDeferred = true;
-                Report($"Wi-Fi отличается от «{WorkshopWifiSettings.Ssid}». " +
-                       "Робот занят; попытка возобновится после остановки или подтверждения зарядки.");
+                Report($"Wi-Fi ?????????? ?? �{WorkshopWifiSettings.Ssid}�. " +
+                       "????? ????? ??? ? READ ONLY; ???????????? ????????.");
                 return;
             }
 
-            Report($"Wi-Fi: ищу «{WorkshopWifiSettings.Ssid}» сканированием робота…");
+            Report($"Wi-Fi: ??? �{WorkshopWifiSettings.Ssid}� ????????????? ??????.");
             var networks = await _robot.ScanRobotWifiAsync(token);
             if (!IsCurrent()) return;
             var target = networks.FirstOrDefault(n =>
                 string.Equals(n.Ssid, WorkshopWifiSettings.Ssid, StringComparison.Ordinal));
             if (target is null)
             {
-                Report($"Wi-Fi: «{WorkshopWifiSettings.Ssid}» не найдена роботом, сеть не изменена.");
+                Report($"Wi-Fi: �{WorkshopWifiSettings.Ssid}� ?? ??????? ???????, ???? ?? ????????.");
                 return;
             }
             if (!target.IsSupportedBand || !target.HasPassword)
             {
-                Report($"Wi-Fi: «{WorkshopWifiSettings.Ssid}» недоступна как защищённая сеть 2.4 GHz.");
+                Report($"Wi-Fi: �{WorkshopWifiSettings.Ssid}� ?????????? ??? ?????????? ???? 2.4 GHz.");
                 return;
             }
-            if (IsBusy())
-            {
-                _preferredWifiDeferred = true;
-                Report("Wi-Fi: робот изменил состояние во время поиска; подключение отложено.");
-                return;
-            }
+            if (IsBusy()) return;
 
-            Report($"Wi-Fi: подключаю робот к «{WorkshopWifiSettings.Ssid}»…");
+            Report($"Wi-Fi: ????????? ????? ? �{WorkshopWifiSettings.Ssid}�.");
             var result = await _robot.ConnectRobotWifiAsync(
-                WorkshopWifiSettings.Ssid, WorkshopWifiSettings.InitialPassword, true, token,
-                allowReadOnlyWhenDocked: _robot.ReadOnlyFieldMode && HasFreshDockEvidence());
+                WorkshopWifiSettings.Ssid, WorkshopWifiSettings.InitialPassword, true, token);
             if (!IsCurrent()) return;
             if (!result.IsSuccess)
             {
-                Report($"Wi-Fi: переключение не удалось. {result.Description}");
+                Report($"Wi-Fi: ???????????? ?? ???????. {result.Description}");
                 return;
             }
 
@@ -1170,16 +988,16 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 _workspaceWifiConnected = true;
                 _lastRobotWifiSsid = confirmed.Ssid;
                 _lastRobotWifiReportedAt = DateTimeOffset.UtcNow;
-                Report($"Wi-Fi: робот подключён к «{WorkshopWifiSettings.Ssid}», SSID подтверждён.");
+                Report($"Wi-Fi: ????? ????????? ? �{WorkshopWifiSettings.Ssid}�, SSID ???????????.");
                 return;
             }
-            Report("Wi-Fi: команда принята, но фактический SSID пока не подтверждён.");
+            Report("Wi-Fi: ??????? ???????, ?? ??????????? SSID ???? ?? ???????????.");
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception error)
         {
             // Do not record credentials, outgoing protobuf frames, or their contents.
-            Report($"Автопроверка Wi-Fi не завершена ({error.GetType().Name}).");
+            Report($"???????????? Wi-Fi ?? ????????? ({error.GetType().Name}).");
         }
         finally
         {
@@ -1198,7 +1016,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private void HighlightNavigation(string mode)
     {
-        if (mode is "battery" or "bms") mode = "systems";
+        if (mode is "systems" or "electronics")
+            _ = RefreshElectronicsConnectivityAsync();
+
         foreach (var (button, _, _) in NavigationItems)
         {
             var selected = string.Equals(button.Tag?.ToString(), mode, StringComparison.OrdinalIgnoreCase) ||
@@ -1207,6 +1027,31 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 ? new SolidColorBrush(System.Windows.Media.Color.FromRgb(31, 106, 91))
                 : System.Windows.Media.Brushes.Transparent;
             button.Foreground = System.Windows.Media.Brushes.White;
+        }
+    }
+
+    private int _electronicsConnectivityRefreshInFlight;
+
+    private async Task RefreshElectronicsConnectivityAsync()
+    {
+        if (!_robot.IsConnected || _nodesWindow is null ||
+            Interlocked.Exchange(ref _electronicsConnectivityRefreshInFlight, 1) != 0)
+            return;
+
+        try
+        {
+            // PDT_INFO 54 is the MamoSuite Connect Checking endpoint.  It must
+            // be requested when the Electronics page is opened; passive BLE/RSSI
+            // telemetry does not populate the module rows.
+            await RunServiceRequestAsync(() => _robot.RequestConnectivityCheckAsync());
+        }
+        catch (Exception error)
+        {
+            CaptureUiMarker("ELECTRONICS CONNECTIVITY AUTO-PROBE FAILED", error.Message);
+        }
+        finally
+        {
+            Volatile.Write(ref _electronicsConnectivityRefreshInFlight, 0);
         }
     }
 
@@ -1220,16 +1065,14 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private async void ConnectButton_Click(object sender, RoutedEventArgs e)
     {
-        // A lost BLE link still owns this workspace while automatic reconnect
-        // is running. Let the operator release it without closing the tab.
-        if (_robot.IsConnected || _connectedDevice is not null || _reconnectInProgress)
+        if (_robot.IsConnected)
         {
             await DisconnectRobotAsync();
             return;
         }
         if (DeviceList.SelectedItem is not BleDeviceItem device)
         {
-            MessageBox.Show(OwnerWindow, "Выберите робота в списке.", "LUBA Service Lab");
+            MessageBox.Show(OwnerWindow, "???????? ?????? ? ??????.", "LUBA Service Lab");
             return;
         }
 
@@ -1256,7 +1099,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             Interlocked.Increment(ref _connectedRobotGeneration);
             _connectedDevice = device;
             RobotNameHeaderText.Text = device.Name;
-            RobotNameHeaderText.ToolTip = $"BLE-имя подключённого робота: {device.Name}";
+            RobotNameHeaderText.ToolTip = $"BLE-??? ????????????? ??????: {device.Name}";
             ApplyConnectedRobotMetadata(device.Name, null);
             ApplyRobotIdentity(device, _robot.Profile);
             LoadRobotNotificationHistory();
@@ -1282,9 +1125,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             _ = RefreshConnectedRobotMetadataAsync(device, connectionGeneration);
             _ = RefreshMatchingServerRobotAsync();
             if (!working) _ = InitializeServiceCapabilitiesAsync();
-            else ServiceModeHeaderText.Text = "READ ONLY · LIVE ON";
+            else ServiceModeHeaderText.Text = "READ ONLY � LIVE ON";
             _nodesWindow.SetErrorHistoryStatus(
-                "Локальный архив сохранён. Облачная история запрашивается через Mammotion Service.");
+                "????????? ??????? ?????????. ??????? ?? ?????? ?????? ????? ????????? ????????????? ? ????.");
             UpdateConnectionHealth();
         });
     }
@@ -1300,7 +1143,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             _robotModelCache.Save(_connectedDevice.Address, robotName, normalizedModel);
         }
         _serverSelectedDetails = null;
-        ServerRobotDetailsText.Text = $"Запрашиваю сервисную карточку {robotName}…";
+        ServerRobotDetailsText.Text = $"?????????? ????????? ???????? {robotName}.";
         _serviceMetadata = serviceMetadata;
         _lastTotalMileageMeters = null;
         _lastTotalWorkSeconds = null;
@@ -1314,10 +1157,10 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _liftMaximum = 70;
         _nodesWindow.ConfigureProductModel(serviceMetadata?.ProductModelName, _liftMinimum, _liftMaximum);
         ProductNameHeaderText.Text = normalizedModel ?? (_robot.Profile.Generation > 0
-            ? _robot.Profile.ProductName : "Модель не найдена");
+            ? _robot.Profile.ProductName : "?????? ?? ???????");
         ProductNameHeaderText.ToolTip = serviceMetadata?.ProductModelName is null
-            ? "Product Name отсутствует в локальных данных Mammotion Kit для этого робота."
-            : $"Product Name из локального ответа Mammotion Kit\n{serviceMetadata.Source}";
+            ? "Product Name ??????????? ? ????????? ?????? Mammotion Kit ??? ????? ??????."
+            : $"Product Name ?? ?????????? ?????? Mammotion Kit\n{serviceMetadata.Source}";
 
         if (serviceMetadata?.WarrantyEnd is DateTime serviceEnd)
         {
@@ -1354,7 +1197,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         var robotName = _connectedDevice?.Name ?? (DeviceList.SelectedItem as BleDeviceItem)?.Name;
         if (string.IsNullOrWhiteSpace(robotName))
         {
-            MessageBox.Show(OwnerWindow, "Сначала выберите или подключите робота.", "Получение модели",
+            MessageBox.Show(OwnerWindow, "??????? ???????? ??? ?????????? ??????.", "????????? ??????",
                 MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
@@ -1363,10 +1206,10 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         if (_connectedDevice is not null) ApplyRobotIdentity(_connectedDevice, _robot.Profile);
         if (_connectedDevice is not null && _mammotionService.IsAuthenticated)
             await RefreshMatchingServerRobotAsync();
-        if (ProductNameHeaderText.Text == "Модель не найдена")
+        if (ProductNameHeaderText.Text == "?????? ?? ???????")
             MessageBox.Show(OwnerWindow,
-                "Product Model Name не найден. Проверьте сервисную авторизацию и точное BLE-имя подключённого робота.",
-                "Модель не найдена", MessageBoxButton.OK, MessageBoxImage.Information);
+                "Product Model Name ?? ??????. ????????? ????????? ??????????? ? ?????? BLE-??? ????????????? ??????.",
+                "?????? ?? ???????", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
     private void ApplyRobotIdentity(BleDeviceItem device, RobotProfile profile)
@@ -1402,46 +1245,37 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             ProductNameHeaderText.Text =
                 displayProductName.Equals("Unknown product", StringComparison.OrdinalIgnoreCase) ||
                 displayProductName.Equals("Mammotion mower", StringComparison.OrdinalIgnoreCase)
-                    ? (profile.Generation == 2 ? "LUBA 2" : "Модель не подтверждена")
+                    ? (profile.Generation == 2 ? "LUBA 2" : "?????? ?? ????????????")
                     : displayProductName;
             ApplyLocalProductTooltip();
         }
         _liftMinimum = 25;
         _liftMaximum = 70;
         ProfileHeaderText.Text = profile.HardwareCode;
-        ProfileHeaderText.ToolTip = $"Аппаратный профиль: {profile.HardwareCode}. Это не коммерческое название модели.";
+        ProfileHeaderText.ToolTip = $"?????????? ???????: {profile.HardwareCode}. ??? ?? ???????????? ???????? ??????.";
         ProfileHeaderText.Foreground = (System.Windows.Media.Brush)FindResource(
             profile.HardwareCode == "UNKNOWN" ? "WarnBrush" : "AccentBrush");
         NavSystemsButton.IsEnabled = true;
-        NavSystemsButton.ToolTip = "Параметры MCU, IMU, памяти, камер и связи в реальном времени";
+        NavSystemsButton.ToolTip = "????????? MCU, IMU, ??????, ????? ? ????? ? ???????? ???????";
         LidarHeaderIcon.Foreground = (System.Windows.Media.Brush)FindResource(
             profile.Capabilities.Lidar ? "AccentBrush" : "MutedBrush");
         LidarHeaderIcon.ToolTip = profile.Capabilities.Lidar
-            ? "LiDAR поддерживается текущей моделью"
-            : "LiDAR не заявлен для текущей модели";
+            ? "LiDAR ?????????????? ??????? ???????"
+            : "LiDAR ?? ??????? ??? ??????? ??????";
     }
 
     private async Task LoadSavedErrorHistoryAsync(RobotIdentity identity, long generation)
     {
         var savedErrors = await Task.Run(() => _errorHistoryStore.LoadFor(identity));
-        if (savedErrors.Entries.Count == 0 ||
-            generation != Interlocked.Read(ref _connectedRobotGeneration)) return;
-        await Dispatcher.InvokeAsync(() =>
-        {
-            // Never let a late per-robot BLE cache replace a newer cloud result
-            // or overwrite another connected robot's history.
-            if (_hasErrorHistory || !_robot.IsConnected ||
-                !string.Equals(_connectedDevice?.Name, identity.RobotName,
-                    StringComparison.OrdinalIgnoreCase)) return;
-            _nodesWindow.ApplyErrorHistory(savedErrors);
-        });
+        if (savedErrors.Entries.Count == 0 || generation != Interlocked.Read(ref _connectedRobotGeneration)) return;
+        await Dispatcher.InvokeAsync(() => _nodesWindow.ApplyErrorHistory(savedErrors));
     }
 
     private void RobotOnProfileChanged(RobotProfile profile) => _ = Dispatcher.BeginInvoke(new Action(() =>
     {
         if (_connectedDevice is not null) ApplyRobotIdentity(_connectedDevice, profile);
-        StatusText.Text = $"Профиль определён: {profile.DisplayName} · " +
-                          $"LiDAR: {(profile.Capabilities.Lidar ? "да" : "нет")}";
+        StatusText.Text = $"??????? ?????????: {profile.DisplayName} � " +
+                          $"LiDAR: {(profile.Capabilities.Lidar ? "??" : "???")}";
     }));
 
     private async Task InitializeServiceCapabilitiesAsync()
@@ -1449,21 +1283,20 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         Exception? lastError = null;
         for (var attempt = 1; attempt <= 3; attempt++)
         {
-            if (_bmsDiscoveryActive) return;
             await Dispatcher.InvokeAsync(() =>
             {
-                StatusText.Text = $"Инициализация {_robot.Profile.HardwareCode}: PDT {attempt}/3…";
-                ServiceModeHeaderText.Text = $"PDT {attempt}/3 · LIVE ON";
+                StatusText.Text = $"????????????? {_robot.Profile.HardwareCode}: PDT {attempt}/3.";
+                ServiceModeHeaderText.Text = $"PDT {attempt}/3 � LIVE ON";
             });
             try
             {
                 await _robot.EnterServiceModeAsync();
                 await Dispatcher.InvokeAsync(() =>
                 {
-                    StatusText.Text = $"Инициализация завершена · {_robot.Profile.DisplayName}";
-                    ServiceModeHeaderText.Text = "PDT ON · LIVE ON";
+                    StatusText.Text = $"????????????? ????????? � {_robot.Profile.DisplayName}";
+                    ServiceModeHeaderText.Text = "PDT ON � LIVE ON";
                 });
-                if (!_bmsDiscoveryActive && _robot.Profile.Capabilities.Lidar)
+                if (_robot.Profile.Capabilities.Lidar)
                     await _robot.RequestLidarHealthAsync();
 
                 // PDT_INFO 54 is operator-initiated, not a startup background probe.
@@ -1478,8 +1311,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         }
         await Dispatcher.InvokeAsync(() =>
         {
-            StatusText.Text = $"BLE и монитор доступны; PDT будет повторён при запуске теста: {lastError?.Message}";
-            ServiceModeHeaderText.Text = "PDT RETRY · LIVE ON";
+            StatusText.Text = $"BLE ? ??????? ????????; PDT ????? ???????? ??? ??????? ?????: {lastError?.Message}";
+            ServiceModeHeaderText.Text = "PDT RETRY � LIVE ON";
         });
     }
 
@@ -1487,7 +1320,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     {
         if (!_robot.IsConnected)
         {
-            _nodesWindow.ApplyGuidedDiagnosticFailure(kind, "Сначала подключите робота по BLE.");
+            _nodesWindow.ApplyGuidedDiagnosticFailure(kind, "??????? ?????????? ?????? ?? BLE.");
             return;
         }
         using var serviceTraffic = _bleWorkload.Enter(BleWorkloadMode.Service);
@@ -1498,17 +1331,17 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             if (isolateAgc)
             {
                 _prioritySystemDiagnosticPending = true;
-                StatusText.Text = "AGCL: приостанавливаю телеметрию и включаю PDT…";
+                StatusText.Text = "AGCL: ??????????????? ?????????? ? ??????? PDT.";
                 await StopAutomaticPollingAsync();
             }
             var result = await _robot.RunGuidedDiagnosticAsync(kind);
             _nodesWindow.ApplyGuidedDiagnosticResult(result);
-            StatusText.Text = $"{result.Title}: {(result.Passed ? "PASS" : "FAIL")} · {result.Summary}";
+            StatusText.Text = $"{result.Title}: {(result.Passed ? "PASS" : "FAIL")} � {result.Summary}";
         }
         catch (Exception error)
         {
             _nodesWindow.ApplyGuidedDiagnosticFailure(kind, error.Message);
-            StatusText.Text = $"Сервисный тест не завершён: {error.Message}";
+            StatusText.Text = $"????????? ???? ?? ????????: {error.Message}";
         }
         finally
         {
@@ -1523,26 +1356,10 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private async Task DisconnectRobotAsync()
     {
         _manualDisconnectInProgress = true;
-        _idleMaintenanceCancellation?.Cancel();
-        _idleBleGeneration = -1;
-        _bleWasEstablished = false;
-        _bleLossSince = null;
         try
         {
         _reconnectCancellation?.Cancel();
-        Interlocked.Increment(ref _connectedRobotGeneration);
-        if (_reconnectTask is { } reconnectTask)
-        {
-            try { await reconnectTask; }
-            catch (OperationCanceledException) { }
-            catch (Exception error)
-            {
-                StatusText.Text = $"Ожидание BLE остановлено: {error.Message}";
-            }
-            _reconnectTask = null;
-        }
         _preferredWifiCheckCancellation?.Cancel();
-        _preferredWifiDeferred = false;
         _complexScenarioCancellation?.Cancel();
         await StopLiftCycleAsync();
         await StopWheelTestAsync();
@@ -1556,7 +1373,6 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _lastRobotReportedSocAt = null;
         _lastBmsLevel = null;
         _lastBmsCurrent = null;
-        _lastBmsCurrentSampleAt = null;
         _lastBmsChargeState = null;
         _lastBmsSampleAt = null;
         _lastStationTemperature = null;
@@ -1569,7 +1385,6 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _workspaceVioStatus = null;
         _workspaceLidarHealthy = null;
         _lastWheelSpeedAbs = null;
-        _lastWheelLinearSpeedAbs = null;
         _lastCutterRpm = null;
         _lastPacketReceivedAt = DateTimeOffset.MinValue;
         Interlocked.Increment(ref _connectedRobotGeneration);
@@ -1584,29 +1399,29 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _chargingSessions.ObservationEnabled = true;
         _nodesWindow.ResetLiveTelemetry();
         _nodesWindow.SetChargingSessions([]);
-        RobotNameHeaderText.Text = "—";
-        ProductNameHeaderText.Text = "—";
-        FirmwareHeaderText.Text = "—";
-        SocHeaderText.Text = "— %";
-        HeaderVoltageText.Text = "— V";
+        RobotNameHeaderText.Text = "-";
+        ProductNameHeaderText.Text = "-";
+        FirmwareHeaderText.Text = "-";
+        SocHeaderText.Text = "- %";
+        HeaderVoltageText.Text = "- V";
         HeaderBatteryFill.BeginAnimation(FrameworkElement.WidthProperty, null);
         HeaderBatteryFill.BeginAnimation(UIElement.OpacityProperty, null);
         HeaderBatteryFill.Width = 0;
         HeaderBatteryFill.Opacity = 0.8;
         HeaderBatteryFill.Fill = new SolidColorBrush(System.Windows.Media.Color.FromRgb(83, 100, 122));
-        HeaderBatteryBorder.ToolTip = "Напряжение — V\nТок — A";
+        HeaderBatteryBorder.ToolTip = "?????????? - V\n??? - A";
         BleHeaderIcon.Foreground = WifiHeaderIcon.Foreground = CellularHeaderIcon.Foreground =
             VioHeaderIcon.Foreground = LidarHeaderIcon.Foreground =
             RtkHeaderIcon.Foreground = (System.Windows.Media.Brush)FindResource("MutedBrush");
-        BleHeaderIcon.ToolTip = "Bluetooth: не подключён";
-        WifiHeaderIcon.ToolTip = "Wi‑Fi: нет данных";
-        CellularHeaderIcon.ToolTip = "4G: нет данных";
-        VioHeaderIcon.ToolTip = "VIO: нет данных";
-        LidarHeaderIcon.ToolTip = "LiDAR: нет данных";
-        RtkHeaderIcon.ToolTip = "RTK: нет данных";
+        BleHeaderIcon.ToolTip = "Bluetooth: ?? ?????????";
+        WifiHeaderIcon.ToolTip = "Wi-Fi: ??? ??????";
+        CellularHeaderIcon.ToolTip = "4G: ??? ??????";
+        VioHeaderIcon.ToolTip = "VIO: ??? ??????";
+        LidarHeaderIcon.ToolTip = "LiDAR: ??? ??????";
+        RtkHeaderIcon.ToolTip = "RTK: ??? ??????";
         ResetHeaderSignalIndicators();
         BleHeaderStatusText.Text = "OFF";
-        CurrentStateHeaderText.Text = "Нет данных";
+        CurrentStateHeaderText.Text = "??? ??????";
         UpdateMainRobotStateUi();
         UpdateActiveErrorsHeader();
         UpdateConnectionHealth();
@@ -1620,12 +1435,10 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private void ClearDisconnectedTelemetryUi()
     {
         _preferredWifiCheckCancellation?.Cancel();
-        _preferredWifiDeferred = false;
         _lastRobotReportedSoc = null;
         _lastRobotReportedSocAt = null;
         _lastBmsLevel = null;
         _lastBmsCurrent = null;
-        _lastBmsCurrentSampleAt = null;
         _lastBmsChargeState = null;
         _lastBmsSampleAt = null;
         _lastStationTemperature = null;
@@ -1636,7 +1449,6 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _workspaceVioStatus = null;
         _workspaceLidarHealthy = null;
         _lastWheelSpeedAbs = null;
-        _lastWheelLinearSpeedAbs = null;
         _lastCutterRpm = null;
         _lastRtkStatus = null;
         _lastPacketReceivedAt = DateTimeOffset.MinValue;
@@ -1648,31 +1460,31 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _loadedLocalErrorHistoryKey = null;
         _chargingSessions.ObservationEnabled = true;
         _nodesWindow.ResetLiveTelemetry();
-        RobotNameHeaderText.Text = "—";
-        ProductNameHeaderText.Text = "—";
-        ProductNameHeaderText.ToolTip = "Модель будет обновлена после восстановления связи с роботом.";
-        FirmwareHeaderText.Text = "—";
-        ProfileHeaderText.Text = "—";
-        ServerRobotDetailsText.Text = "BLE-связь потеряна; карточка робота очищена до переподключения.";
-        SocHeaderText.Text = "— %";
-        HeaderVoltageText.Text = "— V";
+        RobotNameHeaderText.Text = "-";
+        ProductNameHeaderText.Text = "-";
+        ProductNameHeaderText.ToolTip = "?????? ????? ????????? ????? ?????????????? ????? ? ???????.";
+        FirmwareHeaderText.Text = "-";
+        ProfileHeaderText.Text = "-";
+        ServerRobotDetailsText.Text = "BLE-????? ????????; ???????? ?????? ??????? ?? ???????????????.";
+        SocHeaderText.Text = "- %";
+        HeaderVoltageText.Text = "- V";
         HeaderBatteryFill.BeginAnimation(FrameworkElement.WidthProperty, null);
         HeaderBatteryFill.BeginAnimation(UIElement.OpacityProperty, null);
         HeaderBatteryFill.Width = 0;
         HeaderBatteryFill.Opacity = 0.8;
         HeaderBatteryFill.Fill = new SolidColorBrush(System.Windows.Media.Color.FromRgb(83, 100, 122));
-        HeaderBatteryBorder.ToolTip = "Напряжение — V\nТок — A";
+        HeaderBatteryBorder.ToolTip = "?????????? - V\n??? - A";
         BleHeaderIcon.Foreground = WifiHeaderIcon.Foreground = CellularHeaderIcon.Foreground =
             VioHeaderIcon.Foreground = LidarHeaderIcon.Foreground =
             RtkHeaderIcon.Foreground = (System.Windows.Media.Brush)FindResource("MutedBrush");
-        WifiHeaderIcon.ToolTip = "Wi‑Fi: нет данных";
-        CellularHeaderIcon.ToolTip = "4G: нет данных";
-        VioHeaderIcon.ToolTip = "VIO: нет данных";
-        LidarHeaderIcon.ToolTip = "LiDAR: нет данных";
-        RtkHeaderIcon.ToolTip = "RTK: нет данных";
+        WifiHeaderIcon.ToolTip = "Wi-Fi: ??? ??????";
+        CellularHeaderIcon.ToolTip = "4G: ??? ??????";
+        VioHeaderIcon.ToolTip = "VIO: ??? ??????";
+        LidarHeaderIcon.ToolTip = "LiDAR: ??? ??????";
+        RtkHeaderIcon.ToolTip = "RTK: ??? ??????";
         ResetHeaderSignalIndicators();
         BleHeaderStatusText.Text = "OFF";
-        CurrentStateHeaderText.Text = "Нет подключения";
+        CurrentStateHeaderText.Text = "??? ???????????";
         UpdateMainRobotStateUi();
         UpdateActiveErrorsHeader();
     }
@@ -1720,90 +1532,37 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private async Task OpenErrorHistoryAsync()
     {
         _nodesWindow.ShowAndActivate(OwnerWindow, "history");
-        // Navigation is UI-only. Manual/automatic retrieval happens via Mammotion
-        // Service for the *currently connected* BLE robot, never a typed remote name.
+        // Opening the tab is intentionally UI-only. A BLE history read can take several
+        // seconds and must never block navigation; the user can explicitly repeat it from
+        // inside the section while automatic collection continues in the background.
         if (!_hasErrorHistory)
             _nodesWindow.SetErrorHistoryStatus(_robot.IsConnected
-                ? "История ещё не загружена. Нажмите «Получить с сервера» либо дождитесь облачного обновления."
-                : "Подключите робота по BLE для получения облачной истории его ошибок.");
+                ? "??????? ??? ?? ?????????. ??????? �????????? ??????� ???? ????????? ???????? ??????????."
+                : "???????????? ? ??????. ??????????? ????????? ??????? ????????? ?????????.");
         await Task.CompletedTask;
-    }
-
-    private int _cloudErrorHistoryRequestId;
-
-    private static RobotErrorHistorySnapshot BuildCloudErrorSnapshot(MammotionCloudErrorHistory cloud)
-    {
-        var events = cloud.Entries.Select(entry =>
-        {
-            if (!int.TryParse(entry.Code, System.Globalization.NumberStyles.Integer,
-                    System.Globalization.CultureInfo.InvariantCulture, out var code))
-                throw new InvalidOperationException($"Сервер вернул нечисловой код ошибки: {entry.Code}");
-            var reference = ErrorCatalog.Lookup(code);
-            return new RobotErrorOccurrence(
-                entry.ParsedTime, code,
-                entry.Description is "" or "—" ? reference.Name : entry.Description,
-                entry.Solution, reference.Node, Source: "MAMMOTION_CLOUD");
-        }).OrderByDescending(entry => entry.Time ?? DateTimeOffset.MinValue).ToArray();
-        return new RobotErrorHistorySnapshot(
-            events, events.Length, null, [], SourceLabel: "MAMMOTION_CLOUD");
     }
 
     private async Task RefreshErrorHistoryAsync(bool showFailure)
     {
-        if (!_robot.IsConnected || _connectedDevice is null)
+        if (!_robot.IsConnected)
         {
-            _nodesWindow.SetErrorHistoryStatus(
-                "Подключите робота по BLE. История будет получена с Mammotion Service по его имени.", true);
+            _nodesWindow.SetErrorHistoryStatus("??????? ???????????? ? ??????.", true);
             return;
         }
 
-        var generation = Interlocked.Read(ref _connectedRobotGeneration);
-        await RefreshCloudErrorHistoryAsync(_connectedDevice.Name, showFailure, generation);
-    }
-
-    private async Task RefreshCloudErrorHistoryAsync(
-        string exactDeviceName, bool showFailure, long expectedConnectionGeneration)
-    {
-        if (!_robot.IsConnected ||
-            expectedConnectionGeneration != Interlocked.Read(ref _connectedRobotGeneration) ||
-            !string.Equals(_connectedDevice?.Name, exactDeviceName, StringComparison.OrdinalIgnoreCase))
-            return;
-        var requestId = Interlocked.Increment(ref _cloudErrorHistoryRequestId);
-        _nodesWindow.SetErrorHistoryLoading(
-            $"Mammotion Service · запрашиваю облачную историю {exactDeviceName}…");
-        using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(35));
+        _nodesWindow.SetErrorHistoryLoading("????? ??????? ?? ????????? ??????? ? ?????? ??????.");
         try
         {
-            var cloud = await _mammotionService.GetCloudErrorHistoryAsync(exactDeviceName,
-                cancellation.Token);
-            // Ignore responses for a disconnected or switched robot, including
-            // manual lookups. The BLE-selected robot determines the server key.
-            if (requestId != Volatile.Read(ref _cloudErrorHistoryRequestId) ||
-                expectedConnectionGeneration != Interlocked.Read(ref _connectedRobotGeneration) ||
-                !_robot.IsConnected ||
-                !string.Equals(_connectedDevice?.Name, exactDeviceName,
-                    StringComparison.OrdinalIgnoreCase))
-                return;
-            var snapshot = BuildCloudErrorSnapshot(cloud);
+            var history = await MergeErrorHistoryAsync(await _robot.RequestErrorHistoryAsync());
             _hasErrorHistory = true;
-            _nodesWindow.ApplyErrorHistory(snapshot);
-        }
-        catch (OperationCanceledException)
-        {
-            if (requestId != Volatile.Read(ref _cloudErrorHistoryRequestId) ||
-                expectedConnectionGeneration != Interlocked.Read(ref _connectedRobotGeneration)) return;
-            _nodesWindow.SetErrorHistoryStatus(
-                "Mammotion Service · тайм-аут чтения истории текущего робота.", true);
+            _nodesWindow.ApplyErrorHistory(history);
         }
         catch (Exception error)
         {
-            if (requestId != Volatile.Read(ref _cloudErrorHistoryRequestId) ||
-                expectedConnectionGeneration != Interlocked.Read(ref _connectedRobotGeneration)) return;
-            _nodesWindow.SetErrorHistoryStatus(
-                "Mammotion Service · " + error.Message, true);
+            _nodesWindow.SetErrorHistoryStatus(error.Message, true);
             if (showFailure)
-                MessageBox.Show(OwnerWindow, error.Message,
-                    "Ошибка облачной истории", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(OwnerWindow, error.Message, "??????? ??????", MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
         }
     }
 
@@ -1811,20 +1570,33 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     {
         try
         {
-            // The cloud query is independent from BLE's long-running history service
-            // and must never block its telemetry lane.
-            await Task.Delay(1500);
-            if (generation != Interlocked.Read(ref _connectedRobotGeneration) ||
-                !_robot.IsConnected || _hasErrorHistory) return;
-            var name = _connectedDevice?.Name;
-            if (string.IsNullOrWhiteSpace(name)) return;
-            await RefreshCloudErrorHistoryAsync(name, showFailure: false, generation);
+            // AGCL/PDT startup has transport priority. History is still automatic, but starts
+            // only after the first service window so it cannot starve positioning telemetry.
+            await Task.Delay(_robot.Profile.IsMini ? 6500 : 3500);
+            for (var wait = 0; wait < 20 && _prioritySystemDiagnosticPending; wait++)
+                await Task.Delay(250);
+            if (generation != Interlocked.Read(ref _connectedRobotGeneration) || !_robot.IsConnected || _hasErrorHistory)
+                return;
+            if (_robot.IsErrorHistoryReadActive) return;
+            await Dispatcher.InvokeAsync(() =>
+                _nodesWindow.SetErrorHistoryLoading("????????????? ????? ??????? ?????? ?? ?????? ??????."));
+            var history = await MergeErrorHistoryAsync(await _robot.RequestErrorHistoryAsync());
+            if (generation != Interlocked.Read(ref _connectedRobotGeneration) || !_robot.IsConnected) return;
+            await Dispatcher.InvokeAsync(() =>
+            {
+                _hasErrorHistory = true;
+                _nodesWindow.ApplyErrorHistory(history);
+            });
+        }
+        catch (InvalidOperationException error) when (error.Message.Contains("??? ???????????", StringComparison.OrdinalIgnoreCase))
+        {
+            // A manual read won the race; its normal completion path updates the same UI.
         }
         catch (Exception error)
         {
-            if (generation == Interlocked.Read(ref _connectedRobotGeneration))
-                _nodesWindow.SetErrorHistoryStatus(
-                    "Облачная история ещё не загружена: " + error.Message, true);
+            if (generation != Interlocked.Read(ref _connectedRobotGeneration)) return;
+            await Dispatcher.InvokeAsync(() => _nodesWindow.SetErrorHistoryStatus(
+                $"?????????????? ?????? ??????? ?? ?????????: {error.Message}. ???????? ?????? �????????? ??????�.", true));
         }
     }
 
@@ -1844,52 +1616,62 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private async Task SetLiftHeightFromNodesAsync(int height)
     {
-        EnsureStressStopConfirmed();
-        CaptureUiMarker("ACTUATOR REQUEST · LIFT", $"target={height} mm; connected={_robot.IsConnected}");
+        CaptureUiMarker("ACTUATOR REQUEST � LIFT", $"target={height} mm; connected={_robot.IsConnected}");
         if (!_robot.IsConnected)
         {
-            CaptureUiMarker("ACTUATOR BLOCKED · LIFT", "BLE disconnected");
-            throw new InvalidOperationException("Сначала подключитесь к роботу.");
+            CaptureUiMarker("ACTUATOR BLOCKED � LIFT", "BLE disconnected");
+            throw new InvalidOperationException("??????? ???????????? ? ??????.");
         }
-        if (_lastRobotSystemStatus is 3 or 4 or 5 or 7 or 8)
+        if (IsChargingConfirmed())
         {
-            CaptureUiMarker("ACTUATOR BLOCKED · LIFT",
-                $"work/motion state · status={_lastRobotSystemStatus}; wheel={_lastWheelSpeedAbs:0.000}; cutter={_lastCutterRpm:0}");
-            throw new InvalidOperationException("Робот движется или выполняет рабочее задание. Тест подъёма заблокирован.");
+            CaptureUiMarker("ACTUATOR BLOCKED � LIFT", "charging confirmed");
+            throw new InvalidOperationException("????? ?????? ??????????. ??????? ??? ?? ??????? ????? ?????? ???????.");
+        }
+        if (_lastRobotSystemStatus is 3 or 4 or 5 or 7 or 8 || _lastWheelSpeedAbs is > 0.05 || _lastCutterRpm is > 100)
+        {
+            CaptureUiMarker("ACTUATOR BLOCKED � LIFT",
+                $"work/motion state � status={_lastRobotSystemStatus}; wheel={_lastWheelSpeedAbs:0.000}; cutter={_lastCutterRpm:0}");
+            throw new InvalidOperationException("????? ???????? ??? ????????? ??????? ???????. ???? ??????? ????????????.");
         }
         if (_robot.ReadOnlyFieldMode)
         {
-            CaptureUiMarker("ACTUATOR MODE RELEASE · LIFT",
-                "operator requested service actuator control");
+            CaptureUiMarker("ACTUATOR MODE RELEASE � LIFT",
+                "read-only was inferred but live safety checks show stationary service conditions");
             _robot.SetReadOnlyFieldMode(false);
-            ServiceModeHeaderText.Text = "SERVICE · ACTUATOR";
+            ServiceModeHeaderText.Text = "SERVICE � ACTUATOR";
         }
-        CaptureUiMarker("ACTUATOR DISPATCH · LIFT", $"calling SetLiftHeightAsync / liftMotorSet {height}");
+        CaptureUiMarker("ACTUATOR DISPATCH � LIFT", $"calling SetLiftHeightAsync / liftMotorSet {height}");
         await _robot.SetLiftHeightAsync(height);
     }
 
     private async Task StartLiftCycleAsync(int cycles, int pauseSeconds, int stepMillimeters)
     {
-        EnsureStressStopConfirmed();
         if (!_robot.IsConnected)
         {
-            MessageBox.Show(OwnerWindow, "Сначала подключитесь к роботу.", "Тест подъёма");
+            MessageBox.Show(OwnerWindow, "??????? ???????????? ? ??????.", "???? ???????");
             return;
         }
-        if (_lastRobotSystemStatus is 3 or 4 or 5 or 7 or 8)
+        if (_cuttersStartedByApp || _wheelsStartedByApp)
         {
-            CaptureUiMarker("ACTUATOR BLOCKED · LIFT CYCLE",
-                $"charging/work/motion · status={_lastRobotSystemStatus}; wheel={_lastWheelSpeedAbs:0.000}; cutter={_lastCutterRpm:0}");
-            MessageBox.Show(OwnerWindow, "Тест подъёма недоступен во время штатного задания робота.",
-                "Тест подъёма", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(OwnerWindow, "??????? ?????????? ??????? ? ???????? ??????.", "???? ???????",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        if (IsChargingConfirmed() || _lastRobotSystemStatus is 3 or 4 or 5 or 7 or 8 ||
+            _lastWheelSpeedAbs is > 0.05 || _lastCutterRpm is > 100)
+        {
+            CaptureUiMarker("ACTUATOR BLOCKED � LIFT CYCLE",
+                $"charging/work/motion � status={_lastRobotSystemStatus}; wheel={_lastWheelSpeedAbs:0.000}; cutter={_lastCutterRpm:0}");
+            MessageBox.Show(OwnerWindow, "???? ??????? ???????? ?????? ?? ??????????? ?????? ??? ???????? ???????.",
+                "???? ???????", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
         if (_robot.ReadOnlyFieldMode)
         {
-            CaptureUiMarker("ACTUATOR MODE RELEASE · LIFT CYCLE",
-                "operator requested service actuator control");
+            CaptureUiMarker("ACTUATOR MODE RELEASE � LIFT CYCLE",
+                "read-only was inferred but live safety checks show stationary service conditions");
             _robot.SetReadOnlyFieldMode(false);
-            ServiceModeHeaderText.Text = "SERVICE · ACTUATOR";
+            ServiceModeHeaderText.Text = "SERVICE � ACTUATOR";
         }
 
         await StopLiftCycleAsync();
@@ -1897,7 +1679,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _highSpeedTelemetry = true;
         var cancellationToken = _liftCycleCancellation.Token;
         _nodesWindow.SetLiftCycleState(true,
-            $"Тест запущен · циклов {cycles} · шаг {stepMillimeters} мм · пауза {pauseSeconds} с");
+            $"???? ??????? � ?????? {cycles} � ??? {stepMillimeters} ?? � ????? {pauseSeconds} ?");
         try
         {
             for (var cycle = 1; cycle <= cycles; cycle++)
@@ -1908,21 +1690,21 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     _nodesWindow.SetLiftCycleState(true,
-                        $"Цикл {cycle}/{cycles}: положение {height} мм · шаг {stepMillimeters} мм…");
+                        $"???? {cycle}/{cycles}: ????????? {height} ?? � ??? {stepMillimeters} ??.");
                     await _robot.SetLiftHeightAsync(height);
                     await Task.Delay(TimeSpan.FromSeconds(pauseSeconds), cancellationToken);
                 }
             }
             _nodesWindow.SetLiftCycleState(false,
-                $"PASS · выполнено {cycles} циклов. Проверьте графики времени хода и нагрузки.");
+                $"PASS � ????????? {cycles} ??????. ????????? ??????? ??????? ???? ? ????????.");
         }
         catch (OperationCanceledException)
         {
-            _nodesWindow.SetLiftCycleState(false, "Тест остановлен оператором.");
+            _nodesWindow.SetLiftCycleState(false, "???? ?????????? ??????????.");
         }
         catch (Exception error)
         {
-            _nodesWindow.SetLiftCycleState(false, $"FAIL · цикл прерван: {error.Message}", true);
+            _nodesWindow.SetLiftCycleState(false, $"FAIL � ???? ???????: {error.Message}", true);
         }
         finally
         {
@@ -1954,8 +1736,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private async Task StartCuttingTestAsync(bool safetyConfirmed)
     {
-        EnsureStressStopConfirmed();
-        CaptureUiMarker("ACTUATOR REQUEST · CUTTING",
+        CaptureUiMarker("ACTUATOR REQUEST � CUTTING",
             $"connected={_robot.IsConnected}; status={_lastRobotSystemStatus?.ToString() ?? "null"}; " +
             $"soc={_lastBmsLevel?.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) ?? "null"}; " +
             $"bmsCurrent={_lastBmsCurrent?.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) ?? "null"}; " +
@@ -1963,41 +1744,62 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             $"wheelSpeed={_lastWheelSpeedAbs?.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) ?? "null"}");
         if (!_robot.IsConnected)
         {
-            CaptureUiMarker("ACTUATOR BLOCKED · CUTTING", "BLE disconnected");
-            MessageBox.Show(OwnerWindow, "Сначала подключитесь к роботу.", "LUBA Service Lab");
+            CaptureUiMarker("ACTUATOR BLOCKED � CUTTING", "BLE disconnected");
+            MessageBox.Show(OwnerWindow, "??????? ???????????? ? ??????.", "LUBA Service Lab");
+            return;
+        }
+        if (_wheelsStartedByApp)
+        {
+            CaptureUiMarker("ACTUATOR BLOCKED � CUTTING", "wheel test already active");
+            MessageBox.Show(OwnerWindow, "??????? ?????????? ???????? ??????.", "?????? ????????????",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
         // v0.41.2: do not block actuator TX on UI snapshot age. Read-only polling can lag
         // behind the BLE stream even while the robot is answering wheelShow/knifeShow normally.
         // Physical confirmation happens AFTER the command from matching PDT telemetry.
-        if (_lastRobotSystemStatus is 3 or 4 or 5 or 7 or 8)
+        if (IsChargingConfirmed())
         {
-            CaptureUiMarker("ACTUATOR BLOCKED · CUTTING",
-                $"movement/work state · status={_lastRobotSystemStatus}; wheelSpeed={_lastWheelSpeedAbs:0.000}");
-            MessageBox.Show(OwnerWindow, "Обнаружено движение или рабочий/возвратный режим робота. Тест ножей заблокирован.",
-                "Запуск заблокирован", MessageBoxButton.OK, MessageBoxImage.Warning);
+            CaptureUiMarker("ACTUATOR BLOCKED � CUTTING", "charging confirmed");
+            MessageBox.Show(OwnerWindow, "????? ?????? ??????????. ??????? ??? ?? ??????? ? ?????????? ?? ????????? ?????.",
+                "?????? ????????????", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        if (_lastBmsLevel is < 20)
+        {
+            CaptureUiMarker("ACTUATOR BLOCKED � CUTTING", "SOC below 20%");
+            MessageBox.Show(OwnerWindow, "????? ??????? ???? 20%. ???? ??????? ??????? ????????????.",
+                "????????????? ?????", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        if (_lastWheelSpeedAbs is > 0.05 || _lastRobotSystemStatus is 3 or 4 or 5 or 7 or 8)
+        {
+            CaptureUiMarker("ACTUATOR BLOCKED � CUTTING",
+                $"movement/work state � status={_lastRobotSystemStatus}; wheelSpeed={_lastWheelSpeedAbs:0.000}");
+            MessageBox.Show(OwnerWindow, "?????????? ???????? ??? ???????/?????????? ????? ??????. ???? ????? ????????????.",
+                "?????? ????????????", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
         if (_robot.ReadOnlyFieldMode)
         {
-            CaptureUiMarker("ACTUATOR MODE RELEASE · CUTTING",
-                "operator requested service actuator control");
+            CaptureUiMarker("ACTUATOR MODE RELEASE � CUTTING",
+                "read-only was inferred but live safety checks show stationary service conditions");
             _robot.SetReadOnlyFieldMode(false);
-            ServiceModeHeaderText.Text = "SERVICE · ACTUATOR";
+            ServiceModeHeaderText.Text = "SERVICE � ACTUATOR";
         }
-        CutterTestStatusText.Text = "Команда запуска принята UI · отправляю knifeSet…";
-        _nodesWindow.SetCuttingRunState(false, "Команда запуска принята UI · отправляю knifeSet…");
+        CutterTestStatusText.Text = "??????? ??????? ??????? UI � ????????? knifeSet.";
+        _nodesWindow.SetCuttingRunState(false, "??????? ??????? ??????? UI � ????????? knifeSet.");
         try
         {
-            CaptureUiMarker("ACTUATOR DISPATCH · CUTTING", "calling StartCuttingMotorTestAsync / knifeSet");
+            CaptureUiMarker("ACTUATOR DISPATCH � CUTTING", "calling StartCuttingMotorTestAsync / knifeSet");
             await _robot.StartCuttingMotorTestAsync();
             _cuttersStartedByApp = true;
             _highSpeedTelemetry = true;
             StartCuttersButton.IsEnabled = false;
             StopCuttersButton.IsEnabled = true;
-            CutterTestStatusText.Text = "НОЖИ ЗАПУЩЕНЫ · работают до ручной остановки";
+            CutterTestStatusText.Text = "???? ???????? � ???????? ?? ?????? ?????????";
             CutterTestStatusText.Foreground = (System.Windows.Media.Brush)FindResource("ErrorBrush");
-            _nodesWindow.SetCuttingRunState(true, "НОЖИ ЗАПУЩЕНЫ · работают до ручной остановки");
+            _nodesWindow.SetCuttingRunState(true, "???? ???????? � ???????? ?? ?????? ?????????");
         }
         catch (Exception error)
         {
@@ -2005,10 +1807,10 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             UpdateHighSpeedTelemetryMode();
             StartCuttersButton.IsEnabled = true;
             StopCuttersButton.IsEnabled = false;
-            CutterTestStatusText.Text = "ЗАПУСК НЕ ПОДТВЕРЖДЁН — ножи остановлены";
+            CutterTestStatusText.Text = "?????? ?? ??????????? - ???? ???????????";
             CutterTestStatusText.Foreground = (System.Windows.Media.Brush)FindResource("ErrorBrush");
-            _nodesWindow.SetCuttingRunState(false, "ЗАПУСК НЕ ПОДТВЕРЖДЁН — ножи остановлены", true);
-            MessageBox.Show(OwnerWindow, error.Message, "Не удалось запустить ножи", MessageBoxButton.OK,
+            _nodesWindow.SetCuttingRunState(false, "?????? ?? ??????????? - ???? ???????????", true);
+            MessageBox.Show(OwnerWindow, error.Message, "?? ??????? ????????? ????", MessageBoxButton.OK,
                 MessageBoxImage.Error);
         }
     }
@@ -2026,10 +1828,10 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             }
             catch (Exception error)
             {
-                CutterTestStatusText.Text = $"Не удалось подтвердить остановку: {error.Message}";
+                CutterTestStatusText.Text = $"?? ??????? ??????????? ?????????: {error.Message}";
                 CutterTestStatusText.Foreground = (System.Windows.Media.Brush)FindResource("ErrorBrush");
                 _nodesWindow.SetCuttingRunState(true,
-                    $"Не удалось подтвердить остановку: {error.Message}", true);
+                    $"?? ??????? ??????????? ?????????: {error.Message}", true);
                 return;
             }
         }
@@ -2037,79 +1839,96 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         UpdateHighSpeedTelemetryMode();
         StartCuttersButton.IsEnabled = true;
         StopCuttersButton.IsEnabled = false;
-        CutterTestStatusText.Text = "Режущие моторы остановлены";
+        CutterTestStatusText.Text = "??????? ?????? ???????????";
         CutterTestStatusText.Foreground = (System.Windows.Media.Brush)FindResource("AccentBrush");
-        _nodesWindow.SetCuttingRunState(false, "Режущие моторы остановлены");
+        _nodesWindow.SetCuttingRunState(false, "??????? ?????? ???????????");
     }
 
     private async Task StartWheelTestAsync(double signedSpeed)
     {
-        EnsureStressStopConfirmed();
-        CaptureUiMarker("ACTUATOR REQUEST · WHEELS",
+        CaptureUiMarker("ACTUATOR REQUEST � WHEELS",
             $"speed={signedSpeed:0.0}; connected={_robot.IsConnected}; status={_lastRobotSystemStatus?.ToString() ?? "null"}; " +
             $"soc={_lastBmsLevel?.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) ?? "null"}; " +
             $"bmsCurrent={_lastBmsCurrent?.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) ?? "null"}; " +
             $"chargeState={_lastBmsChargeState?.ToString("0", System.Globalization.CultureInfo.InvariantCulture) ?? "null"}");
         if (!_robot.IsConnected)
         {
-            CaptureUiMarker("ACTUATOR BLOCKED · WHEELS", "BLE disconnected");
-            MessageBox.Show(OwnerWindow, "Сначала подключитесь к роботу.", "LUBA Service Lab");
+            CaptureUiMarker("ACTUATOR BLOCKED � WHEELS", "BLE disconnected");
+            MessageBox.Show(OwnerWindow, "??????? ???????????? ? ??????.", "LUBA Service Lab");
+            return;
+        }
+        if (_cuttersStartedByApp)
+        {
+            CaptureUiMarker("ACTUATOR BLOCKED � WHEELS", "cutting test already active");
+            MessageBox.Show(OwnerWindow, "??????? ?????????? ??????? ??????.", "?????? ????????????",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
         // v0.41.2: stale UI timestamps are not a safety interlock. The command is followed
         // by direct wheelShow confirmation, so a delayed dispatcher snapshot must not suppress TX.
+        if (IsChargingConfirmed())
+        {
+            CaptureUiMarker("ACTUATOR BLOCKED � WHEELS", "charging confirmed");
+            MessageBox.Show(OwnerWindow, "??????? ????? ? ???????? ??????? ? ?????????? ?? ????????? ?????.",
+                "?????? ????????????", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        if (_lastBmsLevel is < 20)
+        {
+            CaptureUiMarker("ACTUATOR BLOCKED � WHEELS", "SOC below 20%");
+            MessageBox.Show(OwnerWindow, "????? ??????? ???? 20%.", "????????????? ?????",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
         if (_lastRobotSystemStatus is 3 or 4 or 5 or 7 or 8)
         {
-            CaptureUiMarker("ACTUATOR BLOCKED · WHEELS",
-                $"work/return state · status={_lastRobotSystemStatus}");
-            MessageBox.Show(OwnerWindow, "Робот находится в рабочем или возвратном режиме.",
-                "Запуск заблокирован", MessageBoxButton.OK, MessageBoxImage.Warning);
+            CaptureUiMarker("ACTUATOR BLOCKED � WHEELS",
+                $"work/return state � status={_lastRobotSystemStatus}");
+            MessageBox.Show(OwnerWindow, "????? ????????? ? ??????? ??? ?????????? ??????.",
+                "?????? ????????????", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        if (_lastCutterRpm is > 100)
+        {
+            CaptureUiMarker("ACTUATOR BLOCKED � WHEELS", $"cutters already rotating � rpm={_lastCutterRpm:0}");
+            MessageBox.Show(OwnerWindow, "??????? ?????? ??? ?????????. ??????? ?????????? ????.",
+                "?????? ????????????", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
         if (_robot.ReadOnlyFieldMode)
         {
-            CaptureUiMarker("ACTUATOR MODE RELEASE · WHEELS",
-                "operator requested service actuator control");
+            CaptureUiMarker("ACTUATOR MODE RELEASE � WHEELS",
+                "read-only was inferred but live safety checks show stationary service conditions");
             _robot.SetReadOnlyFieldMode(false);
-            ServiceModeHeaderText.Text = "SERVICE · ACTUATOR";
+            ServiceModeHeaderText.Text = "SERVICE � ACTUATOR";
         }
 
-        var direction = signedSpeed > 0 ? "вперёд" : "назад";
-        var commandGeneration = Volatile.Read(ref _wheelTestCommandGeneration);
+        var direction = signedSpeed > 0 ? "??????" : "?????";
         // NodesWindow already showed the actuator safety confirmation. Do not ask twice.
-        _nodesWindow.SetWheelRunState(false, "Команда запуска принята UI · отправляю wheelSet…");
+        _nodesWindow.SetWheelRunState(false, "??????? ??????? ??????? UI � ????????? wheelSet.");
         try
         {
-            CaptureUiMarker("ACTUATOR DISPATCH · WHEELS",
+            CaptureUiMarker("ACTUATOR DISPATCH � WHEELS",
                 $"calling StartWheelMotorTestAsync / wheelSet {signedSpeed:0.0} 0");
-            using var startCancellation = new CancellationTokenSource();
-            _wheelStartCancellation = startCancellation;
-            try { await _robot.StartWheelMotorTestAsync(signedSpeed, startCancellation.Token); }
-            finally { _wheelStartCancellation = null; }
+            await _robot.StartWheelMotorTestAsync(signedSpeed);
             _wheelsStartedByApp = true;
-            _currentWheelTestSpeed = signedSpeed;
             _highSpeedTelemetry = true;
             _nodesWindow.SetWheelRunState(true,
-                $"КОЛЁСА ЗАПУЩЕНЫ {direction.ToUpperInvariant()} · скорость {Math.Abs(signedSpeed):0.0}");
-            _nodesWindow.SetWheelCommandDirection(signedSpeed);
+                $"?????? ???????? {direction.ToUpperInvariant()} � ???????? {Math.Abs(signedSpeed):0.0}");
         }
         catch (Exception error)
         {
             _wheelsStartedByApp = false;
             UpdateHighSpeedTelemetryMode();
-            if (commandGeneration != Volatile.Read(ref _wheelTestCommandGeneration)) return;
-            _nodesWindow.SetWheelRunState(false, "ЗАПУСК НЕ ПОДТВЕРЖДЁН — колёса остановлены", true);
-            MessageBox.Show(OwnerWindow, error.Message, "Не удалось запустить колёса", MessageBoxButton.OK,
+            _nodesWindow.SetWheelRunState(false, "?????? ?? ??????????? - ?????? ???????????", true);
+            MessageBox.Show(OwnerWindow, error.Message, "?? ??????? ????????? ??????", MessageBoxButton.OK,
                 MessageBoxImage.Error);
         }
     }
 
     private async Task StopWheelTestAsync()
     {
-        Interlocked.Increment(ref _wheelTestCommandGeneration);
-        _wheelTransitionCancellation?.Cancel();
-        _wheelStartCancellation?.Cancel();
-        if ((_wheelsStartedByApp || _wheelTransitionCancellation is not null || _wheelStartCancellation is not null) && _robot.IsConnected)
+        if (_wheelsStartedByApp && _robot.IsConnected)
         {
             try
             {
@@ -2118,83 +1937,24 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             catch (Exception error)
             {
                 _nodesWindow.SetWheelRunState(true,
-                    $"Не удалось подтвердить остановку: {error.Message}", true);
+                    $"?? ??????? ??????????? ?????????: {error.Message}", true);
                 return;
             }
         }
         _wheelsStartedByApp = false;
-        _currentWheelTestSpeed = 0;
         UpdateHighSpeedTelemetryMode();
-        _nodesWindow.SetWheelRunState(false, "Колёсные моторы остановлены");
-    }
-
-    private double _currentWheelTestSpeed;
-    private int _wheelTestCommandGeneration;
-    private readonly SemaphoreSlim _wheelTestCommandGate = new(1, 1);
-    private CancellationTokenSource? _wheelTransitionCancellation;
-    private CancellationTokenSource? _wheelStartCancellation;
-
-    private async Task UpdateWheelTestCommandAsync(double signedSpeed)
-    {
-        var generation = Volatile.Read(ref _wheelTestCommandGeneration);
-        await _wheelTestCommandGate.WaitAsync();
-        try
-        {
-            if (generation != Volatile.Read(ref _wheelTestCommandGeneration) || !_wheelsStartedByApp)
-                return;
-            if (Math.Sign(signedSpeed) != Math.Sign(_currentWheelTestSpeed))
-            {
-                // Reversing under load would jerk the chassis. Stop first, then
-                // start the verified four-wheel test in the other direction.
-                await _robot.StopWheelMotorsImmediatelyAsync();
-                _wheelsStartedByApp = false;
-                _currentWheelTestSpeed = 0;
-                var transition = new CancellationTokenSource();
-                _wheelTransitionCancellation = transition;
-                await Task.Delay(350, transition.Token);
-                if (generation != Volatile.Read(ref _wheelTestCommandGeneration)) return;
-                await _robot.StartWheelMotorTestAsync(signedSpeed, transition.Token);
-                if (generation != Volatile.Read(ref _wheelTestCommandGeneration))
-                {
-                    await _robot.StopWheelMotorsImmediatelyAsync();
-                    return;
-                }
-                _wheelsStartedByApp = true;
-            }
-            else
-            {
-                await _robot.UpdateWheelMotorTestSpeedAsync(signedSpeed);
-            }
-            _currentWheelTestSpeed = signedSpeed;
-            _nodesWindow.SetWheelRunState(true,
-                $"КОЛЁСА ЗАПУЩЕНЫ {(signedSpeed > 0 ? "ВПЕРЁД" : "НАЗАД")} · скорость {Math.Abs(signedSpeed):0.0}");
-            _nodesWindow.SetWheelCommandDirection(signedSpeed);
-        }
-        catch (Exception error)
-        {
-            try { await _robot.StopWheelMotorsImmediatelyAsync(); } catch { }
-            _wheelsStartedByApp = false;
-            _currentWheelTestSpeed = 0;
-            _nodesWindow.SetWheelRunState(false, $"Изменение движения не выполнено: {error.Message}", true);
-        }
-        finally
-        {
-            _wheelTransitionCancellation?.Dispose();
-            _wheelTransitionCancellation = null;
-            _wheelTestCommandGate.Release();
-        }
+        _nodesWindow.SetWheelRunState(false, "???????? ?????? ???????????");
     }
 
     private async Task StartDischargeLoadAsync(DischargeLoadOptions options)
     {
-        EnsureStressStopConfirmed();
         if (!_robot.IsConnected)
-            throw new InvalidOperationException("Сначала подключитесь к роботу.");
+            throw new InvalidOperationException("??????? ???????????? ? ??????.");
 
         await StopDischargeLoadAsync();
         try
         {
-            await _chargingSessions.CompleteActiveAsync("Завершено: запущен тест разрядки");
+            await _chargingSessions.CompleteActiveAsync("?????????: ??????? ???? ????????");
             _chargingSessions.ObservationEnabled = false;
             _nodesWindow.SetChargingSuppressed(true);
             await _robot.StartDischargeLoadAsync(options);
@@ -2202,17 +1962,17 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             _wheelsStartedByApp = options.Wheels;
             _highSpeedTelemetry = options.CuttingMotors || options.Wheels || options.LiftMechanism;
             if (options.CuttingMotors)
-                _nodesWindow.SetCuttingRunState(true, "НОЖИ ЗАПУЩЕНЫ · тест разрядки");
+                _nodesWindow.SetCuttingRunState(true, "???? ???????? � ???? ????????");
             if (options.Wheels)
                 _nodesWindow.SetWheelRunState(true,
-                    $"КОЛЁСА ЗАПУЩЕНЫ · тест разрядки · скорость {options.WheelSpeed:0.0}");
+                    $"?????? ???????? � ???? ???????? � ???????? {options.WheelSpeed:0.0}");
 
             if (options.LiftMechanism)
             {
                 _liftCycleCancellation = new CancellationTokenSource();
                 _dischargeLiftTask = RunDischargeLiftLoadAsync(_liftCycleCancellation.Token);
                 _nodesWindow.SetLiftCycleState(true,
-                    $"Подъём: прогон {_liftMaximum} → {_liftMinimum} мм по фактическому положению");
+                    $"?????? ?????????? ??????? ???????? {_liftMinimum}  {_liftMaximum} ??");
             }
         }
         catch
@@ -2225,27 +1985,23 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private async Task UpdateDischargeWheelSpeedAsync(double speed)
     {
         if (!_wheelsStartedByApp)
-            throw new InvalidOperationException("Колёсные моторы не включены в текущий тест.");
+            throw new InvalidOperationException("???????? ?????? ?? ???????? ? ??????? ????.");
         await _robot.UpdateWheelMotorTestSpeedAsync(speed);
         _nodesWindow.SetWheelRunState(true,
-            $"КОЛЁСА РАБОТАЮТ · тест разрядки · скорость изменена на {speed:0.0}");
+            $"?????? ???????? � ???? ???????? � ???????? ???????? ?? {speed:0.0}");
     }
 
     private async Task RunDischargeLiftLoadAsync(CancellationToken cancellationToken)
     {
         try
         {
-            var atMaximum = _lastLiftHeightMm is { } height &&
-                _lastLiftHeightAt is { } at && DateTimeOffset.Now - at < TimeSpan.FromSeconds(3) &&
-                Math.Abs(height - _liftMaximum) <= 3;
-            var target = atMaximum ? _liftMinimum : _liftMaximum;
             while (true)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var commandAt = DateTimeOffset.Now;
-                await _robot.SetLiftHeightAsync(target);
-                await WaitForDischargeLiftTargetAsync(target, commandAt, cancellationToken);
-                target = target == _liftMinimum ? _liftMaximum : _liftMinimum;
+                await _robot.SetLiftHeightAsync(_liftMinimum);
+                await Task.Delay(800, cancellationToken);
+                await _robot.SetLiftHeightAsync(_liftMaximum);
+                await Task.Delay(800, cancellationToken);
             }
         }
         catch (OperationCanceledException)
@@ -2254,56 +2010,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         catch (Exception error)
         {
             await Dispatcher.InvokeAsync(new Action(() =>
-                _nodesWindow.SetLiftCycleState(false, $"Подъём исключён из нагрузки: {error.Message}", true)));
-        }
-        finally
-        {
-            // Hold the observed position when stopping or losing telemetry.
-            if (_robot.IsConnected && _lastLiftHeightMm is { } height &&
-                _lastLiftHeightAt is { } at && DateTimeOffset.Now - at < TimeSpan.FromSeconds(3))
-            {
-                try { await _robot.SetLiftHeightAsync((int)Math.Round(height)); } catch { }
-            }
-        }
-    }
-
-    private async Task WaitForDischargeLiftTargetAsync(int target, DateTimeOffset commandAt,
-        CancellationToken cancellationToken)
-    {
-        var lastStatusAt = DateTimeOffset.MinValue;
-        var lastProbeAt = DateTimeOffset.MinValue;
-        while (true)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (!_robot.IsConnected)
-                throw new InvalidOperationException("связь с роботом потеряна");
-            if (_lastLiftHeightMm is { } height && _lastLiftHeightAt is { } at &&
-                at >= commandAt && DateTimeOffset.Now - at < TimeSpan.FromSeconds(3) &&
-                Math.Abs(height - target) <= 3)
-                return;
-            if (DateTimeOffset.Now - lastStatusAt >= TimeSpan.FromSeconds(1))
-            {
-                var observed = _lastLiftHeightMm is { } actual && _lastLiftHeightAt is { } received &&
-                    DateTimeOffset.Now - received < TimeSpan.FromSeconds(3)
-                    ? $"{actual:0} мм" : "нет свежего положения";
-                _nodesWindow.SetLiftCycleState(true,
-                    $"Подъём к {target} мм · фактически {observed}");
-                lastStatusAt = DateTimeOffset.Now;
-            }
-            if ((_lastLiftHeightAt is null || DateTimeOffset.Now - _lastLiftHeightAt >
-                    TimeSpan.FromSeconds(3)) &&
-                DateTimeOffset.Now - lastProbeAt >= TimeSpan.FromSeconds(5))
-            {
-                lastProbeAt = DateTimeOffset.Now;
-                try { await _robot.RequestFirmwarePdtProbeAsync("pdtinfo:4", cancellationToken); }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
-                catch (Exception probeError)
-                {
-                    _nodesWindow.SetLiftCycleState(true,
-                        $"Подъём к {target} мм · DriverBoard: {probeError.Message}");
-                }
-            }
-            await Task.Delay(250, cancellationToken);
+                _nodesWindow.SetLiftCycleState(false, $"?????? ???????? ?? ????????: {error.Message}", true)));
         }
     }
 
@@ -2317,7 +2024,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         }
         _liftCycleCancellation?.Dispose();
         _liftCycleCancellation = null;
-        _nodesWindow.SetLiftCycleState(false, "Циклическая нагрузка подъёма остановлена");
+        _nodesWindow.SetLiftCycleState(false, "??????????? ???????? ??????? ???????????");
 
         await StopWheelTestAsync();
         await StopCuttingTestAsync();
@@ -2328,39 +2035,48 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private async Task StartStressTestAsync(StressTestRequest request)
     {
-        if (_stressStopUnconfirmed)
-            throw new InvalidOperationException("ОСТАНОВКА НЕ ПОДТВЕРЖДЕНА. Нажмите STOP на роботе и подтвердите остановку повторной проверкой.");
         if (_stressTestCancellation is not null)
-            throw new InvalidOperationException("Stress Test уже выполняется.");
-        if (_reconnectInProgress || _manualDisconnectInProgress)
-            throw new InvalidOperationException("Дождитесь завершения подключения BLE перед стресс-тестом.");
+            throw new InvalidOperationException("Stress Test ??? ???????????.");
         if (!_robot.IsConnected)
-            throw new InvalidOperationException("Сначала подключитесь к роботу.");
-        if (_lastBmsSampleAt is null || DateTimeOffset.Now - _lastBmsSampleAt.Value > TimeSpan.FromSeconds(10) ||
-            _lastBmsCurrentSampleAt is null || DateTimeOffset.Now - _lastBmsCurrentSampleAt.Value > TimeSpan.FromSeconds(10))
-            throw new InvalidOperationException("Нет свежих измерений тока BMS. Дождитесь обновления батареи перед запуском.");
+            throw new InvalidOperationException("??????? ???????????? ? ??????.");
+        if (_lastBmsSampleAt is null || DateTimeOffset.Now - _lastBmsSampleAt.Value > TimeSpan.FromSeconds(10))
+            throw new InvalidOperationException("??? ?????? BMS-??????????. ????????? ?????????? ??????? ????? ????????.");
+        if (_lastBmsLevel is < 20)
+            throw new InvalidOperationException("SOC ???? 20%. Stress Test ???????????? ?? ??????? ???????.");
+        if (IsChargingConfirmed())
+            throw new InvalidOperationException("??????? ????? ? ???????? ??????? ????? Stress Test.");
         if (_lastRobotSystemStatus is 3 or 4 or 5 or 7 or 8)
-            throw new InvalidOperationException("Робот находится в рабочем/возвратном режиме. Сначала остановите штатную работу.");
-        if (_wheelsStartedByApp || _cuttersStartedByApp || _lastWheelSpeedAbs is > 0.05 || _lastCutterRpm is > 100)
-            throw new InvalidOperationException("Остановите все моторы перед стендовой калибровкой.");
-        if (_lastBmsChargeState is > 0 || _lastBmsCurrent is > 0.1)
-            throw new InvalidOperationException("Калибровка доступна только вне зарядки, при разряде BMS.");
+            throw new InvalidOperationException("????? ????????? ? ???????/?????????? ??????. ??????? ?????????? ??????? ??????.");
+
+        var selected = string.Join(", ", new[]
+        {
+            request.Wheels ? "??????" : null,
+            request.CuttingMotors ? "????" : null,
+            request.Lift ? "??????" : null
+        }.Where(value => value is not null));
+        var confirmation = MessageBox.Show(OwnerWindow,
+            $"????? ??????? Full System Stress Test ?? {DurationTextFormatter.Format(request.Duration)}.\n" +
+            $"???????? ????????: {selected}.\n\n" +
+            "????? ?????? ???? ??????? ?????????? ?? ????????? ?????? ? ????????? ?????????? ???????? ? ??????. " +
+            "?????? ?????????? ???? ?????????? ??????? ???????? ???????. ???????????",
+            "????????? Stress Test?", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+        if (confirmation != MessageBoxResult.Yes)
+            throw new InvalidOperationException("?????? Stress Test ??????? ?????????????.");
 
         await StopDischargeLoadAsync();
         _stressTestCancellation = new CancellationTokenSource();
         var token = _stressTestCancellation.Token;
         var startedAt = DateTimeOffset.Now;
         var seed = unchecked((int)(startedAt.UtcTicks ^ _connectedRobotGeneration));
+        var random = new Random(seed);
         _nodesWindow.BeginStressTest(request, _capture.CurrentPath);
-        var currentCalibration = new LubaLinkInspector.Services.BenchCurrentEstimator();
-        _nodesWindow.SetStressCurrentCalibration(currentCalibration);
         _nodesWindow.RecordStressCommand("SEED", seed.ToString(System.Globalization.CultureInfo.InvariantCulture), 0);
         if (request.Wheels)
             _nodesWindow.RecordStressCommand("PROFILE LIMITATION",
-                "Текущий подтверждённый PDT API задаёт общий speed command для колёс; независимые Left/Right commands не имитируются.", 0);
+                "??????? ?????????????? PDT API ?????? ????? speed command ??? ?????; ??????????? Left/Right commands ?? ???????????.", 0);
         if (request.CuttingMotors)
             _nodesWindow.RecordStressCommand("PROFILE LIMITATION",
-                "Для ножей подтверждены только ON/OFF команды; LOW/MID/HIGH не подменяются выдуманным RPM target.", 0);
+                "??? ????? ???????????? ?????? ON/OFF ???????; LOW/MID/HIGH ?? ??????????? ?????????? RPM target.", 0);
         _chargingSessions.ObservationEnabled = false;
         _nodesWindow.SetChargingSuppressed(true);
         _highSpeedTelemetry = true;
@@ -2368,9 +2084,13 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         var cuttersRunning = false;
         var wheelsRunning = false;
         var currentWheelPercent = 0d;
-        var currentWheelDirection = 0;
         var currentCutterPercent = 0d;
         var phaseIndex = 0;
+        var liftTargets = new[] { _liftMinimum, Math.Clamp(_liftMinimum + 10, _liftMinimum, _liftMaximum), _liftMaximum,
+            Math.Clamp(_liftMaximum - 15, _liftMinimum, _liftMaximum) };
+        var nextPeakAt = startedAt.AddSeconds(request.PeakLoadEnabled
+            ? random.Next(request.PeakIntervalMinSeconds, request.PeakIntervalMaxSeconds + 1)
+            : int.MaxValue / 1000);
         // Workshop-only plan: no lawn navigation, independent side commands or unverified knife RPM writes.
 
         async Task SetWheelsAsync(double percent, bool peak = false)
@@ -2393,23 +2113,10 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                     _wheelsStartedByApp = false;
                 }
                 currentWheelPercent = 0;
-                currentWheelDirection = 0;
                 _nodesWindow.RecordStressCommand("MOTOR STOP", "wheels=0%", CalculateLoad(), 0);
                 return;
             }
             var signedSpeed = Math.Clamp(limited / 100.0 * 1.2, 0.2, 1.2) * Math.Sign(percent == 0 ? 1 : percent);
-            var requestedDirection = Math.Sign(signedSpeed);
-            if (wheelsRunning && currentWheelDirection != 0 && requestedDirection != currentWheelDirection)
-            {
-                await _robot.StopWheelMotorsImmediatelyAsync();
-                wheelsRunning = false;
-                _wheelsStartedByApp = false;
-                currentWheelPercent = 0;
-                currentWheelDirection = 0;
-                _nodesWindow.RecordStressCommand("DIRECTION CHANGE", "wheels STOP · neutral dwell 1 s", CalculateLoad(), 0);
-                await Task.Delay(TimeSpan.FromSeconds(1), token);
-                CheckSafety();
-            }
             if (!wheelsRunning)
             {
                 await _robot.StartWheelMotorTestAsync(signedSpeed);
@@ -2418,10 +2125,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             }
             else await _robot.UpdateWheelMotorTestSpeedAsync(signedSpeed);
             currentWheelPercent = Math.CopySign(limited, percent);
-            currentWheelDirection = requestedDirection;
-            _nodesWindow.SetWheelRunState(true, $"STRESS · wheels {currentWheelPercent:+0;-0;0}%");
+            _nodesWindow.SetWheelRunState(true, $"STRESS � wheels {currentWheelPercent:+0;-0;0}%");
             _nodesWindow.RecordStressCommand(peak ? "MOTOR PEAK" : "MOTOR LOAD",
-                $"wheel command {currentWheelPercent:+0;-0;0}% · speed command {signedSpeed:+0.00;-0.00;0.00}",
+                $"wheel command {currentWheelPercent:+0;-0;0}% � speed command {signedSpeed:+0.00;-0.00;0.00}",
                 CalculateLoad(), currentWheelPercent);
         }
 
@@ -2437,7 +2143,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 cuttersRunning = true;
                 _cuttersStartedByApp = true;
                 currentCutterPercent = 100;
-                _nodesWindow.SetCuttingRunState(true, "STRESS · cutters ON");
+                _nodesWindow.SetCuttingRunState(true, "STRESS � cutters ON");
                 _nodesWindow.RecordStressCommand(peak ? "CUTTING PEAK" : "CUTTING START",
                     "cutting command ON (protocol has no verified variable RPM command)", CalculateLoad(), cutterCommandPercent: 100);
             }
@@ -2447,7 +2153,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 cuttersRunning = false;
                 _cuttersStartedByApp = false;
                 currentCutterPercent = 0;
-                _nodesWindow.SetCuttingRunState(false, "STRESS · cutters OFF");
+                _nodesWindow.SetCuttingRunState(false, "STRESS � cutters OFF");
                 _nodesWindow.RecordStressCommand("CUTTING STOP", "cutting command OFF", CalculateLoad(), cutterCommandPercent: 0);
             }
         }
@@ -2460,19 +2166,18 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             catch (OperationCanceledException) { throw; }
             catch (Exception error)
             {
-                _nodesWindow.SuppressStressActuatorGroup("WHEEL", $"Команда привода: {error.Message}");
+                _nodesWindow.SuppressStressActuatorGroup("WHEEL", $"??????? ???????: {error.Message}");
                 try { await _robot.StopWheelMotorsImmediatelyAsync(); }
                 catch (Exception stopError)
                 {
                     _nodesWindow.RecordStressAnomaly("wheel-stop-unconfirmed", "SAFETY",
-                        $"Не подтверждена остановка колёс: {stopError.Message}", "CRITICAL");
+                        $"?? ???????????? ????????? ?????: {stopError.Message}", "CRITICAL");
                     throw new InvalidOperationException("Wheel STOP cannot be confirmed", stopError);
                 }
                 wheelsRunning = false;
                 _wheelsStartedByApp = false;
                 currentWheelPercent = 0;
-                currentWheelDirection = 0;
-                _nodesWindow.SetWheelRunState(false, "STRESS · wheel group isolated");
+                _nodesWindow.SetWheelRunState(false, "STRESS � wheel group isolated");
             }
         }
 
@@ -2482,18 +2187,18 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             catch (OperationCanceledException) { throw; }
             catch (Exception error)
             {
-                _nodesWindow.SuppressStressActuatorGroup("CUTTING", $"Команда ножей: {error.Message}");
+                _nodesWindow.SuppressStressActuatorGroup("CUTTING", $"??????? ?????: {error.Message}");
                 try { await _robot.StopCuttingMotorsImmediatelyAsync(); }
                 catch (Exception stopError)
                 {
                     _nodesWindow.RecordStressAnomaly("cutter-stop-unconfirmed", "SAFETY",
-                        $"Не подтверждена остановка ножей: {stopError.Message}", "CRITICAL");
+                        $"?? ???????????? ????????? ?????: {stopError.Message}", "CRITICAL");
                     throw new InvalidOperationException("Cutting STOP cannot be confirmed", stopError);
                 }
                 cuttersRunning = false;
                 _cuttersStartedByApp = false;
                 currentCutterPercent = 0;
-                _nodesWindow.SetCuttingRunState(false, "STRESS · cutter group isolated");
+                _nodesWindow.SetCuttingRunState(false, "STRESS � cutter group isolated");
             }
         }
 
@@ -2524,107 +2229,19 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         {
             token.ThrowIfCancellationRequested();
             if (!_robot.IsConnected)
-                throw new InvalidOperationException("COMM LOSS: BLE-соединение потеряно.");
+                throw new InvalidOperationException("COMM LOSS: BLE-?????????? ????????.");
             if (_lastBmsSampleAt is null || DateTimeOffset.Now - _lastBmsSampleAt.Value > TimeSpan.FromSeconds(10))
                 throw new InvalidOperationException("BMS telemetry stale >10 s.");
+            if (_lastBmsLevel is < 10)
+                throw new InvalidOperationException($"Critical battery: SOC {_lastBmsLevel:0}%.");
             var diagnosticFault = _nodesWindow.GetStressSafetyFault();
             if (!string.IsNullOrWhiteSpace(diagnosticFault))
                 throw new InvalidOperationException(diagnosticFault);
         }
 
-        // A full ten-second observation window, never just the first 2 BMS packets.
-        // After each motor group starts, allow a three-second mechanical/electrical
-        // settling period before opening that window. Only DISTINCT fresh RX values
-        // received within the 10 s window count. Negative BMS current means discharge.
-        async Task<double> AverageFreshBmsAsync(string stage, bool afterMotorStart = false)
-        {
-            if (afterMotorStart)
-            {
-                _nodesWindow.ShowStressCalibrationStage(stage + " · стабилизация 3 с");
-                var settlingEnd = DateTimeOffset.Now.AddSeconds(3);
-                while (DateTimeOffset.Now < settlingEnd)
-                {
-                    CheckSafety();
-                    await Task.Delay(150, token);
-                }
-            }
-
-            if (afterMotorStart)
-                _nodesWindow.BeginStressDirectMotorCurrentSampling();
-            try
-            {
-                const int minimumDistinctSamples = 2;
-                var values = new List<double>();
-                var windowStart = DateTimeOffset.Now;
-                var windowEnd = windowStart.AddSeconds(10);
-                var lastSample = _lastBmsCurrentSampleAt ?? DateTimeOffset.MinValue;
-                _nodesWindow.ShowStressCalibrationStage(stage + " · средний ток за 10 с");
-                while (DateTimeOffset.Now < windowEnd)
-                {
-                    CheckSafety();
-                    if (_lastBmsCurrentSampleAt is { } sampleAt && sampleAt > lastSample &&
-                        sampleAt >= windowStart &&
-                        _lastBmsCurrent is { } current && double.IsFinite(current))
-                    {
-                        if (current > 0.1 || _lastBmsChargeState is > 0)
-                            throw new InvalidOperationException("BMS показывает зарядку во время калибровки.");
-                        lastSample = sampleAt;
-                        values.Add(current);
-                    }
-                    await Task.Delay(150, token);
-                }
-                if (values.Count < minimumDistinctSamples)
-                    throw new InvalidOperationException(
-                        $"BMS: за 10 с получено только {values.Count} свежих замеров ({stage}). Калибровка отменена.");
-                return values.Average();
-            }
-            finally
-            {
-                if (afterMotorStart)
-                    _nodesWindow.EndStressDirectMotorCurrentSampling();
-            }
-        }
-
-        async Task ConfirmCalibrationStopAsync(bool wheels, DateTimeOffset requestedAt)
-        {
-            var deadline = System.Diagnostics.Stopwatch.StartNew();
-            while (deadline.Elapsed < TimeSpan.FromSeconds(8))
-            {
-                CheckSafety();
-                if (wheels
-                    ? _lastWheelSampleAt > requestedAt && _lastWheelSpeedAbs is >= 0 and <= 0.02
-                    : _lastCutterSampleAt > requestedAt && _lastCutterRpm is >= 0 and <= 100)
-                    return;
-                await Task.Delay(150, token);
-            }
-            throw new InvalidOperationException(wheels
-                ? "Калибровка: не подтверждена остановка колёс."
-                : "Калибровка: не подтверждена остановка ножей.");
-        }
-
-        async Task<IReadOnlyDictionary<string, double>> ProbeDirectCurrentAsync(string stage)
-        {
-            _nodesWindow.ShowStressCalibrationStage(stage + " · прямой ток, 5 с");
-            _nodesWindow.BeginStressDirectMotorCurrentSampling();
-            try
-            {
-                var clock = System.Diagnostics.Stopwatch.StartNew();
-                while (clock.Elapsed < TimeSpan.FromSeconds(5))
-                {
-                    CheckSafety();
-                    await Task.Delay(150, token);
-                }
-            }
-            finally
-            {
-                _nodesWindow.EndStressDirectMotorCurrentSampling();
-            }
-            return _nodesWindow.GetStressCalibratedDirectMotorCurrents();
-        }
-
         try
         {
-            // Capture a short baseline before sending any actuator command.
+            // PREPARE: capture a short baseline before sending any actuator command.
             var prepareDuration = TimeSpan.FromSeconds(Math.Min(3, Math.Max(1.5, request.Duration.TotalSeconds * 0.03)));
             var prepareEnd = startedAt + prepareDuration;
             while (DateTimeOffset.Now < prepareEnd)
@@ -2632,212 +2249,13 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 CheckSafety();
                 var elapsed = DateTimeOffset.Now - startedAt;
                 UpdateStage(elapsed);
-                _nodesWindow.UpdateStressProgress(elapsed, request.Duration, 0, 0, "PREPARE · baseline telemetry");
+                _nodesWindow.UpdateStressProgress(elapsed, request.Duration, 0, 0, "PREPARE � baseline telemetry");
                 await Task.Delay(500, token);
             }
 
-            // The verified PDT commands operate all four wheels / both cutters as groups.
-            // The BMS delta belongs ONLY to the corresponding group, never one motor.
-            var idleSigned = await AverageFreshBmsAsync("Покой BMS");
-            currentCalibration.SetIdle(idleSigned);
-            _nodesWindow.RecordStressCommand("CURRENT CAL BASELINE",
-                $"signed BMS {idleSigned:+0.000;-0.000;0.000} A · motors OFF", 0);
-
-            if (request.Wheels && !_nodesWindow.IsStressActuatorGroupSuppressed("WHEEL"))
-            {
-                var maxSpeed = request.MaximumWheelPercent / 100d * 1.2;
-                CheckSafety();
-                await TrySetWheelsAsync(request.MaximumWheelPercent);
-                var directWheelsAvailable = false;
-                if (wheelsRunning && !_nodesWindow.IsStressActuatorGroupSuppressed("WHEEL"))
-                {
-                    var direct = await ProbeDirectCurrentAsync("Колёса");
-                    var rawWheelsAvailable = currentCalibration.SelectWheelRawSources(direct);
-                    double? left = direct.TryGetValue("wheel_left", out var leftAmps) ? leftAmps : null;
-                    double? right = direct.TryGetValue("wheel_right", out var rightAmps) ? rightAmps : null;
-                    directWheelsAvailable = rawWheelsAvailable ||
-                        (left.HasValue && right.HasValue &&
-                         !new[] { "lf", "rf", "lb", "rb" }.Any(key => direct.ContainsKey("raw_" + key)));
-                    if (directWheelsAvailable)
-                        currentCalibration.AddWheelGroup(Math.Abs(currentWheelPercent) / 100d * 1.2,
-                            null, left, right);
-                    _nodesWindow.RecordStressCommand("CURRENT PROBE WHEELS",
-                        $"L/R direct A: {left?.ToString("0.000") ?? "N/A"}/{right?.ToString("0.000") ?? "N/A"} · " +
-                        $"RAW: {string.Join(", ", direct.Where(p => p.Key.StartsWith("raw_")).Select(p => $"{p.Key}={p.Value:0.000}"))} · skip BMS={directWheelsAvailable}",
-                        CalculateLoad());
-                }
-                await TrySetWheelsAsync(0);
-                await ConfirmCalibrationStopAsync(true, DateTimeOffset.Now);
-                var wheelSpeeds = new[] { 0.30, 0.60, 0.90, maxSpeed }
-                    .Where(speed => speed <= maxSpeed + 0.001)
-                    .Distinct()
-                    .OrderBy(speed => speed);
-                foreach (var speed in wheelSpeeds)
-                {
-                    if (directWheelsAvailable) break;
-                    CheckSafety();
-                    _nodesWindow.ShowStressCalibrationStage($"Колёсная группа · {speed:0.00} м/с");
-                    await TrySetWheelsAsync(speed / 1.2 * 100);
-                    if (!wheelsRunning || _nodesWindow.IsStressActuatorGroupSuppressed("WHEEL")) break;
-                    var observedCommandSpeed = Math.Abs(currentWheelPercent) / 100d * 1.2;
-                    var signedCurrent = await AverageFreshBmsAsync(
-                        $"Колёса {observedCommandSpeed:0.00} м/с", afterMotorStart: true);
-                    var directWheelCurrents = _nodesWindow.GetStressCalibratedDirectMotorCurrents();
-                    double? directLeft = directWheelCurrents.TryGetValue("wheel_left", out var leftSideAmps)
-                        ? leftSideAmps : null;
-                    double? directRight = directWheelCurrents.TryGetValue("wheel_right", out var rightSideAmps)
-                        ? rightSideAmps : null;
-                    currentCalibration.AddWheelGroup(observedCommandSpeed, signedCurrent,
-                        directLeft, directRight);
-                    _nodesWindow.RecordStressCommand("CURRENT CAL WHEELS",
-                        $"speed {observedCommandSpeed:0.00} m/s · 3 s settling + 10 s average · " +
-                        $"direct side A L/R {(directLeft is { } dl ? (-Math.Abs(dl)).ToString("0.000", CultureInfo.InvariantCulture) : "N/A")}/" +
-                        $"{(directRight is { } dr ? (-Math.Abs(dr)).ToString("0.000", CultureInfo.InvariantCulture) : "N/A")} · " +
-                        $"BMS fallback group {-currentCalibration.WheelBmsGroupAmps(observedCommandSpeed)!.Value:0.000} A", CalculateLoad());
-                    await TrySetWheelsAsync(0);
-                    await ConfirmCalibrationStopAsync(true, DateTimeOffset.Now);
-                }
-                await TrySetWheelsAsync(0);
-            }
-            if (request.CuttingMotors && !_nodesWindow.IsStressActuatorGroupSuppressed("CUTTING"))
-            {
-                CheckSafety();
-                _nodesWindow.ShowStressCalibrationStage("Ножи · групповое потребление");
-                await TrySetCuttersAsync(true);
-                if (cuttersRunning && !_nodesWindow.IsStressActuatorGroupSuppressed("CUTTING"))
-                {
-                    var directKnifeCurrents = await ProbeDirectCurrentAsync("Ножи");
-                    if (!directKnifeCurrents.ContainsKey("knife_left") && directKnifeCurrents.ContainsKey("raw_knife_left"))
-                        currentCalibration.SelectRawSource("knife_l");
-                    if (!directKnifeCurrents.ContainsKey("knife_right") && directKnifeCurrents.ContainsKey("raw_knife_right"))
-                        currentCalibration.SelectRawSource("knife_r");
-                    double? directLeft = directKnifeCurrents.TryGetValue("knife_left", out var leftKnifeAmps)
-                        ? leftKnifeAmps : null;
-                    double? directRight = directKnifeCurrents.TryGetValue("knife_right", out var rightKnifeAmps)
-                        ? rightKnifeAmps : null;
-                    var leftAvailable = directLeft.HasValue || directKnifeCurrents.ContainsKey("raw_knife_left");
-                    var rightAvailable = directRight.HasValue || directKnifeCurrents.ContainsKey("raw_knife_right");
-                    double? signedCurrent = leftAvailable && rightAvailable ? null
-                        : await AverageFreshBmsAsync("Оба ножа · BMS", afterMotorStart: true);
-                    currentCalibration.SetCuttingGroup(signedCurrent, directLeft, directRight);
-                    _nodesWindow.RecordStressCommand("CURRENT CAL CUTTING",
-                        $"both cutters · direct probe 5 s · direct A L/R " +
-                        $"{(directLeft is { } dl ? (-Math.Abs(dl)).ToString("0.000", CultureInfo.InvariantCulture) : "N/A")}/" +
-                        $"{(directRight is { } dr ? (-Math.Abs(dr)).ToString("0.000", CultureInfo.InvariantCulture) : "N/A")} · " +
-                        $"RAW L/R: {string.Join(", ", directKnifeCurrents.Where(p => p.Key.StartsWith("raw_")).Select(p => $"{p.Key}={p.Value:0.000}"))} · " +
-                        $"BMS fallback group {(-currentCalibration.CuttingBmsGroupAmps)?.ToString("0.000") ?? "not needed"} A", CalculateLoad());
-                }
-                await TrySetCuttersAsync(false);
-                await ConfirmCalibrationStopAsync(false, DateTimeOffset.Now);
-            }
-            if (request.Lift && !_nodesWindow.IsStressActuatorGroupSuppressed("LIFT"))
-            {
-                CheckSafety();
-                if (_lastLiftHeightMm is not { } startHeight ||
-                    _lastLiftHeightAt is not { } heightAt ||
-                    DateTimeOffset.Now - heightAt > TimeSpan.FromSeconds(3) ||
-                    startHeight < _liftMinimum - 1 || startHeight > _liftMaximum + 1)
-                    throw new InvalidOperationException("Калибровка подъёма: нет свежего положения в рабочем диапазоне.");
-                var target = Math.Clamp((int)Math.Round(startHeight +
-                    (startHeight < (_liftMinimum + _liftMaximum) / 2d ? 20 : -20)),
-                    _liftMinimum, _liftMaximum);
-                _nodesWindow.ShowStressCalibrationStage("Подъём · проверка тока в движении");
-                var commandAt = DateTimeOffset.Now;
-                var lastBmsAt = commandAt;
-                var bmsSamples = new List<double>();
-                var hasDirect = false;
-                var hasRaw = false;
-                var reached = false;
-                await _robot.SetLiftHeightAsync(target);
-                var clock = System.Diagnostics.Stopwatch.StartNew();
-                var bestDistance = Math.Abs(startHeight - target);
-                var lastProgress = TimeSpan.MinValue;
-                var lastPositionSample = commandAt;
-                var stableSamples = 0;
-                var extendedWaitLogged = false;
-                var stopReason = "достигнут предельный срок 14 с";
-                while (clock.Elapsed < TimeSpan.FromSeconds(14))
-                {
-                    CheckSafety();
-                    var elapsed = clock.Elapsed;
-                    var positionAge = DateTimeOffset.Now - (_lastLiftHeightAt ?? commandAt);
-                    if (_lastLiftHeightAt is { } positionAt && positionAt > lastPositionSample &&
-                        positionAge <= TimeSpan.FromSeconds(2) && _lastLiftHeightMm is { } height)
-                    {
-                        lastPositionSample = positionAt;
-                        var distance = Math.Abs(height - target);
-                        if (bestDistance - distance >= 0.25)
-                        {
-                            bestDistance = distance;
-                            lastProgress = elapsed;
-                        }
-                        stableSamples = distance <= 1 && Math.Abs(_lastLiftSpeedMmPerSecond) <= 0.8
-                            ? stableSamples + 1 : 0;
-                        reached = stableSamples >= 2;
-                    }
-                    if (reached) break;
-                    if (elapsed >= TimeSpan.FromSeconds(8))
-                    {
-                        if (positionAge > TimeSpan.FromSeconds(2) ||
-                            lastProgress == TimeSpan.MinValue || elapsed - lastProgress > TimeSpan.FromSeconds(2))
-                        {
-                            stopReason = positionAge > TimeSpan.FromSeconds(2)
-                                ? "нет свежего положения" : "нет подтверждённого продвижения к цели";
-                            break;
-                        }
-                        if (!extendedWaitLogged)
-                        {
-                            extendedWaitLogged = true;
-                            _nodesWindow.RecordStressCommand("CURRENT CAL LIFT WAIT",
-                                $"Цель {target} мм · факт {_lastLiftHeightMm:0.0} мм · движение подтверждено", 0);
-                        }
-                    }
-                    if (_stressLiftDirect is { } direct && direct.At > commandAt &&
-                        Math.Abs(direct.Amps) > 0.05 && !reached)
-                        hasDirect = true;
-                    if (_stressLiftRaw is { } raw && raw.At > commandAt && raw.Raw > 0.05 && !reached)
-                        hasRaw = true;
-                    if (_lastLiftHeightAt is { } motionAt && motionAt > commandAt &&
-                        DateTimeOffset.Now - motionAt < TimeSpan.FromSeconds(1) &&
-                        Math.Abs(_lastLiftSpeedMmPerSecond) >= 0.2 &&
-                        _lastBmsCurrentSampleAt is { } sampleAt && sampleAt > lastBmsAt &&
-                        _lastBmsCurrent is { } amps && double.IsFinite(amps) && amps <= 0.1)
-                    {
-                        lastBmsAt = sampleAt;
-                        bmsSamples.Add(amps);
-                    }
-                    await Task.Delay(100, token);
-                }
-                if (!reached)
-                {
-                    var sampleAge = _lastLiftHeightAt is { } lastRx
-                        ? (DateTimeOffset.Now - lastRx).TotalSeconds.ToString("0.0") + " с" : "нет данных";
-                    throw new InvalidOperationException(
-                        $"Калибровка подъёма: {stopReason}; цель {target} мм, " +
-                        $"факт {_lastLiftHeightMm:0.0} мм, скорость {_lastLiftSpeedMmPerSecond:+0.0;-0.0;0.0} мм/с, " +
-                        $"возраст RX {sampleAge}, ожидание {clock.Elapsed.TotalSeconds:0.0} с.");
-                }
-                if (!hasDirect && !hasRaw && bmsSamples.Count >= 2)
-                    currentCalibration.SetLiftBmsSample(bmsSamples.Average());
-                if (!hasDirect && hasRaw) currentCalibration.SelectRawSource("lift");
-                _nodesWindow.RecordStressCommand("CURRENT CAL LIFT",
-                    hasDirect ? "прямой ток" : hasRaw ? "RAW · оценка BMS не требуется" :
-                    bmsSamples.Count >= 2 ? "оценка BMS в движении" : "нет данных", 0);
-            }
-            currentCalibration.SetStatus(currentCalibration.HasSamples
-                ? "ОЦЕНКА BMS: колёсная и ножевая группы · пауза 3 с, среднее 10 с"
-                : "Недостаточно замеров для оценки групповых токов");
-            _nodesWindow.RecordStressCommand("CURRENT CAL COMPLETE", currentCalibration.Status, 0);
-            wheelsRunning = false;
-            cuttersRunning = false;
-            currentWheelPercent = 0;
-            currentWheelDirection = 0;
-            currentCutterPercent = 0;
-            startedAt = DateTimeOffset.Now;
-            _nodesWindow.MarkStressMainLoadStarted();
-
             // No early shared "StartDischargeLoad": each group is commanded independently,
             // so a recoverable group fault cannot abort an otherwise healthy workshop session.
+            var cooldownStopped = false;
             while (DateTimeOffset.Now - startedAt < request.Duration)
             {
                 CheckSafety();
@@ -2852,9 +2270,59 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 var stage = ResolveStage(elapsed);
                 UpdateStage(elapsed);
                 _nodesWindow.UpdateStressProgress(elapsed, request.Duration, CalculateLoad(), 0,
-                    $"{stage.Stage} · phase {phaseIndex + 1}");
+                    $"{stage.Stage} � phase {phaseIndex + 1}");
 
-                // One bounded command window per phase; no hidden randomized peak loop.
+                if (stage.Stage == "COOLDOWN")
+                {
+                    if (!cooldownStopped)
+                    {
+                        await SafeStopStressActuatorsAsync();
+                        wheelsRunning = false;
+                        cuttersRunning = false;
+                        currentWheelPercent = 0;
+                        currentCutterPercent = 0;
+                        cooldownStopped = true;
+                        _nodesWindow.RecordStressCommand("COOLDOWN", "all active actuator commands stopped; passive telemetry continues", 0,
+                            request.Wheels ? 0 : null, request.CuttingMotors ? 0 : null);
+                    }
+                    await Task.Delay(500, token);
+                    continue;
+                }
+
+                var peakStage = stage.Stage is "COMBINED PEAKS" or "SUSTAINED LOAD";
+                if (request.PeakLoadEnabled && peakStage && now >= nextPeakAt)
+                {
+                    var peakTarget = request.Wheels ? request.MaximumWheelPercent : 0;
+                    if (request.Wheels) await TrySetWheelsAsync(peakTarget, peak: true);
+                    if (request.CuttingMotors) await TrySetCuttersAsync(true, peak: true);
+                    double? liftTarget = null;
+                    if (request.Lift && !_nodesWindow.IsStressActuatorGroupSuppressed("LIFT"))
+                    {
+                        liftTarget = liftTargets[(phaseIndex + 2) % liftTargets.Length];
+                        await _robot.SetLiftHeightAsync((int)liftTarget.Value);
+                    }
+                    var sustained = stage.Stage == "SUSTAINED LOAD";
+                    var loadEvent = sustained ? "SUSTAINED LOAD" : "COMBINED PEAK";
+                    var loadDuration = sustained ? request.SustainedLoadSeconds : request.PeakDurationSeconds;
+                    _nodesWindow.RecordStressCommand(loadEvent,
+                        $"wheel={peakTarget:0}% � cutters={(request.CuttingMotors ? "ON" : "OFF")} � lift={(liftTarget?.ToString("0") ?? "OFF")} � duration={loadDuration}s",
+                        100, request.Wheels ? peakTarget : null, request.CuttingMotors ? 100 : null, liftTarget);
+                    var peakEnd = DateTimeOffset.Now.AddSeconds(loadDuration);
+                    while (DateTimeOffset.Now < peakEnd && DateTimeOffset.Now - startedAt < request.Duration)
+                    {
+                        CheckSafety();
+                        var peakElapsed = DateTimeOffset.Now - startedAt;
+                        UpdateStage(peakElapsed);
+                        _nodesWindow.UpdateStressProgress(peakElapsed, request.Duration, 100, 0,
+                            sustained ? "SUSTAINED HIGH LOAD" : "COMBINED LOAD PEAK");
+                        await Task.Delay(500, token);
+                    }
+                    nextPeakAt = DateTimeOffset.Now.AddSeconds(random.Next(request.PeakIntervalMinSeconds,
+                        request.PeakIntervalMaxSeconds + 1));
+                    phaseIndex++;
+                    continue;
+                }
+
                 if (elapsed.TotalSeconds >= phaseIndex * 7 || phaseIndex == 0)
                 {
                     var plan = LubaLinkInspector.Services.BenchStressPlanner.At(elapsed, request.Duration, phaseIndex,
@@ -2862,6 +2330,12 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                         request.PeakLoadEnabled);
                     if (request.Wheels)
                     {
+                        if (phaseIndex > 0 && phaseIndex % 6 == 0)
+                        {
+                            await TrySetWheelsAsync(0);
+                            await Task.Delay(900, token);
+                            CheckSafety();
+                        }
                         await TrySetWheelsAsync(plan.WheelPercent);
                     }
                     if (request.CuttingMotors)
@@ -2873,37 +2347,34 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                             (_liftMaximum - _liftMinimum) * plan.LiftFraction), _liftMinimum, _liftMaximum);
                         await _robot.SetLiftHeightAsync(target);
                         _nodesWindow.RecordStressCommand("LIFT MOVE",
-                            $"target {target} mm · workshop {plan.Stage}", CalculateLoad(), liftTarget: target);
+                            $"target {target} mm � workshop {plan.Stage}", CalculateLoad(), liftTarget: target);
                     }
                     phaseIndex++;
                 }
                 await Task.Delay(500, token);
             }
-            if (!await SafeStopStressActuatorsAsync())
-                throw new InvalidOperationException("ОСТАНОВКА НЕ ПОДТВЕРЖДЕНА — нажмите физический STOP.");
-            _nodesWindow.UpdateStressStageProgress(request.Duration, request.Duration, "COMPLETE", 6, "—");
-            await _nodesWindow.CompleteStressTestAsync(false, "Заданная длительность завершена.");
+            await SafeStopStressActuatorsAsync();
+            _nodesWindow.UpdateStressStageProgress(request.Duration, request.Duration, "COMPLETE", 8, "-");
+            await _nodesWindow.CompleteStressTestAsync(false, "???????? ???????????? ?????????.");
         }
         catch (OperationCanceledException)
         {
             var safetyFault = _nodesWindow.GetStressSafetyFault();
-            var stopped = await SafeStopStressActuatorsAsync();
+            await SafeStopStressActuatorsAsync();
             await _nodesWindow.CompleteStressTestAsync(true, safetyFault is null
-                ? stopped ? "Тест остановлен вручную." : "ОСТАНОВКА НЕ ПОДТВЕРЖДЕНА — нажмите физический STOP."
+                ? "???? ?????????? ???????."
                 : $"Safety fail-stop: {safetyFault}");
         }
         catch (Exception error)
         {
             _nodesWindow.RecordStressAnomaly("stress-abort", "SAFETY", error.Message, "CRITICAL");
-            var stopped = await SafeStopStressActuatorsAsync();
-            await _nodesWindow.CompleteStressTestAsync(true, $"Safety fail-stop: {error.Message}" +
-                (stopped ? "" : " · ОСТАНОВКА НЕ ПОДТВЕРЖДЕНА — нажмите физический STOP."));
+            await SafeStopStressActuatorsAsync();
+            await _nodesWindow.CompleteStressTestAsync(true, $"Safety fail-stop: {error.Message}");
         }
         finally
         {
             _stressTestCancellation?.Dispose();
             _stressTestCancellation = null;
-            _stressStopTask = null;
             _chargingSessions.ObservationEnabled = true;
             _nodesWindow.SetChargingSuppressed(false);
             UpdateHighSpeedTelemetryMode();
@@ -2913,96 +2384,42 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private async Task StopStressTestAsync()
     {
         _stressTestCancellation?.Cancel();
-        if (_stressTestCancellation is null && _stressStopTask?.IsCompleted == true)
-            _stressStopTask = null;
         await SafeStopStressActuatorsAsync();
     }
 
-    private void EnsureStressStopConfirmed()
+    private async Task SafeStopStressActuatorsAsync()
     {
-        if (_stressStopUnconfirmed)
-            throw new InvalidOperationException("ОСТАНОВКА НЕ ПОДТВЕРЖДЕНА — нажмите физический STOP.");
-    }
-
-    private Task<bool> SafeStopStressActuatorsAsync() =>
-        _stressStopTask ??= VerifyStressStopAsync();
-
-    private async Task<bool> VerifyStressStopAsync()
-    {
-        _stressStopUnconfirmed = true;
-        var deadline = System.Diagnostics.Stopwatch.StartNew();
-        var requestedAt = DateTimeOffset.Now;
-        var sent = false;
-        StatusText.Text = "ОСТАНОВКА НЕ ПОДТВЕРЖДЕНА — нажмите физический STOP.";
-        do
+        // Fail-stop is deliberately best-effort: one failed stop packet must not prevent the
+        // second actuator group from receiving its stop command.
+        if (_robot.IsConnected)
         {
-            if (_robot.IsConnected)
-            {
-                if (!sent)
-                {
-                    requestedAt = DateTimeOffset.Now;
-                    var wheels = false;
-                    var cutters = false;
-                    try { await _robot.StopWheelMotorsImmediatelyAsync(); wheels = true; } catch { }
-                    try { await _robot.StopCuttingMotorsImmediatelyAsync(); cutters = true; } catch { }
-                    if (_lastLiftHeightMm is { } holdHeight && _lastLiftHeightAt is { } liftAt &&
-                        DateTimeOffset.Now - liftAt <= TimeSpan.FromSeconds(2))
-                        try { await _robot.SetLiftHeightAsync((int)Math.Round(holdHeight, MidpointRounding.AwayFromZero)); } catch { }
-                    sent = wheels && cutters;
-                }
-                var now = DateTimeOffset.Now;
-                if (sent && _completeWheelStopEvidenceAt is { } wheelAt && wheelAt > requestedAt &&
-                    now - wheelAt <= TimeSpan.FromSeconds(3) &&
-                    _completeCutterStopEvidenceAt is { } cutterAt && cutterAt > requestedAt &&
-                    now - cutterAt <= TimeSpan.FromSeconds(3) &&
-                    _lastLiftHeightAt is { } liftEvidence && liftEvidence > requestedAt &&
-                    now - liftEvidence <= TimeSpan.FromSeconds(3) && Math.Abs(_lastLiftSpeedMmPerSecond) <= 0.8)
-                {
-                    _stressStopUnconfirmed = false;
-                    break;
-                }
-            }
-            else
-            {
-                sent = false;
-                if (!_isShuttingDown && !_reconnectInProgress)
-                    BeginAutomaticReconnect(true, "Восстановление связи для подтверждения STOP");
-            }
-            if (_isShuttingDown) break;
-            await Task.Delay(250);
+            try { await _robot.StopWheelMotorsImmediatelyAsync(); } catch { }
+            try { await _robot.StopCuttingMotorsImmediatelyAsync(); } catch { }
+            // The verified protocol has no separate lift STOP opcode. Re-commanding the
+            // latest confirmed actual height is the safest available hold command and avoids
+            // inventing an unsupported packet.
+            if (_lastLiftHeightMm is { } holdHeight)
+                try { await _robot.SetLiftHeightAsync((int)Math.Round(holdHeight, MidpointRounding.AwayFromZero)); } catch { }
         }
-        while (deadline.Elapsed < TimeSpan.FromSeconds(30));
-        if (!_stressStopUnconfirmed)
-        {
-            _wheelsStartedByApp = false;
-            _cuttersStartedByApp = false;
-            _nodesWindow.SetWheelRunState(false, "STRESS · wheels stopped");
-            _nodesWindow.SetCuttingRunState(false, "STRESS · cutters stopped");
-        }
-        else
-        {
-            if (_reconnectInProgress) _reconnectCancellation?.Cancel();
-            StatusText.Text = "ОСТАНОВКА НЕ ПОДТВЕРЖДЕНА — нажмите физический STOP.";
-            _nodesWindow.SetWheelRunState(true, StatusText.Text, true);
-            _nodesWindow.SetCuttingRunState(true, StatusText.Text, true);
-        }
+        _wheelsStartedByApp = false;
+        _cuttersStartedByApp = false;
+        _nodesWindow.SetWheelRunState(false, "STRESS � wheels stopped");
+        _nodesWindow.SetCuttingRunState(false, "STRESS � cutters stopped");
         UpdateHighSpeedTelemetryMode();
-        return !_stressStopUnconfirmed;
     }
 
     private async Task StartComplexScenarioAsync(ComplexScenarioRequest request)
     {
-        EnsureStressStopConfirmed();
         if (_complexScenarioCancellation is not null)
-            throw new InvalidOperationException("Другой комплексный сценарий уже выполняется.");
+            throw new InvalidOperationException("?????? ??????????? ???????? ??? ???????????.");
         if (!_robot.IsConnected)
-            throw new InvalidOperationException("Сначала подключитесь к роботу.");
+            throw new InvalidOperationException("??????? ???????????? ? ??????.");
         var motorScenario = request.Kind is ComplexScenarioKind.CuttingStartStop or
             ComplexScenarioKind.WheelDynamics or ComplexScenarioKind.PowerStability or ComplexScenarioKind.LiftCycle;
         if (motorScenario)
         {
             if (_cuttersStartedByApp || _wheelsStartedByApp)
-                throw new InvalidOperationException("Сначала остановите ранее запущенные моторы.");
+                throw new InvalidOperationException("??????? ?????????? ????? ?????????? ??????.");
             // Do not reject every complex test merely because the background BMS poll was
             // delayed. Wake PDT and explicitly obtain a fresh safety sample first.
             try
@@ -3011,6 +2428,10 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 await _robot.EnterServiceModeAsync();
                 await _robot.RequestDiagnosticAsync(SafeDiagnosticCommand.Battery);
                 await Task.Delay(650);
+                if (_lastBmsLevel is < 20)
+                    throw new InvalidOperationException("????? ??????? ???? 20%; ???????? ??????????? ???? ????????????.");
+                if (IsChargingConfirmed())
+                    throw new InvalidOperationException("????? ??????????. ??? ????????? ????? ??????? ??? ?? ???????.");
             }
             catch
             {
@@ -3025,10 +2446,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _complexScenarioCancellation = new CancellationTokenSource();
         var token = _complexScenarioCancellation.Token;
         _highSpeedTelemetry = true;
-        _parkingScenarioPolling = request.Kind == ComplexScenarioKind.ParkingCharge;
         UpdateHighSpeedTelemetryMode();
         var verdict = "PASS";
-        var conclusion = "Автоматический алгоритм выполнен полностью; незавершённых этапов нет.";
+        var conclusion = "?????????????? ???????? ???????? ?????????; ????????????? ?????? ???.";
         try
         {
             switch (request.Kind)
@@ -3040,11 +2460,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                     await RunWheelComplexScenarioAsync(steps.Count, token);
                     break;
                 case ComplexScenarioKind.ParkingCharge:
-                    var parkingTargetsMet = await RunParkingComplexScenarioAsync(request, steps.Count, token);
-                    verdict = parkingTargetsMet ? "PASS" : "INCONCLUSIVE";
-                    conclusion = parkingTargetsMet
-                        ? "Все циклы: док → OEM выезд → PARK → повторный док и устойчивая зарядка. Измеренные пороги выезда выполнены."
-                        : "OEM парковка завершена, но измеренная дистанция или скорость выезда не соответствовала выбранному контролю. См. этапы и RX.";
+                    await RunParkingComplexScenarioAsync(request, steps.Count, token);
+                    conclusion = "??? ?????: ???????? ???????  ????????? ?????  ?????????????? PARK  ?????????????? ??? ? ?????????? ???????? ?????????.";
                     break;
                 case ComplexScenarioKind.PowerStability:
                     await RunPowerComplexScenarioAsync(steps.Count, token);
@@ -3054,35 +2471,33 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                     break;
                 case ComplexScenarioKind.ControllerStability:
                     await RunControllerComplexScenarioAsync(steps.Count, token);
-                    conclusion = "Проведён непрерывный высокочастотный опрос контроллеров. Пропуски телеметрии и ответы модулей сохранены в протоколе.";
+                    conclusion = "???????? ??????????? ??????????????? ????? ????????????. ???????? ?????????? ? ?????? ??????? ????????? ? ?????????.";
                     break;
                 case ComplexScenarioKind.LiftCycle:
                     await RunLiftCycleComplexScenarioAsync(request, steps.Count, token);
-                    conclusion = $"Выполнен циклический прогон подъёма {request.LiftMinimum}–{request.LiftMaximum} мм: " +
-                                 $"{request.LiftCycles} циклов, шаг {request.LiftStep} мм. Положение, время движения, питание и расчётная нагрузка сохранены на общей шкале.";
+                    conclusion = $"???????? ??????????? ?????? ??????? {request.LiftMinimum}-{request.LiftMaximum} ??: " +
+                                 $"{request.LiftCycles} ??????, ??? {request.LiftStep} ??. ?????????, ????? ????????, ??????? ? ????????? ???????? ????????? ?? ????? ?????.";
                     break;
             }
         }
         catch (OperationCanceledException)
         {
-            verdict = "ОТМЕНЁН";
-            conclusion = request.Kind == ComplexScenarioKind.ParkingCharge
-                ? "Мониторинг PARK отменён. Штатное OEM-движение может продолжаться автономно: проверьте робот и остановите его штатными средствами при необходимости."
-                : "Сценарий остановлен оператором. Сервисные моторные команды остановлены.";
+            verdict = "???????";
+            conclusion = "???????? ?????????? ??????????. ??? ?????????? ?????????????? ????????? ???????? ??????? ?????????? ?????????.";
         }
         catch (ParkingPreflightException error)
         {
             verdict = "INCONCLUSIVE";
-            conclusion = $"Парковка не запущена: {error.Message}";
+            conclusion = $"???????? ?? ????????: {error.Message}";
             _nodesWindow.AddComplexScenarioEvent(conclusion);
-            CaptureUiMarker("PARK · INCONCLUSIVE PRECHECK", error.Message);
+            CaptureUiMarker("PARK � INCONCLUSIVE PRECHECK", error.Message);
         }
         catch (Exception error)
         {
             verdict = "FAIL";
-            conclusion = $"Сценарий прерван на активном этапе: {error.Message}";
+            conclusion = $"???????? ??????? ?? ???????? ?????: {error.Message}";
             _nodesWindow.AddComplexScenarioEvent(conclusion);
-            CaptureUiMarker("PARK / COMPLEX · FAILURE", error.Message);
+            CaptureUiMarker("PARK / COMPLEX � FAILURE", error.Message);
         }
         finally
         {
@@ -3095,9 +2510,6 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             if (request.Kind == ComplexScenarioKind.PositionRecovery) _positioningTestSamples = null;
             _complexScenarioCancellation.Dispose();
             _complexScenarioCancellation = null;
-            _parkingScenarioPolling = false;
-            if (request.Kind == ComplexScenarioKind.ParkingCharge)
-                _robot.FinishParkingNavigation();
             UpdateHighSpeedTelemetryMode();
             await _nodesWindow.CompleteComplexScenarioAsync(verdict, conclusion);
         }
@@ -3107,27 +2519,27 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     {
         if (request.Kind == ComplexScenarioKind.LiftCycle)
         {
-            var liftSteps = new List<string> { "Фоновая телеметрия подъёмного механизма" };
+            var liftSteps = new List<string> { "??????? ?????????? ?????????? ?????????" };
             for (var cycle = 1; cycle <= request.LiftCycles; cycle++)
             {
-                liftSteps.Add($"Цикл {cycle}: подъём {request.LiftMinimum} → {request.LiftMaximum} мм");
-                liftSteps.Add($"Цикл {cycle}: опускание {request.LiftMaximum} → {request.LiftMinimum} мм");
+                liftSteps.Add($"???? {cycle}: ?????? {request.LiftMinimum}  {request.LiftMaximum} ??");
+                liftSteps.Add($"???? {cycle}: ????????? {request.LiftMaximum}  {request.LiftMinimum} ??");
             }
-            liftSteps.Add("Финальная стабилизация и контроль положения");
+            liftSteps.Add("????????? ???????????? ? ???????? ?????????");
             return liftSteps;
         }
         return request.Kind switch
         {
         ComplexScenarioKind.CuttingStartStop =>
-        ["Фоновая телеметрия", "Первый пуск и разгон", "Установившиеся обороты", "Остановка и выбег", "Повторный пуск", "Финальное восстановление"],
+        ["??????? ??????????", "?????? ???? ? ??????", "?????????????? ???????", "????????? ? ?????", "????????? ????", "????????? ??????????????"],
         ComplexScenarioKind.WheelDynamics =>
-        ["Фоновая телеметрия", "Малая скорость вперёд", "Средняя скорость вперёд", "Максимальная тестовая скорость", "Остановка", "Реверс", "Финальное восстановление"],
+        ["??????? ??????????", "????? ???????? ??????", "??????? ???????? ??????", "???????????? ???????? ????????", "?????????", "??????", "????????? ??????????????"],
         ComplexScenarioKind.ParkingCharge => BuildParkingSteps(request),
         ComplexScenarioKind.PowerStability =>
-        ["Фоновая телеметрия", "Нагрузка колёс", "Восстановление", "Нагрузка ножей", "Восстановление", "Совместная нагрузка", "Финальное восстановление"],
+        ["??????? ??????????", "???????? ?????", "??????????????", "???????? ?????", "??????????????", "?????????? ????????", "????????? ??????????????"],
         ComplexScenarioKind.PositionRecovery =>
-        ["Исходное состояние RTK / VIO / LiDAR", "Безопасная привязка тестовой RTK", "Получение RTK FIX", "Стабильность FIX и VIO", "Проверка LiDAR", "Возврат LoRa клиента"],
-        _ => ["Базовый интервал", "Высокочастотный опрос", "Контроль пропусков", "Повторный опрос", "Итоговая стабилизация"]
+        ["???????? ????????? RTK / VIO / LiDAR", "?????????? ???????? ???????? RTK", "????????? RTK FIX", "???????????? FIX ? VIO", "???????? LiDAR", "??????? LoRa ???????"],
+        _ => ["??????? ????????", "??????????????? ?????", "???????? ?????????", "????????? ?????", "???????? ????????????"]
         };
     }
 
@@ -3137,13 +2549,13 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         var steps = new List<string>(request.ParkingCycles * 7);
         for (var cycle = 1; cycle <= request.ParkingCycles; cycle++)
         {
-            steps.Add($"Цикл {cycle}: исходный подтверждённый док / зарядка");
-            steps.Add($"Цикл {cycle}: сервисная команда выезда со станции");
-            steps.Add($"Цикл {cycle}: подтверждение выезда и снятия charging state");
-            steps.Add($"Цикл {cycle}: автоматическая команда возврата на станцию");
-            steps.Add($"Цикл {cycle}: подтверждение возвратного движения");
-            steps.Add($"Цикл {cycle}: контакт со станцией");
-            steps.Add($"Цикл {cycle}: стабильная зарядка {request.ParkingChargeStabilitySeconds} с");
+            steps.Add($"???? {cycle}: ???????? ?????????????? ??? / ???????");
+            steps.Add($"???? {cycle}: ????????? ??????? ?????? ?? ???????");
+            steps.Add($"???? {cycle}: ????????????? ?????? ? ?????? charging state");
+            steps.Add($"???? {cycle}: ?????????????? ??????? ???????? ?? ???????");
+            steps.Add($"???? {cycle}: ????????????? ??????????? ????????");
+            steps.Add($"???? {cycle}: ??????? ?? ????????");
+            steps.Add($"???? {cycle}: ?????????? ??????? {request.ParkingChargeStabilitySeconds} ?");
         }
         return steps;
     }
@@ -3151,7 +2563,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private async Task RunLiftCycleComplexScenarioAsync(ComplexScenarioRequest request, int count,
         CancellationToken token)
     {
-        await RunComplexStageAsync(0, count, "Снимаю исходное положение, ток BMS и температуру", 3, token);
+        await RunComplexStageAsync(0, count, "?????? ???????? ?????????, ??? BMS ? ???????????", 3, token);
         var index = 1;
         for (var cycle = 1; cycle <= request.LiftCycles; cycle++)
         {
@@ -3160,20 +2572,20 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             await RunLiftSweepStageAsync(index++, count, cycle, request.LiftMaximum, request.LiftMinimum,
                 request.LiftStep, request.LiftPauseSeconds, token);
         }
-        _nodesWindow.UpdateComplexScenarioStep(index, "ВЫПОЛНЯЕТСЯ",
-            $"Финальная команда {request.LiftMinimum} мм · ожидаю фактическую стабилизацию", index * 100d / count);
+        _nodesWindow.UpdateComplexScenarioStep(index, "???????????",
+            $"????????? ??????? {request.LiftMinimum} ?? � ?????? ??????????? ????????????", index * 100d / count);
         try
         {
             await _robot.SetLiftHeightAsync(request.LiftMinimum);
-            await WaitForLiftTargetAsync(index, count, request.LiftCycles, "финальная стабилизация",
+            await WaitForLiftTargetAsync(index, count, request.LiftCycles, "????????? ????????????",
                 request.LiftMinimum, 0, 1, token);
             _nodesWindow.UpdateComplexScenarioStep(index, "PASS",
-                $"Финальное положение {request.LiftMinimum} мм подтверждено фактической телеметрией", 100);
+                $"????????? ????????? {request.LiftMinimum} ?? ???????????? ??????????? ???????????", 100);
         }
         catch
         {
-            _nodesWindow.UpdateComplexScenarioStep(index, token.IsCancellationRequested ? "ОТМЕНЁН" : "FAIL",
-                $"Финальное положение {request.LiftMinimum} мм не подтверждено", index * 100d / count);
+            _nodesWindow.UpdateComplexScenarioStep(index, token.IsCancellationRequested ? "???????" : "FAIL",
+                $"????????? ????????? {request.LiftMinimum} ?? ?? ????????????", index * 100d / count);
             throw;
         }
     }
@@ -3181,10 +2593,10 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private async Task RunLiftSweepStageAsync(int index, int count, int cycle, int from, int to, int step,
         int pauseSeconds, CancellationToken token)
     {
-        var direction = to > from ? "подъём" : "опускание";
+        var direction = to > from ? "??????" : "?????????";
         var heights = BuildLiftHeights(from, to, step).ToArray();
-        _nodesWindow.UpdateComplexScenarioStep(index, "ВЫПОЛНЯЕТСЯ",
-            $"Цикл {cycle}: {direction} {from} → {to} мм", index * 100d / count);
+        _nodesWindow.UpdateComplexScenarioStep(index, "???????????",
+            $"???? {cycle}: {direction} {from}  {to} ??", index * 100d / count);
         try
         {
             for (var point = 0; point < heights.Length; point++)
@@ -3192,19 +2604,19 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 token.ThrowIfCancellationRequested();
                 var height = heights[point];
                 await _robot.SetLiftHeightAsync(height);
-                _nodesWindow.UpdateComplexScenarioStep(index, "ВЫПОЛНЯЕТСЯ",
-                    $"Цикл {cycle}: {direction} · команда {height} мм · ожидаю фактическое положение · точка {point + 1}/{heights.Length}",
+                _nodesWindow.UpdateComplexScenarioStep(index, "???????????",
+                    $"???? {cycle}: {direction} � ??????? {height} ?? � ?????? ??????????? ????????? � ????? {point + 1}/{heights.Length}",
                     (index + (point + 1d) / heights.Length) * 100d / count);
                 await WaitForLiftTargetAsync(index, count, cycle, direction, height, point, heights.Length, token);
                 if (pauseSeconds > 0) await Task.Delay(TimeSpan.FromSeconds(pauseSeconds), token);
             }
             _nodesWindow.UpdateComplexScenarioStep(index, "PASS",
-                $"Цикл {cycle}: {direction} завершено · достигнута команда {to} мм", (index + 1d) * 100d / count);
+                $"???? {cycle}: {direction} ????????? � ?????????? ??????? {to} ??", (index + 1d) * 100d / count);
         }
         catch
         {
-            _nodesWindow.UpdateComplexScenarioStep(index, token.IsCancellationRequested ? "ОТМЕНЁН" : "FAIL",
-                $"Цикл {cycle}: {direction} прервано", index * 100d / count);
+            _nodesWindow.UpdateComplexScenarioStep(index, token.IsCancellationRequested ? "???????" : "FAIL",
+                $"???? {cycle}: {direction} ????????", index * 100d / count);
             throw;
         }
     }
@@ -3230,43 +2642,43 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
             _nodesWindow.AddComplexLiftControlPoint(DateTimeOffset.Now, target, actual,
                 _lastLiftSpeedMmPerSecond);
-            _nodesWindow.UpdateComplexScenarioStep(index, "ВЫПОЛНЯЕТСЯ",
-                $"Цикл {cycle}: {direction} · задано {target} мм · фактически " +
-                $"{(actual is null ? "нет данных" : actual.Value.ToString("0.0") + " мм")} · " +
-                $"скорость {_lastLiftSpeedMmPerSecond:0.0} мм/с · подтверждение {stableSamples}/3",
+            _nodesWindow.UpdateComplexScenarioStep(index, "???????????",
+                $"???? {cycle}: {direction} � ?????? {target} ?? � ?????????? " +
+                $"{(actual is null ? "??? ??????" : actual.Value.ToString("0.0") + " ??")} � " +
+                $"???????? {_lastLiftSpeedMmPerSecond:0.0} ??/? � ????????????? {stableSamples}/3",
                 (index + (point + Math.Min(1d, (DateTimeOffset.Now - started).TotalSeconds / 60d)) /
                     Math.Max(1, pointCount)) * 100d / count);
             if (stableSamples >= 3) return;
             await Task.Delay(250, token);
         }
-        throw new TimeoutException($"Подъёмный механизм не подтвердил {target} мм: фактически " +
-                                   $"{(_lastLiftHeightMm is null ? "нет данных" : _lastLiftHeightMm.Value.ToString("0.0") + " мм")}.");
+        throw new TimeoutException($"????????? ???????? ?? ?????????? {target} ??: ?????????? " +
+                                   $"{(_lastLiftHeightMm is null ? "??? ??????" : _lastLiftHeightMm.Value.ToString("0.0") + " ??")}.");
     }
 
     private async Task RunCuttingComplexScenarioAsync(int count, CancellationToken token)
     {
-        await RunComplexStageAsync(0, count, "Снимаю фоновые значения BMS и моторов", 4, token);
-        await RunComplexStageAsync(1, count, "Команда запуска ножей и измерение пускового процесса", 7, token,
+        await RunComplexStageAsync(0, count, "?????? ??????? ???????? BMS ? ???????", 4, token);
+        await RunComplexStageAsync(1, count, "??????? ??????? ????? ? ????????? ????????? ????????", 7, token,
             async () =>
             {
                 await _robot.StartCuttingMotorTestAsync();
                 _cuttersStartedByApp = true;
-                _nodesWindow.SetCuttingRunState(true, "Комплексный тест · первый пуск");
+                _nodesWindow.SetCuttingRunState(true, "??????????? ???? � ?????? ????");
             });
-        await RunComplexStageAsync(2, count, "Измеряю стабильность оборотов и нагрузки", 8, token);
-        await RunComplexStageAsync(3, count, "Команда остановки и измерение выбега", 6, token,
+        await RunComplexStageAsync(2, count, "??????? ???????????? ???????? ? ????????", 8, token);
+        await RunComplexStageAsync(3, count, "??????? ????????? ? ????????? ??????", 6, token,
             async () =>
             {
                 await _robot.StopCuttingMotorsImmediatelyAsync();
                 _cuttersStartedByApp = false;
             });
-        await RunComplexStageAsync(4, count, "Повторный пуск для сравнения", 8, token,
+        await RunComplexStageAsync(4, count, "????????? ???? ??? ?????????", 8, token,
             async () =>
             {
                 await _robot.StartCuttingMotorTestAsync();
                 _cuttersStartedByApp = true;
             });
-        await RunComplexStageAsync(5, count, "Останавливаю ножи и фиксирую восстановление питания", 7, token,
+        await RunComplexStageAsync(5, count, "???????????? ???? ? ???????? ?????????????? ???????", 7, token,
             async () =>
             {
                 await _robot.StopCuttingMotorsImmediatelyAsync();
@@ -3276,40 +2688,40 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private async Task RunWheelComplexScenarioAsync(int count, CancellationToken token)
     {
-        await RunComplexStageAsync(0, count, "Снимаю фоновые значения BMS и четырёх приводов", 4, token);
-        await RunComplexStageAsync(1, count, "Пуск вперёд · скорость 0.3", 6, token,
+        await RunComplexStageAsync(0, count, "?????? ??????? ???????? BMS ? ??????? ????????", 4, token);
+        await RunComplexStageAsync(1, count, "???? ?????? � ???????? 0.3", 6, token,
             async () => { await _robot.StartWheelMotorTestAsync(0.3); _wheelsStartedByApp = true; });
-        await RunComplexStageAsync(2, count, "Ступень скорости 0.6", 6, token,
+        await RunComplexStageAsync(2, count, "??????? ???????? 0.6", 6, token,
             () => _robot.UpdateWheelMotorTestSpeedAsync(0.6));
-        await RunComplexStageAsync(3, count, "Ступень скорости 1.0", 6, token,
+        await RunComplexStageAsync(3, count, "??????? ???????? 1.0", 6, token,
             () => _robot.UpdateWheelMotorTestSpeedAsync(1.0));
-        await RunComplexStageAsync(4, count, "Остановка и оценка реакции", 5, token,
+        await RunComplexStageAsync(4, count, "????????? ? ?????? ???????", 5, token,
             async () => { await _robot.StopWheelMotorsImmediatelyAsync(); _wheelsStartedByApp = false; });
-        await RunComplexStageAsync(5, count, "Реверс · скорость 0.5", 7, token,
+        await RunComplexStageAsync(5, count, "?????? � ???????? 0.5", 7, token,
             async () => { await _robot.StartWheelMotorTestAsync(-0.5); _wheelsStartedByApp = true; });
-        await RunComplexStageAsync(6, count, "Финальная остановка и восстановление", 6, token,
+        await RunComplexStageAsync(6, count, "????????? ????????? ? ??????????????", 6, token,
             async () => { await _robot.StopWheelMotorsImmediatelyAsync(); _wheelsStartedByApp = false; });
     }
 
     private async Task RunPowerComplexScenarioAsync(int count, CancellationToken token)
     {
-        await RunComplexStageAsync(0, count, "Фоновое напряжение и потребление", 5, token);
-        await RunComplexStageAsync(1, count, "Колёсная нагрузка 0.6", 9, token,
+        await RunComplexStageAsync(0, count, "??????? ?????????? ? ???????????", 5, token);
+        await RunComplexStageAsync(1, count, "???????? ???????? 0.6", 9, token,
             async () => { await _robot.StartWheelMotorTestAsync(0.6); _wheelsStartedByApp = true; });
-        await RunComplexStageAsync(2, count, "Остановка колёс и восстановление напряжения", 5, token,
+        await RunComplexStageAsync(2, count, "????????? ????? ? ?????????????? ??????????", 5, token,
             async () => { await _robot.StopWheelMotorsImmediatelyAsync(); _wheelsStartedByApp = false; });
-        await RunComplexStageAsync(3, count, "Нагрузка режущих моторов", 9, token,
+        await RunComplexStageAsync(3, count, "???????? ??????? ???????", 9, token,
             async () => { await _robot.StartCuttingMotorTestAsync(); _cuttersStartedByApp = true; });
-        await RunComplexStageAsync(4, count, "Остановка ножей и восстановление", 5, token,
+        await RunComplexStageAsync(4, count, "????????? ????? ? ??????????????", 5, token,
             async () => { await _robot.StopCuttingMotorsImmediatelyAsync(); _cuttersStartedByApp = false; });
-        await RunComplexStageAsync(5, count, "Совместная нагрузка колёс и ножей", 12, token,
+        await RunComplexStageAsync(5, count, "?????????? ???????? ????? ? ?????", 12, token,
             async () =>
             {
                 await _robot.StartDischargeLoadAsync(new DischargeLoadOptions(true, true, false, 0.6));
                 _wheelsStartedByApp = true;
                 _cuttersStartedByApp = true;
             });
-        await RunComplexStageAsync(6, count, "Остановка всех нагрузок и финальное восстановление", 8, token,
+        await RunComplexStageAsync(6, count, "????????? ???? ???????? ? ????????? ??????????????", 8, token,
             SafeStopComplexActuatorsAsync);
     }
 
@@ -3317,38 +2729,37 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         CancellationToken token)
     {
         var started = DateTimeOffset.Now;
-        var deadline = started.AddSeconds(45);
+        var deadline = started.AddSeconds(35);
         var nextProbe = started;
-        var details = $"Цикл {cycle}: проверка исходного дока/зарядки (DeviceWorkState 15 / BMS)";
-        _nodesWindow.UpdateComplexScenarioStep(index, "ВЫПОЛНЯЕТСЯ", details, index * 100d / count);
-        CaptureUiMarker("PARK · DOCK PRECHECK", $"cycle={cycle}; status={_lastRobotSystemStatus}; " +
+        var details = $"???? {cycle}: ???????? ????????? ????/??????? (DeviceWorkState 15 / BMS)";
+        _nodesWindow.UpdateComplexScenarioStep(index, "???????????", details, index * 100d / count);
+        CaptureUiMarker("PARK � DOCK PRECHECK", $"cycle={cycle}; status={_lastRobotSystemStatus}; " +
             $"stateRx={_lastSystemStatusAt:O}; bmsRx={_lastBmsSampleAt:O}");
         while (DateTimeOffset.Now < deadline)
         {
             token.ThrowIfCancellationRequested();
             if (!_robot.IsConnected)
-                throw new ParkingPreflightException("BLE отключён перед началом парковочного теста.");
+                throw new ParkingPreflightException("BLE ???????? ????? ??????? ???????????? ?????.");
             var source = FreshDockEvidenceSource();
             if (source is not null)
             {
-                var message = $"Цикл {cycle}: док подтверждён по {source}";
+                var message = $"???? {cycle}: ??? ??????????? ?? {source}";
                 _nodesWindow.UpdateComplexScenarioStep(index, "PASS", message, (index + 1d) * 100d / count);
-                CaptureUiMarker("PARK · DOCK CONFIRMED", message);
+                CaptureUiMarker("PARK � DOCK CONFIRMED", message);
                 _nodesWindow.AddComplexScenarioEvent(message);
                 return;
             }
             if (DateTimeOffset.Now >= nextProbe)
             {
-                nextProbe = DateTimeOffset.Now.AddSeconds(3);
+                nextProbe = DateTimeOffset.Now.AddSeconds(10);
                 try
                 {
                     await _robot.RequestSystemSnapshotAsync();
-                    await _robot.RequestAutomaticBmsPollAsync(token);
-                    CaptureUiMarker("PARK · STATE + BMS POLL TX", $"cycle={cycle}");
+                    CaptureUiMarker("PARK � STATE POLL TX", $"cycle={cycle}");
                 }
                 catch (Exception error) when (error is not OperationCanceledException)
                 {
-                    CaptureUiMarker("PARK · STATE POLL ERROR", error.Message);
+                    CaptureUiMarker("PARK � STATE POLL ERROR", error.Message);
                 }
             }
             await Task.Delay(350, token);
@@ -3357,131 +2768,88 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             $" statusRx={_lastSystemStatusAt:O}; chargeState={_lastBmsChargeState};" +
             $" BMS_current={_lastBmsCurrent}; bmsRx={_lastBmsSampleAt:O}";
         _nodesWindow.UpdateComplexScenarioStep(index, "INCONCLUSIVE",
-            $"Не хватает подтверждения дока; {evidence}", index * 100d / count);
+            $"?? ??????? ????????????? ????; {evidence}", index * 100d / count);
         throw new ParkingPreflightException(
-            $"нет свежего признака дока или зарядки за 45 с ({evidence}). " +
-            "Для нулевого тока нужен свежий BMS charge_state зарядки. " +
-            "Проверьте физические контакты, отчет SystemStatus/BMS и журнал RX.");
+            $"??? ??????? ???????? ???? ??? ??????? ?? 35 ? ({evidence}). " +
+            "??????? ??? ??? ?????? ?????? ?? ????????? ??????????? ????. " +
+            "????????? ?????????? ????????, ????? SystemStatus/BMS ? ?????? RX.");
     }
 
-    private async Task<bool> RunParkingComplexScenarioAsync(ComplexScenarioRequest request, int count, CancellationToken token)
+    private async Task RunParkingComplexScenarioAsync(ComplexScenarioRequest request, int count, CancellationToken token)
     {
         var index = 0;
-        var allTargetsMet = true;
         for (var cycle = 1; cycle <= request.ParkingCycles; cycle++)
         {
             token.ThrowIfCancellationRequested();
             await ConfirmInitialParkingDockAsync(index++, count, cycle, token);
             if (!_robot.IsConnected)
-                throw new InvalidOperationException("Нет BLE-связи перед выездом со станции.");
+                throw new InvalidOperationException("??? BLE-????? ????? ??????? ?? ???????.");
 
-            // Workshop exit: continuous wheel command, stopped by integrated fresh WLine RX.
+            // ONE-TOUCH LEAVE DOCK is OEM autonomous navigation, not wheelSet.
             var undockRequestedAt = DateTimeOffset.MinValue;
             await RunComplexStageAsync(index++, count,
-                $"Цикл {cycle}: выезд колёсами до {request.ParkingExitDistanceMeters:0.0} м", 1, token,
-                () =>
+                $"???? {cycle}: OEM ONE-TOUCH LEAVE DOCK � ??????????? ?????", 1, token,
+                async () =>
                 {
                     undockRequestedAt = DateTimeOffset.Now;
-                    CaptureUiMarker("PARK · WHEEL EXIT START", $"cycle={cycle}; target={request.ParkingExitDistanceMeters:0.00}m; speed={request.ParkingExitSpeed:0.00}; nominal_seconds={request.ParkingExitDistanceMeters / request.ParkingExitSpeed:0.00}");
+                    CaptureUiMarker("PARK � UNDOCK TX REQUEST", $"cycle={cycle}; state={_lastRobotSystemStatus}; readOnly={_robot.ReadOnlyFieldMode}");
+                    await _robot.LeaveDockAsync();
                     _nodesWindow.AddComplexScenarioEvent(
-                        $"{undockRequestedAt:HH:mm:ss.fff} · цикл {cycle} · расчёт {request.ParkingExitDistanceMeters / request.ParkingExitSpeed:0.0} с по заданной скорости; контролирую реальный WLine");
-                    return Task.CompletedTask;
+                        $"{undockRequestedAt:HH:mm:ss.fff} � ???? {cycle} � OEM ????? TX; ?????? ????? ????????? ??????");
                 });
 
-            _nodesWindow.UpdateComplexScenarioStep(index, "ВЫПОЛНЯЕТСЯ",
-                $"Цикл {cycle}: наблюдаю подтверждённый выезд, новые SystemStatus/BMS/Wheel RX",
+            _nodesWindow.UpdateComplexScenarioStep(index, "???????????",
+                $"???? {cycle}: ???????? ?????????????? ?????, ????? SystemStatus/BMS/Wheel RX",
                 index * 100d / count);
+            var sawWheelMotion = false;
             var sawOffDock = false;
-            var exitMotion = new ParkingExitMotionTracker(undockRequestedAt);
-            var exitPhaseClock = System.Diagnostics.Stopwatch.StartNew();
             try
             {
-                var lastProgressAt = DateTimeOffset.UtcNow;
-                var driveElapsed = TimeSpan.Zero;
-                _wheelsStartedByApp = true;
-                await _robot.DriveParkingExitWheelsAsync(request.ParkingExitSpeed,
-                    request.ParkingExitDistanceMeters, (driveStartedAt, elapsed) =>
-                    {
-                        driveElapsed = elapsed;
-                        exitMotion.Observe(_lastWheelSampleAt, _lastWheelLinearSpeedAbs);
-                        if (exitMotion.Samples > 0 && _lastWheelSampleAt is { } sampleAt &&
-                            sampleAt > lastProgressAt && _lastWheelLinearSpeedAbs is > 0.01)
-                            lastProgressAt = sampleAt;
-                        CaptureUiMarker("PARK · DRIVE METRIC",
-                            $"cycle={cycle}; elapsed_ms={elapsed.TotalMilliseconds:0}; " +
-                            $"nominal_ms={request.ParkingExitDistanceMeters / request.ParkingExitSpeed * 1000:0}; " +
-                            $"wheel_rx={_lastWheelSampleAt:O}; WLine={_lastWheelLinearSpeedAbs:0.000}; " +
-                            $"samples={exitMotion.Samples}; total_m={exitMotion.EstimatedMeters:0.0000}");
-                        _nodesWindow.UpdateComplexScenarioStep(index, "ВЫПОЛНЯЕТСЯ",
-                            $"Цикл {cycle}: {exitMotion.EstimatedMeters:0.00}/{request.ParkingExitDistanceMeters:0.00} м · " +
-                            $"{elapsed.TotalSeconds:0.0} с, WLine {_lastWheelLinearSpeedAbs:0.00} м/с",
-                            index * 100d / count);
-                        if (elapsed.TotalSeconds > 2.5 &&
-                            (exitMotion.Samples < 2 || DateTimeOffset.UtcNow - lastProgressAt > TimeSpan.FromSeconds(2)))
-                            throw new InvalidOperationException("Нет свежего подтверждения движения колёс; выезд остановлен.");
-                        return exitMotion.EstimatedMeters >= request.ParkingExitDistanceMeters;
-                    }, token);
-                _wheelsStartedByApp = false;
-                _nodesWindow.AddComplexScenarioEvent(
-                    $"{DateTimeOffset.Now:HH:mm:ss.fff} · цикл {cycle} · колёса остановлены; " +
-                    $"с начала выезда {exitPhaseClock.Elapsed.TotalSeconds:0.0} с; " +
-                    $"движение {driveElapsed.TotalSeconds:0.0} с; WLine RX {exitMotion.Samples}");
-                await _robot.ExitPdtAfterParkingExitAsync();
-                _nodesWindow.AddComplexScenarioEvent(
-                    $"{DateTimeOffset.Now:HH:mm:ss.fff} · цикл {cycle} · выход из PDT проверен; " +
-                    $"с начала выезда {exitPhaseClock.Elapsed.TotalSeconds:0.0} с");
-                if (exitMotion.EstimatedMeters < request.ParkingExitDistanceMeters)
-                    throw new InvalidOperationException(
-                        $"Измеренный путь {exitMotion.EstimatedMeters:0.00} м меньше цели {request.ParkingExitDistanceMeters:0.00} м. PARK НЕ ОТПРАВЛЯЛСЯ.");
-                await _robot.RequestSystemSnapshotAsync();
-                await _robot.RequestAutomaticBmsPollAsync(token);
-                await Task.Delay(350, token);
-                _nodesWindow.AddComplexScenarioEvent(
-                    $"{DateTimeOffset.Now:HH:mm:ss.fff} · цикл {cycle} · проверка схода с контактов; " +
-                    $"с начала выезда {exitPhaseClock.Elapsed.TotalSeconds:0.0} с; " +
-                    $"BMS RX {_lastBmsSampleAt:HH:mm:ss.fff}");
-                sawOffDock = exitMotion.EstimatedMeters >= request.ParkingExitDistanceMeters &&
-                             _lastBmsSampleAt > undockRequestedAt &&
-                             _lastBmsChargeState is <= 0 &&
-                             _lastBmsCurrent is <= 0.10 &&
-                             !HasDockEvidenceAfter(undockRequestedAt);
+                var deadline = DateTimeOffset.Now.AddSeconds(35);
+                while (DateTimeOffset.Now < deadline)
+                {
+                    token.ThrowIfCancellationRequested();
+                    if (!_robot.IsConnected)
+                        throw new InvalidOperationException("BLE LOST ??? ????????? ??????.");
+                    var now = DateTimeOffset.Now;
+                    sawWheelMotion |= _lastWheelSampleAt > undockRequestedAt &&
+                                      _lastWheelSpeedAbs is > 0.02;
+                    sawOffDock = ParkingDockEvidence.ObservedOffDockAfter(
+                        undockRequestedAt, now,
+                        _lastRobotSystemStatus, _lastSystemStatusAt,
+                        _lastBmsChargeState, _lastBmsCurrent, _lastBmsSampleAt,
+                        _lastWheelSpeedAbs, _lastWheelSampleAt);
+                    if (sawOffDock) break;
+                    await Task.Delay(250, token);
+                }
                 if (!sawOffDock)
-                    throw new InvalidOperationException("Пройденный путь есть, но сход с зарядных контактов не подтверждён. PARK НЕ ОТПРАВЛЯЛСЯ.");
-                CaptureUiMarker("PARK · UNDOCK OBSERVED",
-                    $"cycle={cycle}; state={_lastRobotSystemStatus}; drive_seconds={driveElapsed.TotalSeconds:0.0}; " +
-                    $"stateRX={_lastSystemStatusAt:O}; bmsRX={_lastBmsSampleAt:O}");
-                if (HasDockEvidenceAfter(undockRequestedAt))
                     throw new InvalidOperationException(
-                        "После выезда получен новый признак зарядки/дока. PARK не отправлен.");
-                var distanceMet = exitMotion.EstimatedMeters >= request.ParkingExitDistanceMeters;
-                var speedMet = exitMotion.Samples > 0 &&
-                               exitMotion.PeakMetersPerSecond <= request.ParkingExitSpeed * 1.2;
-                allTargetsMet &= distanceMet && speedMet;
-                var metrics = $"оценка пути {exitMotion.EstimatedMeters:0.00}/{request.ParkingExitDistanceMeters:0.00} м; " +
-                              $"пик {exitMotion.PeakMetersPerSecond:0.00}/{request.ParkingExitSpeed:0.00} м/с; " +
-                              $"RX {exitMotion.Samples}";
-                _nodesWindow.UpdateComplexScenarioStep(index,
-                    distanceMet && speedMet ? "PASS" : "ПРЕДУПРЕЖДЕНИЕ",
-                    $"Цикл {cycle}: выезд подтверждён; {metrics}",
+                        $"OEM ????? ?? ??????????? ?????? ??????? ?? 35 ?: state={_lastRobotSystemStatus}; " +
+                        $"statusRx={_lastSystemStatusAt:O}; BMS RX={_lastBmsSampleAt:O}; " +
+                        $"wheelRX={_lastWheelSampleAt:O}. PARK ?? ???????????.");
+                CaptureUiMarker("PARK � UNDOCK OBSERVED",
+                    $"cycle={cycle}; state={_lastRobotSystemStatus}; motion={sawWheelMotion}; " +
+                    $"stateRX={_lastSystemStatusAt:O}; bmsRX={_lastBmsSampleAt:O}");
+                _nodesWindow.UpdateComplexScenarioStep(index, "PASS",
+                    $"???? {cycle}: ????? ??????????? ?????? RX" +
+                    (sawWheelMotion ? " ? ?????????" : " (??? ?????????????? ???????? ?????)"),
                     (index + 1d) * 100d / count);
-                CaptureUiMarker("PARK · UNDOCK METRICS", $"cycle={cycle}; {metrics}");
             }
             catch
             {
-                try { await _robot.StopWheelMotorsImmediatelyAsync(); }
-                catch (Exception stopError) { CaptureUiMarker("PARK · WHEEL STOP ERROR", stopError.Message); }
-                try { await _robot.ExitPdtAfterParkingExitAsync(); }
-                catch (Exception exitError) { CaptureUiMarker("PARK · PDT EXIT ERROR", exitError.Message); }
+                // Do not send wheelSet STOP to an OEM autonomous undock request:
+                // it can itself derail docking. An inconclusive physical state
+                // requires technician observation / the hardware emergency stop.
                 _nodesWindow.UpdateComplexScenarioStep(index,
-                    token.IsCancellationRequested ? "ОТМЕНЁН" : "INCONCLUSIVE",
-                    $"Цикл {cycle}: выезд не подтверждён; PARK НЕ ОТПРАВЛЯЛСЯ. Осмотрите робот.",
+                    token.IsCancellationRequested ? "???????" : "INCONCLUSIVE",
+                    $"???? {cycle}: ????? ?? ???????????; PARK ?? ???????????. ????????? ?????.",
                     index * 100d / count);
-                CaptureUiMarker("PARK · UNDOCK INCONCLUSIVE", $"cycle={cycle}; status={_lastRobotSystemStatus}");
+                CaptureUiMarker("PARK � UNDOCK INCONCLUSIVE", $"cycle={cycle}; status={_lastRobotSystemStatus}");
                 throw;
             }
             index++;
 
-            // One-shot OEM recharge-test action=10 follows the supervised exit,
+            // One-shot action=5 is allowed after this BLE client sent OEM undock,
             // even if the robot's autonomous movement temporarily set READ ONLY.
             // Never disable the READ ONLY mode for motor test operations.
             var parkRequestedAt = DateTimeOffset.MinValue;
@@ -3489,59 +2857,52 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             try
             {
                 await RunComplexStageAsync(index++, count,
-                    $"Цикл {cycle}: отправляю OEM recharge test NavTaskCtrl action=10", 1, token,
+                    $"???? {cycle}: ????????? OEM PARK NavTaskCtrl action=5", 1, token,
                     async () =>
                     {
                         token.ThrowIfCancellationRequested();
-                        if (!_robot.IsConnected || HasDockEvidenceAfter(undockRequestedAt))
+                        if (!_robot.IsConnected || HasFreshDockEvidence())
                             throw new InvalidOperationException(
-                                "PARK не отправлен: BLE отсутствует или док всё ещё подтверждён.");
+                                "PARK ?? ?????????: BLE ??????????? ??? ??? ??? ??? ???????????.");
                         parkRequestedAt = DateTimeOffset.Now;
-                        CaptureUiMarker("PARK · TX REQUEST",
+                        CaptureUiMarker("PARK � TX REQUEST",
                             $"cycle={cycle}; readOnly={_robot.ReadOnlyFieldMode}; " +
-                            $"status={_lastRobotSystemStatus}; pdt={_robot.IsPdtModeActive}; " +
-                            $"receiver={(_robot.Profile.IsLuba3 ? "NAV" : "MAIN")}; action=10");
+                            $"status={_lastRobotSystemStatus}; receiver={(_robot.Profile.IsLuba3 ? "NAV" : "MAIN")}; action=5");
                         await _robot.ReturnToDockAfterServiceUndockAsync();
                         _nodesWindow.AddComplexScenarioEvent(
-                            $"{parkRequestedAt:HH:mm:ss.fff} · цикл {cycle} · PARK TX подтверждён BLE; " +
-                            "BLE TX не является ACK; реальный возврат проверяется отдельно");
+                            $"{parkRequestedAt:HH:mm:ss.fff} � ???? {cycle} � PARK TX ??????????? BLE; " +
+                            "ACK ? ???????? ??????? ??????????? ????????");
                     });
 
-                var sawReturnWheelMotion = false;
-                await WaitForParkingConditionAsync(index++, count,
-                    $"Цикл {cycle}: ожидаю движение колёс при RETURNING (14) или док",
+                await WaitForComplexConditionAsync(index++, count,
+                    $"???? {cycle}: ?????? ????? RETURNING (14) ??? ?????????????? ???",
                     () =>
                     {
                         if (!_robot.IsConnected) return false;
                         var now = DateTimeOffset.Now;
                         var returning = ParkingDockEvidence.ObservedReturningAfter(
                             parkRequestedAt, now, _lastRobotSystemStatus, _lastSystemStatusAt);
-                        var dockAfter = HasDockEvidenceAfter(parkRequestedAt);
-                        sawReturnWheelMotion |= _lastWheelSampleAt > parkRequestedAt &&
-                                                _lastWheelLinearSpeedAbs is > 0.03;
-                        if (!dockAfter && !sawReturnWheelMotion &&
-                            now - parkRequestedAt > TimeSpan.FromSeconds(20))
-                            throw new InvalidOperationException(
-                                $"После команды возврата колёса не начали поступательное движение за 20 с " +
-                                $"(state={_lastRobotSystemStatus}, PDT={_robot.IsPdtModeActive}). " +
-                                "Проверьте позиционирование и ИК станции; возврат не подтверждён.");
-                        if ((returning && sawReturnWheelMotion) || dockAfter)
-                            CaptureUiMarker("PARK · RETURN OBSERVED",
-                                $"cycle={cycle}; status={_lastRobotSystemStatus}; mode14={returning}; " +
-                                $"wheelMotion={sawReturnWheelMotion}; dock={dockAfter}");
-                        return (returning && sawReturnWheelMotion) || dockAfter;
+                        var dockAfter = HasFreshDockEvidence() &&
+                            (_lastSystemStatusAt > parkRequestedAt &&
+                             _lastRobotSystemStatus == 15 ||
+                             _lastBmsSampleAt > parkRequestedAt &&
+                             (_lastBmsChargeState is > 0 || _lastBmsCurrent is > 0.10));
+                        if (returning || dockAfter)
+                            CaptureUiMarker("PARK � RETURN OBSERVED",
+                                $"cycle={cycle}; status={_lastRobotSystemStatus}; mode14={returning}; dock={dockAfter}");
+                        return returning || dockAfter;
                     }, TimeSpan.FromMinutes(2), token);
 
-                await WaitForParkingConditionAsync(index++, count,
-                    $"Цикл {cycle}: ожидаю свежий док / зарядный контакт",
-                    () => HasDockEvidenceAfter(parkRequestedAt), TimeSpan.FromMinutes(3), token);
+                await WaitForComplexConditionAsync(index++, count,
+                    $"???? {cycle}: ?????? ?????? ??? / ???????? ???????",
+                    HasFreshDockEvidence, TimeSpan.FromMinutes(3), token);
 
                 var stableSince = DateTimeOffset.MinValue;
-                await WaitForParkingConditionAsync(index++, count,
-                    $"Цикл {cycle}: стабильно подтверждённый док {request.ParkingChargeStabilitySeconds} с",
+                await WaitForComplexConditionAsync(index++, count,
+                    $"???? {cycle}: ????????? ?????????????? ??? {request.ParkingChargeStabilitySeconds} ?",
                     () =>
                     {
-                        if (HasDockEvidenceAfter(parkRequestedAt))
+                        if (HasFreshDockEvidence())
                         {
                             if (stableSince == DateTimeOffset.MinValue) stableSince = DateTimeOffset.Now;
                             return DateTimeOffset.Now - stableSince >=
@@ -3550,19 +2911,17 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                         stableSince = DateTimeOffset.MinValue;
                         return false;
                     }, TimeSpan.FromSeconds(request.ParkingChargeStabilitySeconds + 120), token);
-                CaptureUiMarker("PARK · DOCK VERIFIED",
+                CaptureUiMarker("PARK � DOCK VERIFIED",
                     $"cycle={cycle}; source={FreshDockEvidenceSource()}; chargeCurrent={_lastBmsCurrent}");
                 _nodesWindow.AddComplexScenarioEvent(
-                    $"{DateTimeOffset.Now:HH:mm:ss.fff} · цикл {cycle} · док стабилен · " +
-                    $"источник {FreshDockEvidenceSource()}");
+                    $"{DateTimeOffset.Now:HH:mm:ss.fff} � ???? {cycle} � ??? ???????? � " +
+                    $"???????? {FreshDockEvidenceSource()}");
             }
             finally
             {
                 Volatile.Write(ref _parkingReturnPending, 0);
-                _robot.FinishParkingNavigation();
             }
         }
-        return allTargetsMet;
     }
 
     private DateTimeOffset? _lastSystemStatusAt;
@@ -3574,16 +2933,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private bool HasFreshDockEvidence() => FreshDockEvidenceSource() is not null;
 
-    private bool HasDockEvidenceAfter(DateTimeOffset since) =>
-        _robot.IsConnected && ParkingDockEvidence.ConfirmedAfter(
-            since, DateTimeOffset.Now, _lastRobotSystemStatus, _lastSystemStatusAt,
-            _lastBmsCurrent, _lastBmsSampleAt);
-
-    private bool IsChargingConfirmed() =>
-        (_lastRobotSystemStatus == 15 && _lastSystemStatusAt is { } systemAt &&
-         DateTimeOffset.Now - systemAt < TimeSpan.FromSeconds(12)) ||
-        (_lastBmsCurrent is > 0.10 && _lastBmsSampleAt is { } bmsAt &&
-         DateTimeOffset.Now - bmsAt < TimeSpan.FromSeconds(12));
+    private bool IsChargingConfirmed() => _lastRobotSystemStatus == 15 ||
+                                           _lastBmsChargeState is > 0 ||
+                                           _lastBmsCurrent is > 0.10;
 
     private async Task<string> RunPositionComplexScenarioAsync(ComplexScenarioRequest request, int count,
         CancellationToken token)
@@ -3591,7 +2943,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _positioningTestSamples = [];
         var started = DateTimeOffset.Now;
         await RunComplexStageAsync(0, count,
-            $"RTK {DescribeRtkStatus(_lastRtkStatus)}; собираю спутники, VIO/INS и состояние LiDAR", 10, token,
+            $"RTK {DescribeRtkStatus(_lastRtkStatus)}; ??????? ????????, VIO/INS ? ????????? LiDAR", 10, token,
             async () =>
             {
                 await _robot.RequestSystemSnapshotAsync();
@@ -3602,50 +2954,50 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         {
             // The screenshots and Mammotion Kit binary confirm the workflow, but not a safe,
             // model-independent BLE write command. Never guess a persistent radio binding.
-            _nodesWindow.UpdateComplexScenarioStep(1, "ПРЕДУПРЕЖДЕНИЕ",
-                $"LoRa клиента {request.ClientLoraNumber} сохранён в протоколе. Автоматическая запись {request.TestLoraNumber} пропущена: прошивка не подтвердила безопасную команду записи.",
+            _nodesWindow.UpdateComplexScenarioStep(1, "??????????????",
+                $"LoRa ??????? {request.ClientLoraNumber} ???????? ? ?????????. ?????????????? ?????? {request.TestLoraNumber} ?????????: ???????? ?? ??????????? ?????????? ??????? ??????.",
                 2 * 100d / count);
         }
         else
         {
-            _nodesWindow.UpdateComplexScenarioStep(1, "PASS", "Привязка LoRa не изменялась", 2 * 100d / count);
+            _nodesWindow.UpdateComplexScenarioStep(1, "PASS", "???????? LoRa ?? ??????????", 2 * 100d / count);
         }
 
-        await WaitForComplexConditionAsync(2, count, "Ожидаю RTK FIX и записываю время первого решения",
+        await WaitForComplexConditionAsync(2, count, "?????? RTK FIX ? ????????? ????? ??????? ???????",
             () => _lastRtkStatus == 4, TimeSpan.FromMinutes(3), token);
-        await RunComplexStageAsync(3, count, "Контролирую стабильность FIX, VIO и спутников", 45, token);
+        await RunComplexStageAsync(3, count, "??????????? ???????????? FIX, VIO ? ?????????", 45, token);
         await RunComplexStageAsync(4, count,
             _robot.Profile.Capabilities.Lidar
-                ? "Запрашиваю поток и состояние LiDAR; сопоставляю с RTK/VIO"
-                : "LiDAR не поддерживается текущей моделью — это не является ошибкой", 8, token,
+                ? "?????????? ????? ? ????????? LiDAR; ??????????? ? RTK/VIO"
+                : "LiDAR ?? ?????????????? ??????? ??????? - ??? ?? ???????? ???????", 8, token,
             _robot.Profile.Capabilities.Lidar ? _robot.RequestLidarHealthAsync : null);
         _nodesWindow.UpdateComplexScenarioStep(5, "PASS",
             request.TemporarilySwitchLora
-                ? "LoRa робота не изменялся, возврат не требуется; исходное значение сохранено"
-                : "LoRa не изменялся", 100);
+                ? "LoRa ?????? ?? ?????????, ??????? ?? ?????????; ???????? ???????? ?????????"
+                : "LoRa ?? ?????????", 100);
 
         var samples = _positioningTestSamples.ToArray();
         _positioningTestSamples = null;
         var firstFix = samples.FirstOrDefault(sample => sample.Rtk == 4);
-        var firstFixText = firstFix == default ? "не получен" : FormatClock(firstFix.Time - started);
+        var firstFixText = firstFix == default ? "?? ???????" : FormatClock(firstFix.Time - started);
         var fixPercent = TimeWeightedStatePercent(samples, status => status.Rtk == 4);
         var disconnects = samples.Zip(samples.Skip(1), (left, right) =>
             left.Rtk == 4 && right.Rtk != 4).Count(value => value);
-        return $"RTK/VIO/LiDAR: первый FIX {firstFixText}; время FIX {fixPercent:0.0}%; " +
-               $"потерь FIX {disconnects}; LiDAR {(_robot.Profile.Capabilities.Lidar ? "поддерживается" : "не поддерживается")}. " +
+        return $"RTK/VIO/LiDAR: ?????? FIX {firstFixText}; ????? FIX {fixPercent:0.0}%; " +
+               $"?????? FIX {disconnects}; LiDAR {(_robot.Profile.Capabilities.Lidar ? "??????????????" : "?? ??????????????")}. " +
                (request.TemporarilySwitchLora
-                   ? "Запись LoRa не выполнялась без подтверждённой команды прошивки; клиентская привязка не изменена."
-                   : "Привязка LoRa не изменялась.");
+                   ? "?????? LoRa ?? ??????????? ??? ?????????????? ??????? ????????; ?????????? ???????? ?? ????????."
+                   : "???????? LoRa ?? ??????????.");
     }
 
     private static string DescribeRtkStatus(int? status) => status switch
     {
-        null => "нет данных",
+        null => "??? ??????",
         0 => "NONE",
         1 or 2 => "SINGLE",
         4 => "FIX",
         5 => "FLOAT",
-        _ => "неизвестно"
+        _ => "??????????"
     };
 
     private static double TimeWeightedStatePercent(
@@ -3666,21 +3018,21 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private async Task RunControllerComplexScenarioAsync(int count, CancellationToken token)
     {
-        await RunComplexStageAsync(0, count, "Базовый интервал связи", 5, token);
-        await RunComplexStageAsync(1, count, "Непрерывный опрос BMS, приводов и состояния", 20, token);
+        await RunComplexStageAsync(0, count, "??????? ???????? ?????", 5, token);
+        await RunComplexStageAsync(1, count, "??????????? ????? BMS, ???????? ? ?????????", 20, token);
         var beforeGapCheck = _lastPacketReceivedAt;
-        await RunComplexStageAsync(2, count, "Контроль задержек и пропусков телеметрии", 15, token);
+        await RunComplexStageAsync(2, count, "???????? ???????? ? ????????? ??????????", 15, token);
         if (_lastPacketReceivedAt <= beforeGapCheck)
-            throw new InvalidOperationException("За контрольный интервал не получено новых пакетов.");
-        await RunComplexStageAsync(3, count, "Повторный высокочастотный опрос", 20, token);
-        await RunComplexStageAsync(4, count, "Финальная стабилизация", 8, token);
+            throw new InvalidOperationException("?? ??????????? ???????? ?? ???????? ????? ???????.");
+        await RunComplexStageAsync(3, count, "????????? ??????????????? ?????", 20, token);
+        await RunComplexStageAsync(4, count, "????????? ????????????", 8, token);
     }
 
     private async Task RunComplexStageAsync(int index, int count, string details, int seconds,
         CancellationToken token, Func<Task>? action = null)
     {
         var startProgress = index * 100d / count;
-        _nodesWindow.UpdateComplexScenarioStep(index, "ВЫПОЛНЯЕТСЯ", details, startProgress);
+        _nodesWindow.UpdateComplexScenarioStep(index, "???????????", details, startProgress);
         try
         {
             if (action is not null) await action();
@@ -3691,8 +3043,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 var ratio = Math.Clamp((DateTimeOffset.Now - started).TotalSeconds / Math.Max(seconds, 1), 0, 1);
                 var remaining = TimeSpan.FromSeconds(Math.Max(0,
                     seconds - (DateTimeOffset.Now - started).TotalSeconds));
-                _nodesWindow.UpdateComplexScenarioStep(index, "ВЫПОЛНЯЕТСЯ",
-                    $"{details} · осталось {FormatClock(remaining)}",
+                _nodesWindow.UpdateComplexScenarioStep(index, "???????????",
+                    $"{details} � ???????? {FormatClock(remaining)}",
                     (index + ratio) * 100d / count);
                 await Task.Delay(500, token);
             }
@@ -3700,67 +3052,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         }
         catch
         {
-            _nodesWindow.UpdateComplexScenarioStep(index, token.IsCancellationRequested ? "ОТМЕНЁН" : "FAIL",
+            _nodesWindow.UpdateComplexScenarioStep(index, token.IsCancellationRequested ? "???????" : "FAIL",
                 details, startProgress);
             throw;
-        }
-    }
-
-    /// <summary>
-    /// PARK must work with AutoPoll OFF as well as ON. A fresh work state and BMS
-    /// sample are explicitly requested every three seconds; requests are serialized
-    /// by BleRobotClient, never interpreted as physical motion just from BLE TX.
-    /// </summary>
-    private async Task WaitForParkingConditionAsync(int index, int count, string details,
-        Func<bool> condition, TimeSpan timeout, CancellationToken token)
-    {
-        var started = DateTimeOffset.Now;
-        var nextProbe = DateTimeOffset.MinValue;
-        _nodesWindow.UpdateComplexScenarioStep(index, "ВЫПОЛНЯЕТСЯ", details, index * 100d / count);
-        while (true)
-        {
-            token.ThrowIfCancellationRequested();
-            if (!_robot.IsConnected)
-                throw new InvalidOperationException("BLE отключён во время проверки парковки.");
-            if (condition())
-            {
-                _nodesWindow.UpdateComplexScenarioStep(index, "PASS", details,
-                    (index + 1d) * 100d / count);
-                CaptureUiMarker("PARK · STAGE RX CONFIRMED",
-                    $"details={details}; state={_lastRobotSystemStatus}; " +
-                    $"systemRx={_lastSystemStatusAt:O}; bmsRx={_lastBmsSampleAt:O}");
-                return;
-            }
-            var now = DateTimeOffset.Now;
-            if (now - started >= timeout)
-            {
-                var evidence = $"state={_lastRobotSystemStatus}; stateRx={_lastSystemStatusAt:O}; " +
-                               $"BMS_current={_lastBmsCurrent}; BMS_rx={_lastBmsSampleAt:O}";
-                _nodesWindow.UpdateComplexScenarioStep(index, "INCONCLUSIVE",
-                    $"{details}: нет подтверждённого RX за {FormatClock(timeout)} · {evidence}",
-                    index * 100d / count);
-                throw new TimeoutException($"{details}: RX не подтвердил этап за {FormatClock(timeout)}. {evidence}");
-            }
-            if (now >= nextProbe)
-            {
-                nextProbe = now.AddSeconds(3);
-                try
-                {
-                    await _robot.RequestSystemSnapshotAsync();
-                    await _robot.RequestAutomaticBmsPollAsync(token);
-                    CaptureUiMarker("PARK · RX PROBE TX", $"step={index+1}; state={_lastRobotSystemStatus}");
-                }
-                catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
-                catch (Exception error)
-                {
-                    CaptureUiMarker("PARK · RX PROBE ERROR", $"step={index+1}; {error.Message}");
-                }
-            }
-            var elapsed = now - started;
-            _nodesWindow.UpdateComplexScenarioStep(index, "ВЫПОЛНЯЕТСЯ",
-                $"{details} · прошло {FormatClock(elapsed)} · state={_lastRobotSystemStatus?.ToString() ?? "—"}",
-                (index + Math.Clamp(elapsed.TotalSeconds / timeout.TotalSeconds, 0, 1)) * 100d / count);
-            await Task.Delay(350, token);
         }
     }
 
@@ -3768,19 +3062,19 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         TimeSpan timeout, CancellationToken token)
     {
         var started = DateTimeOffset.Now;
-        _nodesWindow.UpdateComplexScenarioStep(index, "ВЫПОЛНЯЕТСЯ", details, index * 100d / count);
+        _nodesWindow.UpdateComplexScenarioStep(index, "???????????", details, index * 100d / count);
         while (!condition())
         {
             token.ThrowIfCancellationRequested();
             var elapsed = DateTimeOffset.Now - started;
             if (elapsed >= timeout)
             {
-                _nodesWindow.UpdateComplexScenarioStep(index, "FAIL", $"Тайм-аут {FormatClock(timeout)}: {details}",
+                _nodesWindow.UpdateComplexScenarioStep(index, "FAIL", $"????-??? {FormatClock(timeout)}: {details}",
                     index * 100d / count);
-                throw new TimeoutException($"{details}: условие не подтверждено за {FormatClock(timeout)}.");
+                throw new TimeoutException($"{details}: ??????? ?? ???????????? ?? {FormatClock(timeout)}.");
             }
-            _nodesWindow.UpdateComplexScenarioStep(index, "ВЫПОЛНЯЕТСЯ",
-                $"{details} · прошло {FormatClock(elapsed)}",
+            _nodesWindow.UpdateComplexScenarioStep(index, "???????????",
+                $"{details} � ?????? {FormatClock(elapsed)}",
                 (index + elapsed.TotalSeconds / timeout.TotalSeconds) * 100d / count);
             await Task.Delay(500, token);
         }
@@ -3809,8 +3103,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         }
         _wheelsStartedByApp = false;
         _cuttersStartedByApp = false;
-        _nodesWindow.SetWheelRunState(false, "Колёсные моторы остановлены после комплексного сценария");
-        _nodesWindow.SetCuttingRunState(false, "Режущие моторы остановлены после комплексного сценария");
+        _nodesWindow.SetWheelRunState(false, "???????? ?????? ??????????? ????? ???????????? ????????");
+        _nodesWindow.SetCuttingRunState(false, "??????? ?????? ??????????? ????? ???????????? ????????");
     }
 
     private void UpdateHighSpeedTelemetryMode() =>
@@ -3826,7 +3120,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     {
         using var dialog = new System.Windows.Forms.FolderBrowserDialog
         {
-            Description = "Куда сохранить архив LUBA",
+            Description = "???? ????????? ????? LUBA",
             SelectedPath = selectedPath,
             UseDescriptionForTitle = true
         };
@@ -3848,7 +3142,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     {
         using var dialog = new System.Windows.Forms.FolderBrowserDialog
         {
-            Description = title ?? "Выберите папку для выгрузки логов",
+            Description = title ?? "???????? ????? ??? ???????? ?????",
             SelectedPath = Directory.Exists(_nodesWindow.LogFolder)
                 ? _nodesWindow.LogFolder
                 : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
@@ -3880,17 +3174,17 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     {
         // Forensic analysis requires the complete original archive, including
         // MINI BlackBox and sensorpub RAW; it must not use the lossy GPT ZIP flow.
-        var folder = PickArchiveDestination("Выберите папку для ПОЛНОГО исходного архива робота");
+        var folder = PickArchiveDestination("???????? ????? ??? ??????? ????????? ?????? ??????");
         if (folder is null) return null;
-        progress.Report(new AiWorkflowProgress(1, "ПОЛНЫЕ ЛОГИ",
-            "Сохраняю исходный архив без удаления MINI или sensorpub RAW"));
+        progress.Report(new AiWorkflowProgress(1, "?????? ????",
+            "???????? ???????? ????? ??? ???????? MINI ??? sensorpub RAW"));
         return await DownloadLogsAsync(_nodesWindow.BindIp, folder, showCompletion: false, progress);
     }
 
     private Task<string?> DownloadRobotArchiveForAiAsync(IProgress<AiWorkflowProgress> progress)
     {
         // The destination is the final ZIP location; the original is downloaded to staging.
-        var folder = PickArchiveDestination("Куда сохранить подготовленный ZIP-архив?");
+        var folder = PickArchiveDestination("???? ????????? ?????????????? ZIP-??????");
         if (folder is null) return Task.FromResult<string?>(null);
         // Download the large source archive into app-local staging; only the verified
         // <512 MB repacked result is written to the user's configured Logs folder.
@@ -3904,7 +3198,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     {
         using var dialog = new System.Windows.Forms.FolderBrowserDialog
         {
-            Description = "Куда сохранить полный сервисный архив LUBA",
+            Description = "???? ????????? ?????? ????????? ????? LUBA",
             SelectedPath = Directory.Exists(_nodesWindow.LogFolder)
                 ? _nodesWindow.LogFolder
                 : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
@@ -3915,8 +3209,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
         LogFolderBox.Text = dialog.SelectedPath;
         _nodesWindow.SetLogFolder(dialog.SelectedPath);
-        progress.Report(new AiWorkflowProgress(3, "ВЫГРУЗКА АРХИВА",
-            $"Папка назначения: {dialog.SelectedPath}"));
+        progress.Report(new AiWorkflowProgress(3, "???????? ??????",
+            $"????? ??????????: {dialog.SelectedPath}"));
         return await DownloadLogsAsync(_nodesWindow.BindIp, dialog.SelectedPath, false, progress);
     }
 
@@ -3925,7 +3219,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     {
         if (!_robot.IsConnected)
         {
-            MessageBox.Show(OwnerWindow, "Сначала подключитесь к роботу.", "LUBA Service Lab");
+            MessageBox.Show(OwnerWindow, "??????? ???????????? ? ??????.", "LUBA Service Lab");
             return null;
         }
 
@@ -3955,38 +3249,38 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         var network = await LogDownloadNetworkPreflightService.CheckAsync(bindIp,
             _workspaceWifiConnected, _lastRobotWifiSsid, _lastRobotWifiReportedAt);
         if (network.NeedsConfirmation && MessageBox.Show(OwnerWindow,
-                network.Warning, "Сеть перед выгрузкой логов",
+                network.Warning, "???? ????? ????????? ?????",
                 MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No)
             != MessageBoxResult.Yes)
             return null;
 
         using var archiveTraffic = _bleWorkload.Enter(BleWorkloadMode.Archive);
-        CaptureUiMarker("BLE MODE · ARCHIVE",
-            "Фоновые опросы разрежены; критическое управление и журналирование продолжаются");
+        CaptureUiMarker("BLE MODE � ARCHIVE",
+            "??????? ?????? ?????????; ??????????? ?????????? ? ?????????????? ????????????");
         _logCancellation?.Cancel();
         _logCancellation?.Dispose();
         _logCancellation = new CancellationTokenSource(TimeSpan.FromMinutes(30));
         DownloadLogsButton.IsEnabled = false;
         CancelDownloadButton.IsEnabled = true;
         LogProgress.IsIndeterminate = true;
-        LogProgressText.Text = "Запускаю локальный приёмник…";
-        _nodesWindow.SetLogDownloadState(true, "Запускаю локальный приёмник…");
+        LogProgressText.Text = "???????? ????????? ????????.";
+        _nodesWindow.SetLogDownloadState(true, "???????? ????????? ????????.");
         _activeAiArchiveProgress = aiProgress;
-        aiProgress?.Report(new AiWorkflowProgress(4, "ВЫГРУЗКА АРХИВА",
-            "Запускаю локальный приёмник и подготавливаю URL для робота", true));
+        aiProgress?.Report(new AiWorkflowProgress(4, "???????? ??????",
+            "???????? ????????? ???????? ? ????????????? URL ??? ??????", true));
 
         string? receivedArchivePath = null;
         try
         {
             var ticket = _logReceiver.Start(bindIp, logFolder, _logCancellation.Token);
-            LogProgressText.Text = $"Ожидаю архив от робота: {ticket.Url}";
-            _nodesWindow.SetLogDownloadState(true, $"Ожидаю архив от робота: {ticket.Url}");
-            aiProgress?.Report(new AiWorkflowProgress(6, "ВЫГРУЗКА АРХИВА",
-                "Робот формирует и отправляет сервисный архив…", true));
+            LogProgressText.Text = $"?????? ????? ?? ??????: {ticket.Url}";
+            _nodesWindow.SetLogDownloadState(true, $"?????? ????? ?? ??????: {ticket.Url}");
+            aiProgress?.Report(new AiWorkflowProgress(6, "???????? ??????",
+                "????? ????????? ? ?????????? ????????? ?????.", true));
             await _robot.RequestLogDownloadAsync(ticket.Url);
             receivedArchivePath = await ticket.Completion;
             if (!File.Exists(receivedArchivePath) || new FileInfo(receivedArchivePath).Length == 0)
-                throw new InvalidDataException("HTTP передача закончилась, но итоговый файл пуст или отсутствует.");
+                throw new InvalidDataException("HTTP ???????? ???????????, ?? ???????? ???? ???? ??? ???????????.");
             // A successful HTTP reception is independent of optional renaming and UI steps.
             // Never claim the robot failed to upload because a subsequent local step threw.
             var savedPath = receivedArchivePath;
@@ -3998,35 +3292,35 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             }
             catch (Exception renameError) when (renameError is IOException or UnauthorizedAccessException)
             {
-                postProcessWarning = "Файл сохранён, но не удалось переименовать: " + renameError.Message;
+                postProcessWarning = "???? ????????, ?? ?? ??????? ?????????????: " + renameError.Message;
             }
             LogProgress.IsIndeterminate = false;
             LogProgress.Value = 100;
-            LogProgressText.Text = $"Архив получен: {Path.GetFileName(savedPath)}";
+            LogProgressText.Text = $"????? ???????: {Path.GetFileName(savedPath)}";
             try
             {
                 _nodesWindow.SetAnalysisSource(savedPath);
                 _nodesWindow.SetLogDownloadState(false,
-                    postProcessWarning ?? $"Архив получен: {Path.GetFileName(savedPath)}", 100);
-                aiProgress?.Report(new AiWorkflowProgress(22, "АРХИВ ПОЛУЧЕН",
-                    $"{Path.GetFileName(savedPath)} · {FormatBytes(new FileInfo(savedPath).Length)}"));
+                    postProcessWarning ?? $"????? ???????: {Path.GetFileName(savedPath)}", 100);
+                aiProgress?.Report(new AiWorkflowProgress(22, "????? ???????",
+                    $"{Path.GetFileName(savedPath)} � {FormatBytes(new FileInfo(savedPath).Length)}"));
             }
             catch (Exception localError)
             {
-                postProcessWarning = "Файл получен и сохранён, но интерфейс не обновился: " + localError.Message;
+                postProcessWarning = "???? ??????? ? ????????, ?? ????????? ?? ?????????: " + localError.Message;
                 LogProgressText.Text = postProcessWarning;
             }
             if (postProcessWarning is not null)
                 LogProgressText.Text = postProcessWarning;
             if (showCompletion)
-                MessageBox.Show(OwnerWindow, $"Логи сохранены:\n{savedPath}", "Готово", MessageBoxButton.OK,
+                MessageBox.Show(OwnerWindow, $"???? ?????????:\n{savedPath}", "??????", MessageBoxButton.OK,
                     MessageBoxImage.Information);
             return savedPath;
         }
         catch (OperationCanceledException)
         {
-            LogProgressText.Text = "Получение архива отменено.";
-            _nodesWindow.SetLogDownloadState(false, "Получение архива отменено.", 0);
+            LogProgressText.Text = "????????? ?????? ????????.";
+            _nodesWindow.SetLogDownloadState(false, "????????? ?????? ????????.", 0);
             return null;
         }
         catch (Exception exception)
@@ -4034,16 +3328,16 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             if (receivedArchivePath is { } path && File.Exists(path) &&
                 new FileInfo(path).Length > 0)
             {
-                var status = $"Файл сохранён: {path}. Ошибка последующей обработки: {exception.Message}";
+                var status = $"???? ????????: {path}. ?????? ??????????? ?????????: {exception.Message}";
                 LogProgressText.Text = status;
                 _nodesWindow.SetLogDownloadState(false, status, 100);
-                MessageBox.Show(OwnerWindow, status, "Архив сохранён · ошибка обработки",
+                MessageBox.Show(OwnerWindow, status, "????? ???????? � ?????? ?????????",
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 return path;
             }
-            LogProgressText.Text = "Ошибка получения архива.";
-            _nodesWindow.SetLogDownloadState(false, $"Ошибка: {exception.Message}", 0);
-            MessageBox.Show(OwnerWindow, exception.Message, "Не удалось получить логи", MessageBoxButton.OK,
+            LogProgressText.Text = "?????? ????????? ??????.";
+            _nodesWindow.SetLogDownloadState(false, $"??????: {exception.Message}", 0);
+            MessageBox.Show(OwnerWindow, exception.Message, "?? ??????? ???????? ????", MessageBoxButton.OK,
                 MessageBoxImage.Error);
             return null;
         }
@@ -4055,8 +3349,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             if (_logCancellation?.IsCancellationRequested != true)
                 _nodesWindow.SetLogDownloadState(false, LogProgressText.Text, LogProgress.Value);
             _activeAiArchiveProgress = null;
-            CaptureUiMarker("BLE MODE · ARCHIVE END",
-                "Адаптивный опрос вернётся к предыдущему режиму после выхода из операции");
+            CaptureUiMarker("BLE MODE � ARCHIVE END",
+                "?????????? ????? ???????? ? ??????????? ?????? ????? ?????? ?? ????????");
         }
     }
 
@@ -4109,7 +3403,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private async Task DeleteChargingSessionAsync(string sessionId)
     {
         if (!await _chargingSessions.DeleteAsync(sessionId))
-            throw new InvalidOperationException("Файл выбранного сеанса не найден.");
+            throw new InvalidOperationException("???? ?????????? ?????? ?? ??????.");
         if (_connectedIdentity is not null)
             _nodesWindow.SetChargingSessions(_chargingSessions.LoadSessions(
                 _connectedIdentity.StableKey, _connectedIdentity.RobotName));
@@ -4117,7 +3411,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private async Task CompleteChargingSessionAsync()
     {
-        await _chargingSessions.CompleteActiveAsync("Диагностический сеанс завершён оператором");
+        await _chargingSessions.CompleteActiveAsync("??????????????? ????? ???????? ??????????");
         if (_connectedIdentity is not null)
             _nodesWindow.SetChargingSessions(_chargingSessions.LoadSessions(
                 _connectedIdentity.StableKey, _connectedIdentity.RobotName));
@@ -4175,17 +3469,17 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private void RobotOnStateChanged(string state) => _ = Dispatcher.BeginInvoke(new Action(() =>
     {
         StatusText.Text = state;
-        if (state == "Соединение потеряно" && _cuttersStartedByApp)
+        if (state == "?????????? ????????" && _cuttersStartedByApp)
         {
-            CutterTestStatusText.Text = "СВЯЗЬ ПОТЕРЯНА — остановка ножей не подтверждена";
+            CutterTestStatusText.Text = "????? ???????? - ????????? ????? ?? ????????????";
             CutterTestStatusText.Foreground = (System.Windows.Media.Brush)FindResource("ErrorBrush");
             _nodesWindow.SetCuttingRunState(true,
-                "СВЯЗЬ ПОТЕРЯНА — остановка ножей не подтверждена", true);
+                "????? ???????? - ????????? ????? ?? ????????????", true);
         }
-        if (state == "Соединение потеряно" && _wheelsStartedByApp)
+        if (state == "?????????? ????????" && _wheelsStartedByApp)
         {
             _nodesWindow.SetWheelRunState(true,
-                "СВЯЗЬ ПОТЕРЯНА — остановка колёс не подтверждена", true);
+                "????? ???????? - ????????? ????? ?? ????????????", true);
         }
     }));
 
@@ -4193,16 +3487,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     {
         _ = Dispatcher.BeginInvoke(new Action(() =>
         {
-            // A delayed Windows notification must not tear down a link which is
-            // already restored. Real actuator communication loss retains the old path.
-            if (connected && _robot.IsConnected)
-            {
-                _bleWasEstablished = true;
-                if (_bleLossSince is not null)
-                    CaptureUiMarker("BLE LINK RECOVERED", "Windows restored existing link; no GATT reset");
-                _bleLossSince = null;
-            }
-            else if (!connected && !_robot.IsConnected)
+            if (!connected)
             {
                 if (_stressTestCancellation is not null)
                 {
@@ -4210,19 +3495,11 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                         "BLE connection lost during Stress Test; active commands are being aborted.");
                     _stressTestCancellation.Cancel();
                 }
-                if (BleSafetyCritical)
-                {
-                    ClearDisconnectedTelemetryUi();
-                    BeginAutomaticReconnect(false, "Windows сообщил об обрыве BLE во время активного режима");
-                }
-                else if (_bleWasEstablished && _connectedDevice is not null && !_reconnectInProgress &&
-                         !_manualDisconnectInProgress && !_isShuttingDown)
-                {
-                    _bleLossSince ??= DateTimeOffset.Now;
-                    CaptureUiMarker("BLE LINK LOSS · GRACE", message);
-                }
+                ClearDisconnectedTelemetryUi();
             }
             UpdateConnectionHealth();
+            if (!connected)
+                BeginAutomaticReconnect(false, "Windows ??????? ?? ?????? BLE");
         }));
     }
 
@@ -4230,23 +3507,11 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     {
         if (_connectedDevice is null || _reconnectInProgress || _manualDisconnectInProgress || _isShuttingDown)
             return;
-        if (_stressTestCancellation is not null && !(_stressStopUnconfirmed && _stressStopTask is not null && !_robot.IsConnected))
-        {
-            CaptureUiMarker("STRESS RECONNECT DEFERRED", reason);
-            _nodesWindow.RecordStressCommunicationLoss(
-                "BLE reconnect deferred until stress actuator shutdown; operator must verify stop.");
-            _stressTestCancellation.Cancel();
-            return;
-        }
-        _bleLossSince = null;
-        _idleMaintenanceCancellation?.Cancel();
-        CaptureUiMarker("BLE RECONNECT", $"force={forceTransportReset}; reason={reason}");
         _reconnectInProgress = true;
         _reconnectCancellation?.Cancel();
         _reconnectCancellation?.Dispose();
         _reconnectCancellation = new CancellationTokenSource();
-        _reconnectTask = AttemptAutomaticReconnectAsync(_reconnectCancellation.Token, forceTransportReset, reason);
-        UpdateConnectionHealth();
+        _ = AttemptAutomaticReconnectAsync(_reconnectCancellation.Token, forceTransportReset, reason);
     }
 
     private async Task AttemptAutomaticReconnectAsync(CancellationToken cancellationToken,
@@ -4263,8 +3528,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 cancellationToken.ThrowIfCancellationRequested();
                 await Dispatcher.InvokeAsync(() =>
                 {
-                    StatusText.Text = $"{reason} · ожидание освобождения BLE, попытка {attempt}…";
-                    ServiceModeHeaderText.Text = "BLE ЗАНЯТ · RECONNECT";
+                    StatusText.Text = $"{reason} � ???????? ???????????? BLE, ??????? {attempt}.";
+                    ServiceModeHeaderText.Text = "BLE ????? � RECONNECT";
                 });
                 try
                 {
@@ -4273,27 +3538,16 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                         await _robot.ForceReconnectAsync(cancellationToken);
                     else
                         await _robot.ReconnectAsync();
-                    cancellationToken.ThrowIfCancellationRequested();
-                    if (_stressStopUnconfirmed)
-                    {
-                        try { await _robot.StopWheelMotorsImmediatelyAsync(); } catch { }
-                        try { await _robot.StopCuttingMotorsImmediatelyAsync(); } catch { }
-                    }
                     await _robot.SendSyncAsync();
                     await Task.Delay(180, cancellationToken);
-                    if (_bmsDiscoveryActive)
-                        await _robot.RequestTaskStateOnlyAsync(cancellationToken);
-                    else
-                        await _robot.RequestSystemSnapshotAsync();
+                    await _robot.RequestSystemSnapshotAsync();
                     await Task.Delay(1200, cancellationToken);
-                    cancellationToken.ThrowIfCancellationRequested();
                     if (_lastPacketReceivedAt <= packetBeforeReconnect)
                         throw new InvalidOperationException(
-                            "Windows открыл GATT, но робот не вернул ни одного пакета телеметрии");
+                            "Windows ?????? GATT, ?? ????? ?? ?????? ?? ?????? ?????? ??????????");
                     StartAutomaticPolling();
                     StartSystemMonitoring();
                     BeginPreferredRobotWifiCheck(Interlocked.Read(ref _connectedRobotGeneration));
-                    CaptureUiMarker("BLE RECONNECT SUCCESS", $"attempt={attempt}; discovery={_bmsDiscoveryActive}");
                     _ = RefreshErrorHistoryAfterConnectAsync(Interlocked.Read(ref _connectedRobotGeneration));
                     if (_connectedDevice is not null)
                     {
@@ -4303,21 +3557,16 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                     _ = RefreshMatchingServerRobotAsync();
                     await Dispatcher.InvokeAsync(() =>
                     {
-                        StatusText.Text = "BLE восстановлен · запись продолжена на прежней временной шкале";
-                        ServiceModeHeaderText.Text = _robot.ReadOnlyFieldMode ? "READ ONLY · LIVE ON" : "LIVE ON";
+                        StatusText.Text = "BLE ???????????? � ?????? ?????????? ?? ??????? ????????? ?????";
+                        ServiceModeHeaderText.Text = _robot.ReadOnlyFieldMode ? "READ ONLY � LIVE ON" : "LIVE ON";
                     });
                     return;
                 }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                {
-                    throw;
-                }
                 catch (Exception error)
                 {
-                    CaptureUiMarker("BLE RECONNECT FAILED", $"attempt={attempt}; {error.GetType().Name}: {error.Message}");
                     await Dispatcher.InvokeAsync(() => StatusText.Text =
-                        $"Переподключение {attempt} не выполнено: {error.Message}. " +
-                        "Повтор выполнится автоматически.");
+                        $"??????????????? {attempt} ?? ?????????: {error.Message}. " +
+                        "?????? ?????????? ?????????????.");
                     await Task.Delay(TimeSpan.FromSeconds(Math.Min(15, 2 + attempt * 2)), cancellationToken);
                 }
             }
@@ -4340,9 +3589,6 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _ = _capture.AppendAsync(item);
         if (item.Kind.StartsWith("RX", StringComparison.OrdinalIgnoreCase))
             _lastPacketReceivedAt = item.Time;
-        if (item.Kind.StartsWith("RX", StringComparison.OrdinalIgnoreCase) &&
-            item.PayloadText?.Contains("bumper_", StringComparison.OrdinalIgnoreCase) == true)
-            _ = Dispatcher.BeginInvoke(new Action(() => _nodesWindow.ObserveBumperMessageBus(item)));
         lock (_pendingUiTelemetryGate)
         {
             _pendingUiPacket = item;
@@ -4464,10 +3710,10 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         if (!_lastTelemetryUiErrorAt.TryGetValue(stream, out var last) || now - last >= TimeSpan.FromSeconds(5))
         {
             _lastTelemetryUiErrorAt[stream] = now;
-            CaptureUiMarker($"TELEMETRY APPLY ERROR · {stream}", error.ToString());
+            CaptureUiMarker($"TELEMETRY APPLY ERROR � {stream}", error.ToString());
         }
-        StatusText.Text = $"Ошибка UI телеметрии {stream}: {error.Message}";
-        _nodesWindow.SetAutoPollStatus($"Телеметрия {stream}: ошибка UI · остальные потоки продолжают обновляться");
+        StatusText.Text = $"?????? UI ?????????? {stream}: {error.Message}";
+        _nodesWindow.SetAutoPollStatus($"?????????? {stream}: ?????? UI � ????????? ?????? ?????????? ???????????");
     }
 
     private void FlushPendingTelemetryToUiSafely()
@@ -4482,7 +3728,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 now - _lastUiLagWarningAt > TimeSpan.FromSeconds(15))
             {
                 _lastUiLagWarningAt = now;
-                CaptureUiMarker("UI PERFORMANCE · slow telemetry flush",
+                CaptureUiMarker("UI PERFORMANCE � slow telemetry flush",
                     $"WPF telemetry flush {elapsed.TotalMilliseconds:0} ms; " +
                     $"node count {_telemetryUiConfirmedNodes.Count}; " +
                     $"slow segments: {_lastTelemetryFlushSlowSegments}");
@@ -4492,123 +3738,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         {
             // Live packets may introduce fields that this build does not understand yet.
             // Never let one malformed telemetry/UI update terminate the WPF dispatcher.
-            StatusText.Text = $"Пакет телеметрии пропущен: {error.Message}";
+            StatusText.Text = $"????? ?????????? ????????: {error.Message}";
             _nodesWindow.SetAutoPollStatus(
-                $"Защита интерфейса: пропущено некорректное обновление · {error.Message}");
-        }
-    }
-
-    // Called from the existing 1 Hz workspace health tick. The same policy is
-    // enabled by default in every idle workspace, even when Auto Poll is off.
-    // Never inject repair/heartbeat traffic into motor, field, archive or history operations.
-    private void TickIdleBleSupervisor(DateTimeOffset now)
-    {
-        if (!CanMaintainIdleBle())
-        {
-            _idleMaintenanceCancellation?.Cancel();
-            return;
-        }
-        var generation = _robot.ConnectionGeneration;
-        var rawAt = _robot.LastRawFrameAt;
-        if (generation != _idleBleGeneration)
-        {
-            _idleBleGeneration = generation;
-            _idleBleSince = now;
-            _idleObservedRaw = rawAt;
-            _idleProbesWithoutRx = 0;
-            _idleFf02AttemptAt = null;
-            _nextIdleHeartbeatAt = now;
-        }
-        if (rawAt is { } received && (_idleObservedRaw is null || received > _idleObservedRaw.Value))
-        {
-            if (_idleFf02AttemptAt is not null || _idleProbesWithoutRx >= 2)
-                CaptureUiMarker("BLE FF02 RECOVERED", $"generation={generation}; actual RAW RX resumed");
-            _idleObservedRaw = received;
-            _idleProbesWithoutRx = 0;
-            _idleFf02AttemptAt = null;
-        }
-        if (_idleMaintenanceInProgress) return;
-
-        var silent = now - (rawAt ?? _idleBleSince);
-        var txAge = now - (_robot.LastSuccessfulWriteAt ?? _idleBleSince);
-        // A successful write alone proves nothing about the notification path.
-        if (_idleFf02AttemptAt is { } rearmAt &&
-            now - rearmAt >= TimeSpan.FromSeconds(IdleFf02VerifySeconds) &&
-            silent.TotalSeconds >= IdleTransportStaleReconnectSeconds &&
-            now - _lastWatchdogReconnectAt > TimeSpan.FromSeconds(60))
-        {
-            _lastWatchdogReconnectAt = now;
-            CaptureUiMarker("BLE FF02 RECOVERY FAILED", $"generation={generation}; raw silence={silent.TotalSeconds:0}s");
-            BeginAutomaticReconnect(true, $"Watchdog: transport silent {silent.TotalSeconds:0}s after FF02 re-arm");
-            return;
-        }
-        if (_idleFf02AttemptAt is null && _idleProbesWithoutRx >= 2 &&
-            silent.TotalSeconds >= 2 * IdleHeartbeatSeconds)
-        {
-            if (now >= _nextIdleHeartbeatAt)
-                _ = RunIdleBleMaintenanceAsync(true, generation, rawAt);
-            return;
-        }
-        // Normal polling already serves as keep-alive when traffic is healthy.
-        // If RX is silent, send an explicit read-only probe even when TX is frequent.
-        if (now >= _nextIdleHeartbeatAt &&
-            (txAge.TotalSeconds >= IdleHeartbeatSeconds || silent.TotalSeconds >= IdleHeartbeatSeconds))
-            _ = RunIdleBleMaintenanceAsync(false, generation, rawAt);
-    }
-
-    private async Task RunIdleBleMaintenanceAsync(bool rearm, long generation, DateTimeOffset? beforeRaw)
-    {
-        if (_idleMaintenanceInProgress || !CanMaintainIdleBle()) return;
-        _idleMaintenanceInProgress = true;
-        var cancellation = new CancellationTokenSource();
-        _idleMaintenanceCancellation = cancellation;
-        // A busy operation gate is not a failed probe; retry admission later.
-        _nextIdleHeartbeatAt = DateTimeOffset.UtcNow.AddSeconds(1);
-        try
-        {
-            var result = await _robot.TryIdleLinkMaintenanceAsync(rearm,
-                () => generation == _robot.ConnectionGeneration && CanMaintainIdleBle(), cancellation.Token);
-            if (generation != _robot.ConnectionGeneration || cancellation.IsCancellationRequested ||
-                _manualDisconnectInProgress || _isShuttingDown || result is null) return;
-            if (result.Outcome is BleTxOutcome.DroppedDuplicate or BleTxOutcome.DroppedQueueLimit or
-                BleTxOutcome.DroppedStale or BleTxOutcome.Cancelled) return;
-            RegisterIdleMaintenanceResult(rearm, generation, beforeRaw, result.Outcome.ToString());
-        }
-        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
-        catch (Exception error)
-        {
-            if (generation == _robot.ConnectionGeneration && !cancellation.IsCancellationRequested &&
-                !_manualDisconnectInProgress && !_isShuttingDown)
-                RegisterIdleMaintenanceResult(rearm, generation, beforeRaw,
-                    $"{error.GetType().Name}: {error.Message}");
-        }
-        finally
-        {
-            if (ReferenceEquals(_idleMaintenanceCancellation, cancellation))
-                _idleMaintenanceCancellation = null;
-            cancellation.Dispose();
-            _idleMaintenanceInProgress = false;
-        }
-    }
-
-    private void RegisterIdleMaintenanceResult(bool rearm, long generation,
-        DateTimeOffset? beforeRaw, string outcome)
-    {
-        var now = DateTimeOffset.UtcNow;
-        var currentRaw = _robot.LastRawFrameAt;
-        var rxArrived = currentRaw is { } current && (beforeRaw is null || current > beforeRaw.Value);
-        if (rearm)
-        {
-            _idleFf02AttemptAt = now;
-            _nextIdleHeartbeatAt = now; // verify with a fresh read-only query
-            CaptureUiMarker("BLE FF02 RE-ARM", $"generation={generation}; outcome={outcome}; verify actual RAW RX");
-        }
-        else
-        {
-            _nextIdleHeartbeatAt = now.AddSeconds(IdleHeartbeatSeconds);
-            if (rxArrived) _idleProbesWithoutRx = 0;
-            else _idleProbesWithoutRx++;
-            CaptureUiMarker("BLE IDLE KEEP-ALIVE", $"generation={generation}; outcome={outcome}; RX during TX={rxArrived}; pending no-RX probes={_idleProbesWithoutRx}");
+                $"?????? ??????????: ????????? ???????????? ?????????? � {error.Message}");
         }
     }
 
@@ -4632,35 +3764,14 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         var age = _lastPacketReceivedAt == DateTimeOffset.MinValue
             ? (TimeSpan?)null
             : DateTimeOffset.Now - _lastPacketReceivedAt;
-        var now = DateTimeOffset.Now;
-        if (connected)
-        {
-            _bleWasEstablished = true;
-            _bleLossSince = null;
-        }
-        else if (_bleWasEstablished && _connectedDevice is not null && !_reconnectInProgress &&
-                 !_manualDisconnectInProgress && !_isShuttingDown)
-        {
-            _bleLossSince ??= now;
-            if (BleSafetyCritical || now - _bleLossSince.Value >= TimeSpan.FromSeconds(IdleBleLossGraceSeconds))
-            {
-                ClearDisconnectedTelemetryUi();
-                BeginAutomaticReconnect(false, "BLE link remains disconnected after grace period");
-            }
-        }
-        var rawAge = _robot.LastRawFrameAt is { } rawAt ? now - rawAt : (TimeSpan?)null;
-        var critical = BleSafetyCritical;
-        // Preserve the original active-mode safety watchdog; idle uses the independent
-        // raw notification supervisor and staged recovery, never a decoded-RX-only reset.
-        if (connected && critical && age is { } stale && stale.TotalSeconds > TelemetryStaleReconnectSeconds &&
+        if (connected && age is { TotalSeconds: > TelemetryStaleReconnectSeconds } &&
             !_reconnectInProgress && !_manualDisconnectInProgress && !_isShuttingDown &&
-            now - _lastWatchdogReconnectAt > TimeSpan.FromSeconds(10))
+            DateTimeOffset.Now - _lastWatchdogReconnectAt > TimeSpan.FromSeconds(10))
         {
-            _lastWatchdogReconnectAt = now;
+            _lastWatchdogReconnectAt = DateTimeOffset.Now;
             BeginAutomaticReconnect(true,
-                $"Watchdog: active telemetry silent {Math.Max(1, (int)stale.TotalSeconds)} s");
+                $"??? ???????? ??????? {Math.Max(1, (int)age.Value.TotalSeconds)} ?");
         }
-        TickIdleBleSupervisor(now);
         var fresh = connected && age is { TotalSeconds: <= 3 };
         var delayed = connected && age is { TotalSeconds: > 3 and <= 10 };
         if (!fresh)
@@ -4677,8 +3788,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             : bleRssi is >= -75 ? (System.Windows.Media.Brush)FindResource("AccentBrush")
             : bleRssi is >= -90 ? (System.Windows.Media.Brush)FindResource("WarnBrush")
             : (System.Windows.Media.Brush)FindResource("ErrorBrush");
-        BleHeaderIcon.ToolTip = !connected ? "Bluetooth: не подключён" :
-            $"Bluetooth: подключён{(bleRssi is null ? string.Empty : $"\nRSSI {bleRssi} dBm")}";
+        BleHeaderIcon.ToolTip = !connected ? "Bluetooth: ?? ?????????" :
+            $"Bluetooth: ?????????{(bleRssi is null ? string.Empty : $"\nRSSI {bleRssi} dBm")}";
         SetHeaderSignalDots(bleRssi, connected, BleHeaderIcon.Foreground,
             BleSignalDot1, BleSignalDot2, BleSignalDot3);
         BleHeaderStatusText.Text = connected ? "ON" : "OFF";
@@ -4686,21 +3797,18 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         ConnectionHealthDot.Fill = brush;
         ConnectionHealthBorder.BorderBrush = brush;
         ConnectionHealthText.Text = !connected
-            ? (_reconnectInProgress ? "Подключение" : "Отключён")
-            : !critical && rawAge is { TotalSeconds: > IdleHeartbeatSeconds } ?
-                (_idleFf02AttemptAt is null ? "BLE ON · RX нет" : "FF02 · восстановление RX") :
-              _bmsDiscoveryActive && !critical ? "Discovery · RX" :
-              fresh || delayed ? "Подключён" : "Телеметрия задержана";
-        LastPacketHeaderText.Text = age is null ? "Телеметрия: —" :
-            age.Value.TotalSeconds < 1 ? "Телеметрия: сейчас" :
-            $"Последний пакет: {Math.Max(1, (int)age.Value.TotalSeconds)} с назад";
-        ConnectButton.Content = workspaceHasAssignedRobot ? "Отключить" : "Подключить";
-        ConnectButton.Background = workspaceHasAssignedRobot
+            ? (_reconnectInProgress ? "???????????" : "????????")
+            : fresh || delayed ? "?????????" : "??????";
+        LastPacketHeaderText.Text = age is null ? "??????????: -" :
+            age.Value.TotalSeconds < 1 ? "??????????: ??????" :
+            $"????????? ?????: {Math.Max(1, (int)age.Value.TotalSeconds)} ? ?????";
+        ConnectButton.Content = connected ? "?????????" : "??????????";
+        ConnectButton.Background = connected
             ? (System.Windows.Media.Brush)FindResource("ErrorBrush")
             : (System.Windows.Media.Brush)FindResource("AccentBrush");
-        ConnectButton.ToolTip = workspaceHasAssignedRobot
-            ? connected ? "Отключить текущего робота" : "Прекратить ожидание прежнего робота и выбрать другого"
-            : "Подключить выбранного робота";
+        ConnectButton.ToolTip = connected
+            ? "????????? ???????? ??????"
+            : "?????????? ?????????? ??????";
         UpdateMainRobotStateUi();
         // One tab update per health tick, not two per packet flush.
         WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
@@ -4730,7 +3838,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                      LidarHeaderStatusText, RtkHeaderStatusText
                  })
         {
-            status.Text = "—";
+            status.Text = "-";
             status.Foreground = muted;
         }
     }
@@ -4772,15 +3880,18 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                     AddRobotNotification(entry with { Source = "ROBOT_ERROR_HISTORY" },
                         showToast: false, markUnread: false);
 
-                // Preserve the old per-robot BLE archive for forensic continuity.
-                // History page itself is now exclusively populated by the server.
-                // Do not replace cloud rows/status with unsolicited BLE snapshots.
+                _nodesWindow.ApplyErrorHistory(merged);
+                var counterText = history.TotalEventCounter is null
+                    ? string.Empty
+                    : $" � ??????? ?????? {history.TotalEventCounter}";
+                _nodesWindow.SetErrorHistoryStatus(
+                    $"???????? ????? ??????? � {merged.Entries.Count} ???????{counterText}.");
             }, System.Windows.Threading.DispatcherPriority.Background);
         }
         catch (Exception error)
         {
             await Dispatcher.InvokeAsync(() =>
-                StatusText.Text = $"Локальный BLE-архив: {error.Message}");
+                _nodesWindow.SetErrorHistoryStatus($"?? ??????? ???????? ???????: {error.Message}", true));
         }
     }
 
@@ -4811,8 +3922,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         if (notification.Kind == "SYS_REPORT_SELF_CHECK_STATUS" && notification.State == 10) return true;
         if (notification.Kind == "SYS_TOAPP_ERR_CODE" && notification.Code == 0) return true;
         var text = $"{notification.Title} {notification.Message}".ToLowerInvariant();
-        return text.Contains("отклонение снято") || text.Contains("ошибка устранена") ||
-               text.Contains("состояние нормализ") || text.Contains("нормализовано") ||
+        return text.Contains("?????????? ?????") || text.Contains("?????? ?????????") ||
+               text.Contains("????????? ????????") || text.Contains("?????????????") ||
                text.Contains("resolved") || text.Contains("cleared") ||
                text.Contains("back to normal") || text.Contains("normal restored");
     }
@@ -4838,7 +3949,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         }
 
         // Clear/recovery packets only close the active problem. They are intentionally not shown
-        // in the user notification list and do not create "отклонение снято" toast messages.
+        // in the user notification list and do not create "?????????? ?????" toast messages.
         if (IsResolvedNotification(notification))
         {
             _currentRobotNotificationAlerts.Remove(notification.Kind);
@@ -4849,7 +3960,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         var code = notification.Code ?? notification.State ?? 0;
         var node = notification.Kind == "SYS_TOAPP_ERR_CODE" && code != 0
             ? ErrorCatalog.Lookup(Math.Abs(code)).Node
-            : "Робот";
+            : "?????";
         var entry = new RobotErrorOccurrence(notification.Time, code, notification.Title,
             notification.Message, node, notification.Kind);
         _currentRobotNotificationAlerts[notification.Kind] = entry;
@@ -4979,23 +4090,23 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         var activeEntry = entry;
         var combined = $"{activeEntry.Name} {activeEntry.Recommendation}";
         var critical = combined.Contains("STOP", StringComparison.OrdinalIgnoreCase) ||
-                       combined.Contains("авар", StringComparison.OrdinalIgnoreCase) ||
-                       combined.Contains("ошиб", StringComparison.OrdinalIgnoreCase) ||
+                       combined.Contains("????", StringComparison.OrdinalIgnoreCase) ||
+                       combined.Contains("????", StringComparison.OrdinalIgnoreCase) ||
                        combined.Contains("motor", StringComparison.OrdinalIgnoreCase) ||
-                       combined.Contains("мотор", StringComparison.OrdinalIgnoreCase) ||
+                       combined.Contains("?????", StringComparison.OrdinalIgnoreCase) ||
                        activeEntry.Source.Contains("ERR", StringComparison.OrdinalIgnoreCase);
-        var warning = !critical && (combined.Contains("пауз", StringComparison.OrdinalIgnoreCase) ||
-                                    combined.Contains("сигнал", StringComparison.OrdinalIgnoreCase) ||
-                                    combined.Contains("позицион", StringComparison.OrdinalIgnoreCase) ||
-                                    combined.Contains("заряд", StringComparison.OrdinalIgnoreCase));
+        var warning = !critical && (combined.Contains("????", StringComparison.OrdinalIgnoreCase) ||
+                                    combined.Contains("??????", StringComparison.OrdinalIgnoreCase) ||
+                                    combined.Contains("????????", StringComparison.OrdinalIgnoreCase) ||
+                                    combined.Contains("?????", StringComparison.OrdinalIgnoreCase));
         var brush = (System.Windows.Media.Brush)FindResource(critical ? "ErrorBrush" : warning ? "WarnBrush" : "AccentBrush");
         RobotNotificationToastBorder.BorderBrush = brush;
         RobotNotificationToastAccent.Background = brush;
         RobotNotificationToastIcon.Foreground = brush;
-        RobotNotificationToastIcon.Text = critical ? "!" : warning ? "▲" : "i";
+        RobotNotificationToastIcon.Text = critical ? "!" : warning ? "" : "i";
         RobotNotificationToastTitle.Text = activeEntry.Name;
         RobotNotificationToastMessage.Text = string.IsNullOrWhiteSpace(activeEntry.Recommendation)
-            ? "Робот передал новое состояние."
+            ? "????? ??????? ????? ?????????."
             : activeEntry.Recommendation;
         RobotNotificationToastTime.Text = (activeEntry.Time ?? DateTimeOffset.Now).ToLocalTime().ToString("HH:mm:ss");
         RobotNotificationToastBorder.Opacity = 0;
@@ -5083,11 +4194,11 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         ActiveIssuesBadgeText.Text = _unreadRobotNotifications > 99
             ? "99+"
             : _unreadRobotNotifications.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        ActiveErrorsButtonText.Text = "Уведомления";
+        ActiveErrorsButtonText.Text = "???????????";
         ActiveErrorsButton.ToolTip = BuildRobotNotificationToolTip(hasUnread);
         ActiveErrorsStatusText.Text = journalCount == 0
-            ? "УВЕДОМЛЕНИЙ ОТ РОБОТА ПОКА НЕТ"
-            : $"Событий в журнале: {journalCount} · активных сейчас: {activeCount}. Новые события сверху.";
+            ? "??????????? ?? ?????? ???? ???"
+            : $"??????? ? ???????: {journalCount} � ???????? ??????: {activeCount}. ????? ??????? ??????.";
         ActiveErrorsButton.BorderBrush = (System.Windows.Media.Brush)FindResource(activeCount > 0 ? "ErrorBrush" : "AccentBrush");
         ActiveErrorsButton.BeginAnimation(OpacityProperty, hasUnread
             ? new DoubleAnimation(1, 0.72, TimeSpan.FromMilliseconds(650))
@@ -5115,13 +4226,13 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private object BuildRobotNotificationToolTip(bool hasUnread)
     {
         if (_robotNotifications.Count == 0 && _currentRobotAlerts.Count == 0)
-            return "Уведомлений и ошибок от робота пока нет";
+            return "??????????? ? ?????? ?? ?????? ???? ???";
         var entry = _currentRobotAlerts.FirstOrDefault() ?? _robotNotifications.First();
         var panel = new StackPanel { MaxWidth = 440 };
-        var unreadText = hasUnread ? $" · новых: {_unreadRobotNotifications}" : string.Empty;
+        var unreadText = hasUnread ? $" � ?????: {_unreadRobotNotifications}" : string.Empty;
         panel.Children.Add(new TextBlock
         {
-            Text = $"Событий: {_robotNotifications.Count} · активных проблем: {_currentRobotAlerts.Count}{unreadText}",
+            Text = $"???????: {_robotNotifications.Count} � ???????? ???????: {_currentRobotAlerts.Count}{unreadText}",
             FontWeight = FontWeights.Bold, FontSize = 14
         });
         panel.Children.Add(new TextBlock
@@ -5132,7 +4243,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         });
         panel.Children.Add(new TextBlock
         {
-            Text = entry.Time?.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss") ?? "Время не указано",
+            Text = entry.Time?.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss") ?? "????? ?? ???????",
             Margin = new Thickness(0, 3, 0, 0), Foreground = (System.Windows.Media.Brush)FindResource("MutedBrush")
         });
         if (!string.IsNullOrWhiteSpace(entry.Recommendation))
@@ -5165,14 +4276,10 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     {
         if (_remoteRobotWindow is { IsVisible: true })
         {
-            _remoteRobotWindow.RefreshConnectedRobotHint();
             _remoteRobotWindow.Activate();
             return;
         }
-        _remoteRobotWindow = new RemoteRobotWindow(
-            _mammotionService,
-            _robot.IsConnected ? _connectedDevice?.Name : null,
-            () => _robot.IsConnected ? _connectedDevice?.Name : null)
+        _remoteRobotWindow = new RemoteRobotWindow(_mammotionService, _connectedDevice?.Name)
         {
             Owner = OwnerWindow
         };
@@ -5196,23 +4303,23 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private async Task ConnectServerAsync(string username, string password, bool saveCredentials, bool automatic)
     {
         ServerLoginButton.IsEnabled = false;
-        SetServerButtonState("…", "WarnBrush", "Mammotion Service: подключение…");
+        SetServerButtonState(".", "WarnBrush", "Mammotion Service: ???????????.");
         ServerStatusText.Foreground = (System.Windows.Media.Brush)FindResource("WarnBrush");
         ServerStatusText.Text = automatic
-            ? "Автоматический вход в Mammotion Service…"
-            : "Вход через сервисную учётную запись Mammotion…";
+            ? "?????????????? ???? ? Mammotion Service."
+            : "???? ????? ????????? ??????? ?????? Mammotion.";
         try
         {
             await _mammotionService.AuthenticateAsync(username, password);
             if (saveCredentials) _serviceCredentials.Save(username, password);
             ServerClientIdBox.Text = username.Trim();
             ServerStatusText.Foreground = (System.Windows.Media.Brush)FindResource("AccentBrush");
-            ServerStatusText.Text = "Сервис Mammotion подключён. Данные входа защищены учётной записью Windows.";
-            SetServerButtonState("✓", "AccentBrush", $"Mammotion Service подключён · {DateTime.Now:HH:mm:ss}");
+            ServerStatusText.Text = "?????? Mammotion ?????????. ?????? ????? ???????? ??????? ??????? Windows.";
+            SetServerButtonState("V", "AccentBrush", $"Mammotion Service ????????? � {DateTime.Now:HH:mm:ss}");
             _serverModelLookupRequested.Clear();
             foreach (var found in _visibleDevices.ToArray()) TryQueueScannedModelLookup(found);
             if (_connectedDevice is not null) await RefreshMatchingServerRobotAsync();
-            else ServerRobotDetailsText.Text = "Подключите робота по BLE — карточка будет запрошена по его точному имени.";
+            else ServerRobotDetailsText.Text = "?????????? ?????? ?? BLE - ???????? ????? ????????? ?? ??? ??????? ?????.";
             if (!automatic)
             {
                 ServerAccountPopup.IsOpen = false;
@@ -5222,8 +4329,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         catch (Exception error)
         {
             ServerStatusText.Foreground = (System.Windows.Media.Brush)FindResource("ErrorBrush");
-            ServerStatusText.Text = $"Сервер не подключён: {error.Message}";
-            SetServerButtonState("✕", "ErrorBrush", $"Mammotion Service не подключён · {error.Message}");
+            ServerStatusText.Text = $"?????? ?? ?????????: {error.Message}";
+            SetServerButtonState("?", "ErrorBrush", $"Mammotion Service ?? ????????? � {error.Message}");
         }
         finally
         {
@@ -5249,8 +4356,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         ServerClientIdBox.Clear();
         ServerClientSecretBox.Clear();
         ServerStatusText.Foreground = (System.Windows.Media.Brush)FindResource("MutedBrush");
-        ServerStatusText.Text = "Сохранённые данные удалены. Автоматическое подключение отключено.";
-        SetServerButtonState("✕", "ErrorBrush", "Mammotion Service: сохранённые данные удалены");
+        ServerStatusText.Text = "??????????? ?????? ???????. ?????????????? ??????????? ?????????.";
+        SetServerButtonState("?", "ErrorBrush", "Mammotion Service: ??????????? ?????? ???????");
     }
 
     private void SetServerButtonState(string glyph, string brushKey, string tooltip)
@@ -5286,7 +4393,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 ServerRobotDetailsText.Text = details.DisplayText;
                 ApplyServerRobotDetails(details);
                 ServerStatusText.Foreground = (System.Windows.Media.Brush)FindResource("AccentBrush");
-                ServerStatusText.Text = $"Сервис подключён · карточка {expectedBleName} обновлена {DateTime.Now:HH:mm:ss}.";
+                ServerStatusText.Text = $"?????? ????????? � ???????? {expectedBleName} ????????? {DateTime.Now:HH:mm:ss}.";
             });
         }
         catch (Exception error)
@@ -5299,12 +4406,12 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                     ServerStatusText.Text = MammotionServiceClient.AuthenticationRequiredMessage +
                         (_serverSelectedDetails is null
                             ? string.Empty
-                            : " Последняя ранее полученная карточка сохранена; данные могут быть устаревшими.");
+                            : " ????????? ????? ?????????? ???????? ?????????; ?????? ????? ???? ???????????.");
                 }
                 else
                 {
                     ServerStatusText.Foreground = (System.Windows.Media.Brush)FindResource("WarnBrush");
-                    ServerStatusText.Text = $"Карточка робота не обновлена: {error.Message}";
+                    ServerStatusText.Text = $"???????? ?????? ?? ?????????: {error.Message}";
                 }
             });
         }
@@ -5373,8 +4480,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         var localEnd = warrantyEnd.ToLocalTime().Date;
         var today = DateTimeOffset.Now.Date;
         var days = (localEnd - today).Days;
-        WarrantyToastEndText.Text = $"Действует до: {localEnd:dd.MM.yyyy}";
-        WarrantyToastRemainingText.Text = days >= 0 ? $"Осталось: {days} дней" : $"Гарантия закончилась {Math.Abs(days)} дней назад";
+        WarrantyToastEndText.Text = $"????????? ??: {localEnd:dd.MM.yyyy}";
+        WarrantyToastRemainingText.Text = days >= 0 ? $"????????: {days} ????" : $"???????? ??????????? {Math.Abs(days)} ???? ?????";
         System.Windows.Media.Brush brush = new System.Windows.Media.SolidColorBrush(days switch
         {
             < 0 => System.Windows.Media.Color.FromRgb(255, 74, 91),     // red
@@ -5423,23 +4530,23 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         var panel = new StackPanel { MaxWidth = 390 };
         panel.Children.Add(new TextBlock
         {
-            Text = _robot.IsConnected ? WorkspaceRobotName : "Вкладка робота не подключена",
+            Text = _robot.IsConnected ? WorkspaceRobotName : "??????? ?????? ?? ??????????",
             FontSize = 15, FontWeight = FontWeights.Bold
         });
         panel.Children.Add(new TextBlock
         {
-            Text = $"Модель: {(string.IsNullOrWhiteSpace(model) ? "Нет данных" : model)}",
+            Text = $"??????: {(string.IsNullOrWhiteSpace(model) ? "??? ??????" : model)}",
             Margin = new Thickness(0, 5, 0, 0), FontWeight = FontWeights.SemiBold
         });
         panel.Children.Add(new TextBlock
         {
-            Text = $"FW: {(string.IsNullOrWhiteSpace(FirmwareHeaderText.Text) ? "—" : FirmwareHeaderText.Text)}",
+            Text = $"FW: {(string.IsNullOrWhiteSpace(FirmwareHeaderText.Text) ? "-" : FirmwareHeaderText.Text)}",
             Margin = new Thickness(0, 3, 0, 0)
         });
         var warrantyValid = warrantyEnd is not null && warrantyEnd.Value.Date >= DateTimeOffset.Now.Date;
         panel.Children.Add(new TextBlock
         {
-            Text = warrantyEnd is null ? "Гарантия: нет данных" : $"Гарантия до: {warrantyEnd.Value.ToLocalTime():dd.MM.yyyy}",
+            Text = warrantyEnd is null ? "????????: ??? ??????" : $"???????? ??: {warrantyEnd.Value.ToLocalTime():dd.MM.yyyy}",
             Margin = new Thickness(0, 5, 0, 0),
             Foreground = warrantyEnd is null
                 ? (System.Windows.Media.Brush)FindResource("MutedBrush")
@@ -5447,12 +4554,12 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         });
         panel.Children.Add(new TextBlock
         {
-            Text = $"Пробег: {FormatMileage(mileage, unit)}",
+            Text = $"??????: {FormatMileage(mileage, unit)}",
             Margin = new Thickness(0, 3, 0, 0)
         });
         panel.Children.Add(new TextBlock
         {
-            Text = $"Наработка: {(_lastTotalWorkSeconds is null ? "—" : TimeSpan.FromSeconds(_lastTotalWorkSeconds.Value).TotalHours.ToString("0.0") + " ч")} · циклы АКБ: {(_lastBatteryCycles?.ToString() ?? "—")}",
+            Text = $"?????????: {(_lastTotalWorkSeconds is null ? "-" : TimeSpan.FromSeconds(_lastTotalWorkSeconds.Value).TotalHours.ToString("0.0") + " ?")} � ????? ???: {(_lastBatteryCycles?.ToString() ?? "-")}",
             Margin = new Thickness(0, 3, 0, 0),
             Foreground = (System.Windows.Media.Brush)FindResource("MutedBrush")
         });
@@ -5465,13 +4572,13 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         var tooltip = new StackPanel();
         tooltip.Children.Add(new TextBlock
         {
-            Text = $"Модель: {(string.IsNullOrWhiteSpace(model) ? "Нет данных" : model)}",
+            Text = $"??????: {(string.IsNullOrWhiteSpace(model) ? "??? ??????" : model)}",
             FontWeight = FontWeights.SemiBold
         });
         var warrantyValid = warrantyEnd is not null && warrantyEnd.Value.Date >= DateTimeOffset.Now.Date;
         tooltip.Children.Add(new TextBlock
         {
-            Text = warrantyEnd is null ? "Гарантия: нет данных" : $"Гарантия до: {warrantyEnd.Value:dd.MM.yyyy}",
+            Text = warrantyEnd is null ? "????????: ??? ??????" : $"???????? ??: {warrantyEnd.Value:dd.MM.yyyy}",
             Margin = new Thickness(0, 4, 0, 0),
             Foreground = warrantyEnd is null
                 ? (System.Windows.Media.Brush)FindResource("MutedBrush")
@@ -5486,8 +4593,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         if (_lastTotalWorkSeconds is not null || _lastBatteryCycles is not null)
             tooltip.Children.Add(new TextBlock
             {
-                Text = $"Наработка: {(_lastTotalWorkSeconds is null ? "—" : TimeSpan.FromSeconds(_lastTotalWorkSeconds.Value).TotalHours.ToString("0.0") + " ч")} · " +
-                       $"циклы АКБ: {(_lastBatteryCycles?.ToString() ?? "—")}",
+                Text = $"?????????: {(_lastTotalWorkSeconds is null ? "-" : TimeSpan.FromSeconds(_lastTotalWorkSeconds.Value).TotalHours.ToString("0.0") + " ?")} � " +
+                       $"????? ???: {(_lastBatteryCycles?.ToString() ?? "-")}",
                 Margin = new Thickness(0, 3, 0, 0),
                 Foreground = (System.Windows.Media.Brush)FindResource("MutedBrush")
             });
@@ -5496,9 +4603,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private static string FormatMileage(double? mileage, string unit)
     {
-        if (mileage is null) return "Нет данных";
-        if (unit.Contains("km", StringComparison.OrdinalIgnoreCase)) return $"{mileage:0.0} км";
-        return mileage >= 1000 ? $"{mileage / 1000d:0.0} км" : $"{mileage:0.0} м";
+        if (mileage is null) return "??? ??????";
+        if (unit.Contains("km", StringComparison.OrdinalIgnoreCase)) return $"{mileage:0.0} ??";
+        return mileage >= 1000 ? $"{mileage / 1000d:0.0} ??" : $"{mileage:0.0} ?";
     }
 
     private static bool IsLoraOnlySnapshot(RobotSnapshot snapshot) =>
@@ -5549,9 +4656,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                     StringComparison.OrdinalIgnoreCase))
             {
                 var product = _connectedIdentity?.ProductName;
-                if (string.IsNullOrWhiteSpace(product) || product is "Unknown product" or "Модель не найдена")
+                if (string.IsNullOrWhiteSpace(product) || product is "Unknown product" or "?????? ?? ???????")
                     product = ProductNameHeaderText.Text;
-                if (product == "Модель не найдена") product = null;
+                if (product == "?????? ?? ???????") product = null;
                 _robot.ConfigureProductModel(product, snapshot.HardwareProfile);
                 ApplyRobotIdentity(_connectedDevice, _robot.Profile);
             }
@@ -5618,9 +4725,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         // UpdateConnectionHealth already propagates the workspace header once per
         // second; doing so again for every system snapshot causes redundant
         // parent-tab layout while the user is scrolling.
-        SocText.Text = snapshot.BatteryPercent is null ? "— %" : $"{snapshot.BatteryPercent}%";
+        SocText.Text = snapshot.BatteryPercent is null ? "- %" : $"{snapshot.BatteryPercent}%";
         var headerSatellites = snapshot.GnssR ?? snapshot.GpsStars;
-        RtkText.Text = snapshot.RtkText + (headerSatellites is null ? string.Empty : $" · R {headerSatellites} sat");
+        RtkText.Text = snapshot.RtkText + (headerSatellites is null ? string.Empty : $" � R {headerSatellites} sat");
         RtkHeaderIcon.Foreground = (System.Windows.Media.Brush)FindResource(snapshot.RtkStatus switch
         {
             4 => "AccentBrush",
@@ -5638,12 +4745,12 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         });
         WifiHeaderIcon.ToolTip = snapshot.WifiConnected switch
         {
-            true => $"Wi‑Fi: подключён{(string.IsNullOrWhiteSpace(snapshot.WifiSsid) ? string.Empty : $"\n{snapshot.WifiSsid}")}" +
+            true => $"Wi-Fi: ?????????{(string.IsNullOrWhiteSpace(snapshot.WifiSsid) ? string.Empty : $"\n{snapshot.WifiSsid}")}" +
                     (snapshot.WifiRssi is null ? string.Empty : $"\nRSSI {snapshot.WifiRssi} dBm"),
-            false => "Wi‑Fi: не подключён",
-            _ => "Wi‑Fi: нет данных"
+            false => "Wi-Fi: ?? ?????????",
+            _ => "Wi-Fi: ??? ??????"
         };
-        WifiHeaderStatusText.Text = snapshot.WifiConnected switch { true => "ON", false => "OFF", _ => "—" };
+        WifiHeaderStatusText.Text = snapshot.WifiConnected switch { true => "ON", false => "OFF", _ => "-" };
         WifiHeaderStatusText.Foreground = WifiHeaderIcon.Foreground;
         SetHeaderSignalDots(snapshot.WifiRssi, snapshot.WifiConnected == true, WifiHeaderIcon.Foreground,
             WifiSignalDot1, WifiSignalDot2, WifiSignalDot3);
@@ -5653,12 +4760,12 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         });
         CellularHeaderIcon.ToolTip = snapshot.CellularConnected switch
         {
-            true => $"4G: подключён{(string.IsNullOrWhiteSpace(snapshot.CellularOperator) ? string.Empty : $"\n{snapshot.CellularOperator}")}" +
+            true => $"4G: ?????????{(string.IsNullOrWhiteSpace(snapshot.CellularOperator) ? string.Empty : $"\n{snapshot.CellularOperator}")}" +
                     (snapshot.CellularRssi is null ? string.Empty : $"\nRSSI {snapshot.CellularRssi} dBm"),
-            false => "4G: не подключён",
-            _ => "4G: нет данных"
+            false => "4G: ?? ?????????",
+            _ => "4G: ??? ??????"
         };
-        CellularHeaderStatusText.Text = snapshot.CellularConnected switch { true => "ON", false => "OFF", _ => "—" };
+        CellularHeaderStatusText.Text = snapshot.CellularConnected switch { true => "ON", false => "OFF", _ => "-" };
         CellularHeaderStatusText.Foreground = CellularHeaderIcon.Foreground;
         SetHeaderSignalDots(snapshot.CellularRssi, snapshot.CellularConnected == true,
             CellularHeaderIcon.Foreground, CellularSignalDot1, CellularSignalDot2, CellularSignalDot3);
@@ -5675,20 +4782,20 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         VioHeaderIcon.ToolTip = $"VIO/INS: {snapshot.VioText}";
         VioHeaderStatusText.Text = snapshot.VioQualityStatus switch
         {
-            2 => "OK", 1 => "INIT", 0 or 3 => "FAIL", _ => "—"
+            2 => "OK", 1 => "INIT", 0 or 3 => "FAIL", _ => "-"
         };
         VioHeaderStatusText.Foreground = VioHeaderIcon.Foreground;
         LidarHeaderIcon.Foreground = (System.Windows.Media.Brush)FindResource(!string.IsNullOrWhiteSpace(snapshot.LidarFirmware)
             ? "AccentBrush" : "MutedBrush");
         LidarHeaderIcon.ToolTip = string.IsNullOrWhiteSpace(snapshot.LidarFirmware)
-            ? "LiDAR: нет данных" : $"LiDAR: подключён\nFW {snapshot.LidarFirmware}";
-        LidarHeaderStatusText.Text = string.IsNullOrWhiteSpace(snapshot.LidarFirmware) ? "—" : "OK";
+            ? "LiDAR: ??? ??????" : $"LiDAR: ?????????\nFW {snapshot.LidarFirmware}";
+        LidarHeaderStatusText.Text = string.IsNullOrWhiteSpace(snapshot.LidarFirmware) ? "-" : "OK";
         LidarHeaderStatusText.Foreground = LidarHeaderIcon.Foreground;
-        CutterText.Text = _lastCutterRpm is null ? "— rpm" : $"{_lastCutterRpm:0.0} rpm";
+        CutterText.Text = _lastCutterRpm is null ? "- rpm" : $"{_lastCutterRpm:0.0} rpm";
         CutterText.ToolTip = _robot.Profile.IsLuba3 && snapshot.CutterRpm is { } rawCutterRpm
-            ? $"LUBA 3: raw {rawCutterRpm:0.0} eRPM → {_lastCutterRpm:0.0} rpm" : null;
-        FirmwareText.Text = snapshot.Firmware ?? "—";
-        FirmwareHeaderText.Text = snapshot.Firmware ?? "—";
+            ? $"LUBA 3: raw {rawCutterRpm:0.0} eRPM  {_lastCutterRpm:0.0} rpm" : null;
+        FirmwareText.Text = snapshot.Firmware ?? "-";
+        FirmwareHeaderText.Text = snapshot.Firmware ?? "-";
         if (snapshot.BatteryPercent is { } snapshotSoc) UpdateHeaderBattery(snapshotSoc, null, null);
         _nodesWindow.ApplySnapshot(snapshot);
         var movingNow = _lastWheelSpeedAbs is > 0.02 || _lastCutterRpm is > 100;
@@ -5706,29 +4813,27 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             else if (activeWork && !_robot.ReadOnlyFieldMode && !_robot.IsPdtModeActive)
             {
                 _robot.SetReadOnlyFieldMode(true);
-                ServiceModeHeaderText.Text = "READ ONLY · LIVE ON";
+                ServiceModeHeaderText.Text = "READ ONLY � LIVE ON";
             }
         }
         else if (movingNow && !_robot.ReadOnlyFieldMode && !_robot.IsPdtModeActive)
         {
             _robot.SetReadOnlyFieldMode(true);
-            ServiceModeHeaderText.Text = "READ ONLY · LIVE ON";
+            ServiceModeHeaderText.Text = "READ ONLY � LIVE ON";
         }
-        RefreshRobotWifiConnectAvailability();
-        ResumeDeferredRobotWifiCheck();
     }
 
     private void UpdateCurrentStateHeader(string reportedState)
     {
         // The raw firmware status remains available in telemetry/logs. The live UI always shows
-        // a decoded operating state and never exposes an unexplained numeric "КОД xx".
+        // a decoded operating state and never exposes an unexplained numeric "??? xx".
         var state = GetFriendlyRobotState();
         CurrentStateHeaderText.Text = state;
         CurrentStateHeaderText.ToolTip = _lastRobotSystemStatus is null
-            ? "Системный статус ещё не получен."
-            : "Состояние определено по системному статусу, BMS, оборотам ножей и движению колёс.";
+            ? "????????? ?????? ??? ?? ???????."
+            : "????????? ?????????? ?? ?????????? ???????, BMS, ???????? ????? ? ???????? ?????.";
         CurrentStateHeaderText.Foreground = (System.Windows.Media.Brush)FindResource(
-            state.Contains("НЕИЗВЕСТ", StringComparison.OrdinalIgnoreCase) ? "WarnBrush" : "AccentBrush");
+            state.Contains("????????", StringComparison.OrdinalIgnoreCase) ? "WarnBrush" : "AccentBrush");
         UpdateMainRobotStateUi();
     }
 
@@ -5742,9 +4847,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         BmsCapacityText.Text = $"{FormatBmsNumber(snapshot, "capacity", "mAh")} / " +
                                FormatBmsNumber(snapshot, "design_cap", "mAh");
         BmsTemperatureText.Text = snapshot.TemperaturesText;
-        BmsCyclesText.Text = snapshot.Value("cycle_times", " циклов");
+        BmsCyclesText.Text = snapshot.Value("cycle_times", " ??????");
         BmsCellsText.Text = snapshot.CellsText;
-        BmsProtectionText.Text = "Защита: " + snapshot.ProtectionText;
+        BmsProtectionText.Text = "??????: " + snapshot.ProtectionText;
 
         if (double.TryParse(snapshot.Value("current"), System.Globalization.NumberStyles.Float,
                 System.Globalization.CultureInfo.InvariantCulture, out var current) &&
@@ -5755,22 +4860,21 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture,
                 out var chargeState) && chargeState > 0;
             _lastBmsChargeState = chargeStateConfirmed ? chargeState : 0;
-            var mode = chargeStateConfirmed || current > 0.1 ? "Заряжается" :
-                current < -0.1 ? "Разряжается" : "Покой";
+            var mode = chargeStateConfirmed || current > 0.1 ? "??????????" :
+                current < -0.1 ? "???????????" : "?????";
             var power = current * voltage;
             BmsModeText.Inlines.Clear();
             BmsModeText.Inlines.Add(new System.Windows.Documents.Run(mode));
-            BmsModeText.Inlines.Add(new System.Windows.Documents.Run($" · {current:+0.0;-0.0;0.0} A")
+            BmsModeText.Inlines.Add(new System.Windows.Documents.Run($" � {current:+0.0;-0.0;0.0} A")
                 { Foreground = SignedGradientBrush(current, 5) });
-            BmsModeText.Inlines.Add(new System.Windows.Documents.Run($" · {power:+0.0;-0.0;0.0} Вт")
+            BmsModeText.Inlines.Add(new System.Windows.Documents.Run($" � {power:+0.0;-0.0;0.0} ??")
                 { Foreground = SignedGradientBrush(power, 120) });
             BmsCurrentText.Foreground = SignedGradientBrush(current, 5);
             BmsVoltageText.Foreground = VoltageBrush(voltage);
             if ((chargeStateConfirmed || current > 0.1) &&
-                RobotStateText.Text.StartsWith("Код ", StringComparison.Ordinal))
-                RobotStateText.Text = "Зарядка (по BMS)";
+                RobotStateText.Text.StartsWith("??? ", StringComparison.Ordinal))
+                RobotStateText.Text = "??????? (?? BMS)";
             _lastBmsCurrent = current;
-            _lastBmsCurrentSampleAt = time;
             UpdateCurrentStateHeader(RobotStateText.Text);
         }
 
@@ -5798,8 +4902,6 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 numeric.TryGetValue("current", out var headerCurrent) ? headerCurrent : null);
         }
         _nodesWindow.ApplyBmsSnapshot(snapshot, time);
-        RefreshRobotWifiConnectAvailability();
-        ResumeDeferredRobotWifiCheck();
         _ = ObserveChargingAsync(snapshot, time);
     }
 
@@ -5808,7 +4910,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         double.TryParse(raw, System.Globalization.NumberStyles.Float,
             System.Globalization.CultureInfo.InvariantCulture, out var value)
             ? $"{value:0.0} {unit}"
-            : "—";
+            : "-";
 
     private System.Windows.Media.Brush TemperatureBrush(double? value) => value switch
     {
@@ -5842,9 +4944,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     {
         soc = Math.Clamp(soc, 0, 100);
         SocHeaderText.Text = $"{soc:0.0}%";
-        HeaderVoltageText.Text = voltage is { } v && double.IsFinite(v) ? $"{v:0.0} V" : "— V";
-        HeaderBatteryBorder.ToolTip = $"Напряжение {(voltage is null ? "—" : $"{voltage:0.0}")} V\n" +
-                                      $"Ток {(current is null ? "—" : $"{current:0.0}")} A";
+        HeaderVoltageText.Text = voltage is { } v && double.IsFinite(v) ? $"{v:0.0} V" : "- V";
+        HeaderBatteryBorder.ToolTip = $"?????????? {(voltage is null ? "-" : $"{voltage:0.0}")} V\n" +
+                                      $"??? {(current is null ? "-" : $"{current:0.0}")} A";
         var charging = IsChargingConfirmed();
         var color = charging
             ? System.Windows.Media.Color.FromRgb(69, 212, 157)
@@ -5912,7 +5014,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         catch (Exception error)
         {
             await Dispatcher.InvokeAsync(() =>
-                _nodesWindow.SetChargingRecorderStatus($"Ошибка записи сеанса: {error.Message}"));
+                _nodesWindow.SetChargingRecorderStatus($"?????? ?????? ??????: {error.Message}"));
         }
     }
 
@@ -5927,42 +5029,32 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         switch (snapshot.Node)
         {
             case "wheel":
-                var wheelSpeeds = new[] { "lfWMSpe", "rfWMSpe", "lbWMSpe", "rbWMSpe" }.Select(snapshot.Value).ToArray();
-                _completeWheelStopEvidenceAt = wheelSpeeds.All(v => v is { } n && double.IsFinite(n) && Math.Abs(n) <= 0.02)
-                    ? time : null;
                 _lastWheelSampleAt = time;
                 _lastWheelSpeedAbs = new[] { "lfWMSpe", "rfWMSpe", "lbWMSpe", "rbWMSpe" }
                     .Select(key => Math.Abs(snapshot.Value(key) ?? 0))
                     .Max();
-                // WLine is the reported linear speed. Wheel RPM alone can be
-                // nonzero while the robot slips or turns in place.
-                _lastWheelLinearSpeedAbs = snapshot.Value("WLine") is { } linear &&
-                                           double.IsFinite(linear) ? Math.Abs(linear) : null;
                 UpdateCurrentStateHeader(RobotStateText.Text);
                 break;
             case "cutting":
-                var knifeSpeeds = new[] { snapshot.Value("lKMSpe"), snapshot.Value("rKMSpe") };
-                _completeCutterStopEvidenceAt = knifeSpeeds.All(v => v is { } n && double.IsFinite(n) && Math.Abs(n) <= 100)
-                    ? time : null;
                 _lastCutterSampleAt = time;
                 var leftRpm = snapshot.Value("lKMSpe") ?? 0;
                 var rightRpm = snapshot.Value("rKMSpe") ?? 0;
                 _lastCutterRpm = Math.Max(Math.Abs(leftRpm), Math.Abs(rightRpm));
-                CutterTestLiveText.Text = $"Левый: {leftRpm:0.0} rpm · Правый: {rightRpm:0.0} rpm";
+                CutterTestLiveText.Text = $"?????: {leftRpm:0.0} rpm � ??????: {rightRpm:0.0} rpm";
                 UpdateCurrentStateHeader(RobotStateText.Text);
                 break;
             case "lift":
-            case "lift_extended":
-                if (snapshot.Value("extendedCurrent") is { } liftAmps && double.IsFinite(liftAmps))
-                    _stressLiftDirect = (time, liftAmps);
-                if (snapshot.Node == "lift" && snapshot.Value("current") is { } liftRaw && double.IsFinite(liftRaw))
-                    _stressLiftRaw = (time, liftRaw);
                 if (snapshot.Value("height") is { } height)
-                    UpdateObservedLiftHeight(height, time);
-                break;
-            case "pdt_info_4":
-                if (snapshot.Value("lift_motor_height_mm") is { } driverHeight)
-                    UpdateObservedLiftHeight(driverHeight, time);
+                {
+                    if (_lastLiftHeightMm is not null && _lastLiftHeightAt is not null)
+                    {
+                        var seconds = Math.Max(0.001, (time - _lastLiftHeightAt.Value).TotalSeconds);
+                        _lastLiftSpeedMmPerSecond = (height - _lastLiftHeightMm.Value) / seconds;
+                    }
+                    _lastLiftHeightMm = height;
+                    _lastLiftHeightAt = time;
+                    LiftActualHeightText.Text = $"??????????: {height:0.0} ??";
+                }
                 break;
         }
 
@@ -5973,29 +5065,15 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 .Where(pair => !pair.Key.Equals("reply_received", StringComparison.OrdinalIgnoreCase))
                 .Take(12)
                 .Select(pair => $"{pair.Key}={pair.Value:0.###}"));
-            CaptureUiMarker($"TELEMETRY UI LIVE · {snapshot.Node}", sample);
+            CaptureUiMarker($"TELEMETRY UI LIVE � {snapshot.Node}", sample);
         }
-    }
-
-    private void UpdateObservedLiftHeight(double height, DateTimeOffset time)
-    {
-        if (!double.IsFinite(height) || height is < 0 or > 150 ||
-            _lastLiftHeightAt is { } previousAt && time < previousAt) return;
-        if (_lastLiftHeightMm is { } previousHeight && _lastLiftHeightAt is { } at)
-        {
-            var seconds = Math.Max(0.001, (time - at).TotalSeconds);
-            _lastLiftSpeedMmPerSecond = (height - previousHeight) / seconds;
-        }
-        _lastLiftHeightMm = height;
-        _lastLiftHeightAt = time;
-        LiftActualHeightText.Text = $"Фактически: {height:0.0} мм";
     }
 
     private void ApplyStationTemperature(StationTemperatureSnapshot snapshot)
     {
         StationTemperatureText.Text = snapshot.DisplayText;
         StationTemperatureStatusText.Text = snapshot.Result is null
-            ? "QC-ответ получен"
+            ? "QC-????? ???????"
             : $"QC result: {snapshot.Result}";
         var raw = snapshot.Details.Trim().TrimEnd('\0').Replace(',', '.');
         if (double.TryParse(raw, System.Globalization.NumberStyles.Float,
@@ -6020,7 +5098,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         {
             _lastLiftHeightMm = height;
             _lastLiftHeightAt = DateTimeOffset.Now;
-            LiftActualHeightText.Text = $"Фактически: {height} мм";
+            LiftActualHeightText.Text = $"??????????: {height} ??";
         }
     }
 
@@ -6053,7 +5131,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 var result = await _robot.RunGuidedDiagnosticAsync(kind, cancellationToken);
                 await Dispatcher.InvokeAsync(() => _nodesWindow.ApplyGuidedDiagnosticResult(result));
                 return kind != GuidedDiagnosticKind.GnssAgc ||
-                       result.Values.Values.Any(value => value != "—");
+                       result.Values.Values.Any(value => value != "-");
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
             catch (Exception error)
@@ -6066,21 +5144,16 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
         // Connection priority: isolate the transport, confirm PDT and obtain AGCL first.
         // Communication and IMU run later and can no longer interfere with PDT_INFO_RSP.
-        while (_bmsDiscoveryActive && !cancellationToken.IsCancellationRequested)
-            await Task.Delay(250, cancellationToken);
-        cancellationToken.ThrowIfCancellationRequested();
         var initialAgcOk = await Run(GuidedDiagnosticKind.GnssAgc);
 
         var now = DateTimeOffset.Now;
-        var nextCommunication = now.AddSeconds(2);
-        var nextImu = now.AddSeconds(3);
-        var nextAgc = now.AddSeconds(5);
-        if (initialAgcOk) nextAgc = now.AddSeconds(20);
-        while (!cancellationToken.IsCancellationRequested)
+        var nextCommunication = now.AddSeconds(3);
+        var nextImu = now.AddSeconds(6);
+        var nextAgc = now.AddSeconds(10);
+        if (initialAgcOk) nextAgc = now.AddMinutes(1);
+        while (!cancellationToken.IsCancellationRequested && _robot.IsConnected)
         {
-            if (!_robot.IsConnected) { await Task.Delay(250, cancellationToken); continue; }
             now = DateTimeOffset.Now;
-            if (_bmsDiscoveryActive) { await Task.Delay(250, cancellationToken); continue; }
             // Repeated slow IMU/GNSS/communication diagnostics should not
             // pre-empt the frequent wheel/cutter RX during active mowing.
             // Explicit operator tests and the initial connection check remain.
@@ -6091,7 +5164,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                  _lastWheelSampleAt is { } wheelAt && now - wheelAt < TimeSpan.FromSeconds(5));
             if (_highSpeedTelemetry || activelyMoving)
             {
-                await Task.Delay(500, cancellationToken);
+                await Task.Delay(1000, cancellationToken);
                 continue;
             }
             GuidedDiagnosticKind? due = now >= nextCommunication ? GuidedDiagnosticKind.Communication
@@ -6099,7 +5172,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 : now >= nextAgc ? GuidedDiagnosticKind.GnssAgc : null;
             if (due is null)
             {
-                await Task.Delay(150, cancellationToken);
+                await Task.Delay(250, cancellationToken);
                 continue;
             }
             var succeeded = await Run(due.Value);
@@ -6107,13 +5180,13 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             switch (due.Value)
             {
                 case GuidedDiagnosticKind.Communication:
-                    nextCommunication = now.AddSeconds(_robot.Profile.IsMini ? 45 : 25); break;
+                    nextCommunication = now.AddSeconds(_robot.Profile.IsMini ? 120 : 60); break;
                 case GuidedDiagnosticKind.Imu:
-                    nextImu = now.AddSeconds(_robot.Profile.IsMini ? 15 : 8); break;
+                    nextImu = now.AddSeconds(_robot.Profile.IsMini ? 45 : 15); break;
                 case GuidedDiagnosticKind.GnssAgc:
                     // Successful samples are refreshed every minute. If the short service
                     // window was missed, retry quickly until a complete L1/L2/L5 arrives.
-                    nextAgc = succeeded ? now.AddSeconds(20) : now.AddSeconds(5); break;
+                    nextAgc = succeeded ? now.AddMinutes(1) : now.AddSeconds(10); break;
             }
         }
     }
@@ -6147,34 +5220,13 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         // them inside the live graph acquisition loop.
         try
         {
-            while (!cancellationToken.IsCancellationRequested)
+            while (!cancellationToken.IsCancellationRequested && _robot.IsConnected)
             {
-                if (!_robot.IsConnected) { await Task.Delay(250, cancellationToken); continue; }
-                if (_bmsDiscoveryActive)
-                {
-                    AutoPollStatusText.Text = "BMS DISCOVERY · фоновый опрос приостановлен";
-                    await Task.Delay(250, cancellationToken);
-                    continue;
-                }
                 var mode = _bleWorkload.CurrentMode;
                 if (mode == BleWorkloadMode.Live &&
                     (WorkspaceBusy || _prioritySystemDiagnosticPending || _highSpeedTelemetry))
                     mode = BleWorkloadMode.Service;
-                var nowCharging = DateTimeOffset.Now;
-                var chargingSessionLive = _chargingSessions.HasActiveSession ||
-                    (_lastBmsSampleAt is { } bmsAt &&
-                     nowCharging - bmsAt < TimeSpan.FromSeconds(5) &&
-                     _lastBmsCurrent is > 0.06) ||
-                    (_lastSystemStatusAt is { } stateAt &&
-                     nowCharging - stateAt < TimeSpan.FromSeconds(8) &&
-                     _lastRobotSystemStatus == 15);
-                // Active actuator tests retain motor priority. OEM parking gets fresh state/BMS.
-                var chargePriority = mode != BleWorkloadMode.Archive &&
-                    (_parkingScenarioPolling ||
-                     (!_highSpeedTelemetry && !WorkspaceBusy && chargingSessionLive));
-                var profile = chargePriority
-                    ? BlePollingProfile.CreateCharging(mini)
-                    : BlePollingProfile.Create(mode, mini, _highSpeedTelemetry);
+                var profile = BlePollingProfile.Create(mode, mini, _highSpeedTelemetry);
                 if (previousProfile != profile)
                 {
                     var now = DateTimeOffset.Now;
@@ -6186,15 +5238,15 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                     nextStationTemperaturePoll = Earlier(nextStationTemperaturePoll,
                         now + profile.StationTemperatureInterval);
                     previousProfile = profile;
-                    CaptureUiMarker($"BLE MODE · {profile.Mode.ToString().ToUpperInvariant()}",
+                    CaptureUiMarker($"BLE MODE � {profile.Mode.ToString().ToUpperInvariant()}",
                         $"loop={profile.LoopDelay.TotalMilliseconds:0}ms; BMS={profile.BmsInterval.TotalSeconds:0}s; " +
                         $"detailed={profile.DetailedBmsInterval.TotalSeconds:0}s; slowPdt={!profile.SuppressSlowPdt}");
                 }
 
                 if (!_nodesWindow.AutoPollEnabled)
                 {
-                    AutoPollStatusText.Text = "Автоопрос приостановлен";
-                    _nodesWindow.SetAutoPollStatus("Автоопрос приостановлен");
+                    AutoPollStatusText.Text = "????????? ?????????????";
+                    _nodesWindow.SetAutoPollStatus("????????? ?????????????");
                     await Task.Delay(1000, cancellationToken);
                     continue;
                 }
@@ -6203,61 +5255,43 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 // state or BMS writes until its delayed systemUpdateBuf response arrives.
                 if (_robot.IsErrorHistoryReadActive)
                 {
-                    AutoPollStatusText.Text = "Автоопрос приостановлен: читаю историю ошибок…";
-                    _nodesWindow.SetAutoPollStatus("Фоновая телеметрия временно приостановлена для истории ошибок");
+                    AutoPollStatusText.Text = "????????? ?????????????: ????? ??????? ??????.";
+                    _nodesWindow.SetAutoPollStatus("??????? ?????????? ???????? ?????????????? ??? ??????? ??????");
                     await Task.Delay(250, cancellationToken);
                     continue;
                 }
 
                 if (_prioritySystemDiagnosticPending)
                 {
-                    AutoPollStatusText.Text = "Приоритетный опрос GNSS / электроники…";
-                    _nodesWindow.SetAutoPollStatus("Ожидаю приоритетный диагностический ответ робота");
+                    AutoPollStatusText.Text = "???????????? ????? GNSS / ???????????.";
+                    _nodesWindow.SetAutoPollStatus("?????? ???????????? ??????????????? ????? ??????");
                     await Task.Delay(180, cancellationToken);
                     continue;
                 }
 
-                AutoPollStatusText.Text = "Живая телеметрия выполняется…";
-                _nodesWindow.SetAutoPollStatus("Живая телеметрия выполняется…");
-                var stressBmsPriority = _stressTestCancellation is not null && mode != BleWorkloadMode.Archive;
+                AutoPollStatusText.Text = "????? ?????????? ???????????.";
+                _nodesWindow.SetAutoPollStatus("????? ?????????? ???????????.");
                 try
                 {
-                    if (chargePriority || stressBmsPriority)
-                    {
-                        // BMS first during charging. One serialized loop prevents
-                        // overlapping TX; TX does not imply a real RX telemetry sample.
-                        if (DateTimeOffset.Now >= nextBmsPoll)
-                        {
-                            var bmsAge = DateTimeOffset.Now - (_lastBmsSampleAt ?? DateTimeOffset.MinValue);
-                            if (stressBmsPriority && bmsAge >= TimeSpan.FromSeconds(3))
-                                CaptureUiMarker("STRESS BMS RETRY", $"last valid RX age={bmsAge.TotalSeconds:0.0}s");
-                            await _robot.RequestAutomaticBmsPollAsync(cancellationToken, stressBmsPriority);
-                            nextBmsPoll = DateTimeOffset.Now + (stressBmsPriority && bmsAge >= TimeSpan.FromSeconds(3)
-                                ? TimeSpan.FromMilliseconds(750) : profile.BmsInterval);
-                        }
-                        await _robot.RequestFastTelemetryPollAsync(cancellationToken, true);
-                    }
-                    else
-                    {
-                        await _robot.RequestFastTelemetryPollAsync(cancellationToken, profile.LightweightMotorCycle);
-                        if (DateTimeOffset.Now >= nextBmsPoll)
-                        {
-                            await _robot.RequestAutomaticBmsPollAsync(cancellationToken);
-                            nextBmsPoll = DateTimeOffset.Now + profile.BmsInterval;
-                        }
-                    }
+                    // A motor sample is the first operation in every live poll cycle.
+                    await _robot.RequestFastTelemetryPollAsync(cancellationToken, profile.LightweightMotorCycle);
                     if (DateTimeOffset.Now >= nextDetailedBmsPoll)
                     {
-                        await _robot.RequestAutomaticDetailedBmsPollAsync(cancellationToken,
-                            allowIdleRetry: !WorkspaceBusy && !_highSpeedTelemetry);
+                        await _robot.RequestAutomaticDetailedBmsPollAsync(cancellationToken);
                         nextDetailedBmsPoll = DateTimeOffset.Now + profile.DetailedBmsInterval;
+                        nextBmsPoll = DateTimeOffset.Now + profile.BmsInterval;
+                    }
+                    else if (DateTimeOffset.Now >= nextBmsPoll)
+                    {
+                        await _robot.RequestAutomaticBmsPollAsync(cancellationToken);
+                        nextBmsPoll = DateTimeOffset.Now + profile.BmsInterval;
                     }
                     if (DateTimeOffset.Now >= nextSnapshotPoll)
                     {
                         await _robot.RequestSystemSnapshotAsync();
                         nextSnapshotPoll = DateTimeOffset.Now + profile.SnapshotInterval;
                     }
-                    if (!stressBmsPriority && DateTimeOffset.Now >= nextStationTemperaturePoll)
+                    if (DateTimeOffset.Now >= nextStationTemperaturePoll)
                     {
                         // 130/9 returns only ACK on the tested H723. Do not repeat it as if
                         // independent charger V/I were available; retain manual probe.
@@ -6268,13 +5302,13 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                     // system and station reads, so graphs do not wait for a PDT timeout.
 
                     AutoPollStatusText.Text = _highSpeedTelemetry
-                        ? $"SERVICE: {DateTime.Now:HH:mm:ss} · моторы ускоренно · BMS {profile.BmsInterval.TotalSeconds:0} с"
-                        : $"{profile.Mode.ToString().ToUpperInvariant()}: {DateTime.Now:HH:mm:ss} · моторы {(profile.LightweightMotorCycle ? "по очереди" : "пакетом")} · BMS {profile.BmsInterval.TotalSeconds:0} с · полный BMS {profile.DetailedBmsInterval.TotalSeconds:0} с";
+                        ? $"SERVICE: {DateTime.Now:HH:mm:ss} � ?????? 2 ????/? � BMS {profile.BmsInterval.TotalSeconds:0} ?"
+                        : $"{profile.Mode.ToString().ToUpperInvariant()}: {DateTime.Now:HH:mm:ss} � ?????? {(profile.LightweightMotorCycle ? "?? ???????" : "???????")} � BMS {profile.BmsInterval.TotalSeconds:0} ? � ?????? BMS {profile.DetailedBmsInterval.TotalSeconds:0} ?";
                     _nodesWindow.SetAutoPollStatus(
                         _highSpeedTelemetry
-                            ? $"SERVICE · {DateTime.Now:HH:mm:ss} · моторы ускоренно, STOP остаётся критическим"
-                            : $"{profile.Mode.ToString().ToUpperInvariant()} · {DateTime.Now:HH:mm:ss} · " +
-                              $"BMS {profile.BmsInterval.TotalSeconds:0} с · температуры {profile.DetailedBmsInterval.TotalSeconds:0} с");
+                            ? $"SERVICE � {DateTime.Now:HH:mm:ss} � ?????? 2 ????/?, STOP ???????? ???????????"
+                            : $"{profile.Mode.ToString().ToUpperInvariant()} � {DateTime.Now:HH:mm:ss} � " +
+                              $"BMS {profile.BmsInterval.TotalSeconds:0} ? � ??????????? {profile.DetailedBmsInterval.TotalSeconds:0} ?");
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
@@ -6282,8 +5316,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 }
                 catch (Exception error)
                 {
-                    AutoPollStatusText.Text = $"Ошибка автоопроса: {error.Message}";
-                    _nodesWindow.SetAutoPollStatus($"Ошибка автоопроса: {error.Message}");
+                    AutoPollStatusText.Text = $"?????? ??????????: {error.Message}";
+                    _nodesWindow.SetAutoPollStatus($"?????? ??????????: {error.Message}");
                 }
 
                 await Task.Delay(profile.LoopDelay, cancellationToken);
@@ -6308,8 +5342,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             catch (OperationCanceledException) { }
         }
         cancellation?.Dispose();
-        AutoPollStatusText.Text = "Автоопрос остановлен";
-        _nodesWindow.SetAutoPollStatus("Автоопрос остановлен");
+        AutoPollStatusText.Text = "????????? ??????????";
+        _nodesWindow.SetAutoPollStatus("????????? ??????????");
     }
 
     private void LogReceiverOnProgressChanged(long received, long? total) => Dispatcher.Invoke(() =>
@@ -6318,19 +5352,19 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         if (total is > 0)
         {
             LogProgress.Value = received * 100d / total.Value;
-            LogProgressText.Text = $"Получено {FormatBytes(received)} из {FormatBytes(total.Value)}";
+            LogProgressText.Text = $"???????? {FormatBytes(received)} ?? {FormatBytes(total.Value)}";
             _nodesWindow.SetLogDownloadState(true, LogProgressText.Text, LogProgress.Value);
             _activeAiArchiveProgress?.Report(new AiWorkflowProgress(
                 7 + LogProgress.Value * 0.14,
-                "ВЫГРУЗКА АРХИВА",
-                $"{FormatBytes(received)} / {FormatBytes(total.Value)} · {LogProgress.Value:0}%"));
+                "???????? ??????",
+                $"{FormatBytes(received)} / {FormatBytes(total.Value)} � {LogProgress.Value:0}%"));
         }
         else
         {
-            LogProgressText.Text = $"Получено {FormatBytes(received)}";
+            LogProgressText.Text = $"???????? {FormatBytes(received)}";
             _nodesWindow.SetLogDownloadState(true, LogProgressText.Text);
             _activeAiArchiveProgress?.Report(new AiWorkflowProgress(
-                12, "ВЫГРУЗКА АРХИВА", $"Получено {FormatBytes(received)}", true));
+                12, "???????? ??????", $"???????? {FormatBytes(received)}", true));
         }
     });
 
@@ -6390,7 +5424,6 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     {
         if (_isShuttingDown) return;
         _isShuttingDown = true;
-        _idleMaintenanceCancellation?.Cancel();
 
         _connectionHealthTimer.Stop();
         _telemetryUiTimer.Stop();
@@ -6448,3 +5481,4 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _mammotionService.Dispose();
     }
 }
+
