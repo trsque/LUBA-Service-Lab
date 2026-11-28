@@ -4,7 +4,7 @@ name: Build Adaptive Workshop v2 test EXE
 on:
   push:
     branches:
-      - feat/adaptive-workshop-stress-v2-20261106
+      - main
     paths:
       - .github/workflows/build-adaptive-workshop-exe.yml
   workflow_dispatch:
@@ -47,7 +47,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           [xml]$proj = Get-Content 'src/LubaLinkInspector/LubaLinkInspector.csproj'
           $version = [string]$proj.Project.PropertyGroup.Version
-          if ($version -ne '0.61.21') { throw "Unexpected test app version $version" }
+          if ($version -ne '0.61.99') { throw "Unexpected test app version $version" }
           $out = 'dist/workshop-v2-win-x64'
           dotnet restore src/LubaLinkInspector/LubaLinkInspector.csproj --runtime win-x64 -p:Platform=x64
           if ($LASTEXITCODE -ne 0) { throw 'Restore failed' }
@@ -55,12 +55,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Publish failed' }
           $exe = Join-Path $out 'LubaLinkInspector.exe'
           if (!(Test-Path $exe)) { throw 'WPF apphost EXE missing' }
-          $target = Join-Path $out 'LUBA.Service.Lab.v0.61.21.Workshop.V2.TEST.exe'
+          $target = Join-Path $out 'LUBA.Service.Lab.v0.61.99.Workshop.V2.TEST.exe'
           Move-Item -LiteralPath $exe -Destination $target -Force
           $item = Get-Item -LiteralPath $target
           if ($item.Length -lt 10MB) { throw "Self-contained EXE too small: $($item.Length) B" }
           $v = $item.VersionInfo.FileVersion
-          if ([version]$v -ne [version]'0.61.21.0') { throw "Wrong EXE version $v" }
+          if ([version]$v -ne [version]'0.61.99.0') { throw "Wrong EXE version $v" }
           $checksum = (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash
           Write-Host "APP_FILE=$target"
           Write-Host "APP_VERSION=$v"
@@ -73,14 +73,14 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $tag = 'v0.61.21-workshop-v2-test-20261106'
-          $name = 'LUBA.Service.Lab.v0.61.21.Workshop.V2.TEST.exe'
+          $tag = 'v0.61.99-workshop-v2-test-20261106'
+          $name = 'LUBA.Service.Lab.v0.61.99.Workshop.V2.TEST.exe'
           $exe = Join-Path 'dist/workshop-v2-win-x64' $name
           if (!(Test-Path $exe)) { throw 'Verified EXE was not published' }
           gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
           if ($LASTEXITCODE -ne 0) {
             $notes = 'EXPERIMENTAL WORKSHOP TEST ONLY. Eight-stage adaptive bench stress test and new motor/temperature overview. NOT verified on a real robot; use only on a secure, clear workshop stand with physical emergency stop. Robot safety interlocks remain enabled. No field-mode movement or unpublished motor opcodes. Phase-current values are RAW, not calibrated amperes. Source PR #72.'
-            gh release create $tag --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title 'LUBA Service Lab v0.61.21 — Adaptive Workshop v2 TEST' --prerelease --notes $notes
+            gh release create $tag --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title 'LUBA Service Lab v0.61.99 — Adaptive Workshop v2 TEST' --prerelease --notes $notes
             if ($LASTEXITCODE -ne 0) { throw 'Unable to create test release' }
           }
           gh release upload $tag $exe --repo $env:GITHUB_REPOSITORY --clobber
