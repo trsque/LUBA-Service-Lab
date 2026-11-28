@@ -19,7 +19,10 @@
                     <Button x:Name="AddRobotButton" Content="+" Width="36" Height="36" Padding="0" Margin="2,0,0,0"
                             FontSize="22" FontWeight="Normal" VerticalAlignment="Center" Focusable="False"
                             Style="{StaticResource SecondaryButtonStyle}" Click="AddRobotButton_Click"
-                            ToolTip="Открыть новую независимую вкладку робота" />
+                            ToolTip="??????? ????? ??????????? ??????? ??????" />
+                    <Button x:Name="DemoButton" Content="DEMO" Width="78" Height="36" Margin="8,0,0,0"
+                            Background="#5A3E18" BorderBrush="#FFB648" Foreground="#FFE4A8"
+                            FontWeight="SemiBold" Click="DemoButton_Click" />
                 </StackPanel>
             </ScrollViewer>
         </Border>
@@ -28,3 +31,4 @@
                         HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
     </Grid>
 </Window>
+
