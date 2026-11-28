@@ -721,7 +721,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         (NavBatteryButton, "?", "???????????"),
         (NavErrorsButton, "?", "??????? ??????"),
         (NavForensicButton, "?", "Forensic Lab"),
-        (NavLogsButton, "?", "ChatGPT ????")
+        (NavLogsButton, "✦", "ChatGPT логи")
     ];
 
     private void MenuToggleButton_Click(object sender, RoutedEventArgs e)
