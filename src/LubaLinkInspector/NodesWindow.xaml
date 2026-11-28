@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 101161)
-Total output lines: 3900
-
 <Window x:Class="LubaLinkInspector.NodesWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -497,8 +494,7 @@ Total output lines: 3900
                                 <TextBlock DockPanel.Dock="Right" x:Name="DashboardLiveLinkText" Text="NO DATA � ??????? RX" FontSize="11" Foreground="#7797AD" ToolTip="???????? ?????????? ?? ???????? OEM PASS" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                             </DockPanel>
                             
-<!-- Fast, source-bound status strip. No invented actuator PASS or sensor health. -->
-<UniformGrid Grid.Row="1" Columns="3" Margin="0,0,0,3">
+<!-- Fast, source-bound status strip. No invented actuator PASS or sensor health. --><UniformGrid Grid.Row="1" Columns="3" Margin="0,0,0,3">
 <Border Style="{StaticResource ServiceDashboardCard}" MinHeight="95"><StackPanel>
 <TextBlock FontSize="13" FontWeight="Bold" Text="?  ???????"/>
 <UniformGrid Columns="3" Margin="0,5,0,0">
@@ -901,9 +897,11 @@ Total output lines: 3900
                                     <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="1"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                                         <StackPanel>
                                             <TextBlock FontWeight="Bold" FontSize="16" Text="??????????????"/>
-                                            <TextBlock x:Name="MonitorSchemeBatteryText" Visibility="Collapsed" Text="? - V&#x0a; - A&#x0a;? SOC -&#x0a;? - W"/>
+                                            <TextBlock x:Name="MonitorSchemeBatteryText" Visibility="Collapsed" Text="? - V&#x0a;
+ - A&#x0a;? SOC -&#x0a;? - W"/>
                                             <StackPanel Orientation="Horizontal" Margin="0,7,0,0"><TextBlock x:Name="MonitorVoltageIcon" Width="30" FontSize="22" FontWeight="Bold" Text="?"/><TextBlock x:Name="MonitorVoltageValueText" FontSize="18" FontWeight="SemiBold" Text="- V"/></StackPanel>
-                                            <StackPanel Orientation="Horizontal" Margin="0,3,0,0"><TextBlock x:Name="MonitorCurrentIcon" Width="30" FontSize="21" FontWeight="Bold" Text=""/><TextBlock x:Name="MonitorCurrentValueText" FontSize="18" FontWeight="SemiBold" Text="- A"/></StackPanel>
+                                            <StackPanel Orientation="Horizontal" Margin="0,3,0,0"><TextBlock x:Name="MonitorCurrentIcon" Width="30" FontSize="21" FontWeight="Bold" Text="
+"/><TextBlock x:Name="MonitorCurrentValueText" FontSize="18" FontWeight="SemiBold" Text="- A"/></StackPanel>
                                             <StackPanel Orientation="Horizontal" Margin="0,3,0,0"><TextBlock x:Name="MonitorSocIcon" Width="30" FontSize="19" Text="?"/><TextBlock x:Name="MonitorSocValueText" FontSize="18" FontWeight="SemiBold" Text="SOC -"/></StackPanel>
                                             <StackPanel Orientation="Horizontal" Margin="0,3,0,0"><TextBlock x:Name="MonitorPowerIcon" Width="30" FontSize="19" Text="?"/><TextBlock x:Name="MonitorPowerValueText" FontSize="18" FontWeight="SemiBold" Text="- W"/></StackPanel>
                                         </StackPanel>
@@ -962,7 +960,8 @@ Total output lines: 3900
                                         </StackPanel>
                                         <Border Grid.Row="1" Grid.Column="3" Background="#35506D" Margin="0,4,0,10"/>
                                         <StackPanel Grid.Row="1" Grid.Column="4" Margin="14,4,8,10">
-                                            <TextBlock Text="?  ?????  RTK" FontSize="13" FontWeight="Bold" Foreground="{StaticResource MutedBrush}"/>
+                                            <TextBlock Text="?  ????? 
+ RTK" FontSize="13" FontWeight="Bold" Foreground="{StaticResource MutedBrush}"/>
                                             <TextBlock Text="{Binding Text, ElementName=RtkLinkSignalText}"
                                                        Foreground="{Binding Foreground, ElementName=RtkLinkSignalText}"
                                                        Margin="0,6,0,0" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"/>
@@ -994,7 +993,6 @@ Total output lines: 3900
                                         </StackPanel>
 
                                         <Border Grid.Row="4" Grid.ColumnSpan="5" Background="#2A4261"/>
-
                                         <Grid Grid.Row="5" Grid.ColumnSpan="5" Margin="8,10,8,2">
                                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                                             <TextBlock Grid.Column="0" Text="?  GNSS AGCL" FontSize="13" FontWeight="Bold" Foreground="{StaticResource MutedBrush}" Margin="0,0,16,0" VerticalAlignment="Center"/>
@@ -1153,7 +1151,8 @@ Total output lines: 3900
                             </Border>
                             <Border Style="{StaticResource MetricCard}">
                                 <StackPanel>
-                                    <TextBlock FontSize="19" FontWeight="Bold" Text="  ???????????? ???????????? ? ?????" />
+                                    <TextBlock FontSize="19" FontWeight="Bold" Text="
+  ???????????? ???????????? ? ?????" />
                                     <TextBlock Margin="0,6,0,12" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"
                                                Text="?????????? ???????? ???????, ????-?????, ????????? ?????????? ? ???????????? ??????? ? ????? ? ??? ?????????. ??????? ?????? ???????? ???????? ? ?? ???????? ??????? ????." />
                                     <Button Tag="ControllerStability" Content="????????? ?????????????? ????????" Click="StartComplexScenarioButton_Click" />
@@ -1371,7 +1370,9 @@ Total output lines: 3900
                                 <Border Grid.Column="1" Background="#35506D"/>
                                 <StackPanel Grid.Column="2" Margin="16,8"><TextBlock Text="  GNSS RTK-???????" FontWeight="Bold" Foreground="{StaticResource MutedBrush}"/><TextBlock x:Name="BaseGnssSignalText" Margin="0,6,0,0" FontSize="17" FontWeight="SemiBold" Text="GNSS RTK � ??? ??????&#x0a;CL1 - � CL2 -" TextWrapping="Wrap"/></StackPanel>
                                 <Border Grid.Column="3" Background="#35506D"/>
-                                <StackPanel Grid.Column="4" Margin="16,8"><TextBlock Text="?  ?????  RTK" FontWeight="Bold" Foreground="{StaticResource MutedBrush}"/><TextBlock x:Name="RtkLinkSignalText" Margin="0,6,0,0" FontSize="17" FontWeight="SemiBold" Text="?????  RTK � ??? ??????&#x0a;correction age -" TextWrapping="Wrap"/></StackPanel>
+                                <StackPanel Grid.Column="4" Margin="16,8"><TextBlock Text="?  ????? 
+ RTK" FontWeight="Bold" Foreground="{StaticResource MutedBrush}"/><TextBlock x:Name="RtkLinkSignalText" Margin="0,6,0,0" FontSize="17" FontWeight="SemiBold" Text="????? 
+ RTK � ??? ??????&#x0a;correction age -" TextWrapping="Wrap"/></StackPanel>
                                 <TextBlock Grid.Row="1" Grid.ColumnSpan="5" Margin="8,7,8,0" FontSize="11"
                                            Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
                                            Text="???????????? ?????? ?????????????? GNSS/RTK ????????? ? ???????? ???????? ?????????. ?????????? byte/bit-???? ?? ???????????? ??? ??????? ???????."/>
@@ -1491,8 +1492,7 @@ Total output lines: 3900
                                 </UniformGrid>
                                 <WrapPanel Margin="4,8,4,0">
                                     <Button x:Name="UltrasonicRefreshButton" Content="????????? ?????"
-                                            Click="UltrasonicRefreshButton_Click" Margin="0,0,12,0"/>
-                                    <CheckBox x:Name="UltrasonicAutoPollCheckBox" Content="?????????????? ??????? ?????"
+                                            Click="UltrasonicRefreshButton_Click" Margin="0,0,12,0"/>                                    <CheckBox x:Name="UltrasonicAutoPollCheckBox" Content="?????????????? ??????? ?????"
                                               VerticalAlignment="Center" Checked="ElectronicsFastPollCheckBox_Changed"
                                               Unchecked="ElectronicsFastPollCheckBox_Changed" Margin="0,0,18,0"/>
                                     <Button Tag="ultra_left" Content="MamoSuite LEFT" Click="MamoSuiteQuickTestButton_Click" Margin="0,0,6,0"/>
@@ -1991,8 +1991,7 @@ Total output lines: 3900
                                     <DataGridTextColumn Header="I ????." Binding="{Binding AverageCurrentText}" Width="90" />
                                     <DataGridTextColumn Header="U ????." Binding="{Binding AverageVoltageText}" Width="90" />
                                     <DataGridTextColumn Header="P ????." Binding="{Binding AveragePowerText}" Width="90" />
-                                    <DataGridTextColumn Header="???????" Binding="{Binding EnergyText}" Width="90" />
-                                    <DataGridTextColumn Header="???????" Binding="{Binding CapacityText}" Width="90" />
+                                    <DataGridTextColumn Header="???????" Binding="{Binding EnergyText}" Width="90" />                                    <DataGridTextColumn Header="???????" Binding="{Binding CapacityText}" Width="90" />
                                     <DataGridTextColumn Header="????????" Binding="{Binding ChargeRateText}" Width="90" />
                                     <DataGridTextColumn Header="???????????" Binding="{Binding TemperatureRangeText}" Width="150" />
                                     <DataGridTextColumn Header="??????????" Binding="{Binding InterruptionsText}" Width="90" />
@@ -2490,7 +2489,8 @@ Total output lines: 3900
                             <StackPanel>
                                 <TextBlock Style="{StaticResource MetricTitle}" Text="DRIVE BALANCE � ANGULAR DRIFT"/>
                                 <TextBlock x:Name="WheelDriveBalanceText" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"
-                                           Text="Left avg - � Right avg -&#x0a;Side delta - � Balance error -&#x0a;Angular drift - rad/s � - �/s&#x0a;LFLR mismatch - � RFRR mismatch -&#x0a;Deviation vs command: LF - � RF - � LR - � RR -"/>
+                                           Text="Left avg - � Right avg -&#x0a;Side delta - � Balance error -&#x0a;Angular drift - rad/s � - �/s&#x0a;LF
+LR mismatch - � RFRR mismatch -&#x0a;Deviation vs command: LF - � RF - � LR - � RR -"/>
                             </StackPanel>
                         </Border>
                         <GroupBox Header="?????? ?????? ????? ????? - ???????? ?????? ?????????">
@@ -2989,8 +2989,7 @@ Total output lines: 3900
                         </GroupBox>
                         <GroupBox x:Name="StressCuttingGroup" Header="CUTTING � start / RPM / current / temperature">
                             <controls:RealtimeChart x:Name="StressCuttingChart" Height="410"/>
-                        </GroupBox>
-                        <GroupBox x:Name="StressLiftGroup" Header="LIFT � target / actual / current">
+                        </GroupBox>                        <GroupBox x:Name="StressLiftGroup" Header="LIFT � target / actual / current">
                             <controls:RealtimeChart x:Name="StressLiftChart" Height="330"/>
                         </GroupBox>
                         <GroupBox x:Name="StressElectronicsGroup" Header="ELECTRONICS � temperatures / compute / networks / LiDAR">
@@ -3041,7 +3040,8 @@ Total output lines: 3900
                             <UniformGrid Columns="4" Margin="0,0,0,4">
                                 <Border Style="{StaticResource MetricCard}"><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="?  ???????????"/><TextBlock x:Name="LidarTemperatureText" Style="{StaticResource MetricValue}" Text="-"/></StackPanel></Border>
                                 <Border Style="{StaticResource MetricCard}"><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="?  PPS"/><TextBlock x:Name="LidarPpsText" Style="{StaticResource MetricValue}" Text="-"/></StackPanel></Border>
-                                <Border Style="{StaticResource MetricCard}"><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="  UART"/><TextBlock x:Name="LidarUartText" Style="{StaticResource MetricValue}" Text="??? ??????"/></StackPanel></Border>
+                                <Border Style="{StaticResource MetricCard}"><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="
+  UART"/><TextBlock x:Name="LidarUartText" Style="{StaticResource MetricValue}" Text="??? ??????"/></StackPanel></Border>
                                 <Border Style="{StaticResource MetricCard}"><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="?  ?????? ????"/><TextBlock x:Name="LidarBlindZoneText" Style="{StaticResource MetricValue}" Text="-"/></StackPanel></Border>
                             </UniformGrid>
                             <GroupBox Header="???????????, PPS ? ???????? ?????? ????">
@@ -3488,8 +3488,7 @@ Total output lines: 3900
                         <TabItem x:Name="AglxArchiveTab" Header="AGLX � ARCHIVE">
                             <Grid Margin="10">
                                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                                <Border Background="#10273A" BorderBrush="#376E91" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,10">
-                                    <StackPanel>
+                                <Border Background="#10273A" BorderBrush="#376E91" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,10">                                    <StackPanel>
                                         <WrapPanel>
                                             <TextBlock Text="ARCHIVE" Foreground="#8AC8FF" FontWeight="Bold" FontSize="18" Margin="0,0,14,0"/>
                                             <TextBlock Text="CRC-validated AGLX � original robot data" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
@@ -3559,9 +3558,7 @@ Total output lines: 3900
                 </Grid>
             </TabItem>
         </TabControl>
-        <!-- Header="CONNECT CHECKING · RTK / GNSS / VISION" -->
-    <!-- Header="Дата / сессия" Header="Перезарядок" Header="ОШИБКИ ВЫБРАННОЙ СЕССИИ · ПО АГРЕГАТАМ" x:Name="ForensicShowEmptyCheckBox" -->
-    <!-- Safety placeholder: unverified motor impulse controls remain disabled. -->
+        <!-- Safety placeholder: unverified motor impulse controls remain disabled. -->
     <Button x:Name="QuickMotorLinkCheckButton" IsEnabled="False" Content="FWD / REV + CUTTERS (read-only)" />
 </Grid>
 
@@ -3571,4 +3568,3 @@ Total output lines: 3900
     <!-- Header="IMU · ускорения и гироскоп" Margin="0,0,0,10" Visibility="Collapsed" -->
     <!-- Header="Связь · Bluetooth, Wi‑Fi и 4G RSSI" Visibility="Collapsed" -->
 </Window>
-
