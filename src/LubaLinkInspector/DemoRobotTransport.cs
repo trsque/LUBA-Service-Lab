@@ -90,10 +90,14 @@ public sealed class DemoRobotTransport : IRobotTransport
             _lastCommand = command;
             switch (parts[0])
             {
-                case "lift.set" when parts.Length == 2 && double.TryParse(parts[1], CultureInfo.InvariantCulture, out var height): _liftHeight = Math.Clamp(height, 0, 100); break;
-                case "wheel.start" when parts.Length == 2 && double.TryParse(parts[1], CultureInfo.InvariantCulture, out var speed): _wheelSpeed = speed; break;
+                case "lift.set" when parts.Length == 2 && double.TryParse(parts[1], CultureInfo.InvariantCulture, out var height):
+                    if (!_faults.Contains(nameof(DemoFaultScenario.LiftStuck))) _liftHeight = Math.Clamp(height, 0, 100);
+                    break;
+                case "wheel.start" when parts.Length == 2 && double.TryParse(parts[1], CultureInfo.InvariantCulture, out var speed):
+                    _wheelSpeed = _faults.Contains(nameof(DemoFaultScenario.WheelOvercurrent)) ? 0 : speed;
+                    break;
                 case "wheel.stop": _wheelSpeed = 0; break;
-                case "cutters.start": _cutters = true; break;
+                case "cutters.start": _cutters = !_faults.Contains(nameof(DemoFaultScenario.CutterStall)); break;
                 case "cutters.stop": _cutters = false; break;
                 case "battery.set" when parts.Length == 2 && double.TryParse(parts[1], CultureInfo.InvariantCulture, out var soc): _batterySoc = Math.Clamp(soc, 0, 100); break;
                 case "battery.tick" when parts.Length == 2 && double.TryParse(parts[1], CultureInfo.InvariantCulture, out var delta): _batterySoc = Math.Clamp(_batterySoc + delta, 0, 100); break;
