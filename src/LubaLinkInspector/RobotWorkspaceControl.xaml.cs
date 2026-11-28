@@ -184,6 +184,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     }
 
     private readonly BleRobotClient _robot = new();
+    private readonly IRobotTransport _liveTransport;
     private readonly BleWorkloadController _bleWorkload = new();
     private int _parkingReturnPending;
     private volatile bool _parkingScenarioPolling;
@@ -349,9 +350,22 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         Interval = TimeSpan.FromSeconds(1)
     };
 
+    private async Task ExecuteSharedTransportCommandAsync(string command)
+    {
+        if (_demoMode)
+        {
+            await DemoCommandAsync(command);
+            return;
+        }
+
+        CaptureUiMarker("TRANSPORT TX", $"BLE adapter · {command}");
+        await RunUiActionAsync(() => _liveTransport.SendAsync(command));
+    }
+
     public RobotWorkspaceControl()
     {
         InitializeComponent();
+        _liveTransport = new BleRobotTransportAdapter(_robot);
         AppVersionText.Text = $"v{typeof(RobotWorkspaceControl).Assembly.GetName().Version?.ToString(3) ?? "—"}";
         _nodesWindow = new NodesWindow();
         var workspace = _nodesWindow.Content;
@@ -420,8 +434,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _robot.ConnectionChanged += RobotOnConnectionChanged;
         _logReceiver.ProgressChanged += LogReceiverOnProgressChanged;
         _chargingSessions.SessionChanged += ChargingSessionOnChanged;
-        _nodesWindow.SyncRequested += () => _demoMode ? DemoCommandAsync("sync") : RunUiActionAsync(_robot.SendSyncAsync);
-        _nodesWindow.SnapshotRequested += () => _demoMode ? DemoCommandAsync("snapshot") : RunUiActionAsync(_robot.RequestSystemSnapshotAsync);
+        _nodesWindow.SyncRequested += () => ExecuteSharedTransportCommandAsync("sync");
+        _nodesWindow.SnapshotRequested += () => ExecuteSharedTransportCommandAsync("snapshot");
         _nodesWindow.BatteryRequested += () => RunUiActionAsync(() => _demoMode
             ? RunDemoDiagnosticAsync(SafeDiagnosticCommand.Battery)
             : _robot.RequestDiagnosticAsync(SafeDiagnosticCommand.Battery));
@@ -1718,10 +1732,10 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     }
 
     private async void SyncButton_Click(object sender, RoutedEventArgs e) =>
-        await (_demoMode ? DemoCommandAsync("sync") : RunUiActionAsync(_robot.SendSyncAsync));
+        await ExecuteSharedTransportCommandAsync("sync");
 
     private async void SnapshotButton_Click(object sender, RoutedEventArgs e) =>
-        await (_demoMode ? DemoCommandAsync("snapshot") : RunUiActionAsync(_robot.RequestSystemSnapshotAsync));
+        await ExecuteSharedTransportCommandAsync("snapshot");
 
     private async void BatteryButton_Click(object sender, RoutedEventArgs e)
     {
