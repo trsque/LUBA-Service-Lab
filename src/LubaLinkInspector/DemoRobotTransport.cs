@@ -7,8 +7,13 @@ namespace LubaLinkInspector;
 public interface IRobotTransport
 {
     bool IsConnected { get; }
-    Task SendAsync(string command, CancellationToken cancellationToken = default);
+    Task<RobotTransportResponse> ExecuteAsync(RobotTransportCommand command, CancellationToken cancellationToken = default);
+    async Task SendAsync(string command, CancellationToken cancellationToken = default) =>
+        await ExecuteAsync(new RobotTransportCommand(command), cancellationToken);
 }
+
+public sealed record RobotTransportCommand(string Name, IReadOnlyDictionary<string, string>? Arguments = null);
+public sealed record RobotTransportResponse(bool Succeeded, string Status, IReadOnlyDictionary<string, string> Values);
 
 public enum DemoFaultScenario
 {
@@ -60,7 +65,23 @@ public sealed class DemoRobotTransport : IRobotTransport
     public IReadOnlyCollection<string> Commands => _commands.Keys.ToArray();
     public Task ExecuteDiagnosticAsync(string command) => SendAsync("diagnostic:" + command);
     public Task ExecuteAsync(string command) => SendAsync(command);
+    public async Task<RobotTransportResponse> ExecuteAsync(RobotTransportCommand command, CancellationToken cancellationToken = default)
+    {
+        await SendCoreAsync(command.Name, cancellationToken);
+        return new RobotTransportResponse(true, "DEMO_RX", new Dictionary<string, string>
+        {
+            ["command"] = command.Name,
+            ["battery_soc"] = EffectiveBatterySoc.ToString("0.0", CultureInfo.InvariantCulture),
+            ["lift_mm"] = LiftHeight.ToString("0.0", CultureInfo.InvariantCulture),
+            ["wheel_speed"] = WheelSpeed.ToString("0.0", CultureInfo.InvariantCulture),
+            ["cutters"] = CuttersRunning ? "running" : "stopped",
+            ["lidar"] = LidarHealthy ? "healthy" : "degraded"
+        });
+    }
     public Task SendAsync(string command, CancellationToken cancellationToken = default)
+        => SendCoreAsync(command, cancellationToken);
+
+    private Task SendCoreAsync(string command, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var parts = command.Split(':', 2);

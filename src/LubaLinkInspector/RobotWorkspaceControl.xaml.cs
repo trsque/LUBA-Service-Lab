@@ -1203,10 +1203,11 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 await Task.Delay(TimeSpan.FromSeconds(attempt == 0 ? 1 : 2), token);
                 var confirmed = await _robot.GetRobotNetworkInfoAsync(token);
                 if (!IsCurrent()) return;
-                if (!string.Equals(confirmed?.Ssid, WorkshopWifiSettings.Ssid, StringComparison.Ordinal))
+                if (confirmed?.Ssid is not { } confirmedSsid ||
+                    !string.Equals(confirmedSsid, WorkshopWifiSettings.Ssid, StringComparison.Ordinal))
                     continue;
                 _workspaceWifiConnected = true;
-                _lastRobotWifiSsid = confirmed.Ssid;
+                _lastRobotWifiSsid = confirmedSsid;
                 _lastRobotWifiReportedAt = DateTimeOffset.UtcNow;
                 Report($"Wi-Fi: робот подключён к «{WorkshopWifiSettings.Ssid}», SSID подтверждён.");
                 return;
@@ -6533,6 +6534,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             Math.Abs(_demoTransport.WheelSpeed) > 0.01 ? -44.6 : 0,
             29, "DEMO · " + command.ToUpperInvariant(),
             Math.Abs(_demoTransport.WheelSpeed) > 0.01 || _demoTransport.CuttersRunning);
+        _nodesWindow.ApplyDemoFaultState(_demoTransport.Faults);
         WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -6566,6 +6568,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             _nodesWindow.ApplyDemoDashboardFrame(_demoTransport.EffectiveBatterySoc, voltage, current, voltage * current,
                 27 + Math.Abs(Math.Sin(phase)) * 5,
                 charging ? "CHARGING" : moving ? "MOVING / MOWING" : "IDLE", moving);
+            _nodesWindow.ApplyDemoFaultState(_demoTransport.Faults);
             WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
         };
         _nodesWindow.ApplyDemoDashboardFrame(_demoTransport.EffectiveBatterySoc, 24.8, -.18, -4.5, 29, "IDLE", false);

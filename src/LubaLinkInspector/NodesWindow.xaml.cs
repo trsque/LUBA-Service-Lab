@@ -111,7 +111,6 @@ public partial class NodesWindow : Window
     private readonly List<MamoSuiteConnectivityRow> _mamoSuiteConnectivityRows = CreateMamoSuiteConnectivityRows();
     private readonly Dictionary<string, MamoSuiteConnectivityRow> _mamoSuiteConnectivityByKey;
     private DateTimeOffset? _lastMamoSuiteConnectivityAt;
-    private int? _lastMamoSuiteConnectivityType;
     private readonly AglxArchiveSeriesReader _aglxArchiveReader = new();
     private IReadOnlyList<AglxArchiveSegment> _aglxArchiveSegments = [];
     private CancellationTokenSource? _aglxArchiveCancellation;
@@ -2534,7 +2533,6 @@ public partial class NodesWindow : Window
         if (reported.Count == 0) return;
 
         _lastMamoSuiteConnectivityAt = time;
-        _lastMamoSuiteConnectivityType = 54;
 
         foreach (var row in _mamoSuiteConnectivityRows)
         {
@@ -2570,7 +2568,6 @@ public partial class NodesWindow : Window
     private void ResetMamoSuiteConnectivityRows()
     {
         _lastMamoSuiteConnectivityAt = null;
-        _lastMamoSuiteConnectivityType = null;
         foreach (var row in _mamoSuiteConnectivityRows)
         {
             row.HardwareStatus = "NO DATA";
@@ -12446,6 +12443,54 @@ public partial class NodesWindow : Window
         SocNodeText.Text = $"{soc:0.0} %";
         RobotStateNodeText.Text = "DEMO · " + state;
         RtkNodeText.Text = "FIX · 21 SV";
+    }
+
+    public void ApplyDemoFaultState(IReadOnlyCollection<string> faults)
+    {
+        var has = (string name) => faults.Any(item => item.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (has(nameof(DemoFaultScenario.BatteryLow)))
+        {
+            BatteryProtectionText.Text = "WARNING · LOW SOC · DEMO FAULT";
+            BatteryStatusRawText.Text = "DEMO BMS · LOW SOC";
+        }
+        if (has(nameof(DemoFaultScenario.WheelOvercurrent)))
+        {
+            WheelDriverStatusText.Text = "FAULT · OVERCURRENT · DEMO";
+            WheelRunStatusText.Text = "DEMO · WHEEL OVERCURRENT";
+        }
+        if (has(nameof(DemoFaultScenario.CutterStall)))
+        {
+            CuttingDriverStatusText.Text = "FAULT · STALL · DEMO";
+            CutterRunStatusText.Text = "DEMO · CUTTER STALL";
+        }
+        if (has(nameof(DemoFaultScenario.LiftStuck)))
+        {
+            LiftCommandStatusText.Text = "FAULT · LIFT STUCK · DEMO";
+            FirmwareLiftDetailsText.Text = "LIFT · NO POSITION CHANGE · DEMO";
+        }
+        if (has(nameof(DemoFaultScenario.LidarDegraded)))
+        {
+            LidarStatusText.Text = "WARNING · DEGRADED · DEMO";
+            PositioningLidarText.Text = "DEGRADED · REDUCED POINTS";
+            DashboardMonitorSchemeLidarText.Text = "DEGRADED · DEMO";
+        }
+        if (has(nameof(DemoFaultScenario.BleTimeout)))
+        {
+            ConnectionChecksSummaryText.Text = "TIMEOUT · DEMO BLE FAULT";
+            CommunicationDiagnosticStatusText.Text = "NO RESPONSE · DEMO";
+            MamoSuiteConnectivityStatusText.Text = "TIMEOUT · DEMO LINK";
+        }
+        if (has(nameof(DemoFaultScenario.NetworkUnavailable)))
+        {
+            ElectronicsWifiValue.Text = "OFFLINE · DEMO FAULT";
+            ElectronicsCellularValue.Text = "OFFLINE · DEMO FAULT";
+            ElectronicsModuleSummaryText.Text = "NETWORK UNAVAILABLE · DEMO";
+        }
+        if (faults.Count > 0)
+        {
+            MonitorHealthText.Text = "FAULT SCENARIO · DEMO";
+            DashboardLiveLinkText.Text = "DEMO · FAULT INJECTION";
+        }
     }
 
     public void ResetDemoDashboard()

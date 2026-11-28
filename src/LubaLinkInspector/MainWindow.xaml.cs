@@ -56,6 +56,22 @@ public partial class MainWindow : Window
         UpdateTabHeader(workspace, _workspaceOrder.IndexOf(workspace) + 1);
     }
 
+    private async void ApplyDemoFaultButton_Click(object sender, RoutedEventArgs e)
+    {
+        var workspace = _selectedWorkspace ?? AddWorkspace(select: true);
+        if (DemoFaultCombo.SelectedItem is not ComboBoxItem item || item.Tag is not string raw) return;
+        try
+        {
+            DemoFaultScenario? scenario = raw == "None" ? null : Enum.Parse<DemoFaultScenario>(raw, ignoreCase: true);
+            await workspace.SetDemoFaultScenarioAsync(scenario);
+            UpdateTabHeader(workspace, _workspaceOrder.IndexOf(workspace) + 1);
+        }
+        catch (Exception error)
+        {
+            MessageBox.Show(this, error.Message, "DEMO FAULT", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
     private RobotWorkspaceControl AddWorkspace(bool select)
     {
         var workspaceNumber = ++_workspaceSequence;
