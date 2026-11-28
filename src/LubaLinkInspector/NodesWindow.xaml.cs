@@ -12377,4 +12377,10 @@ public partial class NodesWindow : Window
             foreach (var nested in FindVisualChildren<T>(child)) yield return nested;
         }
     }
+
+    private async void FrontBumperRefreshButton_Click(object sender, RoutedEventArgs e)
+    {
+        await RunElectronicsFastProbeTickAsync();
+    }
+
 }
