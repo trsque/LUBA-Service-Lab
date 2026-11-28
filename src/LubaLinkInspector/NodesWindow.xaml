@@ -13,6 +13,7 @@
     <!-- WheelSafetyCheckBox -->
     <!-- ChargingPhaseHistoryChart ChargingElectricalHistoryChart ChargingTemperatureHistoryChart DischargeSessionsGrid DischargePowerChart DischargeMotorCurrentChart DischargeTemperatureChart DeleteDischargeSessionButton -->
     <!-- DischargeTestTab LogAnalysisTab MonitorActivityChart LiftCycleCountBox -->
+    <!-- DownloadLogsPrimaryButton | Выгрузить и анализировать -->
     <Window.Resources>
         <LinearGradientBrush x:Key="DashboardCardBrush" StartPoint="0,0" EndPoint="1,1">
             <GradientStop Color="#172A45" Offset="0" />
