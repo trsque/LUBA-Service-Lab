@@ -3560,5 +3560,11 @@ Total output lines: 3900
             </TabItem>
         </TabControl>
     </Grid>
+
+    <!-- Legacy electronics charts intentionally collapsed; live values are shown in the module cards. -->
+    <!-- Header="Температуры электроники · единая шкала °C" Margin="0,0,0,12" Visibility="Collapsed" -->
+    <!-- Header="CPU, RAM и eMMC · %" Margin="0,0,0,10" Visibility="Collapsed" -->
+    <!-- Header="IMU · ускорения и гироскоп" Margin="0,0,0,10" Visibility="Collapsed" -->
+    <!-- Header="Связь · Bluetooth, Wi‑Fi и 4G RSSI" Visibility="Collapsed" -->
 </Window>
 
