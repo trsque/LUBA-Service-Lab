@@ -305,7 +305,7 @@
                             <StackPanel>
                                 <TextBlock FontSize="19" FontWeight="Bold" Text="???? ??????? ??? ???? ??????" />
                                 <TextBlock Margin="0,6,0,0" TextWrapping="Wrap"
-                                           Text="??????????  ??????  ?????????? ??????  ????? ??????????  ???? PASS / ???????? / FAIL  ?????????? ?????????. ?????????, ????????? ?????? ? ????????? ????? ?????? ?????????." />
+                                           Text="??????????   ??????   ?????????? ??????   ????? ??????????   ???? PASS / ???????? / FAIL   ?????????? ?????????. ?????????, ????????? ?????? ? ????????? ????? ?????? ?????????." />
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -444,7 +444,7 @@
                                     <TextBlock x:Name="MonitorCuttingCardText" Visibility="Collapsed" Text="??? ??????"/>
                                 </StackPanel>
                             </Border>
-                            <Border Grid.Column="3" Style="{StaticResource MetricCard}" TextElement.FontSize="13"><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="  ??????"/><TextBlock x:Name="MonitorLiftCardText" FontSize="13" FontWeight="SemiBold" Text="??? ??????" TextWrapping="Wrap"/></StackPanel></Border>
+                            <Border Grid.Column="3" Style="{StaticResource MetricCard}" TextElement.FontSize="13"><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="   ??????"/><TextBlock x:Name="MonitorLiftCardText" FontSize="13" FontWeight="SemiBold" Text="??? ??????" TextWrapping="Wrap"/></StackPanel></Border>
                             <Border Grid.Column="4" Style="{StaticResource MetricCard}" TextElement.FontSize="12">
                                 <StackPanel>
                                     <TextBlock Style="{StaticResource MetricTitle}" Text="?  ????????????????"/>
@@ -497,9 +497,8 @@
 <!-- Fast, source-bound status strip. No invented actuator PASS or sensor health. --><UniformGrid Grid.Row="1" Columns="3" Margin="0,0,0,3">
 <Border Style="{StaticResource ServiceDashboardCard}" MinHeight="95"><StackPanel>
 <TextBlock FontSize="13" FontWeight="Bold" Text="?  ???????"/>
-<UniformGrid Columns="3" Margin="0,5,0,0">
-<StackPanel HorizontalAlignment="Center"><TextBlock x:Name="DashboardPowerVoltageIcon" Text="?" FontSize="25" TextAlignment="Center" Foreground="#45D49D" RenderTransformOrigin="0.5,0.5"/><TextBlock x:Name="DashboardMonitorVoltageValueText" Text="NO DATA" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" Foreground="#45D49D"/></StackPanel>
-<StackPanel HorizontalAlignment="Center"><TextBlock Text="" FontSize="25" TextAlignment="Center" Foreground="#46AEFF"/><TextBlock x:Name="DashboardMonitorCurrentValueText" Text="NO DATA" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" Foreground="#46AEFF"/></StackPanel>
+<UniformGrid Columns="3" Margin="0,5,0,0"><StackPanel HorizontalAlignment="Center"><TextBlock x:Name="DashboardPowerVoltageIcon" Text="?" FontSize="25" TextAlignment="Center" Foreground="#45D49D" RenderTransformOrigin="0.5,0.5"/><TextBlock x:Name="DashboardMonitorVoltageValueText" Text="NO DATA" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" Foreground="#45D49D"/></StackPanel>
+<StackPanel HorizontalAlignment="Center"><TextBlock Text=" " FontSize="25" TextAlignment="Center" Foreground="#46AEFF"/><TextBlock x:Name="DashboardMonitorCurrentValueText" Text="NO DATA" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" Foreground="#46AEFF"/></StackPanel>
 <StackPanel HorizontalAlignment="Center"><TextBlock Text="?" FontSize="25" TextAlignment="Center" Foreground="#D880FB"/><TextBlock x:Name="DashboardMonitorPowerValueText" Text="NO DATA" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" Foreground="#D880FB"/></StackPanel>
 </UniformGrid>
 </StackPanel></Border>
@@ -997,8 +996,7 @@
                                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                                             <TextBlock Grid.Column="0" Text="?  GNSS AGCL" FontSize="13" FontWeight="Bold" Foreground="{StaticResource MutedBrush}" Margin="0,0,16,0" VerticalAlignment="Center"/>
                                             <StackPanel Grid.Column="1" Margin="0,0,10,0"><TextBlock x:Name="MonitorSchemeAgcL1Value" FontSize="13" FontWeight="Bold" Text="L1 -"/><controls:TelemetryProgressBar x:Name="MonitorSchemeAgcL1Bar" Height="9" Maximum="110" Fill="{StaticResource AccentBrush}"/></StackPanel>
-                                            <StackPanel Grid.Column="2" Margin="0,0,10,0"><TextBlock x:Name="MonitorSchemeAgcL2Value" FontSize="13" FontWeight="Bold" Text="L2 -"/><controls:TelemetryProgressBar x:Name="MonitorSchemeAgcL2Bar" Height="9" Maximum="110" Fill="{StaticResource AccentBrush}"/></StackPanel>
-                                            <StackPanel Grid.Column="3"><TextBlock x:Name="MonitorSchemeAgcL5Value" FontSize="13" FontWeight="Bold" Text="L5 -"/><controls:TelemetryProgressBar x:Name="MonitorSchemeAgcL5Bar" Height="9" Maximum="110" Fill="{StaticResource AccentBrush}"/></StackPanel>
+                                            <StackPanel Grid.Column="2" Margin="0,0,10,0"><TextBlock x:Name="MonitorSchemeAgcL2Value" FontSize="13" FontWeight="Bold" Text="L2 -"/><controls:TelemetryProgressBar x:Name="MonitorSchemeAgcL2Bar" Height="9" Maximum="110" Fill="{StaticResource AccentBrush}"/></StackPanel>                                            <StackPanel Grid.Column="3"><TextBlock x:Name="MonitorSchemeAgcL5Value" FontSize="13" FontWeight="Bold" Text="L5 -"/><controls:TelemetryProgressBar x:Name="MonitorSchemeAgcL5Bar" Height="9" Maximum="110" Fill="{StaticResource AccentBrush}"/></StackPanel>
                                         </Grid>
 
                                         <!-- Kept for code-behind compatibility; visible readouts above bind directly to RTK Test controls. -->
@@ -1113,7 +1111,7 @@
                                 <StackPanel>
                                     <TextBlock FontSize="19" FontWeight="Bold" Text="?  ???? ? ????????? ?????" />
                                     <TextBlock Margin="0,6,0,12" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"
-                                               Text="???????? ???  ????  ??????  ?????????????? ???????  ?????????  ?????. ????????? ??????, ???????? ????????, ??????? ???????, ???????? BMS ? ???????????." />
+                                               Text="???????? ???   ????   ??????   ?????????????? ???????   ?????????   ?????. ????????? ??????, ???????? ????????, ??????? ???????, ???????? BMS ? ???????????." />
                                     <Button Tag="CuttingStartStop" Content="????????? ?????????????? ????????" Click="StartComplexScenarioButton_Click" />
                                 </StackPanel>
                             </Border>
@@ -1121,7 +1119,7 @@
                                 <StackPanel>
                                     <TextBlock FontSize="19" FontWeight="Bold" Text="?  ???????? ?????" />
                                     <TextBlock Margin="0,6,0,12" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"
-                                               Text="?????  ???????? ??????  ????????? ????????  ?????????  ??????. ??????????? ???????? ???????, ????????? ?????????, ????????? ????????, BMS ? ???????????." />
+                                               Text="?????   ???????? ??????   ????????? ????????   ?????????   ??????. ??????????? ???????? ???????, ????????? ?????????, ????????? ????????, BMS ? ???????????." />
                                     <Button Tag="WheelDynamics" Content="????????? ?????????????? ????????" Click="StartComplexScenarioButton_Click" />
                                 </StackPanel>
                             </Border>
@@ -1129,7 +1127,7 @@
                                 <StackPanel>
                                     <TextBlock FontSize="19" FontWeight="Bold" Text="  ???????? ? ?????? ???????" />
                                     <TextBlock Margin="0,6,0,10" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"
-                                               Text="??????????? ????: ???????  ?????????  ???????  ????????????? ???????  ???????? ????????????  ?????????????? ?????  ??????. ??? ???????? ???????????? ?? ??????????." />
+                                               Text="??????????? ????: ???????   ?????????   ???????   ????????????? ???????   ???????? ????????????   ?????????????? ?????   ??????. ??? ???????? ???????????? ?? ??????????." />
                                     <UniformGrid Columns="4" Margin="0,0,0,8">
                                         <StackPanel Margin="0,0,6,0"><TextBlock Text="?????"/><TextBox x:Name="ParkingCyclesBox" Text="3"/></StackPanel>
                                         <StackPanel Margin="0,0,6,0"><TextBlock Text="????????????, ?"/><TextBox x:Name="ParkingStabilitySecondsBox" Text="20"/></StackPanel>
@@ -1160,7 +1158,7 @@
                             </Border>
                             <Border Style="{StaticResource MetricCard}">
                                 <StackPanel>
-                                    <TextBlock FontSize="19" FontWeight="Bold" Text="  ??????????? ???? ???????" />
+                                    <TextBlock FontSize="19" FontWeight="Bold" Text="   ??????????? ???? ???????" />
                                     <TextBlock Margin="0,6,0,10" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"
                                                Text="?????????????? ?????? ?????????? ????????? ????? ? ????. ?????? ??? ?????????? ????????? ?????? ?? ???????; ??????????? ?????????, ????????? ????????, ???????, ??????????? ? ????? ????????." />
                                     <UniformGrid Columns="5" Margin="0,0,0,8">
@@ -1497,8 +1495,7 @@
                                               Unchecked="ElectronicsFastPollCheckBox_Changed" Margin="0,0,18,0"/>
                                     <Button Tag="ultra_left" Content="MamoSuite LEFT" Click="MamoSuiteQuickTestButton_Click" Margin="0,0,6,0"/>
                                     <Button Tag="ultra_mid" Content="MID" Click="MamoSuiteQuickTestButton_Click" Margin="0,0,6,0"/>
-                                    <Button Tag="ultra_right" Content="RIGHT" Click="MamoSuiteQuickTestButton_Click" Margin="0,0,6,0"/>
-                                    <!-- Factory ultra_1000 moves wheels: not safe in quick sensor diagnostics. -->
+                                    <Button Tag="ultra_right" Content="RIGHT" Click="MamoSuiteQuickTestButton_Click" Margin="0,0,6,0"/>                                    <!-- Factory ultra_1000 moves wheels: not safe in quick sensor diagnostics. -->
                                 </WrapPanel>
                                 <TextBlock x:Name="UltrasonicSensorsStatusText" Margin="4,6,4,0" Foreground="{StaticResource MutedBrush}" Text="NO DATA � ????????? ?????"/>
                             </StackPanel>
@@ -1691,7 +1688,7 @@
                                     <TextBlock x:Name="FirmwareRainText" Margin="4" TextWrapping="Wrap" Text="RAIN 47 � ADC - � Voltage -"/>
                                     <TextBlock x:Name="FirmwareTiltText" Margin="4" TextWrapping="Wrap" Text="TILT 48 � Tilt - � Pitch - � Roll -"/>
                                     <TextBlock x:Name="FirmwareStationIrText" Margin="4" TextWrapping="Wrap" Text="STATION IR 62 � IR1 - � IR2 - � RSSI - � valid/invalid -"/>
-                                    <TextBlock x:Name="FirmwareChargerCircuitText" Margin="4" TextWrapping="Wrap" Text="CHARGER 67 � Charger V/I - � ICBattery V/I - � IC T -"/>
+                                    <TextBlock x:Name="FirmwareChargerCircuitText" Margin="4" TextWrapping="Wrap" Text="CHARGER 67 � Charger V/I - � IC Battery V/I - � IC T -"/>
                                     <TextBlock x:Name="FirmwareChassisAngleText" Margin="4" TextWrapping="Wrap" Text="CHASSIS 92 � Pitch - � Roll - � off_check -"/>
                                     <TextBlock Margin="4" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Text="ULTRASONIC � handler ?????? ? firmware, ?? numeric typeCommand ??? ?? ??????????? - ???????? ?????????."/>
                                 </UniformGrid>
@@ -1997,8 +1994,7 @@
                                     <DataGridTextColumn Header="??????????" Binding="{Binding InterruptionsText}" Width="90" />
                                 </DataGrid.Columns>
                             </DataGrid>
-                            <WrapPanel Grid.Row="1" Margin="0,8,0,0">
-                                <Button Padding="12,7" Content="??????? ????????? ?????" Click="OpenChargingSessionButton_Click" />
+                            <WrapPanel Grid.Row="1" Margin="0,8,0,0">                                <Button Padding="12,7" Content="??????? ????????? ?????" Click="OpenChargingSessionButton_Click" />
                                 <Button Padding="12,7" Content="????????? ? ??????? ??????"
                                         Style="{StaticResource SecondaryButtonStyle}" Click="ShowLiveChargingButton_Click" />
                                 <Button Padding="12,7" Content="??????? ????? ????????"
@@ -2018,7 +2014,7 @@
                                         <Button Tag="station_ir_alignment" Content="IR Align 6" Click="FirmwarePdtProbeButton_Click"
                                                 ToolTip="MamoSuite 2.10.1: read-only 130/6 ir_test; ????????? ir0_pass=pass ? ir1_pass=pass."/>
                                         <Button Tag="charging_info" Content="Charging Info 9" Click="FirmwarePdtProbeButton_Click"
-                                                ToolTip="MamoSuite: charger 24-28 V / =1.3 A; ICbattery 21-26 V / =1.3 A. ?? ????? ???????? ???????? ?????? ACK."/>
+                                                ToolTip="MamoSuite: charger 24-28 V / =1.3 A; IC battery 21-26 V / =1.3 A. ?? ????? ???????? ???????? ?????? ACK."/>
                                         <Button Tag="charge_current_check" Content="Charge Check 40" Click="FirmwarePdtProbeButton_Click"
                                                 ToolTip="MamoSuite 2.10.1: read-only 130/40; ???????? ????????? ????? success=1."/>
                                         <Button Tag="station_ir" Content="Station IR 62" Click="FirmwarePdtProbeButton_Click"/>
@@ -2027,7 +2023,7 @@
                                                 ToolTip="MamoSuite factory service range: 20-50 �C."/>
                                     </WrapPanel>
                                     <TextBlock x:Name="FirmwareChargingDetailsText" FontFamily="Consolas" TextWrapping="Wrap"
-                                               Text="MamoSuite 2.10.1: IR Align 6 � Charge Check 40 � Station Temp 68.&#x0a;Charging Info 9: charger 24-28 V / =1.3 A � ICbattery 21-26 V / =1.3 A.&#x0a;??????????? ???????: ????????? ???????? 20-50 �C."/>
+                                               Text="MamoSuite 2.10.1: IR Align 6 � Charge Check 40 � Station Temp 68.&#x0a;Charging Info 9: charger 24-28 V / =1.3 A � IC battery 21-26 V / =1.3 A.&#x0a;??????????? ???????: ????????? ???????? 20-50 �C."/>
                                 </StackPanel>
                             </GroupBox>
                             <UniformGrid Columns="6" Margin="0,0,0,4">
@@ -2184,7 +2180,7 @@
                                     <CheckBox x:Name="DischargeCuttersCheckBox" IsChecked="True" Margin="0,0,18,0"
                                               Content="??????? ??????" Checked="DischargeLoadOption_Changed" Unchecked="DischargeLoadOption_Changed" />
                                     <CheckBox x:Name="DischargeIncludeLiftCheckBox"
-                                              Content="?????? 25  70  25 ?? ? ?????" Checked="DischargeLoadOption_Changed" Unchecked="DischargeLoadOption_Changed" />
+                                              Content="?????? 25   70   25 ?? ? ?????" Checked="DischargeLoadOption_Changed" Unchecked="DischargeLoadOption_Changed" />
                                 </WrapPanel>
                                 <Grid Width="430" HorizontalAlignment="Left">
                                     <Grid.ColumnDefinitions>
@@ -2461,7 +2457,7 @@
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <TextBlock Grid.Row="0" Grid.ColumnSpan="2" HorizontalAlignment="Center" Margin="0,0,0,6"
-                                       Foreground="{StaticResource MutedBrush}" FontWeight="Bold" Text="?????  " />
+                                       Foreground="{StaticResource MutedBrush}" FontWeight="Bold" Text="?????   " />
                             <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource MetricCard}">
                                 <StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="?  ????? ???????? � LF" />
                                     <controls:TelemetryGauge x:Name="WheelLfGauge" Kind="Wheel" Height="112" Minimum="0" Maximum="1.2" />
@@ -2497,8 +2493,7 @@ LR mismatch - � RFRR mismatch -&#x0a;Deviation vs command: LF - � RF - � L
                             <StackPanel>
                                 <WrapPanel Margin="0,0,0,8">
                                     <TextBlock VerticalAlignment="Center" Margin="0,0,12,0" Foreground="{StaticResource MutedBrush}" Text="????????:" />
-                                    <CheckBox IsChecked="True" Tag="wheel:WAng,WAngDeg" Content="Angular drift" Margin="0,0,18,0" Checked="UnifiedSeriesCheckBox_Changed" Unchecked="UnifiedSeriesCheckBox_Changed" />
-                                    <CheckBox IsChecked="True" Tag="wheel:lfWMSpe,rfWMSpe,lbWMSpe,rbWMSpe" Content="????????" Margin="0,0,18,0" Checked="UnifiedSeriesCheckBox_Changed" Unchecked="UnifiedSeriesCheckBox_Changed" />
+                                    <CheckBox IsChecked="True" Tag="wheel:WAng,WAngDeg" Content="Angular drift" Margin="0,0,18,0" Checked="UnifiedSeriesCheckBox_Changed" Unchecked="UnifiedSeriesCheckBox_Changed" />                                    <CheckBox IsChecked="True" Tag="wheel:lfWMSpe,rfWMSpe,lbWMSpe,rbWMSpe" Content="????????" Margin="0,0,18,0" Checked="UnifiedSeriesCheckBox_Changed" Unchecked="UnifiedSeriesCheckBox_Changed" />
                                     <CheckBox IsChecked="True" Tag="wheel:lfWMCur,rfWMCur,lbWMCur,rbWMCur" Content="Phase current" Margin="0,0,18,0" Checked="UnifiedSeriesCheckBox_Changed" Unchecked="UnifiedSeriesCheckBox_Changed" />
                                     <CheckBox IsChecked="False" Tag="wheel:lfWMTemp,rfWMTemp,lbWMTemp,rbWMTemp" Content="???????????" Margin="0,0,18,0" Checked="UnifiedSeriesCheckBox_Changed" Unchecked="UnifiedSeriesCheckBox_Changed" />
                                     <Button Padding="10,5" Content="???????? ???????" Tag="wheel" Click="ResetUnifiedZoomButton_Click" />
@@ -2692,7 +2687,7 @@ LR mismatch - � RFRR mismatch -&#x0a;Deviation vs command: LF - � RF - � L
                                     <TextBlock FontSize="19" FontWeight="Bold" Foreground="{StaticResource WarnBrush}"
                                                Text="??????????? ???? ?????????? ?????????" />
                                     <TextBlock Margin="0,5,0,0" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
-                                               Text="??????????????? 25  70  25 ??. ??????????? ????? ????, ?????????? ?????????, ?????? ???????? ? ?????????????." />
+                                               Text="??????????????? 25   70   25 ??. ??????????? ????? ????, ?????????? ?????????, ?????? ???????? ? ?????????????." />
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Margin="14,0,0,0">
                                     <TextBlock Text="?????????? ??????" />
@@ -2770,9 +2765,9 @@ LR mismatch - � RFRR mismatch -&#x0a;Deviation vs command: LF - � RF - � L
                                             <Border Background="#45D49D" BorderBrush="#DFFCF2" BorderThickness="2" CornerRadius="7"/>
                                             <TextBlock Text="??????? ????" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="Bold" Foreground="#071726"/>
                                         </Grid>
-                                        <TextBlock x:Name="LiftUpArrow" Canvas.Left="350" Canvas.Top="0" Text="  ?????" FontSize="22"
+                                        <TextBlock x:Name="LiftUpArrow" Canvas.Left="350" Canvas.Top="0" Text="   ?????" FontSize="22"
                                                    FontWeight="Bold" Foreground="#45D49D" Visibility="Collapsed" />
-                                        <TextBlock x:Name="LiftDownArrow" Canvas.Left="350" Canvas.Top="48" Text="  ????" FontSize="22"
+                                        <TextBlock x:Name="LiftDownArrow" Canvas.Left="350" Canvas.Top="48" Text="   ????" FontSize="22"
                                                    FontWeight="Bold" Foreground="#45D49D" Visibility="Collapsed" />
                                         <Border x:Name="LiftActualMarker" Canvas.Left="630" Canvas.Top="8" Padding="8,4"
                                                 Background="#10273A" BorderBrush="#45D49D" BorderThickness="1" CornerRadius="6">
@@ -2865,7 +2860,7 @@ LR mismatch - � RFRR mismatch -&#x0a;Deviation vs command: LF - � RF - � L
                                 <controls:TelemetryProgressBar x:Name="StressStageProgressBar" Height="16" Minimum="0" Maximum="100" Value="0" Fill="{StaticResource AccentBrush}"/>
                                 <Grid Margin="0,6,0,0">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                    <TextBlock x:Name="StressStageLabelsText" FontSize="10.5" Foreground="{StaticResource MutedBrush}" Text="??????????    ??????    ??????????    ????    ???????    ??????    ??????????    ?????????" TextWrapping="Wrap"/>
+                                    <TextBlock x:Name="StressStageLabelsText" FontSize="10.5" Foreground="{StaticResource MutedBrush}" Text="??????????     ??????     ??????????     ????     ???????     ??????     ??????????     ?????????" TextWrapping="Wrap"/>
                                     <TextBlock x:Name="StressNextStepText" Grid.Column="1" Margin="16,0,0,0" FontSize="12" Foreground="#8DC8FF" Text="NEXT: RAMP-UP"/>
                                 </Grid>
                             </StackPanel>
@@ -2998,7 +2993,6 @@ LR mismatch - � RFRR mismatch -&#x0a;Deviation vs command: LF - � RF - � L
                         <GroupBox x:Name="StressPositioningGroup" Header="POSITIONING � GNSS / RTK / VIO / INS / satellites / AGCL">
                             <controls:RealtimeChart x:Name="StressPositioningChart" Height="430"/>
                         </GroupBox>
-
                         <Grid Margin="0,4,0,10">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                             <GroupBox Header="EVENTS" Margin="0,0,5,0">
@@ -3213,7 +3207,7 @@ LR mismatch - � RFRR mismatch -&#x0a;Deviation vs command: LF - � RF - � L
                                         Margin="0,0,8,0" ToolTip="???????? ?????? ???????? ????? ???????? ? ????????????? ??????, ????????? ? ????????????? ????????? ????????? Forensic Lab"/>
                                 <Button x:Name="ForensicCancelButton" Content="� ????????"
                                         IsEnabled="False" Click="ForensicCancel_Click" Margin="0,0,8,0"/>
-                                <Button x:Name="ForensicExportButton" Content=" ??????? JSON"
+                                <Button x:Name="ForensicExportButton" Content="  ??????? JSON"
                                         IsEnabled="False" Click="ForensicExport_Click"/>
                             </WrapPanel>
                         </StackPanel>
@@ -3497,8 +3491,7 @@ LR mismatch - � RFRR mismatch -&#x0a;Deviation vs command: LF - � RF - � L
                                         <WrapPanel>
                                             <Button x:Name="LoadAglxButton" Content="????????? ??????? AGLX" Click="LoadAglxButton_Click" Margin="0,0,12,0" IsEnabled="False"/>
                                             <ComboBox x:Name="AglxSegmentBox" MinWidth="400" MaxWidth="740" DisplayMemberPath="Title" SelectionChanged="AglxSegmentBox_SelectionChanged"/>
-                                        </WrapPanel>
-                                        <TextBlock x:Name="AglxArchiveStatusText" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Text="??????? ???????? ????? ? ????????? ??????."/>
+                                        </WrapPanel>                                        <TextBlock x:Name="AglxArchiveStatusText" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Text="??????? ???????? ????? ? ????????? ??????."/>
                                     </StackPanel>
                                 </Border>
                                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
