@@ -184,7 +184,7 @@
         <Border x:Name="ForensicLabTab" Visibility="Collapsed">
             <Grid x:Name="ForensicIncidentsGrid">
                 <Button x:Name="ForensicDownloadButton" Content="Download forensic archive"
-                        Click="ForensicDownloadButton_Click" />
+                        Click="ForensicDownloadAndAnalyze_Click" />
             </Grid>
         </Border>
 
