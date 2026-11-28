@@ -10613,7 +10613,7 @@ public partial class NodesWindow : Window
         _liftCommandDebounce?.Cancel();
         _liftCommandDebounce?.Dispose();
         _liftCommandDebounce = new CancellationTokenSource();
-        _lastLiftCommandTarget = height;
+        _lastLiftCommandTarget = (int)Math.Round(height, MidpointRounding.AwayFromZero);
         _lastLiftCommandAt = DateTimeOffset.Now;
         UpdateLiftRulerVisual(height, _lastLiftHeight);
         if (_lastLiftHeight is not null && Math.Abs(height - _lastLiftHeight.Value) > 1.0)
