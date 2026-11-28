@@ -103,3 +103,5 @@ jobs:
 # rebuild after bumper handler fix
 
 # rebuild after main code-behind handler fix
+
+# rebuild after protocol handler fix
