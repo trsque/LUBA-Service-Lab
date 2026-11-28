@@ -1853,6 +1853,13 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private async Task SetLiftHeightFromNodesAsync(int height)
     {
+        if (_demoMode)
+        {
+            await _demoTransport.ExecuteAsync($"lift.set:{height}");
+            _nodesWindow.ApplyDemoDashboardFrame(_demoSoc, 24.8, 0, 0, 30, $"LIFT · {height} mm", false);
+            WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
+            return;
+        }
         EnsureStressStopConfirmed();
         CaptureUiMarker("ACTUATOR REQUEST · LIFT", $"target={height} mm; connected={_robot.IsConnected}");
         if (!_robot.IsConnected)
@@ -1963,6 +1970,13 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private async Task StartCuttingTestAsync(bool safetyConfirmed)
     {
+        if (_demoMode)
+        {
+            await _demoTransport.ExecuteAsync("cutters.start");
+            _nodesWindow.ApplyDemoDashboardFrame(_demoSoc, 24.8, 3.2, 79.4, 36, "CUTTERS · RUNNING", true);
+            WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
+            return;
+        }
         EnsureStressStopConfirmed();
         CaptureUiMarker("ACTUATOR REQUEST · CUTTING",
             $"connected={_robot.IsConnected}; status={_lastRobotSystemStatus?.ToString() ?? "null"}; " +
@@ -2027,6 +2041,13 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private async Task StopCuttingTestAsync()
     {
+        if (_demoMode)
+        {
+            await _demoTransport.ExecuteAsync("cutters.stop");
+            _nodesWindow.ApplyDemoDashboardFrame(_demoSoc, 24.8, 0, 0, 30, "CUTTERS · STOPPED", false);
+            WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
+            return;
+        }
         if (_cuttersStartedByApp && _robot.IsConnected)
         {
             try
@@ -2053,6 +2074,13 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private async Task StartWheelTestAsync(double signedSpeed)
     {
+        if (_demoMode)
+        {
+            await _demoTransport.ExecuteAsync("wheel.start");
+            _nodesWindow.ApplyDemoDashboardFrame(_demoSoc, 24.8, Math.Abs(signedSpeed) * 1.4, 24.8 * Math.Abs(signedSpeed) * 1.4, 31, "WHEELS · RUNNING", true);
+            WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
+            return;
+        }
         EnsureStressStopConfirmed();
         CaptureUiMarker("ACTUATOR REQUEST · WHEELS",
             $"speed={signedSpeed:0.0}; connected={_robot.IsConnected}; status={_lastRobotSystemStatus?.ToString() ?? "null"}; " +
@@ -2115,6 +2143,13 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private async Task StopWheelTestAsync()
     {
+        if (_demoMode)
+        {
+            await _demoTransport.ExecuteAsync("wheel.stop");
+            _nodesWindow.ApplyDemoDashboardFrame(_demoSoc, 24.8, 0, 0, 29, "WHEELS · STOPPED", false);
+            WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
+            return;
+        }
         Interlocked.Increment(ref _wheelTestCommandGeneration);
         _wheelTransitionCancellation?.Cancel();
         _wheelStartCancellation?.Cancel();
