@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="LUBA Service Lab" Height="940" Width="1600"
-        MinHeight="720" MinWidth="1120" WindowStartupLocation="CenterScreen"
+        MinHeight="600" MinWidth="760" WindowStartupLocation="CenterScreen"
         WindowState="Maximized">
     <Grid Background="{StaticResource PageBrush}">
         <Grid.RowDefinitions>
@@ -19,7 +19,10 @@
                     <Button x:Name="AddRobotButton" Content="+" Width="36" Height="36" Padding="0" Margin="2,0,0,0"
                             FontSize="22" FontWeight="Normal" VerticalAlignment="Center" Focusable="False"
                             Style="{StaticResource SecondaryButtonStyle}" Click="AddRobotButton_Click"
-                            ToolTip="Открыть новую независимую вкладку робота" />
+                            ToolTip="??????? ????? ??????????? ??????? ??????" />
+                    <Button x:Name="DemoButton" Content="DEMO" Width="78" Height="36" Margin="8,0,0,0"
+                            Background="#5A3E18" BorderBrush="#FFB648" Foreground="#FFE4A8"
+                            FontWeight="SemiBold" Click="DemoButton_Click" />
                 </StackPanel>
             </ScrollViewer>
         </Border>
@@ -28,3 +31,4 @@
                         HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
     </Grid>
 </Window>
+
