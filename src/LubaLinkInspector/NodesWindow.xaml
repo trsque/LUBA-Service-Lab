@@ -1623,7 +1623,7 @@ Total output lines: 3900
                                            Text="PDT_INFO 50: ????????? ??????? ?? ?????? ????????????? ????????? ? 130/24 ? 130/25." TextWrapping="Wrap"/>
                             </StackPanel>
                         </GroupBox>
-                        <GroupBox Header="Firmware BMS · нативные поля батареи" Margin="0,0,0,10" Visibility="Collapsed">
+                        <GroupBox x:Name="ElectronicsBatteryCard" Header="Firmware BMS · нативные поля батареи" Margin="0,0,0,10" Visibility="Collapsed">
                             <StackPanel Margin="10,8">
                                 <WrapPanel Margin="0" Visibility="Collapsed"><Button Tag="battery_telemetry" Content="???????? Battery PDT 46" Click="FirmwarePdtProbeButton_Click"/></WrapPanel>
                                 <TextBlock x:Name="FirmwareBmsDetailsText" TextWrapping="Wrap" FontFamily="Consolas" FontSize="13"
@@ -1683,7 +1683,7 @@ Total output lines: 3900
                                     <Button Tag="pdtinfo:50" Content="2-wheel 50" Click="FirmwarePdtProbeButton_Click"/>
                                     <Button Tag="pdtinfo:51" Content="4-wheel 51" Click="FirmwarePdtProbeButton_Click"/>
                                     <Button Tag="pdtinfo:52" Content="Drop/Collect 52" Click="FirmwarePdtProbeButton_Click"/>
-                                    <Button Tag="pdtinfo:53" Content="Battery 53 V" Click="FirmwarePdtProbeButton_Click"/>
+                                    <Button Tag="detailed_bms" Content="Обновить подробный BMS" Click="FirmwarePdtProbeButton_Click"/>
                                     <Button Tag="pdtinfo:60" Content="RTK AGC 60" Click="FirmwarePdtProbeButton_Click"/>
                                 </WrapPanel>
                                 <TextBlock Margin="4,0,4,8" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Text="Battery 53 ??????????? Mammotion Kit. ????????? ??????? ?????? read-only probes: ?????? ?????????????? ?? ????????? ?? ????????? RX."/>
