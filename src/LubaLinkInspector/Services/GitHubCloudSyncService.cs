@@ -27,7 +27,7 @@ public sealed class GitHubCloudSyncService
         _http.Timeout = TimeSpan.FromSeconds(10);
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("LUBA-Service-Lab-cloud-sync");
         _http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
-        var token = Environment.GetEnvironmentVariable("LUBA_GITHUB_SYNC_TOKEN");
+        var token = GitHubTokenStore.Load() ?? Environment.GetEnvironmentVariable("LUBA_GITHUB_SYNC_TOKEN");
         if (!string.IsNullOrWhiteSpace(token))
             _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
     }
