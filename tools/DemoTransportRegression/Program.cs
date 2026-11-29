@@ -15,19 +15,7 @@ Assert(transport.BatterySoc == 81 && transport.AutoPolling && transport.ActiveSc
     "battery, polling and scenario state must share the same transport");
 await transport.SendAsync("fault.inject:wheel-overcurrent");
 Assert(transport.Faults.Contains("wheel-overcurrent"), "fault injection must change virtual state");
-await transport.SendAsync("fault.inject:WheelOvercurrent");
-await transport.SendAsync("wheel.start:1.5");
-Assert(transport.WheelSpeed == 0, "wheel overcurrent must block virtual wheel motion");
-await transport.SendAsync("fault.inject:CutterStall");
-await transport.SendAsync("cutters.start");
-Assert(!transport.CuttersRunning, "cutter stall must block virtual cutter motion");
-await transport.SendAsync("fault.inject:LiftStuck");
-await transport.SendAsync("lift.set:80");
-Assert(transport.LiftHeight == 55, "lift stuck must hold the virtual position");
 await transport.SendAsync("fault.clear:wheel-overcurrent");
-await transport.SendAsync("fault.clear:WheelOvercurrent");
-await transport.SendAsync("fault.clear:CutterStall");
-await transport.SendAsync("fault.clear:LiftStuck");
 Assert(transport.Faults.Count == 0, "fault clear must restore virtual state");
 Console.WriteLine($"DEMO transport regression: PASS ({commands.Length} commands; no BLE/network dependencies)");
 

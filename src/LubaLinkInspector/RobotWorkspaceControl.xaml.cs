@@ -184,7 +184,6 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     }
 
     private readonly BleRobotClient _robot = new();
-    private readonly IRobotTransport _liveTransport;
     private readonly BleWorkloadController _bleWorkload = new();
     private int _parkingReturnPending;
     private volatile bool _parkingScenarioPolling;
@@ -350,22 +349,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         Interval = TimeSpan.FromSeconds(1)
     };
 
-    private async Task ExecuteSharedTransportCommandAsync(string command)
-    {
-        if (_demoMode)
-        {
-            await DemoCommandAsync(command);
-            return;
-        }
-
-        CaptureUiMarker("TRANSPORT TX", $"BLE adapter · {command}");
-        await RunUiActionAsync(() => _liveTransport.SendAsync(command));
-    }
-
     public RobotWorkspaceControl()
     {
         InitializeComponent();
-        _liveTransport = new BleRobotTransportAdapter(_robot);
         AppVersionText.Text = $"v{typeof(RobotWorkspaceControl).Assembly.GetName().Version?.ToString(3) ?? "—"}";
         _nodesWindow = new NodesWindow();
         var workspace = _nodesWindow.Content;
@@ -434,8 +420,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _robot.ConnectionChanged += RobotOnConnectionChanged;
         _logReceiver.ProgressChanged += LogReceiverOnProgressChanged;
         _chargingSessions.SessionChanged += ChargingSessionOnChanged;
-        _nodesWindow.SyncRequested += () => ExecuteSharedTransportCommandAsync("sync");
-        _nodesWindow.SnapshotRequested += () => ExecuteSharedTransportCommandAsync("snapshot");
+        _nodesWindow.SyncRequested += () => _demoMode ? DemoCommandAsync("sync") : RunUiActionAsync(_robot.SendSyncAsync);
+        _nodesWindow.SnapshotRequested += () => _demoMode ? DemoCommandAsync("snapshot") : RunUiActionAsync(_robot.RequestSystemSnapshotAsync);
         _nodesWindow.BatteryRequested += () => RunUiActionAsync(() => _demoMode
             ? RunDemoDiagnosticAsync(SafeDiagnosticCommand.Battery)
             : _robot.RequestDiagnosticAsync(SafeDiagnosticCommand.Battery));
@@ -1732,19 +1718,17 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     }
 
     private async void SyncButton_Click(object sender, RoutedEventArgs e) =>
-        await ExecuteSharedTransportCommandAsync("sync");
+        await RunUiActionAsync(_robot.SendSyncAsync);
 
     private async void SnapshotButton_Click(object sender, RoutedEventArgs e) =>
-        await ExecuteSharedTransportCommandAsync("snapshot");
+        await RunUiActionAsync(_robot.RequestSystemSnapshotAsync);
 
     private async void BatteryButton_Click(object sender, RoutedEventArgs e)
     {
         BatteryButton.IsEnabled = false;
         try
         {
-            await (_demoMode
-                ? RunDemoDiagnosticAsync(SafeDiagnosticCommand.Battery)
-                : RunUiActionAsync(() => _robot.RequestDiagnosticAsync(SafeDiagnosticCommand.Battery)));
+            await RunUiActionAsync(() => _robot.RequestDiagnosticAsync(SafeDiagnosticCommand.Battery));
         }
         finally
         {
@@ -1753,19 +1737,13 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     }
 
     private async void WheelsButton_Click(object sender, RoutedEventArgs e) =>
-        await (_demoMode
-            ? RunDemoDiagnosticAsync(SafeDiagnosticCommand.WheelMotors)
-            : RunUiActionAsync(() => _robot.RequestDiagnosticAsync(SafeDiagnosticCommand.WheelMotors)));
+        await RunUiActionAsync(() => _robot.RequestDiagnosticAsync(SafeDiagnosticCommand.WheelMotors));
 
     private async void CuttersButton_Click(object sender, RoutedEventArgs e) =>
-        await (_demoMode
-            ? RunDemoDiagnosticAsync(SafeDiagnosticCommand.CuttingMotors)
-            : RunUiActionAsync(() => _robot.RequestDiagnosticAsync(SafeDiagnosticCommand.CuttingMotors)));
+        await RunUiActionAsync(() => _robot.RequestDiagnosticAsync(SafeDiagnosticCommand.CuttingMotors));
 
     private async void LiftButton_Click(object sender, RoutedEventArgs e) =>
-        await (_demoMode
-            ? RunDemoDiagnosticAsync(SafeDiagnosticCommand.LiftMechanism)
-            : RunUiActionAsync(() => _robot.RequestDiagnosticAsync(SafeDiagnosticCommand.LiftMechanism)));
+        await RunUiActionAsync(() => _robot.RequestDiagnosticAsync(SafeDiagnosticCommand.LiftMechanism));
 
     private void OpenNodesWindowButton_Click(object sender, RoutedEventArgs e) =>
         _nodesWindow.ShowAndActivate(OwnerWindow);
@@ -1896,10 +1874,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         SetLiftHeightButton.IsEnabled = false;
         try
         {
-            if (_demoMode)
-                await SetLiftHeightFromNodesAsync(height);
-            else
-                await RunUiActionAsync(() => SetLiftHeightFromNodesAsync(height));
+            await RunUiActionAsync(() => SetLiftHeightFromNodesAsync(height));
         }
         finally
         {
@@ -1912,8 +1887,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         if (_demoMode)
         {
             await _demoTransport.ExecuteAsync($"lift.set:{height}");
-            _nodesWindow.ApplyDemoLiftHeight(_demoTransport.LiftHeight);
-            _nodesWindow.ApplyDemoDashboardFrame(_demoTransport.EffectiveBatterySoc, 24.8, 0, 0, 30, $"LIFT · {height} mm", false, _demoTransport.LiftHeight);
+            _nodesWindow.ApplyDemoDashboardFrame(_demoTransport.EffectiveBatterySoc, 24.8, 0, 0, 30, $"LIFT · {height} mm", false);
             WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
             return;
         }
@@ -2050,13 +2024,6 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             MessageBox.Show(OwnerWindow, "Сначала подключитесь к роботу.", "LUBA Service Lab");
             return;
         }
-        if (_wheelsStartedByApp)
-        {
-            CaptureUiMarker("ACTUATOR BLOCKED · CUTTING", "wheel test already active");
-            MessageBox.Show(OwnerWindow, "Сначала остановите колёсные моторы.", "Запуск заблокирован",
-                MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
-        }
         // v0.41.2: do not block actuator TX on UI snapshot age. Read-only polling can lag
         // behind the BLE stream even while the robot is answering wheelShow/knifeShow normally.
         // Physical confirmation happens AFTER the command from matching PDT telemetry.
@@ -2162,13 +2129,6 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             MessageBox.Show(OwnerWindow, "Сначала подключитесь к роботу.", "LUBA Service Lab");
             return;
         }
-        if (_cuttersStartedByApp)
-        {
-            CaptureUiMarker("ACTUATOR BLOCKED · WHEELS", "cutting test already active");
-            MessageBox.Show(OwnerWindow, "Сначала остановите режущие моторы.", "Запуск заблокирован",
-                MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
-        }
         // v0.41.2: stale UI timestamps are not a safety interlock. The command is followed
         // by direct wheelShow confirmation, so a delayed dispatcher snapshot must not suppress TX.
         if (_lastRobotSystemStatus is 3 or 4 or 5 or 7 or 8)
@@ -2263,19 +2223,6 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         {
             if (generation != Volatile.Read(ref _wheelTestCommandGeneration) || !_wheelsStartedByApp)
                 return;
-            if (_demoMode)
-            {
-                await _demoTransport.ExecuteAsync($"wheel.start:{signedSpeed:0.0}");
-                _currentWheelTestSpeed = signedSpeed;
-                _nodesWindow.ApplyDemoDashboardFrame(_demoTransport.EffectiveBatterySoc, 24.8,
-                    Math.Abs(signedSpeed) * 1.4, 24.8 * Math.Abs(signedSpeed) * 1.4,
-                    31, "WHEELS · RUNNING", true);
-                _nodesWindow.SetWheelRunState(true,
-                    $"КОЛЁСА ЗАПУЩЕНЫ {(signedSpeed > 0 ? "ВПЕРЁД" : "НАЗАД")} · скорость {Math.Abs(signedSpeed):0.0}");
-                _nodesWindow.SetWheelCommandDirection(signedSpeed);
-                WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
-                return;
-            }
             if (Math.Sign(signedSpeed) != Math.Sign(_currentWheelTestSpeed))
             {
                 // Reversing under load would jerk the chassis. Stop first, then
@@ -4322,7 +4269,6 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private void RobotOnStateChanged(string state) => _ = Dispatcher.BeginInvoke(new Action(() =>
     {
-        AppLogger.Info("robot_state_changed", new { state });
         StatusText.Text = state;
         if (state == "Соединение потеряно" && _cuttersStartedByApp)
         {
@@ -4340,7 +4286,6 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private void RobotOnConnectionChanged(bool connected, string message)
     {
-        AppLogger.Info("robot_connection_changed", new { connected, message });
         _ = Dispatcher.BeginInvoke(new Action(() =>
         {
             // A delayed Windows notification must not tear down a link which is
@@ -4485,9 +4430,6 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private void RobotOnPacketReceived(DiagnosticEvent item, RobotSnapshot? snapshot, BmsSnapshot? bms,
         StationTemperatureSnapshot? stationTemperature, NodeTelemetrySnapshot? telemetry)
     {
-        AppLogger.Info("robot_packet_received", new { item.Kind, item.Time, hasSnapshot = snapshot is not null,
-            hasBms = bms is not null, hasStationTemperature = stationTemperature is not null,
-            telemetryNode = telemetry?.Node });
         // Persist every raw diagnostic event, but coalesce visual state to 5 Hz.  The BLE/protobuf
         // processor must never wait for WPF layout or chart rendering (especially on LUBA Mini).
         _ = _capture.AppendAsync(item);
@@ -4890,7 +4832,6 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private void RobotOnRawFrameReceived(DiagnosticEvent item)
     {
-        AppLogger.Info("robot_raw_frame_received", new { item.Kind, item.Time });
         _ = _capture.AppendAsync(item);
         _nodesWindow.RecordStressRawEvent(item);
     }
@@ -6491,16 +6432,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private async Task RunUiActionAsync(Func<Task> action)
     {
         using var serviceTraffic = _bleWorkload.Enter(BleWorkloadMode.Service);
-        var actionName = action.Method.Name;
-        AppLogger.Info("ui_action_started", new { action = actionName });
-        try
-        {
-            await action();
-            AppLogger.Info("ui_action_completed", new { action = actionName });
-        }
+        try { await action(); }
         catch (Exception exception)
         {
-            AppLogger.Error("ui_action_failed", exception, new { action = actionName });
             MessageBox.Show(OwnerWindow, exception.Message, "LUBA Service Lab", MessageBoxButton.OK,
                 MessageBoxImage.Error);
         }
@@ -6599,8 +6533,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             Math.Abs(_demoTransport.WheelSpeed) > 0.01 ? -1.8 : 0,
             Math.Abs(_demoTransport.WheelSpeed) > 0.01 ? -44.6 : 0,
             29, "DEMO · " + command.ToUpperInvariant(),
-            Math.Abs(_demoTransport.WheelSpeed) > 0.01 || _demoTransport.CuttersRunning,
-            _demoTransport.LiftHeight);
+            Math.Abs(_demoTransport.WheelSpeed) > 0.01 || _demoTransport.CuttersRunning);
         _nodesWindow.ApplyDemoFaultState(_demoTransport.Faults);
         WorkspaceHeaderChanged?.Invoke(this, EventArgs.Empty);
     }
