@@ -161,3 +161,13 @@
 {"time":"2026-11-29T19:34:11.1489212+00:00","level":"INFO","eventName":"ui_click","data":{"control":"DischargeSocLimitCheckBox","type":"CheckBox"},"processId":12580,"version":"0.62.2.0"}
 {"time":"2026-11-29T19:34:21.8010704+00:00","level":"INFO","eventName":"cloud_sync_completed","data":{"uploaded":16},"processId":12580,"version":"0.62.2.0"}
 {"time":"2026-11-29T19:34:26.0804015+00:00","level":"INFO","eventName":"application_exiting","data":{"exitCode":0},"processId":12580,"version":"0.62.2.0"}
+{"time":"2026-11-29T19:34:45.3895722+00:00","level":"INFO","eventName":"application_started","data":{"args":[],"root":"C:\\Users\\GamingPC1304\\AppData\\Local\\LUBA Service Lab"},"processId":40416,"version":"0.62.2.0"}
+{"time":"2026-11-29T19:34:45.4109928+00:00","level":"INFO","eventName":"application_log_retention_applied","data":{"deletedLogs":0},"processId":40416,"version":"0.62.2.0"}
+{"time":"2026-11-29T19:34:45.8504256+00:00","level":"INFO","eventName":"workspace_selected","data":{"number":1,"robot":"\u041D\u043E\u0432\u044B\u0439 \u0440\u043E\u0431\u043E\u0442","connected":false},"processId":40416,"version":"0.62.2.0"}
+{"time":"2026-11-29T19:34:45.983276+00:00","level":"INFO","eventName":"main_window_shown","data":{"connected":false},"processId":40416,"version":"0.62.2.0"}
+{"time":"2026-11-29T19:34:47.9482612+00:00","level":"INFO","eventName":"ui_selection","data":{"control":"NodeTabs","selected":1},"processId":40416,"version":"0.62.2.0"}
+{"time":"2026-11-29T19:34:47.9499634+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavStressButton","type":"Button"},"processId":40416,"version":"0.62.2.0"}
+{"time":"2026-11-29T19:34:48.6432014+00:00","level":"INFO","eventName":"ui_selection","data":{"control":"NodeTabs","selected":1},"processId":40416,"version":"0.62.2.0"}
+{"time":"2026-11-29T19:34:48.6435889+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavChargingButton","type":"Button"},"processId":40416,"version":"0.62.2.0"}
+{"time":"2026-11-29T19:34:49.3577023+00:00","level":"INFO","eventName":"ui_selection","data":{"control":"NodeTabs","selected":1},"processId":40416,"version":"0.62.2.0"}
+{"time":"2026-11-29T19:34:49.3580455+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavDischargeButton","type":"Button"},"processId":40416,"version":"0.62.2.0"}
