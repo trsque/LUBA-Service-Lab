@@ -154,9 +154,25 @@ public sealed class UiSettingsStore
 
     private static IEnumerable<FrameworkElement> FindControls(DependencyObject root)
     {
-        if (root is FrameworkElement element && element is ToggleButton or Slider or System.Windows.Controls.TextBox or System.Windows.Controls.ComboBox)
+        var visited = new HashSet<DependencyObject>();
+        foreach (var control in WalkControls(root, visited)) yield return control;
+    }
+
+    private static IEnumerable<FrameworkElement> WalkControls(
+        DependencyObject root, HashSet<DependencyObject> visited)
+    {
+        if (!visited.Add(root)) yield break;
+        if (root is FrameworkElement element &&
+            element is ToggleButton or Slider or System.Windows.Controls.TextBox or System.Windows.Controls.ComboBox)
             yield return element;
+
         for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
-            foreach (var item in FindControls(VisualTreeHelper.GetChild(root, i))) yield return item;
+            foreach (var item in WalkControls(VisualTreeHelper.GetChild(root, i), visited))
+                yield return item;
+
+        foreach (var logicalChild in LogicalTreeHelper.GetChildren(root))
+            if (logicalChild is DependencyObject child)
+                foreach (var item in WalkControls(child, visited))
+                    yield return item;
     }
 }
