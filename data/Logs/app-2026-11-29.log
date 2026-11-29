@@ -439,3 +439,5 @@
 {"time":"2026-11-29T21:09:46.5779939+00:00","level":"INFO","eventName":"ui_toggle","data":{"control":"DischargeLiftTemperatureSeriesCheckBox","value":true},"processId":42212,"version":"0.62.2.0"}
 {"time":"2026-11-29T21:09:46.578844+00:00","level":"INFO","eventName":"ui_toggle","data":{"control":"DischargeIncludeLiftCheckBox","value":true},"processId":42212,"version":"0.62.2.0"}
 {"time":"2026-11-29T21:09:46.5790167+00:00","level":"INFO","eventName":"ui_click","data":{"control":"DischargeIncludeLiftCheckBox","type":"CheckBox"},"processId":42212,"version":"0.62.2.0"}
+{"time":"2026-11-29T21:10:03.1329079+00:00","level":"INFO","eventName":"cloud_sync_completed","data":{"uploaded":18},"processId":42212,"version":"0.62.2.0"}
+{"time":"2026-11-29T21:10:19.3290549+00:00","level":"INFO","eventName":"application_exiting","data":{"exitCode":0},"processId":42212,"version":"0.62.2.0"}
