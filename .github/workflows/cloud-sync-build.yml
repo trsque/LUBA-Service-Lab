@@ -45,3 +45,15 @@ jobs:
           prerelease: true
           generate_release_notes: false
           files: publish/LUBA Service Lab.exe
+      - name: Keep only the latest release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $keep = "luba-service-lab-main-${{ github.run_number }}-${{ github.sha }}"
+          $tags = gh release list --limit 100 --json tagName --jq '.[].tagName'
+          foreach ($tag in $tags) {
+            if ($tag -and $tag -ne $keep) {
+              gh release delete $tag --yes
+            }
+          }

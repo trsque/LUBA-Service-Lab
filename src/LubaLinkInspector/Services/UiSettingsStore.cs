@@ -166,7 +166,7 @@ public sealed class UiSettingsStore
             element is ToggleButton or Slider or System.Windows.Controls.TextBox or System.Windows.Controls.ComboBox)
             yield return element;
 
-        if (root is Visual or Visual3D)
+        if (root is Visual)
         {
             for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
                 foreach (var item in WalkControls(VisualTreeHelper.GetChild(root, i), visited))
