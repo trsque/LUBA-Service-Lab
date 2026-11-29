@@ -13,6 +13,22 @@ internal static class AppPaths
     public static string In(string child, string subdir, string file) => Path.Combine(Root, child, subdir, file);
     public static string? MigrationWarning { get; private set; }
 
+    /// <summary>Creates the stable data tree so empty application folders can also be represented in cloud-sync.</summary>
+    public static void EnsureDataDirectories()
+    {
+        foreach (var directory in new[]
+        {
+            "Analyses", "Captures", "ChargingSessions", "Diagnostics", "ErrorHistory",
+            "Logs", "Notifications", "Research", "Secrets", "Settings", "TestSessions"
+        })
+        {
+            var path = In(directory);
+            Directory.CreateDirectory(path);
+            var marker = Path.Combine(path, ".keep");
+            if (!File.Exists(marker)) File.WriteAllText(marker, "LUBA Service Lab data directory\n");
+        }
+    }
+
     /// <summary>
     /// Non-destructive, repeatable legacy copy before constructing any stores.
     /// Conflicts stay untouched. The old trees are NEVER deleted.

@@ -25,6 +25,7 @@ public partial class App : System.Windows.Application
         try
         {
             AppPaths.MigrateLegacy();
+            AppPaths.EnsureDataDirectories();
             AppLogger.Info("application_started", new { args = e.Args, root = AppPaths.Root });
             CloudSyncStatusChanged?.Invoke("Синхронизация: ожидание");
             var deletedLogs = new CloudSyncRetentionService().DeleteExpiredApplicationLogs();
