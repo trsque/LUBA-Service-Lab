@@ -74,7 +74,12 @@ public sealed class AglxTelemetryDecoder
     {
         using var memory = new MemoryStream();
         await input.CopyToAsync(memory, cancellationToken);
-        var data = memory.ToArray();
+        ScanData(memory.ToArray(), summary, cancellationToken);
+    }
+
+    private static void ScanData(byte[] data, AglxTelemetrySummary summary,
+        CancellationToken cancellationToken)
+    {
         var offset = FindDataStart(data);
         while (offset + 16 <= data.Length)
         {
