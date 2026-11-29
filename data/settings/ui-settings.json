@@ -1,5 +1,5 @@
 {
-  "DischargeWheelSpeedSlider": "0.2",
+  "DischargeWheelSpeedSlider": "0.6000000000000001",
   "DischargeWheelCurrentSeriesCheckBox": "False",
   "DischargeWheelSpeedSeriesCheckBox": "False",
   "DischargeWheelTemperatureSeriesCheckBox": "False",
@@ -11,5 +11,7 @@
   "DischargeLiftTemperatureSeriesCheckBox": "False",
   "DischargeIncludeLiftCheckBox": "False",
   "DischargeSocLimitCheckBox": "True",
-  "DischargeTimeLimitCheckBox": "True"
+  "DischargeTimeLimitCheckBox": "True",
+  "ComboToggle": "False",
+  "StressDurationComboBox": "3"
 }
