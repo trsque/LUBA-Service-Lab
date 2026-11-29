@@ -25,12 +25,14 @@ public sealed class UiSettingsStore
         root.AddHandler(RangeBase.ValueChangedEvent, new RoutedPropertyChangedEventHandler<double>((_, e) => SaveControl(e.OriginalSource as DependencyObject)));
         root.AddHandler(Selector.SelectionChangedEvent, new SelectionChangedEventHandler((_, e) => SaveControl(e.OriginalSource as DependencyObject)));
         root.AddHandler(System.Windows.Controls.Primitives.TextBoxBase.LostFocusEvent, new RoutedEventHandler((_, e) => SaveControl(e.OriginalSource as DependencyObject)));
-        // Workspace controls are created lazily after the main window is shown.
-        // Restore each control when it enters the visual tree, not only during startup.
-        root.AddHandler(FrameworkElement.LoadedEvent, new RoutedEventHandler((_, e) => RestoreControl(e.OriginalSource as DependencyObject)));
+        // Restore only after the complete workspace has loaded. Applying values
+        // to individual Loaded events allowed later initialization to overwrite them.
+        root.Loaded += (_, _) => root.Dispatcher.BeginInvoke(
+            System.Windows.Threading.DispatcherPriority.ApplicationIdle,
+            new Action(() => Restore(root)));
         if (root is Window window) window.Closing += (_, _) => Flush(root);
         Restore(root);
-        root.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ContextIdle, new Action(() => Restore(root)));
+        root.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, new Action(() => Restore(root)));
     }
 
     private void Load()
