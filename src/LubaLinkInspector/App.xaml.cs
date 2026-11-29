@@ -75,10 +75,10 @@ public partial class App : System.Windows.Application
             if (args.OriginalSource is Selector selector && args.AddedItems.Count > 0)
                 AppLogger.Info("ui_selection", new { control = ControlName(selector), selected = args.AddedItems.Count });
         }));
-        window.AddHandler(TextBoxBase.LostFocusEvent, new RoutedEventHandler((_, args) =>
+        window.AddHandler(System.Windows.Controls.Primitives.TextBoxBase.LostFocusEvent, new RoutedEventHandler((_, args) =>
         {
-            if (args.OriginalSource is TextBoxBase textBox)
-                AppLogger.Info("ui_text_committed", new { control = ControlName(textBox), length = textBox is TextBox input ? input.Text.Length : 0 });
+            if (args.OriginalSource is System.Windows.Controls.Primitives.TextBoxBase textBox)
+                AppLogger.Info("ui_text_committed", new { control = ControlName(textBox), length = textBox is System.Windows.Controls.TextBox input ? input.Text.Length : 0 });
         }));
     }
 
