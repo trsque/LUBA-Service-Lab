@@ -13,7 +13,6 @@ public partial class App : System.Windows.Application
     private int _fatalErrorHandled;
     private readonly CancellationTokenSource _cloudSyncCancellation = new();
     private Task? _cloudSyncLoop;
-    private readonly UiSettingsStore _uiSettings = new();
 
     public App()
     {
@@ -42,7 +41,6 @@ public partial class App : System.Windows.Application
             MainWindow = window;
             InstallUiJournal(window);
             window.Show();
-            _uiSettings.Install(window);
             AppLogger.Info("main_window_shown", new { connected = false });
             _cloudSyncLoop = Task.Run(() => RunCloudSyncLoopAsync(_cloudSyncCancellation.Token));
         }

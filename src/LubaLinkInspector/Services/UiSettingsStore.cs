@@ -9,7 +9,8 @@ namespace LubaLinkInspector.Services;
 /// <summary>Persists user-editable UI values without storing password fields.</summary>
 public sealed class UiSettingsStore
 {
-    private readonly string _path = AppPaths.In("Settings", "ui-settings.json");
+    private readonly string _path = AppPaths.In("Settings", "app-settings.json");
+    private readonly string _legacyPath = AppPaths.In("Settings", "ui-settings.json");
     private readonly Dictionary<string, string> _values = new(StringComparer.OrdinalIgnoreCase);
     private bool _restoring;
     private bool _installed;
@@ -29,15 +30,16 @@ public sealed class UiSettingsStore
         root.AddHandler(FrameworkElement.LoadedEvent, new RoutedEventHandler((_, e) => RestoreControl(e.OriginalSource as DependencyObject)));
         if (root is Window window) window.Closing += (_, _) => Flush(root);
         Restore(root);
-        root.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new Action(() => Restore(root)));
+        root.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ContextIdle, new Action(() => Restore(root)));
     }
 
     private void Load()
     {
         try
         {
-            if (!File.Exists(_path)) return;
-            var loaded = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(_path));
+            var source = File.Exists(_path) ? _path : _legacyPath;
+            if (!File.Exists(source)) return;
+            var loaded = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(source));
             if (loaded is not null)
                 foreach (var item in loaded)
                 {
@@ -45,7 +47,8 @@ public sealed class UiSettingsStore
                     // and obsolete controls. They are not user settings.
                     if (!IsIgnoredKey(item.Key)) _values[item.Key] = item.Value;
                 }
-            AppLogger.Info("ui_settings_loaded", new { path = _path, values = _values.Count });
+            AppLogger.Info("ui_settings_loaded", new { path = _path, source, values = _values.Count });
+            if (!File.Exists(_path) && _values.Count > 0) Persist();
         }
         catch (Exception error) { AppLogger.Warning("ui_settings_load_failed", new { error = error.Message }); }
     }
