@@ -88,3 +88,9 @@
 {"time":"2026-11-29T19:26:44.2057323+00:00","level":"INFO","eventName":"ui_toggle","data":{"control":"DischargeTimeLimitCheckBox","value":true},"processId":37896,"version":"0.62.2.0"}
 {"time":"2026-11-29T19:26:44.2061733+00:00","level":"INFO","eventName":"ui_click","data":{"control":"DischargeTimeLimitCheckBox","type":"CheckBox"},"processId":37896,"version":"0.62.2.0"}
 {"time":"2026-11-29T19:26:51.6286087+00:00","level":"INFO","eventName":"application_exiting","data":{"exitCode":0},"processId":37896,"version":"0.62.2.0"}
+{"time":"2026-11-29T19:27:03.3170986+00:00","level":"INFO","eventName":"application_started","data":{"args":[],"root":"C:\\Users\\GamingPC1304\\AppData\\Local\\LUBA Service Lab"},"processId":46056,"version":"0.62.2.0"}
+{"time":"2026-11-29T19:27:03.3389063+00:00","level":"INFO","eventName":"application_log_retention_applied","data":{"deletedLogs":0},"processId":46056,"version":"0.62.2.0"}
+{"time":"2026-11-29T19:27:03.765981+00:00","level":"INFO","eventName":"workspace_selected","data":{"number":1,"robot":"\u041D\u043E\u0432\u044B\u0439 \u0440\u043E\u0431\u043E\u0442","connected":false},"processId":46056,"version":"0.62.2.0"}
+{"time":"2026-11-29T19:27:03.8941919+00:00","level":"INFO","eventName":"main_window_shown","data":{"connected":false},"processId":46056,"version":"0.62.2.0"}
+{"time":"2026-11-29T19:27:06.2444311+00:00","level":"INFO","eventName":"ui_selection","data":{"control":"NodeTabs","selected":1},"processId":46056,"version":"0.62.2.0"}
+{"time":"2026-11-29T19:27:06.2460719+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavDischargeButton","type":"Button"},"processId":46056,"version":"0.62.2.0"}
