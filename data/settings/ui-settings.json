@@ -1,5 +1,5 @@
 {
-  "DischargeWheelSpeedSlider": "0.5",
+  "DischargeWheelSpeedSlider": "0.6000000000000001",
   "DischargeWheelCurrentSeriesCheckBox": "False",
   "DischargeWheelSpeedSeriesCheckBox": "False",
   "DischargeWheelTemperatureSeriesCheckBox": "False",
@@ -10,9 +10,22 @@
   "DischargeActuatorCurrentSeriesCheckBox": "False",
   "DischargeLiftTemperatureSeriesCheckBox": "False",
   "DischargeIncludeLiftCheckBox": "False",
-  "DischargeSocLimitCheckBox": "True",
-  "DischargeTimeLimitCheckBox": "True",
-  "ComboToggle": "False",
+  "DischargeSocLimitCheckBox": "False",
+  "DischargeTimeLimitCheckBox": "False",
   "StressDurationComboBox": "3",
-  "HeaderSite": "False"
+  "DeviceList": "-1",
+  "DropDownToggle": "False",
+  "DischargeTimeLimitMinutesBox": "60",
+  "DischargeSocLimitBox": "20",
+  "tag:discharge-power:discharge_current": "True",
+  "tag:discharge-power:voltage": "True",
+  "tag:discharge-power:power": "True",
+  "tag:discharge-power:soc,reference_soc": "True",
+  "ShowAllDevicesCheckBox": "False",
+  "AutoPollCheckBox": "True",
+  "LiftHeightSlider": "70",
+  "CutterSafetyCheckBox": "False",
+  "BindIpBox": "192.168.8.120",
+  "LogFolderBox": "C:\\Users\\GamingPC1304\\AppData\\Local\\LUBA Service Lab\\Logs",
+  "PacketDetailsBox": ""
 }
