@@ -1,8 +1,8 @@
 {
-  "DischargeWheelSpeedSlider": "0.9000000000000001",
-  "DischargeWheelCurrentSeriesCheckBox": "False",
-  "DischargeWheelSpeedSeriesCheckBox": "False",
-  "DischargeWheelTemperatureSeriesCheckBox": "False",
+  "DischargeWheelSpeedSlider": "0.8",
+  "DischargeWheelCurrentSeriesCheckBox": "True",
+  "DischargeWheelSpeedSeriesCheckBox": "True",
+  "DischargeWheelTemperatureSeriesCheckBox": "True",
   "DischargeWheelsCheckBox": "True",
   "DischargeCutterSpeedSeriesCheckBox": "True",
   "DischargeCutterTemperatureSeriesCheckBox": "True",
