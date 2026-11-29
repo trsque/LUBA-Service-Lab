@@ -1,6 +1,7 @@
 using System.Text;
 using System.Windows;
 using System.Windows.Threading;
+using LubaLinkInspector.Services;
 
 namespace LubaLinkInspector;
 
@@ -20,6 +21,8 @@ public partial class App : System.Windows.Application
         base.OnStartup(e);
         try
         {
+            AppPaths.MigrateLegacy();
+            _ = new CloudSyncRetentionService().DeleteExpiredApplicationLogs();
             var window = new MainWindow();
             MainWindow = window;
             window.Show();
@@ -63,8 +66,7 @@ public partial class App : System.Windows.Application
         try
         {
             var directory = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "LUBA Service Lab", "CrashLogs");
+                AppPaths.Root, "CrashLogs");
             Directory.CreateDirectory(directory);
             var path = Path.Combine(directory, $"crash_{DateTime.Now:yyyyMMdd_HHmmss_fff}.log");
             var report = new StringBuilder()
