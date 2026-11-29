@@ -2050,6 +2050,13 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             MessageBox.Show(OwnerWindow, "Сначала подключитесь к роботу.", "LUBA Service Lab");
             return;
         }
+        if (_wheelsStartedByApp)
+        {
+            CaptureUiMarker("ACTUATOR BLOCKED · CUTTING", "wheel test already active");
+            MessageBox.Show(OwnerWindow, "Сначала остановите колёсные моторы.", "Запуск заблокирован",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
         // v0.41.2: do not block actuator TX on UI snapshot age. Read-only polling can lag
         // behind the BLE stream even while the robot is answering wheelShow/knifeShow normally.
         // Physical confirmation happens AFTER the command from matching PDT telemetry.
@@ -2153,6 +2160,13 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         {
             CaptureUiMarker("ACTUATOR BLOCKED · WHEELS", "BLE disconnected");
             MessageBox.Show(OwnerWindow, "Сначала подключитесь к роботу.", "LUBA Service Lab");
+            return;
+        }
+        if (_cuttersStartedByApp)
+        {
+            CaptureUiMarker("ACTUATOR BLOCKED · WHEELS", "cutting test already active");
+            MessageBox.Show(OwnerWindow, "Сначала остановите режущие моторы.", "Запуск заблокирован",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
         // v0.41.2: stale UI timestamps are not a safety interlock. The command is followed
