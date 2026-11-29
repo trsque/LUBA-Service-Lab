@@ -23,7 +23,7 @@ public sealed class UiSettingsStore
         window.AddHandler(ToggleButton.UncheckedEvent, new RoutedEventHandler((_, e) => SaveControl(e.OriginalSource as DependencyObject)));
         window.AddHandler(RangeBase.ValueChangedEvent, new RoutedPropertyChangedEventHandler<double>((_, e) => SaveControl(e.OriginalSource as DependencyObject)));
         window.AddHandler(Selector.SelectionChangedEvent, new SelectionChangedEventHandler((_, e) => SaveControl(e.OriginalSource as DependencyObject)));
-        window.AddHandler(TextBoxBase.LostFocusEvent, new RoutedEventHandler((_, e) => SaveControl(e.OriginalSource as DependencyObject)));
+        window.AddHandler(System.Windows.Controls.Primitives.TextBoxBase.LostFocusEvent, new RoutedEventHandler((_, e) => SaveControl(e.OriginalSource as DependencyObject)));
         Restore(window);
     }
 
@@ -52,8 +52,8 @@ public sealed class UiSettingsStore
                 {
                     case ToggleButton toggle when bool.TryParse(value, out var checkedValue): toggle.IsChecked = checkedValue; break;
                     case Slider slider when double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var number): slider.Value = Math.Clamp(number, slider.Minimum, slider.Maximum); break;
-                    case TextBox textBox: textBox.Text = value; break;
-                    case ComboBox combo when int.TryParse(value, out var index) && index >= 0 && index < combo.Items.Count: combo.SelectedIndex = index; break;
+                    case System.Windows.Controls.TextBox textBox: textBox.Text = value; break;
+                    case System.Windows.Controls.ComboBox combo when int.TryParse(value, out var index) && index >= 0 && index < combo.Items.Count: combo.SelectedIndex = index; break;
                 }
             }
         }
@@ -69,8 +69,8 @@ public sealed class UiSettingsStore
         {
             ToggleButton toggle => toggle.IsChecked?.ToString() ?? "false",
             Slider slider => slider.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            TextBox textBox => textBox.Text,
-            ComboBox combo => combo.SelectedIndex.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            System.Windows.Controls.TextBox textBox => textBox.Text,
+            System.Windows.Controls.ComboBox combo => combo.SelectedIndex.ToString(System.Globalization.CultureInfo.InvariantCulture),
             _ => null
         };
         if (value is null) return;
@@ -100,7 +100,7 @@ public sealed class UiSettingsStore
 
     private static IEnumerable<FrameworkElement> FindControls(DependencyObject root)
     {
-        if (root is FrameworkElement element && element is ToggleButton or Slider or TextBox or ComboBox)
+        if (root is FrameworkElement element && element is ToggleButton or Slider or System.Windows.Controls.TextBox or System.Windows.Controls.ComboBox)
             yield return element;
         for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
             foreach (var item in FindControls(VisualTreeHelper.GetChild(root, i))) yield return item;

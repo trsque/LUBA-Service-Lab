@@ -55,9 +55,9 @@ public partial class App : System.Windows.Application
 
     private static void InstallUiJournal(Window window)
     {
-        window.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler((_, args) =>
+        window.AddHandler(System.Windows.Controls.Primitives.ButtonBase.ClickEvent, new RoutedEventHandler((_, args) =>
         {
-            if (args.OriginalSource is ButtonBase button)
+            if (args.OriginalSource is System.Windows.Controls.Primitives.ButtonBase button)
                 AppLogger.Info("ui_click", new { control = ControlName(button), type = button.GetType().Name });
         }));
         window.AddHandler(ToggleButton.CheckedEvent, new RoutedEventHandler((_, args) =>

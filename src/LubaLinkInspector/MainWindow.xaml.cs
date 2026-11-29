@@ -11,6 +11,7 @@ using WpfBorder = System.Windows.Controls.Border;
 using WpfOrientation = System.Windows.Controls.Orientation;
 using MediaColor = System.Windows.Media.Color;
 using WpfCursors = System.Windows.Input.Cursors;
+using LubaLinkInspector.Services;
 
 namespace LubaLinkInspector;
 
