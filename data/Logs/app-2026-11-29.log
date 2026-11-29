@@ -171,3 +171,8 @@
 {"time":"2026-11-29T19:34:48.6435889+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavChargingButton","type":"Button"},"processId":40416,"version":"0.62.2.0"}
 {"time":"2026-11-29T19:34:49.3577023+00:00","level":"INFO","eventName":"ui_selection","data":{"control":"NodeTabs","selected":1},"processId":40416,"version":"0.62.2.0"}
 {"time":"2026-11-29T19:34:49.3580455+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavDischargeButton","type":"Button"},"processId":40416,"version":"0.62.2.0"}
+{"time":"2026-11-29T19:35:06.8535897+00:00","level":"INFO","eventName":"cloud_sync_completed","data":{"uploaded":16},"processId":40416,"version":"0.62.2.0"}
+{"time":"2026-11-29T19:35:11.2090746+00:00","level":"INFO","eventName":"ui_selection","data":{"control":"NodeTabs","selected":1},"processId":40416,"version":"0.62.2.0"}
+{"time":"2026-11-29T19:35:11.2095283+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavChargingButton","type":"Button"},"processId":40416,"version":"0.62.2.0"}
+{"time":"2026-11-29T19:35:11.5169849+00:00","level":"INFO","eventName":"ui_selection","data":{"control":"NodeTabs","selected":1},"processId":40416,"version":"0.62.2.0"}
+{"time":"2026-11-29T19:35:11.5173734+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavDischargeButton","type":"Button"},"processId":40416,"version":"0.62.2.0"}
