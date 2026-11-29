@@ -2448,6 +2448,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private void RobotOnStateChanged(string state) => _ = Dispatcher.BeginInvoke(new Action(() =>
     {
+        AppLogger.Info("robot_state_changed", new { state });
         StatusText.Text = state;
         if (state == "Соединение потеряно" && _cuttersStartedByApp)
         {
@@ -2465,6 +2466,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private void RobotOnConnectionChanged(bool connected, string message)
     {
+        AppLogger.Info("robot_connection_changed", new { connected, message });
         _ = Dispatcher.BeginInvoke(new Action(() =>
         {
             if (!connected)
@@ -2563,6 +2565,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private void RobotOnPacketReceived(DiagnosticEvent item, RobotSnapshot? snapshot, BmsSnapshot? bms,
         StationTemperatureSnapshot? stationTemperature, NodeTelemetrySnapshot? telemetry)
     {
+        AppLogger.Info("robot_packet_received", new { item.Kind, item.Time, hasSnapshot = snapshot is not null,
+            hasBms = bms is not null, hasStationTemperature = stationTemperature is not null,
+            telemetryNode = telemetry?.Node });
         // Persist every raw diagnostic event, but coalesce visual state to 5 Hz.  The BLE/protobuf
         // processor must never wait for WPF layout or chart rendering (especially on LUBA Mini).
         _ = _capture.AppendAsync(item);
@@ -2800,6 +2805,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private void RobotOnRawFrameReceived(DiagnosticEvent item)
     {
+        AppLogger.Info("robot_raw_frame_received", new { item.Kind, item.Time });
         _ = _capture.AppendAsync(item);
         _nodesWindow.RecordStressRawEvent(item);
     }
@@ -4156,9 +4162,16 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private async Task RunUiActionAsync(Func<Task> action)
     {
-        try { await action(); }
+        var actionName = action.Method.Name;
+        AppLogger.Info("ui_action_started", new { action = actionName });
+        try
+        {
+            await action();
+            AppLogger.Info("ui_action_completed", new { action = actionName });
+        }
         catch (Exception exception)
         {
+            AppLogger.Error("ui_action_failed", exception, new { action = actionName });
             MessageBox.Show(OwnerWindow, exception.Message, "LUBA Link Inspector", MessageBoxButton.OK,
                 MessageBoxImage.Error);
         }
