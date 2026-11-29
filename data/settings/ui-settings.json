@@ -13,5 +13,6 @@
   "DischargeSocLimitCheckBox": "True",
   "DischargeTimeLimitCheckBox": "True",
   "ComboToggle": "False",
-  "StressDurationComboBox": "3"
+  "StressDurationComboBox": "3",
+  "HeaderSite": "False"
 }
