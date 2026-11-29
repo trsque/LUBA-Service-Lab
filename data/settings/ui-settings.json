@@ -1,5 +1,5 @@
 {
-  "DischargeWheelSpeedSlider": "0.6000000000000001",
+  "DischargeWheelSpeedSlider": "0.5",
   "DischargeWheelCurrentSeriesCheckBox": "False",
   "DischargeWheelSpeedSeriesCheckBox": "False",
   "DischargeWheelTemperatureSeriesCheckBox": "False",
