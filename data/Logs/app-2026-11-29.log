@@ -441,3 +441,14 @@
 {"time":"2026-11-29T21:09:46.5790167+00:00","level":"INFO","eventName":"ui_click","data":{"control":"DischargeIncludeLiftCheckBox","type":"CheckBox"},"processId":42212,"version":"0.62.2.0"}
 {"time":"2026-11-29T21:10:03.1329079+00:00","level":"INFO","eventName":"cloud_sync_completed","data":{"uploaded":18},"processId":42212,"version":"0.62.2.0"}
 {"time":"2026-11-29T21:10:19.3290549+00:00","level":"INFO","eventName":"application_exiting","data":{"exitCode":0},"processId":42212,"version":"0.62.2.0"}
+{"time":"2026-11-29T21:10:45.2272338+00:00","level":"INFO","eventName":"application_started","data":{"args":[],"root":"C:\\Users\\GamingPC1304\\AppData\\Local\\LUBA Service Lab"},"processId":45372,"version":"0.62.2.0"}
+{"time":"2026-11-29T21:10:45.248846+00:00","level":"INFO","eventName":"application_log_retention_applied","data":{"deletedLogs":0},"processId":45372,"version":"0.62.2.0"}
+{"time":"2026-11-29T21:10:45.6053611+00:00","level":"INFO","eventName":"ui_settings_loaded","data":{"path":"C:\\Users\\GamingPC1304\\AppData\\Local\\LUBA Service Lab\\Settings\\app-settings.json","source":"C:\\Users\\GamingPC1304\\AppData\\Local\\LUBA Service Lab\\Settings\\app-settings.json","values":29},"processId":45372,"version":"0.62.2.0"}
+{"time":"2026-11-29T21:10:45.606874+00:00","level":"INFO","eventName":"ui_settings_restored","data":{"path":"C:\\Users\\GamingPC1304\\AppData\\Local\\LUBA Service Lab\\Settings\\app-settings.json","root":"Grid","restored":0},"processId":45372,"version":"0.62.2.0"}
+{"time":"2026-11-29T21:10:45.6654814+00:00","level":"INFO","eventName":"workspace_selected","data":{"number":1,"robot":"\u041D\u043E\u0432\u044B\u0439 \u0440\u043E\u0431\u043E\u0442","connected":false},"processId":45372,"version":"0.62.2.0"}
+{"time":"2026-11-29T21:10:45.7926459+00:00","level":"INFO","eventName":"main_window_shown","data":{"connected":false},"processId":45372,"version":"0.62.2.0"}
+{"time":"2026-11-29T21:10:45.8231674+00:00","level":"INFO","eventName":"ui_settings_restored","data":{"path":"C:\\Users\\GamingPC1304\\AppData\\Local\\LUBA Service Lab\\Settings\\app-settings.json","root":"Grid","restored":0},"processId":45372,"version":"0.62.2.0"}
+{"time":"2026-11-29T21:10:48.1429368+00:00","level":"INFO","eventName":"ui_selection","data":{"control":"NodeTabs","selected":1},"processId":45372,"version":"0.62.2.0"}
+{"time":"2026-11-29T21:10:48.1444465+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavChargingButton","type":"Button"},"processId":45372,"version":"0.62.2.0"}
+{"time":"2026-11-29T21:10:48.9265767+00:00","level":"INFO","eventName":"ui_selection","data":{"control":"NodeTabs","selected":1},"processId":45372,"version":"0.62.2.0"}
+{"time":"2026-11-29T21:10:48.9269253+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavDischargeButton","type":"Button"},"processId":45372,"version":"0.62.2.0"}
