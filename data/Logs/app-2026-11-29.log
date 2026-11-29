@@ -391,3 +391,19 @@
 {"time":"2026-11-29T20:57:33.0206453+00:00","level":"INFO","eventName":"ui_toggle","data":{"control":"DischargeWheelsCheckBox","value":false},"processId":43640,"version":"0.62.2.0"}
 {"time":"2026-11-29T20:57:33.021471+00:00","level":"INFO","eventName":"ui_click","data":{"control":"DischargeWheelsCheckBox","type":"CheckBox"},"processId":43640,"version":"0.62.2.0"}
 {"time":"2026-11-29T20:57:37.6779138+00:00","level":"INFO","eventName":"application_exiting","data":{"exitCode":0},"processId":43640,"version":"0.62.2.0"}
+{"time":"2026-11-29T20:58:16.348124+00:00","level":"INFO","eventName":"application_started","data":{"args":[],"root":"C:\\Users\\GamingPC1304\\AppData\\Local\\LUBA Service Lab"},"processId":12928,"version":"0.62.2.0"}
+{"time":"2026-11-29T20:58:16.3734565+00:00","level":"INFO","eventName":"application_log_retention_applied","data":{"deletedLogs":0},"processId":12928,"version":"0.62.2.0"}
+{"time":"2026-11-29T20:58:16.7418228+00:00","level":"INFO","eventName":"ui_settings_loaded","data":{"path":"C:\\Users\\GamingPC1304\\AppData\\Local\\LUBA Service Lab\\Settings\\ui-settings.json","values":29},"processId":12928,"version":"0.62.2.0"}
+{"time":"2026-11-29T20:58:16.7434191+00:00","level":"INFO","eventName":"ui_settings_restored","data":{"path":"C:\\Users\\GamingPC1304\\AppData\\Local\\LUBA Service Lab\\Settings\\ui-settings.json","root":"Grid","restored":0},"processId":12928,"version":"0.62.2.0"}
+{"time":"2026-11-29T20:58:16.8026052+00:00","level":"INFO","eventName":"workspace_selected","data":{"number":1,"robot":"\u041D\u043E\u0432\u044B\u0439 \u0440\u043E\u0431\u043E\u0442","connected":false},"processId":12928,"version":"0.62.2.0"}
+{"time":"2026-11-29T20:58:16.9293731+00:00","level":"INFO","eventName":"ui_settings_loaded","data":{"path":"C:\\Users\\GamingPC1304\\AppData\\Local\\LUBA Service Lab\\Settings\\ui-settings.json","values":29},"processId":12928,"version":"0.62.2.0"}
+{"time":"2026-11-29T20:58:16.9302493+00:00","level":"INFO","eventName":"ui_settings_restored","data":{"path":"C:\\Users\\GamingPC1304\\AppData\\Local\\LUBA Service Lab\\Settings\\ui-settings.json","root":"MainWindow","restored":8},"processId":12928,"version":"0.62.2.0"}
+{"time":"2026-11-29T20:58:16.9304691+00:00","level":"INFO","eventName":"main_window_shown","data":{"connected":false},"processId":12928,"version":"0.62.2.0"}
+{"time":"2026-11-29T20:58:16.9357558+00:00","level":"INFO","eventName":"ui_settings_restored","data":{"path":"C:\\Users\\GamingPC1304\\AppData\\Local\\LUBA Service Lab\\Settings\\ui-settings.json","root":"Grid","restored":0},"processId":12928,"version":"0.62.2.0"}
+{"time":"2026-11-29T20:58:16.936326+00:00","level":"INFO","eventName":"ui_settings_restored","data":{"path":"C:\\Users\\GamingPC1304\\AppData\\Local\\LUBA Service Lab\\Settings\\ui-settings.json","root":"MainWindow","restored":8},"processId":12928,"version":"0.62.2.0"}
+{"time":"2026-11-29T20:58:19.460215+00:00","level":"INFO","eventName":"ui_selection","data":{"control":"NodeTabs","selected":1},"processId":12928,"version":"0.62.2.0"}
+{"time":"2026-11-29T20:58:19.4611969+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavDischargeButton","type":"Button"},"processId":12928,"version":"0.62.2.0"}
+{"time":"2026-11-29T20:58:22.6361527+00:00","level":"INFO","eventName":"ui_selection","data":{"control":"NodeTabs","selected":1},"processId":12928,"version":"0.62.2.0"}
+{"time":"2026-11-29T20:58:22.6364941+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavChargingButton","type":"Button"},"processId":12928,"version":"0.62.2.0"}
+{"time":"2026-11-29T20:58:23.2002986+00:00","level":"INFO","eventName":"ui_selection","data":{"control":"NodeTabs","selected":1},"processId":12928,"version":"0.62.2.0"}
+{"time":"2026-11-29T20:58:23.2006698+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavDischargeButton","type":"Button"},"processId":12928,"version":"0.62.2.0"}
