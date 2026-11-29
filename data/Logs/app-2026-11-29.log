@@ -128,3 +128,7 @@
 {"time":"2026-11-29T19:28:51.1742454+00:00","level":"INFO","eventName":"application_log_retention_applied","data":{"deletedLogs":0},"processId":3500,"version":"0.62.2.0"}
 {"time":"2026-11-29T19:28:51.6217051+00:00","level":"INFO","eventName":"workspace_selected","data":{"number":1,"robot":"\u041D\u043E\u0432\u044B\u0439 \u0440\u043E\u0431\u043E\u0442","connected":false},"processId":3500,"version":"0.62.2.0"}
 {"time":"2026-11-29T19:28:51.7546696+00:00","level":"INFO","eventName":"main_window_shown","data":{"connected":false},"processId":3500,"version":"0.62.2.0"}
+{"time":"2026-11-29T19:29:12.6659236+00:00","level":"INFO","eventName":"cloud_sync_completed","data":{"uploaded":16},"processId":3500,"version":"0.62.2.0"}
+{"time":"2026-11-29T19:29:12.8042513+00:00","level":"INFO","eventName":"ui_selection","data":{"control":"NodeTabs","selected":1},"processId":3500,"version":"0.62.2.0"}
+{"time":"2026-11-29T19:29:12.8057667+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavDischargeButton","type":"Button"},"processId":3500,"version":"0.62.2.0"}
+{"time":"2026-11-29T19:33:31.8872407+00:00","level":"INFO","eventName":"application_exiting","data":{"exitCode":0},"processId":3500,"version":"0.62.2.0"}
