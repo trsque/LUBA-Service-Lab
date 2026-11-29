@@ -22,23 +22,6 @@
                             FontSize="22" FontWeight="Normal" VerticalAlignment="Center" Focusable="False"
                             Style="{StaticResource SecondaryButtonStyle}" Click="AddRobotButton_Click"
                             ToolTip="Открыть новую независимую вкладку робота" />
-                    <Button x:Name="DemoButton" Content="DEMO" Width="78" Height="36" Margin="8,0,0,0"
-                            Background="#5A3E18" BorderBrush="#FFB648" Foreground="#FFE4A8"
-                            FontWeight="SemiBold" Click="DemoButton_Click" ToolTip="Отдельный демонстрационный экран без BLE"/>
-                    <ComboBox x:Name="DemoFaultCombo" Width="180" Height="32" Margin="8,0,0,0"
-                              VerticalContentAlignment="Center" ToolTip="Fault-сценарий виртуального робота">
-                        <ComboBoxItem Content="Без fault" Tag="None" IsSelected="True"/>
-                        <ComboBoxItem Content="Низкий SOC" Tag="BatteryLow"/>
-                        <ComboBoxItem Content="Перегрузка колеса" Tag="WheelOvercurrent"/>
-                        <ComboBoxItem Content="Stall ножа" Tag="CutterStall"/>
-                        <ComboBoxItem Content="Подъём застрял" Tag="LiftStuck"/>
-                        <ComboBoxItem Content="LiDAR degraded" Tag="LidarDegraded"/>
-                        <ComboBoxItem Content="BLE timeout" Tag="BleTimeout"/>
-                        <ComboBoxItem Content="Network unavailable" Tag="NetworkUnavailable"/>
-                    </ComboBox>
-                    <Button x:Name="ApplyDemoFaultButton" Content="FAULT" Width="72" Height="32" Margin="6,0,0,0"
-                            Background="#6B2632" BorderBrush="#FF7184" Foreground="#FFE1E5"
-                            Click="ApplyDemoFaultButton_Click" ToolTip="Применить fault-сценарий к DEMO"/>
                 </StackPanel>
             </ScrollViewer>
                 <Border x:Name="CloudSyncStatusBorder" Grid.Column="1" Margin="10,0,2,0" Padding="12,6" CornerRadius="8"

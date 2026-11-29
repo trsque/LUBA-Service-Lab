@@ -53,15 +53,15 @@ jobs:
       artifact_name: ${{ steps.version.outputs.artifact_name }}
     steps:
       - name: Check out full source
-        uses: actions/checkout@v5
+        uses: actions/checkout@v4
 
       - name: Install Python for source verification
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v5
         with:
           python-version: '3.12'
 
       - name: Install .NET 8 SDK
-        uses: actions/setup-dotnet@v5
+        uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
 
@@ -124,9 +124,6 @@ jobs:
 
       - name: Regression test — TAR.ZST userdata/log/mini removal and preserved FULL
         run: dotnet run --project tools/MiniArchiveRegression/MiniArchiveRegression.csproj --configuration Release
-
-      - name: Regression test — complete DEMO transport command and fault isolation
-        run: dotnet run --project tools/DemoTransportRegression/DemoTransportRegression.csproj --configuration Release
 
       - name: Read application version
         id: version

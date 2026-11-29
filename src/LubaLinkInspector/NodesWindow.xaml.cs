@@ -111,6 +111,7 @@ public partial class NodesWindow : Window
     private readonly List<MamoSuiteConnectivityRow> _mamoSuiteConnectivityRows = CreateMamoSuiteConnectivityRows();
     private readonly Dictionary<string, MamoSuiteConnectivityRow> _mamoSuiteConnectivityByKey;
     private DateTimeOffset? _lastMamoSuiteConnectivityAt;
+    private int? _lastMamoSuiteConnectivityType;
     private readonly AglxArchiveSeriesReader _aglxArchiveReader = new();
     private IReadOnlyList<AglxArchiveSegment> _aglxArchiveSegments = [];
     private CancellationTokenSource? _aglxArchiveCancellation;
@@ -2533,6 +2534,7 @@ public partial class NodesWindow : Window
         if (reported.Count == 0) return;
 
         _lastMamoSuiteConnectivityAt = time;
+        _lastMamoSuiteConnectivityType = 54;
 
         foreach (var row in _mamoSuiteConnectivityRows)
         {
@@ -2568,6 +2570,7 @@ public partial class NodesWindow : Window
     private void ResetMamoSuiteConnectivityRows()
     {
         _lastMamoSuiteConnectivityAt = null;
+        _lastMamoSuiteConnectivityType = null;
         foreach (var row in _mamoSuiteConnectivityRows)
         {
             row.HardwareStatus = "NO DATA";
@@ -12354,164 +12357,6 @@ public partial class NodesWindow : Window
             if (child is T match) yield return match;
             foreach (var nested in FindVisualChildren<T>(child)) yield return nested;
         }
-    }
-
-    public void ApplyDemoDashboardFrame(double soc, double voltage, double current, double power, double temperature, string state, bool moving)
-    {
-        // Demo uses the same embedded workspace controls as a real robot; no second window.
-        ConnectedRobotText.Text = "LUBA DEMO ROBOT · SIMULATED CONNECTION";
-        AutoPollStatusText.Text = "DEMO STREAM · 750 ms";
-        FirmwareNodeText.Text = "LUBA 3 · DEMO FIRMWARE";
-        WarrantyStatusText.Text = "SIMULATION · LOCAL DATA";
-        MamoSuiteConnectivityStatusText.Text = "CONNECTED · DEMO LINK";
-        ConnectionChecksSummaryText.Text = "COMMUNICATION OK · SIMULATED";
-        CommunicationDiagnosticStatusText.Text = "PASS · BLE LINK SIMULATED";
-        ElectronicsModuleSummaryText.Text = "ALL MODULES · SIMULATED DATA";
-        ElectronicsModuleEmptyText.Text = "";
-        ElectronicsWifiValue.Text = "CONNECTED · DEMO";
-        ElectronicsCellularValue.Text = "CONNECTED · DEMO";
-        ElectronicsUltrasonicStatus.Text = "OK · 4 SENSORS";
-        ElectronicsBumperStatus.Text = "OK · 3 SWITCHES";
-        ElectronicsRainStatus.Text = "OK · DRY";
-        ButtonsVisualStatusText.Text = "OK · INPUTS";
-        MotorSelfCheckSummaryText.Text = moving ? "SIMULATED · MOTION" : "SIMULATED · STANDBY";
-        Check4GModuleText.Text = "PASS · DEMO";
-        CheckWifiText.Text = "PASS · DEMO";
-        CheckBmsText.Text = "PASS · DEMO";
-        CheckRtkText.Text = "PASS · DEMO";
-        CheckLeftMotorText.Text = "PASS · DEMO";
-        CheckRightMotorText.Text = "PASS · DEMO";
-        ElectronicsPdtInfoText.Text = "DEMO PDT · COMMUNICATION ONLY";
-        // Populate the same cards used by the real robot path. All values are synthetic.
-        BatterySummaryText.Text = $"DEMO · {soc:0.0}% · {voltage:0.00} V";
-        BatteryTemperaturesText.Text = $"Battery {temperature:0.0} °C · cells balanced";
-        MonitorBatteryTemperatureText.Text = $"{temperature:0.0} °C";
-        BatteryOverviewText.Text = $"SIMULATED · {soc:0.0}% · {voltage:0.00} V";
-        BatteryCellsText.Text = "12 CELLS · 4.12–4.18 V · BALANCED";
-        BatteryProtectionText.Text = "OK · NO PROTECTION";
-        BatterySohText.Text = "100% · SIMULATED";
-        BatteryChargeStateText.Text = state.Contains("CHARGING", StringComparison.OrdinalIgnoreCase) ? "CHARGING" : "DISCHARGING";
-        BatteryStatusRawText.Text = $"DEMO BMS · {current:0.00} A";
-        NodeBmsDetailText.Text = $"Voltage {voltage:0.00} V · Current {current:0.00} A";
-        ElectronicsModuleSummaryText.Text = "ALL MODULES · SIMULATED DATA";
-        ElectronicsPdtInfoText.Text = "PDT INFO · DEMO RESPONSE";
-        ElectronicsMotorPdt50Text.Text = "LF/RF/LR/RR · ONLINE · DEMO";
-        WheelRunStatusText.Text = moving ? "DEMO · WHEELS RUNNING" : "DEMO · WHEELS STOPPED";
-        WheelDriverStatusText.Text = "4 DRIVERS · COMMUNICATION OK";
-        RobotWheelLfText.Text = moving ? "1.20 m/s · 2.1 A" : "0.00 m/s · 0.0 A";
-        RobotWheelLrText.Text = moving ? "1.18 m/s · 2.0 A" : "0.00 m/s · 0.0 A";
-        RobotWheelRfText.Text = moving ? "1.19 m/s · 2.2 A" : "0.00 m/s · 0.0 A";
-        RobotWheelRrText.Text = moving ? "1.21 m/s · 2.1 A" : "0.00 m/s · 0.0 A";
-        RobotBatteryText.Text = $"{soc:0.0}% · {voltage:0.00} V";
-        RobotPowerText.Text = $"{power:0.0} W · DEMO";
-        CutterRunStatusText.Text = moving ? "DEMO · CUTTERS ACTIVE" : "DEMO · CUTTERS STANDBY";
-        CuttingDriverStatusText.Text = "LEFT/RIGHT · ONLINE · DEMO";
-        RobotLeftCutterRpmText.Text = moving ? "2,850 RPM" : "0 RPM";
-        RobotRightCutterRpmText.Text = moving ? "2,830 RPM" : "0 RPM";
-        RobotLeftCutterCurrentText.Text = moving ? "3.2 A" : "0.0 A";
-        RobotRightCutterCurrentText.Text = moving ? "3.1 A" : "0.0 A";
-        LiftCommandStatusText.Text = "DEMO · POSITION 0 mm";
-        FirmwareLiftDetailsText.Text = "LIFT · ONLINE · SIMULATED";
-        LidarStatusText.Text = "OK · 240 points · DEMO";
-        PositioningLidarText.Text = "FIX · 240 points";
-        PositioningRtkText.Text = "FIX · 21 satellites";
-        PositioningVioText.Text = "OK · 98% confidence";
-        RtkCcSatellitesText.Text = "21 · DEMO";
-        RtkCcQualityText.Text = "GOOD · SIMULATED";
-        FrontBumperStatusText.Text = "RELEASED · DEMO";
-        RainVisualStatusText.Text = "DRY · DEMO";
-        ButtonsVisualStatusText.Text = "INPUTS OK · DEMO";
-        ConnectionChecksSummaryText.Text = "COMMUNICATION OK · ALL MODULES SIMULATED";
-        CommunicationDiagnosticStatusText.Text = "PASS · NO HARDWARE COMMANDS";
-        MonitorHealthText.Text = "SIMULATED · ALL SYSTEMS AVAILABLE";
-        DashboardLiveLinkText.Text = "DEMO · LIVE SIMULATION";
-        DashboardMonitorVoltageValueText.Text = $"{voltage:0.00} V";
-        DashboardMonitorCurrentValueText.Text = $"{current:0.00} A";
-        DashboardMonitorPowerValueText.Text = $"{power:0.0} W";
-        DashboardMonitorSocValueText.Text = $"{soc:0.0} %";
-        DashboardMonitorHealthText.Text = "SIMULATED · LOCAL DATA";
-        DashboardMonitorSchemeBatteryTemperatureText.Text = $"Battery {temperature:0.0} °C";
-        DashboardMonitorRobotStateText.Text = "DEMO · " + state;
-        DashboardMonitorRecordingStatusText.Text = "DEMO STREAM · 750 ms";
-        DashboardMonitorPositionRtkText.Text = "FIX · 21 satellites";
-        DashboardMonitorPositionVioText.Text = "OK · 98 % confidence";
-        DashboardMonitorSchemeLidarText.Text = "OK · 240 points";
-        DashboardMonitorSchemeRtkQualityText2.Text = "GOOD";
-        DashboardDriveSummaryText.Text = moving ? "4 WHEELS · SIMULATED MOTION" : "MOTORS STANDBY";
-        NodeBmsLiveText.Text = $"{soc:0.0}% · {voltage:0.00} V · {current:0.00} A";
-        NodeBmsCurrentText.Text = $"{current:0.00} A";
-        SocNodeText.Text = $"{soc:0.0} %";
-        RobotStateNodeText.Text = "DEMO · " + state;
-        RtkNodeText.Text = "FIX · 21 SV";
-    }
-
-    public void ApplyDemoFaultState(IReadOnlyCollection<string> faults)
-    {
-        var has = (string name) => faults.Any(item => item.Equals(name, StringComparison.OrdinalIgnoreCase));
-        if (has(nameof(DemoFaultScenario.BatteryLow)))
-        {
-            BatteryProtectionText.Text = "WARNING · LOW SOC · DEMO FAULT";
-            BatteryStatusRawText.Text = "DEMO BMS · LOW SOC";
-        }
-        if (has(nameof(DemoFaultScenario.WheelOvercurrent)))
-        {
-            WheelDriverStatusText.Text = "FAULT · OVERCURRENT · DEMO";
-            WheelRunStatusText.Text = "DEMO · WHEEL OVERCURRENT";
-        }
-        if (has(nameof(DemoFaultScenario.CutterStall)))
-        {
-            CuttingDriverStatusText.Text = "FAULT · STALL · DEMO";
-            CutterRunStatusText.Text = "DEMO · CUTTER STALL";
-        }
-        if (has(nameof(DemoFaultScenario.LiftStuck)))
-        {
-            LiftCommandStatusText.Text = "FAULT · LIFT STUCK · DEMO";
-            FirmwareLiftDetailsText.Text = "LIFT · NO POSITION CHANGE · DEMO";
-        }
-        if (has(nameof(DemoFaultScenario.LidarDegraded)))
-        {
-            LidarStatusText.Text = "WARNING · DEGRADED · DEMO";
-            PositioningLidarText.Text = "DEGRADED · REDUCED POINTS";
-            DashboardMonitorSchemeLidarText.Text = "DEGRADED · DEMO";
-        }
-        if (has(nameof(DemoFaultScenario.BleTimeout)))
-        {
-            ConnectionChecksSummaryText.Text = "TIMEOUT · DEMO BLE FAULT";
-            CommunicationDiagnosticStatusText.Text = "NO RESPONSE · DEMO";
-            MamoSuiteConnectivityStatusText.Text = "TIMEOUT · DEMO LINK";
-        }
-        if (has(nameof(DemoFaultScenario.NetworkUnavailable)))
-        {
-            ElectronicsWifiValue.Text = "OFFLINE · DEMO FAULT";
-            ElectronicsCellularValue.Text = "OFFLINE · DEMO FAULT";
-            ElectronicsModuleSummaryText.Text = "NETWORK UNAVAILABLE · DEMO";
-        }
-        if (faults.Count > 0)
-        {
-            MonitorHealthText.Text = "FAULT SCENARIO · DEMO";
-            DashboardLiveLinkText.Text = "DEMO · FAULT INJECTION";
-        }
-    }
-
-    public void ResetDemoDashboard()
-    {
-        ConnectedRobotText.Text = "Робот не подключён";
-        AutoPollStatusText.Text = "Ожидание подключения";
-        MamoSuiteConnectivityStatusText.Text = "NO DATA";
-        ConnectionChecksSummaryText.Text = "Проверка связи не запускалась";
-        CommunicationDiagnosticStatusText.Text = "NO DATA";
-        ElectronicsModuleSummaryText.Text = "Модули не получены";
-        ElectronicsWifiValue.Text = "NO DATA";
-        ElectronicsCellularValue.Text = "NO DATA";
-        ElectronicsUltrasonicStatus.Text = "NO DATA";
-        ElectronicsBumperStatus.Text = "NO DATA";
-        ElectronicsRainStatus.Text = "NO DATA";
-        ButtonsVisualStatusText.Text = "NO DATA";
-        MotorSelfCheckSummaryText.Text = "NO DATA · ПРОВЕРКА СВЯЗИ";
-        foreach (var text in new[] { Check4GModuleText, CheckWifiText, CheckBmsText, CheckRtkText,
-                                     CheckLeftMotorText, CheckRightMotorText })
-            text.Text = "NO DATA";
-        ElectronicsPdtInfoText.Text = "NO DATA";
     }
 
 }

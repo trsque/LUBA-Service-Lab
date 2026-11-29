@@ -17,7 +17,7 @@ EVENTS = {
     "ScrollChanged", "Drop", "DragOver", "DragEnter", "DragLeave",
 }
 REQUIRED = {
-    "MainWindow.xaml": {"RobotTabStrip", "AddRobotButton", "SelectedWorkspaceHost", "DemoButton"},
+    "MainWindow.xaml": {"RobotTabStrip", "AddRobotButton", "SelectedWorkspaceHost"},
     "RobotWorkspaceControl.xaml": {"NavigationColumn", "NavMonitorButton", "NavSystemsButton"},
     "NodesWindow.xaml": {"SystemMonitorTab", "ElectronicsBatteryCard", "BatterySohText",
                          "DischargePowerChart", "TestingLabTab", "ElectronicsModuleCards",
