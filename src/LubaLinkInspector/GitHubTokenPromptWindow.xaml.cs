@@ -14,7 +14,7 @@ public partial class GitHubTokenPromptWindow : Window
     {
         if (string.IsNullOrWhiteSpace(TokenBox.Password))
         {
-            MessageBox.Show(this, "Введите токен или нажмите «Пропустить».", "Cloud sync", MessageBoxButton.OK, MessageBoxImage.Information);
+            System.Windows.MessageBox.Show(this, "Введите токен или нажмите «Пропустить».", "Cloud sync", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
