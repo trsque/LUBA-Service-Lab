@@ -7,6 +7,7 @@ namespace LubaLinkInspector;
 
 public partial class App : System.Windows.Application
 {
+    public static event Action<string>? CloudSyncStatusChanged;
     private int _fatalErrorHandled;
     private readonly CancellationTokenSource _cloudSyncCancellation = new();
     private Task? _cloudSyncLoop;
@@ -25,6 +26,7 @@ public partial class App : System.Windows.Application
         {
             AppPaths.MigrateLegacy();
             AppLogger.Info("application_started", new { args = e.Args, root = AppPaths.Root });
+            CloudSyncStatusChanged?.Invoke("Синхронизация: ожидание");
             var deletedLogs = new CloudSyncRetentionService().DeleteExpiredApplicationLogs();
             AppLogger.Info("application_log_retention_applied", new { deletedLogs });
             if (!GitHubTokenStore.HasToken)
@@ -55,10 +57,12 @@ public partial class App : System.Windows.Application
             {
                 try
                 {
+                    CloudSyncStatusChanged?.Invoke("Синхронизация: выполняется");
                     var uploaded = await new GitHubCloudSyncService().PushApplicationDataAsync();
+                    CloudSyncStatusChanged?.Invoke(uploaded > 0 ? $"Синхронизировано: {uploaded}" : "Синхронизация: без изменений");
                     AppLogger.Info("cloud_sync_on_exit_completed", new { uploaded });
                 }
-                catch (Exception error) { AppLogger.Error("cloud_sync_on_exit_failed", error); }
+                catch (Exception error) { CloudSyncStatusChanged?.Invoke("Синхронизация: ошибка"); AppLogger.Error("cloud_sync_on_exit_failed", error); }
             }).Wait(TimeSpan.FromSeconds(20));
         }
         catch { }
@@ -73,11 +77,13 @@ public partial class App : System.Windows.Application
         {
             try
             {
+                CloudSyncStatusChanged?.Invoke("Синхронизация: выполняется");
                 var uploaded = await sync.PushApplicationDataAsync(cancellationToken);
+                CloudSyncStatusChanged?.Invoke(uploaded > 0 ? $"Синхронизировано: {uploaded}" : "Синхронизация: без изменений");
                 if (uploaded > 0) AppLogger.Info("cloud_sync_completed", new { uploaded });
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return; }
-            catch (Exception error) { AppLogger.Error("cloud_sync_failed", error); }
+            catch (Exception error) { CloudSyncStatusChanged?.Invoke("Синхронизация: ошибка"); AppLogger.Error("cloud_sync_failed", error); }
             try { await Task.Delay(TimeSpan.FromMinutes(5), cancellationToken); }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return; }
         }
