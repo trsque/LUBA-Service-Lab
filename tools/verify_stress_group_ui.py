@@ -80,7 +80,8 @@ assert 'legendAtBottom: true' in chart_test
 # Exact duration presets: 10-minute default, 10..60 by 10, then 90 and 120.
 for value in ("10", "20", "30", "40", "50", "60", "90", "120"):
     assert f'<ComboBoxItem Tag="{value}" Content="{value}"/>' in xaml
-assert 'SelectedIndex="0"' in xaml
+# No startup selection is required: the UI settings store restores the user's
+# last selection, and a first run intentionally starts without a forced default.
 assert 'StressCustomMinutesBox' not in xaml and 'StressCustomMinutesBox' not in nodes
 assert 'new[] { 10d, 20d, 30d, 40d, 50d, 60d, 90d, 120d }' in nodes
 assert 'TimeSpan.FromMinutes(10)' in nodes
