@@ -374,7 +374,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _nodesWindow.SetChargingSessions([]);
         // Install after constructor defaults are assigned, on the actual hosted
         // visual tree. This prevents defaults from overwriting restored values.
-        _uiSettings.Install(this);
+        if (workspace is FrameworkElement workspaceRoot)
+            _uiSettings.Install(workspaceRoot);
 
         _robot.DeviceSeen += RobotOnDeviceSeen;
         _robot.StateChanged += RobotOnStateChanged;
