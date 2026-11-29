@@ -24,7 +24,9 @@ public partial class App : System.Windows.Application
         try
         {
             AppPaths.MigrateLegacy();
-            _ = new CloudSyncRetentionService().DeleteExpiredApplicationLogs();
+            AppLogger.Info("application_started", new { args = e.Args, root = AppPaths.Root });
+            var deletedLogs = new CloudSyncRetentionService().DeleteExpiredApplicationLogs();
+            AppLogger.Info("application_log_retention_applied", new { deletedLogs });
             if (!GitHubTokenStore.HasToken)
             {
                 var tokenWindow = new GitHubTokenPromptWindow();
@@ -33,23 +35,30 @@ public partial class App : System.Windows.Application
             var window = new MainWindow();
             MainWindow = window;
             window.Show();
+            AppLogger.Info("main_window_shown", new { connected = false });
             _cloudSyncLoop = Task.Run(() => RunCloudSyncLoopAsync(_cloudSyncCancellation.Token));
         }
         catch (Exception error)
         {
+            AppLogger.Error("startup_failed", error);
             ShowFatalError("Ошибка создания главного окна", error);
         }
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
+        AppLogger.Info("application_exiting", new { exitCode = e.ApplicationExitCode });
         _cloudSyncCancellation.Cancel();
         try
         {
             Task.Run(async () =>
             {
-                try { await new GitHubCloudSyncService().PushApplicationDataAsync(); }
-                catch { }
+                try
+                {
+                    var uploaded = await new GitHubCloudSyncService().PushApplicationDataAsync();
+                    AppLogger.Info("cloud_sync_on_exit_completed", new { uploaded });
+                }
+                catch (Exception error) { AppLogger.Error("cloud_sync_on_exit_failed", error); }
             }).Wait(TimeSpan.FromSeconds(20));
         }
         catch { }
@@ -62,9 +71,13 @@ public partial class App : System.Windows.Application
         var sync = new GitHubCloudSyncService();
         while (!cancellationToken.IsCancellationRequested)
         {
-            try { await sync.PushApplicationDataAsync(cancellationToken); }
+            try
+            {
+                var uploaded = await sync.PushApplicationDataAsync(cancellationToken);
+                if (uploaded > 0) AppLogger.Info("cloud_sync_completed", new { uploaded });
+            }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return; }
-            catch { }
+            catch (Exception error) { AppLogger.Error("cloud_sync_failed", error); }
             try { await Task.Delay(TimeSpan.FromMinutes(5), cancellationToken); }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return; }
         }
@@ -72,6 +85,7 @@ public partial class App : System.Windows.Application
 
     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
+        AppLogger.Error("dispatcher_unhandled_exception", e.Exception);
         e.Handled = true;
         ShowFatalError("Необработанная ошибка интерфейса", e.Exception);
     }
@@ -80,12 +94,14 @@ public partial class App : System.Windows.Application
     {
         var error = e.ExceptionObject as Exception ??
                     new InvalidOperationException(e.ExceptionObject?.ToString() ?? "Неизвестная критическая ошибка");
+        AppLogger.Error("appdomain_unhandled_exception", error);
         var path = WriteCrashReport("Критическая ошибка процесса", error);
         TryShowEmergencyMessage(error, path);
     }
 
     private static void OnUnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs e)
     {
+        AppLogger.Error("unobserved_task_exception", e.Exception);
         WriteCrashReport("Необработанная ошибка фоновой операции", e.Exception);
         e.SetObserved();
     }
