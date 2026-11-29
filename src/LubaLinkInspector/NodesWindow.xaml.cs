@@ -21,6 +21,7 @@ namespace LubaLinkInspector;
 
 public partial class NodesWindow : Window
 {
+    private readonly UiSettingsStore _uiSettings = new();
     private readonly LogAnalysisService _logAnalysis = new();
     private readonly ChatGptMainLogsPackagingService _chatGptLogsPackaging = new();
     private CancellationTokenSource? _aiCancellation;
@@ -514,6 +515,7 @@ public partial class NodesWindow : Window
     public NodesWindow()
     {
         InitializeComponent();
+        _uiSettings.Install(this);
         _mamoSuiteConnectivityByKey = _mamoSuiteConnectivityRows.ToDictionary(
             row => row.Key, StringComparer.OrdinalIgnoreCase);
         RefreshElectronicsModuleCards();
