@@ -39,6 +39,7 @@ public partial class MainWindow : Window
     private bool _shutdownStarted;
     private bool _shutdownComplete;
     private int _workspaceSequence;
+    private string _lastCloudSync = "Последняя синхронизация: ещё не выполнялась";
 
     public MainWindow()
     {
@@ -59,9 +60,12 @@ public partial class MainWindow : Window
 
         var isError = status.Contains("ошибка", StringComparison.OrdinalIgnoreCase);
         var isWorking = status.Contains("выполняется", StringComparison.OrdinalIgnoreCase);
+        if (status.Contains("Синхронизировано", StringComparison.OrdinalIgnoreCase) ||
+            status.Contains("без изменений", StringComparison.OrdinalIgnoreCase))
+            _lastCloudSync = status;
         var color = isError ? "ErrorBrush" : isWorking ? "WarnBrush" : "AccentBrush";
         CloudSyncIcon.Foreground = (WpfBrush)FindResource(color);
-        CloudSyncStatusBorder.ToolTip = $"Облачная синхронизация\n{status}";
+        CloudSyncStatusBorder.ToolTip = $"Облачная синхронизация\n{status}\n{_lastCloudSync}";
     }
 
     private void AddRobotButton_Click(object sender, RoutedEventArgs e) => AddWorkspace(select: true);
