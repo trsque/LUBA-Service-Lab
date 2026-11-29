@@ -45,38 +45,43 @@ public sealed class UiSettingsStore
                     // and obsolete controls. They are not user settings.
                     if (!IsIgnoredKey(item.Key)) _values[item.Key] = item.Value;
                 }
+            AppLogger.Info("ui_settings_loaded", new { path = _path, values = _values.Count });
         }
         catch (Exception error) { AppLogger.Warning("ui_settings_load_failed", new { error = error.Message }); }
     }
 
     private void Restore(FrameworkElement root)
     {
+        var restored = 0;
         _restoring = true;
         try
         {
             foreach (var control in FindControls(root))
-                RestoreControl(control);
+                if (RestoreControl(control)) restored++;
         }
         finally { _restoring = false; }
+        AppLogger.Info("ui_settings_restored", new { path = _path, root = root.GetType().Name, restored });
     }
 
-    private void RestoreControl(DependencyObject? source)
+    private bool RestoreControl(DependencyObject? source)
     {
-        if (source is not FrameworkElement control) return;
+        if (source is not FrameworkElement control) return false;
         var key = KeyFor(control);
-        if (key is null || !_values.TryGetValue(key, out var value)) return;
+        if (key is null || !_values.TryGetValue(key, out var value)) return false;
+        var applied = false;
         _restoring = true;
         try
         {
             switch (control)
             {
-                case ToggleButton toggle when bool.TryParse(value, out var checkedValue): toggle.IsChecked = checkedValue; break;
-                case Slider slider when double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var number): slider.Value = Math.Clamp(number, slider.Minimum, slider.Maximum); break;
-                case System.Windows.Controls.TextBox textBox: textBox.Text = value; break;
-                case System.Windows.Controls.ComboBox combo when int.TryParse(value, out var index) && index >= 0 && index < combo.Items.Count: combo.SelectedIndex = index; break;
+                case ToggleButton toggle when bool.TryParse(value, out var checkedValue): toggle.IsChecked = checkedValue; applied = true; break;
+                case Slider slider when double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var number): slider.Value = Math.Clamp(number, slider.Minimum, slider.Maximum); applied = true; break;
+                case System.Windows.Controls.TextBox textBox: textBox.Text = value; applied = true; break;
+                case System.Windows.Controls.ComboBox combo when int.TryParse(value, out var index) && index >= 0 && index < combo.Items.Count: combo.SelectedIndex = index; applied = true; break;
             }
         }
         finally { _restoring = false; }
+        return applied;
     }
 
     private void SaveControl(DependencyObject? source)
