@@ -1,5 +1,5 @@
 {
-  "DischargeWheelSpeedSlider": "0.9000000000000001",
+  "DischargeWheelSpeedSlider": "0.6000000000000001",
   "DischargeWheelCurrentSeriesCheckBox": "False",
   "DischargeWheelSpeedSeriesCheckBox": "False",
   "DischargeWheelTemperatureSeriesCheckBox": "False",
@@ -27,5 +27,6 @@
   "CutterSafetyCheckBox": "False",
   "BindIpBox": "192.168.8.120",
   "LogFolderBox": "C:\\Users\\GamingPC1304\\AppData\\Local\\LUBA Service Lab\\Logs",
-  "PacketDetailsBox": ""
+  "PacketDetailsBox": "",
+  "WheelSpeedSlider": "0.8"
 }
