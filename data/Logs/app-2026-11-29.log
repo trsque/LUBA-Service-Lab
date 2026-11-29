@@ -227,3 +227,5 @@
 {"time":"2026-11-29T20:20:32.6785559+00:00","level":"INFO","eventName":"cloud_sync_completed","data":{"uploaded":16},"processId":45832,"version":"0.62.2.0"}
 {"time":"2026-11-29T20:25:54.4662412+00:00","level":"INFO","eventName":"cloud_sync_completed","data":{"uploaded":16},"processId":45832,"version":"0.62.2.0"}
 {"time":"2026-11-29T20:31:15.9035172+00:00","level":"INFO","eventName":"cloud_sync_completed","data":{"uploaded":16},"processId":45832,"version":"0.62.2.0"}
+{"time":"2026-11-29T20:36:37.8054329+00:00","level":"INFO","eventName":"cloud_sync_completed","data":{"uploaded":16},"processId":45832,"version":"0.62.2.0"}
+{"time":"2026-11-29T20:38:50.7163837+00:00","level":"INFO","eventName":"application_exiting","data":{"exitCode":0},"processId":45832,"version":"0.62.2.0"}
