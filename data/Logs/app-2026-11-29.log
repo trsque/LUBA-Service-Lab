@@ -48,3 +48,7 @@
 {"time":"2026-11-29T19:05:28.7301898+00:00","level":"INFO","eventName":"application_started","data":{"args":[],"root":"C:\\Users\\GamingPC1304\\AppData\\Local\\LUBA Service Lab"},"processId":45360,"version":"0.62.2.0"}
 {"time":"2026-11-29T19:05:28.752047+00:00","level":"INFO","eventName":"application_log_retention_applied","data":{"deletedLogs":0},"processId":45360,"version":"0.62.2.0"}
 {"time":"2026-11-29T19:05:29.3531678+00:00","level":"INFO","eventName":"main_window_shown","data":{"connected":false},"processId":45360,"version":"0.62.2.0"}
+{"time":"2026-11-29T19:05:31.1917853+00:00","level":"INFO","eventName":"cloud_sync_on_exit_completed","data":{"uploaded":3},"processId":34928,"version":"0.62.2.0"}
+{"time":"2026-11-29T19:05:34.8727657+00:00","level":"INFO","eventName":"cloud_sync_completed","data":{"uploaded":4},"processId":45360,"version":"0.62.2.0"}
+{"time":"2026-11-29T19:05:35.9980527+00:00","level":"INFO","eventName":"robot_state_changed","data":{"state":"\u041E\u0442\u043A\u043B\u044E\u0447\u0435\u043D\u043E"},"processId":45360,"version":"0.62.2.0"}
+{"time":"2026-11-29T19:05:36.0078838+00:00","level":"INFO","eventName":"application_exiting","data":{"exitCode":0},"processId":45360,"version":"0.62.2.0"}
