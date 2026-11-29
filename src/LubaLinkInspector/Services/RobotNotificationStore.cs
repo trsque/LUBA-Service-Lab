@@ -5,8 +5,7 @@ namespace LubaLinkInspector.Services;
 
 public sealed class RobotNotificationStore
 {
-    private readonly string _directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "LUBA Link Inspector", "Notifications");
+    private readonly string _directory = AppPaths.In("Notifications");
 
     public IReadOnlyList<RobotErrorOccurrence> Load(string robotKey)
     {

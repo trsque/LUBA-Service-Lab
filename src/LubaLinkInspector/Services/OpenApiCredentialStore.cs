@@ -16,9 +16,7 @@ public sealed class ServiceAccountCredentialStore
     private const uint CryptProtectUiForbidden = 0x1;
     private readonly JsonSerializerOptions _jsonOptions = new() { WriteIndented = true };
 
-    public string FilePath { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "LUBA Link Inspector", "mammotion-service-account.json");
+    public string FilePath { get; } = AppPaths.In(Path.Combine("Settings", "mammotion-service-account.json"));
 
     public ServiceAccountCredentials? Load()
     {

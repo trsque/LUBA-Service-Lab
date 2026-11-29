@@ -49,9 +49,7 @@ public sealed class LogAnalysisService
     private readonly ArchiveExtractionService _archiveExtraction = new();
     private readonly AglxTelemetryDecoder _aglxTelemetry = new();
 
-    public string HistoryDirectory { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "LUBA Diagnostic Lab", "Analyses");
+    public string HistoryDirectory { get; } = AppPaths.In("Analyses");
 
     public LogAnalysisService() => Directory.CreateDirectory(HistoryDirectory);
 

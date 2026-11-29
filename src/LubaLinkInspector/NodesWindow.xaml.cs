@@ -6567,8 +6567,7 @@ public partial class NodesWindow : Window
     {
         try
         {
-            var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
-                "LUBA Link Inspector", "Diagnostics");
+            var folder = AppPaths.In("Diagnostics");
             Directory.CreateDirectory(folder);
             var path = Path.Combine(folder, "complex-test-errors.log");
             File.AppendAllText(path,

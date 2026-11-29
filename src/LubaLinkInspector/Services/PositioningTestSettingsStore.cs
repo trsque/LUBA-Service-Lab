@@ -13,9 +13,7 @@ public sealed class PositioningTestSettings
 
 public sealed class PositioningTestSettingsStore
 {
-    private readonly string _path = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "LUBA Link Inspector", "positioning-test-settings.json");
+    private readonly string _path = AppPaths.In(Path.Combine("Settings", "positioning-test-settings.json"));
 
     public PositioningTestSettings Load()
     {

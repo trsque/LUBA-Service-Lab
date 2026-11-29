@@ -218,8 +218,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         PacketGrid.ItemsSource = _packets;
         ActiveErrorsList.ItemsSource = _currentRobotAlerts;
         BindIpBox.Text = DetectLocalIpv4() ?? "192.168.1.10";
-        LogFolderBox.Text = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
-            "LUBA Link Inspector", "Logs");
+        LogFolderBox.Text = AppPaths.In("Logs");
         _nodesWindow.ConfigureWorkspace(BindIpBox.Text, LogFolderBox.Text, _packets);
         _nodesWindow.SetChargingSessions([]);
 
@@ -2369,9 +2368,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private void OpenCaptureFolder()
     {
-        var directory = Path.GetDirectoryName(_capture.CurrentPath) ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "LUBA Link Inspector", "Captures");
+        var directory = Path.GetDirectoryName(_capture.CurrentPath) ?? AppPaths.In("Captures");
         Directory.CreateDirectory(directory);
         Process.Start(new ProcessStartInfo("explorer.exe", directory) { UseShellExecute = true });
     }
