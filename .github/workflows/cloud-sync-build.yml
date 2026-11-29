@@ -34,6 +34,9 @@ jobs:
           -p:PublishSingleFile=true
           -p:IncludeNativeLibrariesForSelfExtract=true
           -p:PublishTrimmed=false
+      - name: Brand Windows executable
+        shell: pwsh
+        run: Rename-Item -LiteralPath 'publish/LubaLinkInspector.exe' -NewName 'LUBA Service Lab.exe'
       - name: Publish direct EXE release asset
         uses: softprops/action-gh-release@v2
         with:
@@ -41,4 +44,4 @@ jobs:
           name: LUBA Service Lab main build ${{ github.run_number }}
           prerelease: true
           generate_release_notes: false
-          files: publish/LubaLinkInspector.exe
+          files: publish/LUBA Service Lab.exe
