@@ -176,3 +176,5 @@
 {"time":"2026-11-29T19:35:11.2095283+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavChargingButton","type":"Button"},"processId":40416,"version":"0.62.2.0"}
 {"time":"2026-11-29T19:35:11.5169849+00:00","level":"INFO","eventName":"ui_selection","data":{"control":"NodeTabs","selected":1},"processId":40416,"version":"0.62.2.0"}
 {"time":"2026-11-29T19:35:11.5173734+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavDischargeButton","type":"Button"},"processId":40416,"version":"0.62.2.0"}
+{"time":"2026-11-29T19:40:28.5521197+00:00","level":"INFO","eventName":"cloud_sync_completed","data":{"uploaded":16},"processId":40416,"version":"0.62.2.0"}
+{"time":"2026-11-29T19:40:50.9604273+00:00","level":"INFO","eventName":"application_exiting","data":{"exitCode":0},"processId":40416,"version":"0.62.2.0"}
