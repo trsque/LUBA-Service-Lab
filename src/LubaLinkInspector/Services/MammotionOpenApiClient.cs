@@ -102,8 +102,8 @@ public sealed class MammotionServiceClient : IDisposable
         return false;
     }
 
-    public string DiagnosticLogPath { get; } = Path.Combine(
-        AppPaths.In(Path.Combine("Diagnostics", "mammotion-service-errors.log"));
+    public string DiagnosticLogPath { get; } = AppPaths.In(
+        Path.Combine("Diagnostics", "mammotion-service-errors.log"));
 
     public async Task AuthenticateAsync(string username, string password, CancellationToken token = default)
     {
