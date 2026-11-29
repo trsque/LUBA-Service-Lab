@@ -21,3 +21,9 @@ jobs:
         run: dotnet restore LubaLinkInspector.sln
       - name: Build
         run: dotnet build LubaLinkInspector.sln --configuration Release --no-restore -p:Platform=x64 -p:EnableWindowsTargeting=true
+      - name: Upload EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LUBA-Service-Lab-cloud-sync-${{ github.run_number }}
+          path: src/LubaLinkInspector/bin/x64/Release/net8.0-windows10.0.19041.0/
+          if-no-files-found: error
