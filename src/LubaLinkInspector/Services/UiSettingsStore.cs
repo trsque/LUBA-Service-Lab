@@ -24,6 +24,7 @@ public sealed class UiSettingsStore
         window.AddHandler(RangeBase.ValueChangedEvent, new RoutedPropertyChangedEventHandler<double>((_, e) => SaveControl(e.OriginalSource as DependencyObject)));
         window.AddHandler(Selector.SelectionChangedEvent, new SelectionChangedEventHandler((_, e) => SaveControl(e.OriginalSource as DependencyObject)));
         window.AddHandler(System.Windows.Controls.Primitives.TextBoxBase.LostFocusEvent, new RoutedEventHandler((_, e) => SaveControl(e.OriginalSource as DependencyObject)));
+        window.Closing += (_, _) => Flush(window);
         // Workspace controls are created lazily after the main window is shown.
         // Restore each control when it enters the visual tree, not only during startup.
         window.AddHandler(FrameworkElement.LoadedEvent, new RoutedEventHandler((_, e) => RestoreControl(e.OriginalSource as DependencyObject)));
@@ -38,7 +39,12 @@ public sealed class UiSettingsStore
             if (!File.Exists(_path)) return;
             var loaded = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(_path));
             if (loaded is not null)
-                foreach (var item in loaded) _values[item.Key] = item.Value;
+                foreach (var item in loaded)
+                {
+                    // Remove values written by older builds for WPF template parts
+                    // and obsolete controls. They are not user settings.
+                    if (!IsIgnoredKey(item.Key)) _values[item.Key] = item.Value;
+                }
         }
         catch (Exception error) { AppLogger.Warning("ui_settings_load_failed", new { error = error.Message }); }
     }
@@ -77,7 +83,7 @@ public sealed class UiSettingsStore
     {
         if (_restoring || source is not FrameworkElement control) return;
         var key = KeyFor(control);
-        if (key is null || IsSensitive(control)) return;
+        if (key is null || IsSensitive(control) || IsIgnoredKey(key)) return;
         string? value = control switch
         {
             ToggleButton toggle => toggle.IsChecked?.ToString() ?? "false",
@@ -88,21 +94,42 @@ public sealed class UiSettingsStore
         };
         if (value is null) return;
         _values[key] = value;
+        Persist();
+    }
+
+    private void Flush(Window window)
+    {
+        if (_restoring) return;
+        foreach (var control in FindControls(window)) SaveControl(control);
+        Persist();
+    }
+
+    private void Persist()
+    {
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-            File.WriteAllText(_path, JsonSerializer.Serialize(_values, new JsonSerializerOptions { WriteIndented = true }));
+            var json = JsonSerializer.Serialize(_values, new JsonSerializerOptions { WriteIndented = true });
+            var temporary = _path + ".tmp";
+            File.WriteAllText(temporary, json);
+            File.Move(temporary, _path, true);
         }
         catch (Exception error) { AppLogger.Warning("ui_settings_save_failed", new { error = error.Message }); }
     }
 
     private static bool IsSensitive(FrameworkElement control)
     {
-        var name = control.Name;
+        var name = $"{control.Name} {control.Tag}";
         return name.Contains("password", StringComparison.OrdinalIgnoreCase) ||
                name.Contains("token", StringComparison.OrdinalIgnoreCase) ||
                name.Contains("secret", StringComparison.OrdinalIgnoreCase);
     }
+
+    private static bool IsIgnoredKey(string key) =>
+        key.Equals("HeaderSite", StringComparison.OrdinalIgnoreCase) ||
+        key.Equals("ComboToggle", StringComparison.OrdinalIgnoreCase) ||
+        key.StartsWith("PART_", StringComparison.OrdinalIgnoreCase) ||
+        key.Contains("Popup", StringComparison.OrdinalIgnoreCase);
 
     private static string? KeyFor(FrameworkElement control)
     {
