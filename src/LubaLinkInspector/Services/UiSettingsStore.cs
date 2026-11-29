@@ -13,13 +13,17 @@ public sealed class UiSettingsStore
     private readonly string _legacyPath = AppPaths.In("Settings", "ui-settings.json");
     private readonly Dictionary<string, string> _values = new(StringComparer.OrdinalIgnoreCase);
     private bool _restoring;
-    private bool _installed;
+    private bool _loaded;
+    private readonly HashSet<FrameworkElement> _attachedRoots = [];
 
     public void Install(FrameworkElement root)
     {
-        if (_installed) return;
-        _installed = true;
-        Load();
+        if (!_loaded)
+        {
+            _loaded = true;
+            Load();
+        }
+        if (!_attachedRoots.Add(root)) return;
         root.AddHandler(ToggleButton.CheckedEvent, new RoutedEventHandler((_, e) => SaveControl(e.OriginalSource as DependencyObject)));
         root.AddHandler(ToggleButton.UncheckedEvent, new RoutedEventHandler((_, e) => SaveControl(e.OriginalSource as DependencyObject)));
         root.AddHandler(RangeBase.ValueChangedEvent, new RoutedPropertyChangedEventHandler<double>((_, e) => SaveControl(e.OriginalSource as DependencyObject)));

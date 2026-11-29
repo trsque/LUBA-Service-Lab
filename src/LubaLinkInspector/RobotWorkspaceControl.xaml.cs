@@ -374,6 +374,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         // detached before it is hosted, so installing there restores zero
         // controls. The workspace control owns the live visual tree.
         _uiSettings.Install(this);
+        if (workspace is FrameworkElement workspaceRoot)
+            _uiSettings.Install(workspaceRoot);
 
         _robot.DeviceSeen += RobotOnDeviceSeen;
         _robot.StateChanged += RobotOnStateChanged;
