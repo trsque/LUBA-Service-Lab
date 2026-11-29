@@ -722,3 +722,8 @@
 {"time":"2026-11-29T21:56:08.0805488+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavPositioningButton","type":"Button"},"processId":42268,"version":"0.62.2.0"}
 {"time":"2026-11-29T21:56:08.6901477+00:00","level":"INFO","eventName":"ui_selection","data":{"control":"NodeTabs","selected":1},"processId":42268,"version":"0.62.2.0"}
 {"time":"2026-11-29T21:56:08.6904588+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavSystemsButton","type":"Button"},"processId":42268,"version":"0.62.2.0"}
+{"time":"2026-11-29T21:56:15.1384719+00:00","level":"INFO","eventName":"ui_selection","data":{"control":"NodeTabs","selected":1},"processId":42268,"version":"0.62.2.0"}
+{"time":"2026-11-29T21:56:15.1389103+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavLogsButton","type":"Button"},"processId":42268,"version":"0.62.2.0"}
+{"time":"2026-11-29T21:56:18.6418871+00:00","level":"INFO","eventName":"ui_selection","data":{"control":"NodeTabs","selected":1},"processId":42268,"version":"0.62.2.0"}
+{"time":"2026-11-29T21:56:18.6422942+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavForensicButton","type":"Button"},"processId":42268,"version":"0.62.2.0"}
+{"time":"2026-11-29T21:56:22.1323362+00:00","level":"INFO","eventName":"cloud_sync_completed","data":{"uploaded":20},"processId":42268,"version":"0.62.2.0"}
