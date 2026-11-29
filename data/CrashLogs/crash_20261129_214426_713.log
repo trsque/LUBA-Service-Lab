@@ -1,0 +1,26 @@
+﻿LUBA Service Lab — crash report
+Time: 2026-11-29T21:44:26.7135810+00:00
+Stage: Ошибка создания главного окна
+App version: 0.62.2.0
+OS: Microsoft Windows NT 10.0.26300.0
+64-bit process: True
+.NET: 8.0.34
+
+System.InvalidOperationException: 'System.Windows.Controls.ColumnDefinition' is not a Visual or Visual3D.
+   at MS.Internal.Media.VisualTreeUtils.AsVisual(DependencyObject element, Visual& visual, Visual3D& visual3D)
+   at System.Windows.Media.VisualTreeHelper.GetChildrenCount(DependencyObject reference)
+   at LubaLinkInspector.Services.UiSettingsStore.WalkControls(DependencyObject root, HashSet`1 visited)+MoveNext()
+   at LubaLinkInspector.Services.UiSettingsStore.WalkControls(DependencyObject root, HashSet`1 visited)+MoveNext()
+   at LubaLinkInspector.Services.UiSettingsStore.WalkControls(DependencyObject root, HashSet`1 visited)+MoveNext()
+   at LubaLinkInspector.Services.UiSettingsStore.WalkControls(DependencyObject root, HashSet`1 visited)+MoveNext()
+   at LubaLinkInspector.Services.UiSettingsStore.WalkControls(DependencyObject root, HashSet`1 visited)+MoveNext()
+   at LubaLinkInspector.Services.UiSettingsStore.WalkControls(DependencyObject root, HashSet`1 visited)+MoveNext()
+   at LubaLinkInspector.Services.UiSettingsStore.WalkControls(DependencyObject root, HashSet`1 visited)+MoveNext()
+   at LubaLinkInspector.Services.UiSettingsStore.WalkControls(DependencyObject root, HashSet`1 visited)+MoveNext()
+   at LubaLinkInspector.Services.UiSettingsStore.FindControls(DependencyObject root)+MoveNext()
+   at LubaLinkInspector.Services.UiSettingsStore.Restore(FrameworkElement root)
+   at LubaLinkInspector.Services.UiSettingsStore.Install(FrameworkElement root)
+   at LubaLinkInspector.RobotWorkspaceControl..ctor()
+   at LubaLinkInspector.MainWindow.AddWorkspace(Boolean select)
+   at LubaLinkInspector.MainWindow..ctor()
+   at LubaLinkInspector.App.OnStartup(StartupEventArgs e)
