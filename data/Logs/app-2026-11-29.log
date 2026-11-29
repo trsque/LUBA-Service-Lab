@@ -28,3 +28,6 @@
 {"time":"2026-11-29T18:44:43.1636663+00:00","level":"INFO","eventName":"cloud_sync_completed","data":{"uploaded":4},"processId":10244,"version":"0.62.2.0"}
 {"time":"2026-11-29T18:49:48.6155694+00:00","level":"INFO","eventName":"cloud_sync_completed","data":{"uploaded":4},"processId":10244,"version":"0.62.2.0"}
 {"time":"2026-11-29T18:54:54.3601833+00:00","level":"INFO","eventName":"cloud_sync_completed","data":{"uploaded":4},"processId":10244,"version":"0.62.2.0"}
+{"time":"2026-11-29T18:59:59.5334865+00:00","level":"INFO","eventName":"cloud_sync_completed","data":{"uploaded":4},"processId":10244,"version":"0.62.2.0"}
+{"time":"2026-11-29T19:00:48.3423128+00:00","level":"INFO","eventName":"robot_state_changed","data":{"state":"\u041E\u0442\u043A\u043B\u044E\u0447\u0435\u043D\u043E"},"processId":10244,"version":"0.62.2.0"}
+{"time":"2026-11-29T19:00:48.356371+00:00","level":"INFO","eventName":"application_exiting","data":{"exitCode":0},"processId":10244,"version":"0.62.2.0"}
