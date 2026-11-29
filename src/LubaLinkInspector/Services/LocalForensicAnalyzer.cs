@@ -35,9 +35,12 @@ public sealed class ForensicArchiveReport
     public string Coverage { get; set; } = "";
     public string Conclusion { get; set; } = "";
     public string McuMotorSummary { get; set; } = "AGLX MCU: нет декодируемых данных.";
+    /// <summary>Confirmed source paths used by the telemetry decoders.</summary>
+    public List<ForensicTelemetrySource> TelemetrySources { get; set; } = [];
     public long IncidentCount => Incidents.Count;
     public long Occurrences => Incidents.Sum(x => x.Occurrences);
 }
+public sealed record ForensicTelemetrySource(string Path, string Decoder, string Parameters, long Records);
 public sealed record ForensicEvidence(
     string Session, DateTimeOffset? Time, string File, long Line, string Original,
     string UnitKey = "");
@@ -426,6 +429,9 @@ public sealed class LocalForensicAnalyzer
             var aglx = await new AglxTelemetryDecoder().AnalyzeAsync(telemetrySource, ct);
             if (aglx.HasData)
             {
+                foreach (var source in aglx.Sources.OrderBy(value => value, StringComparer.OrdinalIgnoreCase))
+                    report.TelemetrySources.Add(new ForensicTelemetrySource(
+                        source, "AGLX CRC8/CRC16", "моторы, MOS, скорость, ножи, батарея", aglx.ValidFrames));
                 var w = aglx.MaxWheelTemperatures;
                 var m = aglx.MaxMosTemperatures;
                 report.McuMotorSummary =
@@ -449,6 +455,9 @@ public sealed class LocalForensicAnalyzer
                               $"пропущено/неподдержано {report.SkippedFiles:N0}, RAW изображений без разбора {report.UnparsedImageFiles:N0}, " +
                               $"бинарных файлов без интерпретации {report.UnparsedBinaryFiles:N0}. " +
                               "MINI BlackBox темы подсчитаны; их числовые поля не интерпретируются без валидированной схемы.";
+            if (report.TelemetrySources.Count > 0)
+                report.Coverage += $" Подтверждённые источники телеметрии: {report.TelemetrySources.Count:N0}; " +
+                                   "параметры AGLX учитываются только после проверки CRC8/CRC16.";
             if (report.TruncatedEventCount > 0 || report.TruncatedContextCount > 0)
                 report.Coverage += $" ВНИМАНИЕ: лимит сохранения событий ({report.TruncatedEventCount}) " +
                                    $"или контекста ({report.TruncatedContextCount}) достигнут; число инцидентов НЕПОЛНОЕ.";
