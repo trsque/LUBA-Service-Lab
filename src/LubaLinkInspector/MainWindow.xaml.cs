@@ -56,13 +56,11 @@ public partial class MainWindow : Window
             return;
         }
 
-        CloudSyncStatusText.Text = status;
         var isError = status.Contains("ошибка", StringComparison.OrdinalIgnoreCase);
         var isWorking = status.Contains("выполняется", StringComparison.OrdinalIgnoreCase);
         var color = isError ? "ErrorBrush" : isWorking ? "WarnBrush" : "AccentBrush";
         CloudSyncIcon.Foreground = (WpfBrush)FindResource(color);
-        CloudSyncStatusText.Foreground = (WpfBrush)FindResource(color);
-        CloudSyncIcon.ToolTip = status;
+        CloudSyncStatusBorder.ToolTip = $"Облачная синхронизация\n{status}";
     }
 
     private void AddRobotButton_Click(object sender, RoutedEventArgs e) => AddWorkspace(select: true);
