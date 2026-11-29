@@ -493,3 +493,10 @@
 {"time":"2026-11-29T21:11:44.7387012+00:00","level":"INFO","eventName":"ui_click","data":{"control":"DropDownToggle","type":"ToggleButton"},"processId":12316,"version":"0.62.2.0"}
 {"time":"2026-11-29T21:11:45.2962559+00:00","level":"INFO","eventName":"ui_toggle","data":{"control":"DropDownToggle","value":false},"processId":12316,"version":"0.62.2.0"}
 {"time":"2026-11-29T21:11:45.2965608+00:00","level":"INFO","eventName":"ui_click","data":{"control":"DropDownToggle","type":"ToggleButton"},"processId":12316,"version":"0.62.2.0"}
+{"time":"2026-11-29T21:11:59.0593122+00:00","level":"INFO","eventName":"cloud_sync_completed","data":{"uploaded":18},"processId":12316,"version":"0.62.2.0"}
+{"time":"2026-11-29T21:12:02.3335886+00:00","level":"INFO","eventName":"ui_selection","data":{"control":"NodeTabs","selected":1},"processId":12316,"version":"0.62.2.0"}
+{"time":"2026-11-29T21:12:02.3348797+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavStressButton","type":"Button"},"processId":12316,"version":"0.62.2.0"}
+{"time":"2026-11-29T21:12:03.2664151+00:00","level":"INFO","eventName":"ui_selection","data":{"control":"NodeTabs","selected":1},"processId":12316,"version":"0.62.2.0"}
+{"time":"2026-11-29T21:12:03.2668113+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavChargingButton","type":"Button"},"processId":12316,"version":"0.62.2.0"}
+{"time":"2026-11-29T21:12:04.2946005+00:00","level":"INFO","eventName":"ui_selection","data":{"control":"NodeTabs","selected":1},"processId":12316,"version":"0.62.2.0"}
+{"time":"2026-11-29T21:12:04.2950152+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavDischargeButton","type":"Button"},"processId":12316,"version":"0.62.2.0"}
