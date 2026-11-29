@@ -1,3 +1,0 @@
-# v0.61.93 — Discovery preflight
-
-User screenshot VA M N C L 6 A: v0.61.92 READY, but generic start guard blocked. The exact predicate is not visible from screenshot. v0.61.93 distinguishes model, active test, live motion, busy transport, no fresh state and read-only/job state. Recognizes HM442/LB2PL and retail LUBA 3 with unknown hardware (not Mini or other generation). Pauses automatic polling before waiting for in-flight diagnostics, reads fresh status via existing read-only request, requires READY or CHARGING, rejects PAUSED/active work; retains critical STOP and disconnect checks. UI records specific error in trace. Sensor auto timers skip new requests while Discovery is active. Live validation pending.
