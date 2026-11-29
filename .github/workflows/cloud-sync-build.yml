@@ -19,11 +19,21 @@ jobs:
           dotnet-version: '8.0.x'
       - name: Restore
         run: dotnet restore LubaLinkInspector.sln
-      - name: Build
-        run: dotnet build LubaLinkInspector.sln --configuration Release --no-restore -p:Platform=x64 -p:EnableWindowsTargeting=true
-      - name: Upload EXE artifact
+      - name: Publish single-file EXE
+        run: >-
+          dotnet publish src/LubaLinkInspector/LubaLinkInspector.csproj
+          --configuration Release
+          --runtime win-x64
+          --self-contained true
+          --output publish
+          -p:Platform=x64
+          -p:EnableWindowsTargeting=true
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:PublishTrimmed=false
+      - name: Upload single EXE artifact
         uses: actions/upload-artifact@v4
         with:
           name: LUBA-Service-Lab-cloud-sync-${{ github.run_number }}
-          path: src/LubaLinkInspector/bin/x64/Release/net8.0-windows10.0.19041.0/
+          path: publish/LubaLinkInspector.exe
           if-no-files-found: error
