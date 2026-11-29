@@ -370,10 +370,10 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         ActiveErrorsList.ItemsSource = _robotNotifications;
         _nodesWindow.ConfigureWorkspace(BindIpBox.Text, LogFolderBox.Text, _packets);
         _nodesWindow.SetChargingSessions([]);
-        // Install after constructor defaults are assigned, on the actual hosted
-        // visual tree. This prevents defaults from overwriting restored values.
-        if (workspace is FrameworkElement workspaceRoot)
-            _uiSettings.Install(workspaceRoot);
+        // Install on the actual workspace control. NodesWindow's root Grid is
+        // detached before it is hosted, so installing there restores zero
+        // controls. The workspace control owns the live visual tree.
+        _uiSettings.Install(this);
 
         _robot.DeviceSeen += RobotOnDeviceSeen;
         _robot.StateChanged += RobotOnStateChanged;
