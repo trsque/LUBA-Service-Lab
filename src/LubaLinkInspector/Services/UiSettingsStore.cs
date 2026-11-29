@@ -24,7 +24,11 @@ public sealed class UiSettingsStore
         window.AddHandler(RangeBase.ValueChangedEvent, new RoutedPropertyChangedEventHandler<double>((_, e) => SaveControl(e.OriginalSource as DependencyObject)));
         window.AddHandler(Selector.SelectionChangedEvent, new SelectionChangedEventHandler((_, e) => SaveControl(e.OriginalSource as DependencyObject)));
         window.AddHandler(System.Windows.Controls.Primitives.TextBoxBase.LostFocusEvent, new RoutedEventHandler((_, e) => SaveControl(e.OriginalSource as DependencyObject)));
+        // Workspace controls are created lazily after the main window is shown.
+        // Restore each control when it enters the visual tree, not only during startup.
+        window.AddHandler(FrameworkElement.LoadedEvent, new RoutedEventHandler((_, e) => RestoreControl(e.OriginalSource as DependencyObject)));
         Restore(window);
+        window.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new Action(() => Restore(window)));
     }
 
     private void Load()
@@ -45,16 +49,25 @@ public sealed class UiSettingsStore
         try
         {
             foreach (var control in FindControls(window))
+                RestoreControl(control);
+        }
+        finally { _restoring = false; }
+    }
+
+    private void RestoreControl(DependencyObject? source)
+    {
+        if (_restoring || source is not FrameworkElement control) return;
+        var key = KeyFor(control);
+        if (key is null || !_values.TryGetValue(key, out var value)) return;
+        _restoring = true;
+        try
+        {
+            switch (control)
             {
-                var key = KeyFor(control);
-                if (key is null || !_values.TryGetValue(key, out var value)) continue;
-                switch (control)
-                {
-                    case ToggleButton toggle when bool.TryParse(value, out var checkedValue): toggle.IsChecked = checkedValue; break;
-                    case Slider slider when double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var number): slider.Value = Math.Clamp(number, slider.Minimum, slider.Maximum); break;
-                    case System.Windows.Controls.TextBox textBox: textBox.Text = value; break;
-                    case System.Windows.Controls.ComboBox combo when int.TryParse(value, out var index) && index >= 0 && index < combo.Items.Count: combo.SelectedIndex = index; break;
-                }
+                case ToggleButton toggle when bool.TryParse(value, out var checkedValue): toggle.IsChecked = checkedValue; break;
+                case Slider slider when double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var number): slider.Value = Math.Clamp(number, slider.Minimum, slider.Maximum); break;
+                case System.Windows.Controls.TextBox textBox: textBox.Text = value; break;
+                case System.Windows.Controls.ComboBox combo when int.TryParse(value, out var index) && index >= 0 && index < combo.Items.Count: combo.SelectedIndex = index; break;
             }
         }
         finally { _restoring = false; }
