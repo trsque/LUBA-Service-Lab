@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.NetworkInformation;
 using System.Text;
 using System.Text.Json;
 
@@ -22,6 +23,7 @@ public sealed class GitHubCloudSyncService
     {
         _http = http ?? new HttpClient();
         _http.BaseAddress = ApiRoot;
+        _http.Timeout = TimeSpan.FromSeconds(10);
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("LUBA-Service-Lab-cloud-sync");
         _http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
         var token = Environment.GetEnvironmentVariable("LUBA_GITHUB_SYNC_TOKEN");
@@ -30,6 +32,19 @@ public sealed class GitHubCloudSyncService
     }
 
     public bool IsConfigured => _http.DefaultRequestHeaders.Authorization is not null;
+
+    public async Task<bool> IsInternetAvailableAsync(CancellationToken cancellationToken = default)
+    {
+        if (!NetworkInterface.GetIsNetworkAvailable() || !IsConfigured) return false;
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Head, "zen");
+            using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            return response.IsSuccessStatusCode;
+        }
+        catch (HttpRequestException) { return false; }
+        catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested) { return false; }
+    }
 
     public async Task<bool> PullSettingsAsync(string localPath, CancellationToken cancellationToken = default)
     {
@@ -69,7 +84,7 @@ public sealed class GitHubCloudSyncService
 
     public async Task<int> PushApplicationDataAsync(CancellationToken cancellationToken = default)
     {
-        if (!IsConfigured || !Directory.Exists(AppPaths.Root)) return 0;
+        if (!await IsInternetAvailableAsync(cancellationToken) || !Directory.Exists(AppPaths.Root)) return 0;
         var uploaded = 0;
         foreach (var file in Directory.EnumerateFiles(AppPaths.Root, "*", SearchOption.AllDirectories))
         {
