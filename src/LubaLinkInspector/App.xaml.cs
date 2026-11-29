@@ -26,6 +26,11 @@ public partial class App : System.Windows.Application
             var window = new MainWindow();
             MainWindow = window;
             window.Show();
+            _ = Task.Run(async () =>
+            {
+                try { await new GitHubCloudSyncService().PushApplicationDataAsync(); }
+                catch { /* Cloud sync must never prevent the application from starting. */ }
+            });
         }
         catch (Exception error)
         {
