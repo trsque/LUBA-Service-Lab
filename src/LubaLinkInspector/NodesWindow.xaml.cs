@@ -1909,9 +1909,13 @@ public partial class NodesWindow : Window
 
     private void RefreshFirmwareWheelDetails()
     {
-        string Row(string prefix, string label) =>
-            $"{label} speed {NumericValue(_latestWheelValues, "+0.000;-0.000;0.000", prefix + "WMSpe")} m/s · " +
-            $"phase {NumericValue(_latestWheelValues, "+0.000;-0.000;0.000", prefix + "WMCur"} RAW · T {NumericValue(_latestWheelValues, "0.0", prefix + "WMTemp")} °C";
+        string Row(string prefix, string label)
+        {
+            var speed = NumericValue(_latestWheelValues, "+0.000;-0.000;0.000", prefix + "WMSpe");
+            var phase = NumericValue(_latestWheelValues, "+0.000;-0.000;0.000", prefix + "WMCur");
+            var temperature = NumericValue(_latestWheelValues, "0.0", prefix + "WMTemp");
+            return $"{label} speed {speed} m/s · phase {phase} RAW · T {temperature} °C";
+        }
         var wAng = FiniteValue(_latestWheelValues, "WAng");
         FirmwareWheelDetailsText.Text = string.Join("\n", new[]
         {
