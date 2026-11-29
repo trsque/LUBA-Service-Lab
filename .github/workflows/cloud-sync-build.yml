@@ -1,0 +1,23 @@
+name: LUBA Service Lab — cloud-sync build
+
+on:
+  push:
+    branches: [cloud-sync]
+    paths:
+      - '.github/workflows/cloud-sync-build.yml'
+      - 'src/**'
+      - 'tools/**'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Restore
+        run: dotnet restore LubaLinkInspector.sln
+      - name: Build
+        run: dotnet build LubaLinkInspector.sln --configuration Release --no-restore -p:Platform=x64 -p:EnableWindowsTargeting=true
