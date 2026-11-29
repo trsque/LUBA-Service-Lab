@@ -276,3 +276,19 @@
 {"time":"2026-11-29T20:40:54.720241+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavDischargeButton","type":"Button"},"processId":43716,"version":"0.62.2.0"}
 {"time":"2026-11-29T20:41:09.3173996+00:00","level":"INFO","eventName":"cloud_sync_completed","data":{"uploaded":16},"processId":43716,"version":"0.62.2.0"}
 {"time":"2026-11-29T20:45:57.8411808+00:00","level":"INFO","eventName":"application_exiting","data":{"exitCode":0},"processId":43716,"version":"0.62.2.0"}
+{"time":"2026-11-29T20:46:25.2773578+00:00","level":"INFO","eventName":"application_started","data":{"args":[],"root":"C:\\Users\\GamingPC1304\\AppData\\Local\\LUBA Service Lab"},"processId":9168,"version":"0.62.2.0"}
+{"time":"2026-11-29T20:46:25.2992176+00:00","level":"INFO","eventName":"application_log_retention_applied","data":{"deletedLogs":0},"processId":9168,"version":"0.62.2.0"}
+{"time":"2026-11-29T20:46:25.7434888+00:00","level":"INFO","eventName":"workspace_selected","data":{"number":1,"robot":"\u041D\u043E\u0432\u044B\u0439 \u0440\u043E\u0431\u043E\u0442","connected":false},"processId":9168,"version":"0.62.2.0"}
+{"time":"2026-11-29T20:46:25.8734399+00:00","level":"INFO","eventName":"main_window_shown","data":{"connected":false},"processId":9168,"version":"0.62.2.0"}
+{"time":"2026-11-29T20:46:28.1100761+00:00","level":"INFO","eventName":"ui_selection","data":{"control":"NodeTabs","selected":1},"processId":9168,"version":"0.62.2.0"}
+{"time":"2026-11-29T20:46:28.1114722+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavStressButton","type":"Button"},"processId":9168,"version":"0.62.2.0"}
+{"time":"2026-11-29T20:46:28.8546939+00:00","level":"INFO","eventName":"ui_selection","data":{"control":"NodeTabs","selected":1},"processId":9168,"version":"0.62.2.0"}
+{"time":"2026-11-29T20:46:28.8550829+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavComplexButton","type":"Button"},"processId":9168,"version":"0.62.2.0"}
+{"time":"2026-11-29T20:46:29.7811062+00:00","level":"INFO","eventName":"ui_selection","data":{"control":"NodeTabs","selected":1},"processId":9168,"version":"0.62.2.0"}
+{"time":"2026-11-29T20:46:29.7814398+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavChargingButton","type":"Button"},"processId":9168,"version":"0.62.2.0"}
+{"time":"2026-11-29T20:46:31.0072541+00:00","level":"INFO","eventName":"ui_selection","data":{"control":"NodeTabs","selected":1},"processId":9168,"version":"0.62.2.0"}
+{"time":"2026-11-29T20:46:31.0075862+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavStressButton","type":"Button"},"processId":9168,"version":"0.62.2.0"}
+{"time":"2026-11-29T20:46:31.5720343+00:00","level":"INFO","eventName":"ui_selection","data":{"control":"NodeTabs","selected":1},"processId":9168,"version":"0.62.2.0"}
+{"time":"2026-11-29T20:46:31.5723678+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavChargingButton","type":"Button"},"processId":9168,"version":"0.62.2.0"}
+{"time":"2026-11-29T20:46:33.5332102+00:00","level":"INFO","eventName":"ui_selection","data":{"control":"NodeTabs","selected":1},"processId":9168,"version":"0.62.2.0"}
+{"time":"2026-11-29T20:46:33.533554+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavDischargeButton","type":"Button"},"processId":9168,"version":"0.62.2.0"}
