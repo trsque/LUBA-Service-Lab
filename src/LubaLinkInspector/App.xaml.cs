@@ -1,5 +1,7 @@
 using System.Text;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Threading;
 using LubaLinkInspector.Services;
 
@@ -37,6 +39,7 @@ public partial class App : System.Windows.Application
             }
             var window = new MainWindow();
             MainWindow = window;
+            InstallUiJournal(window);
             window.Show();
             AppLogger.Info("main_window_shown", new { connected = false });
             _cloudSyncLoop = Task.Run(() => RunCloudSyncLoopAsync(_cloudSyncCancellation.Token));
@@ -47,6 +50,38 @@ public partial class App : System.Windows.Application
             ShowFatalError("Ошибка создания главного окна", error);
         }
     }
+
+    private static void InstallUiJournal(Window window)
+    {
+        window.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler((_, args) =>
+        {
+            if (args.OriginalSource is ButtonBase button)
+                AppLogger.Info("ui_click", new { control = ControlName(button), type = button.GetType().Name });
+        }));
+        window.AddHandler(ToggleButton.CheckedEvent, new RoutedEventHandler((_, args) =>
+        {
+            if (args.OriginalSource is ToggleButton toggle)
+                AppLogger.Info("ui_toggle", new { control = ControlName(toggle), value = true });
+        }));
+        window.AddHandler(ToggleButton.UncheckedEvent, new RoutedEventHandler((_, args) =>
+        {
+            if (args.OriginalSource is ToggleButton toggle)
+                AppLogger.Info("ui_toggle", new { control = ControlName(toggle), value = false });
+        }));
+        window.AddHandler(Selector.SelectionChangedEvent, new SelectionChangedEventHandler((_, args) =>
+        {
+            if (args.OriginalSource is Selector selector && args.AddedItems.Count > 0)
+                AppLogger.Info("ui_selection", new { control = ControlName(selector), selected = args.AddedItems.Count });
+        }));
+        window.AddHandler(TextBoxBase.LostFocusEvent, new RoutedEventHandler((_, args) =>
+        {
+            if (args.OriginalSource is TextBoxBase textBox)
+                AppLogger.Info("ui_text_committed", new { control = ControlName(textBox), length = textBox is TextBox input ? input.Text.Length : 0 });
+        }));
+    }
+
+    private static string ControlName(FrameworkElement control) =>
+        string.IsNullOrWhiteSpace(control.Name) ? control.GetType().Name : control.Name;
 
     protected override void OnExit(ExitEventArgs e)
     {
