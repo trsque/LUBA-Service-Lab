@@ -31,9 +31,11 @@ jobs:
           -p:PublishSingleFile=true
           -p:IncludeNativeLibrariesForSelfExtract=true
           -p:PublishTrimmed=false
-      - name: Upload single EXE artifact
-        uses: actions/upload-artifact@v4
+      - name: Publish direct EXE release asset
+        uses: softprops/action-gh-release@v2
         with:
-          name: LUBA-Service-Lab-cloud-sync-${{ github.run_number }}
-          path: publish/LubaLinkInspector.exe
-          if-no-files-found: error
+          tag_name: cloud-sync-build-${{ github.run_number }}
+          name: LUBA Service Lab cloud-sync build ${{ github.run_number }}
+          prerelease: true
+          generate_release_notes: false
+          files: publish/LubaLinkInspector.exe
