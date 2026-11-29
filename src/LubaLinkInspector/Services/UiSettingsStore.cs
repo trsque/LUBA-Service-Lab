@@ -166,9 +166,12 @@ public sealed class UiSettingsStore
             element is ToggleButton or Slider or System.Windows.Controls.TextBox or System.Windows.Controls.ComboBox)
             yield return element;
 
-        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
-            foreach (var item in WalkControls(VisualTreeHelper.GetChild(root, i), visited))
-                yield return item;
+        if (root is Visual or Visual3D)
+        {
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+                foreach (var item in WalkControls(VisualTreeHelper.GetChild(root, i), visited))
+                    yield return item;
+        }
 
         foreach (var logicalChild in LogicalTreeHelper.GetChildren(root))
             if (logicalChild is DependencyObject child)
