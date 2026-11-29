@@ -67,6 +67,29 @@ public sealed class GitHubCloudSyncService
         return response.IsSuccessStatusCode;
     }
 
+    public async Task<int> PushApplicationDataAsync(CancellationToken cancellationToken = default)
+    {
+        if (!IsConfigured || !Directory.Exists(AppPaths.Root)) return 0;
+        var uploaded = 0;
+        foreach (var file in Directory.EnumerateFiles(AppPaths.Root, "*", SearchOption.AllDirectories))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var relative = Path.GetRelativePath(AppPaths.Root, file).Replace('\\', '/');
+            if (ShouldSkip(relative) || new FileInfo(file).Length > 90L * 1024 * 1024) continue;
+            if (await PushFileAsync(file, "data/" + relative, "sync: " + relative, cancellationToken)) uploaded++;
+        }
+        return uploaded;
+    }
+
+    private static bool ShouldSkip(string relativePath)
+    {
+        var normalized = relativePath.Replace('\\', '/');
+        return normalized.StartsWith("Upload Archive/", StringComparison.OrdinalIgnoreCase) ||
+               normalized.StartsWith("AI/staging/", StringComparison.OrdinalIgnoreCase) ||
+               normalized.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase) ||
+               normalized.EndsWith(".migrate_", StringComparison.OrdinalIgnoreCase);
+    }
+
     private async Task<byte[]?> DownloadAsync(string remotePath, CancellationToken cancellationToken)
     {
         var json = await GetJsonAsync($"repos/{Owner}/{Repository}/contents/{Uri.EscapeDataString(remotePath)}?ref={Uri.EscapeDataString(Branch)}", cancellationToken);
