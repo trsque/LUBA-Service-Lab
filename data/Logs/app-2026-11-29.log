@@ -2,3 +2,6 @@
 {"time":"2026-11-29T18:09:36.1257632+00:00","level":"INFO","eventName":"application_log_retention_applied","data":{"deletedLogs":0},"processId":44384,"version":"0.43.0.0"}
 {"time":"2026-11-29T18:09:37.1444455+00:00","level":"INFO","eventName":"main_window_shown","data":{"connected":false},"processId":44384,"version":"0.43.0.0"}
 {"time":"2026-11-29T18:09:41.8484951+00:00","level":"INFO","eventName":"cloud_sync_completed","data":{"uploaded":3},"processId":44384,"version":"0.43.0.0"}
+{"time":"2026-11-29T18:14:45.9436537+00:00","level":"INFO","eventName":"cloud_sync_completed","data":{"uploaded":3},"processId":44384,"version":"0.43.0.0"}
+{"time":"2026-11-29T18:15:17.2221429+00:00","level":"INFO","eventName":"robot_state_changed","data":{"state":"\u041E\u0442\u043A\u043B\u044E\u0447\u0435\u043D\u043E"},"processId":44384,"version":"0.43.0.0"}
+{"time":"2026-11-29T18:15:17.2312098+00:00","level":"INFO","eventName":"application_exiting","data":{"exitCode":0},"processId":44384,"version":"0.43.0.0"}
