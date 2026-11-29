@@ -43,8 +43,27 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        App.CloudSyncStatusChanged += OnCloudSyncStatusChanged;
+        Closed += (_, _) => App.CloudSyncStatusChanged -= OnCloudSyncStatusChanged;
         Title = $"LUBA Service Lab v{typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "—"}";
         AddWorkspace(select: true);
+    }
+
+    private void OnCloudSyncStatusChanged(string status)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            _ = Dispatcher.BeginInvoke(new Action(() => OnCloudSyncStatusChanged(status)));
+            return;
+        }
+
+        CloudSyncStatusText.Text = status;
+        var isError = status.Contains("ошибка", StringComparison.OrdinalIgnoreCase);
+        var isWorking = status.Contains("выполняется", StringComparison.OrdinalIgnoreCase);
+        var color = isError ? "ErrorBrush" : isWorking ? "WarnBrush" : "AccentBrush";
+        CloudSyncIcon.Foreground = (WpfBrush)FindResource(color);
+        CloudSyncStatusText.Foreground = (WpfBrush)FindResource(color);
+        CloudSyncIcon.ToolTip = status;
     }
 
     private void AddRobotButton_Click(object sender, RoutedEventArgs e) => AddWorkspace(select: true);
