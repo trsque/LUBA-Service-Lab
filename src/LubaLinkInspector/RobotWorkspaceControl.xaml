@@ -164,7 +164,7 @@
                                     <PasswordBox x:Name="RobotWifiPasswordBox" Height="30" Background="#091827"
                                                  Foreground="White" BorderBrush="#38526C" Padding="6,4"/>
                                     <CheckBox x:Name="RobotWifiRememberPasswordCheck"
-                                              Content="Запомнить пароль в Windows" IsChecked="True"
+                                              Content="Запомнить пароль в Windows"
                                               Margin="0,7,0,0" Foreground="#B6CBE2"/>
                                     <Button x:Name="RobotWifiForgetPasswordButton" Content="Забыть пароль этой сети"
                                             IsEnabled="False" Click="RobotWifiForgetPasswordButton_Click"
@@ -417,9 +417,9 @@
             <TextBlock x:Name="BmsLevelText" /><TextBlock x:Name="BmsCapacityText" /><TextBlock x:Name="BmsTemperatureText" />
             <TextBlock x:Name="BmsCyclesText" /><TextBlock x:Name="BmsCellsText" /><TextBlock x:Name="BmsProtectionText" />
             <TextBlock x:Name="StationTemperatureText" /><TextBlock x:Name="StationTemperatureStatusText" />
-            <Button x:Name="BatteryButton" /><CheckBox x:Name="AutoPollCheckBox" IsChecked="True" />
+            <Button x:Name="BatteryButton" /><CheckBox x:Name="AutoPollCheckBox" />
             <TextBlock x:Name="AutoPollStatusText" />
-            <Slider x:Name="LiftHeightSlider" Minimum="25" Maximum="70" Value="70" />
+            <Slider x:Name="LiftHeightSlider" Minimum="25" Maximum="70" />
             <Button x:Name="SetLiftHeightButton" /><TextBlock x:Name="LiftActualHeightText" />
             <CheckBox x:Name="CutterSafetyCheckBox" /><Button x:Name="StartCuttersButton" />
             <Button x:Name="StopCuttersButton" /><TextBlock x:Name="CutterTestStatusText" />

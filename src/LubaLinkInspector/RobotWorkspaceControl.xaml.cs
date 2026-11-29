@@ -368,8 +368,6 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         // The Notifications popup is a journal, like MamoSuite Error Code Prompt:
         // keep every robot event/occurrence, not only the currently-active set.
         ActiveErrorsList.ItemsSource = _robotNotifications;
-        BindIpBox.Text = DetectLocalIpv4() ?? "192.168.1.10";
-        LogFolderBox.Text = Path.Combine(AppPaths.Root, "Logs");
         _nodesWindow.ConfigureWorkspace(BindIpBox.Text, LogFolderBox.Text, _packets);
         _nodesWindow.SetChargingSessions([]);
         // Install after constructor defaults are assigned, on the actual hosted
