@@ -421,7 +421,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         }
         if (DeviceList.SelectedItem is not BleDeviceItem device)
         {
-            MessageBox.Show(OwnerWindow, "Выберите робота в списке.", "LUBA Link Inspector");
+            MessageBox.Show(OwnerWindow, "Выберите робота в списке.", "LUBA Service Lab");
             return;
         }
 
@@ -1060,7 +1060,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         if (!_robot.IsConnected)
         {
             CaptureUiMarker("ACTUATOR BLOCKED · CUTTING", "BLE disconnected");
-            MessageBox.Show(OwnerWindow, "Сначала подключитесь к роботу.", "LUBA Link Inspector");
+            MessageBox.Show(OwnerWindow, "Сначала подключитесь к роботу.", "LUBA Service Lab");
             return;
         }
         if (_wheelsStartedByApp)
@@ -1169,7 +1169,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         if (!_robot.IsConnected)
         {
             CaptureUiMarker("ACTUATOR BLOCKED · WHEELS", "BLE disconnected");
-            MessageBox.Show(OwnerWindow, "Сначала подключитесь к роботу.", "LUBA Link Inspector");
+            MessageBox.Show(OwnerWindow, "Сначала подключитесь к роботу.", "LUBA Service Lab");
             return;
         }
         if (_cuttersStartedByApp)
@@ -2280,7 +2280,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     {
         if (!_robot.IsConnected)
         {
-            MessageBox.Show(OwnerWindow, "Сначала подключитесь к роботу.", "LUBA Link Inspector");
+            MessageBox.Show(OwnerWindow, "Сначала подключитесь к роботу.", "LUBA Service Lab");
             return null;
         }
 
@@ -4172,7 +4172,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         catch (Exception exception)
         {
             AppLogger.Error("ui_action_failed", exception, new { action = actionName });
-            MessageBox.Show(OwnerWindow, exception.Message, "LUBA Link Inspector", MessageBoxButton.OK,
+            MessageBox.Show(OwnerWindow, exception.Message, "LUBA Service Lab", MessageBoxButton.OK,
                 MessageBoxImage.Error);
         }
     }
