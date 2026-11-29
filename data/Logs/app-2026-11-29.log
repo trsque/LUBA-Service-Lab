@@ -155,3 +155,9 @@
 {"time":"2026-11-29T19:34:09.6982374+00:00","level":"INFO","eventName":"ui_toggle","data":{"control":"DischargeWheelTemperatureSeriesCheckBox","value":false},"processId":12580,"version":"0.62.2.0"}
 {"time":"2026-11-29T19:34:09.6986471+00:00","level":"INFO","eventName":"ui_toggle","data":{"control":"DischargeWheelsCheckBox","value":false},"processId":12580,"version":"0.62.2.0"}
 {"time":"2026-11-29T19:34:09.6991992+00:00","level":"INFO","eventName":"ui_click","data":{"control":"DischargeWheelsCheckBox","type":"CheckBox"},"processId":12580,"version":"0.62.2.0"}
+{"time":"2026-11-29T19:34:10.5286092+00:00","level":"INFO","eventName":"ui_toggle","data":{"control":"DischargeTimeLimitCheckBox","value":true},"processId":12580,"version":"0.62.2.0"}
+{"time":"2026-11-29T19:34:10.5291435+00:00","level":"INFO","eventName":"ui_click","data":{"control":"DischargeTimeLimitCheckBox","type":"CheckBox"},"processId":12580,"version":"0.62.2.0"}
+{"time":"2026-11-29T19:34:11.1484501+00:00","level":"INFO","eventName":"ui_toggle","data":{"control":"DischargeSocLimitCheckBox","value":true},"processId":12580,"version":"0.62.2.0"}
+{"time":"2026-11-29T19:34:11.1489212+00:00","level":"INFO","eventName":"ui_click","data":{"control":"DischargeSocLimitCheckBox","type":"CheckBox"},"processId":12580,"version":"0.62.2.0"}
+{"time":"2026-11-29T19:34:21.8010704+00:00","level":"INFO","eventName":"cloud_sync_completed","data":{"uploaded":16},"processId":12580,"version":"0.62.2.0"}
+{"time":"2026-11-29T19:34:26.0804015+00:00","level":"INFO","eventName":"application_exiting","data":{"exitCode":0},"processId":12580,"version":"0.62.2.0"}
