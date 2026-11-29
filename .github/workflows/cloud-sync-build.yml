@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/cloud-sync-build.yml'
+      - 'CHANGELOG.md'
       - 'src/**'
       - 'tools/**'
   workflow_dispatch:
@@ -44,6 +45,7 @@ jobs:
           name: LUBA Service Lab main build ${{ github.run_number }}
           prerelease: true
           generate_release_notes: false
+          body: "Полная накопительная история изменений: https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md"
           files: publish/LUBA Service Lab.exe
       - name: Keep only the latest release
         shell: pwsh
