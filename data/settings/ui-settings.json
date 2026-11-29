@@ -1,0 +1,15 @@
+{
+  "DischargeWheelSpeedSlider": "0.2",
+  "DischargeWheelCurrentSeriesCheckBox": "False",
+  "DischargeWheelSpeedSeriesCheckBox": "False",
+  "DischargeWheelTemperatureSeriesCheckBox": "False",
+  "DischargeWheelsCheckBox": "False",
+  "DischargeCutterSpeedSeriesCheckBox": "False",
+  "DischargeCutterTemperatureSeriesCheckBox": "False",
+  "DischargeCuttersCheckBox": "False",
+  "DischargeActuatorCurrentSeriesCheckBox": "False",
+  "DischargeLiftTemperatureSeriesCheckBox": "False",
+  "DischargeIncludeLiftCheckBox": "False",
+  "DischargeSocLimitCheckBox": "True",
+  "DischargeTimeLimitCheckBox": "True"
+}
