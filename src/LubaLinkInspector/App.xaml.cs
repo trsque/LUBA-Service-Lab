@@ -8,6 +8,8 @@ namespace LubaLinkInspector;
 public partial class App : System.Windows.Application
 {
     private int _fatalErrorHandled;
+    private readonly CancellationTokenSource _cloudSyncCancellation = new();
+    private Task? _cloudSyncLoop;
 
     public App()
     {
@@ -26,15 +28,40 @@ public partial class App : System.Windows.Application
             var window = new MainWindow();
             MainWindow = window;
             window.Show();
-            _ = Task.Run(async () =>
-            {
-                try { await new GitHubCloudSyncService().PushApplicationDataAsync(); }
-                catch { /* Cloud sync must never prevent the application from starting. */ }
-            });
+            _cloudSyncLoop = Task.Run(() => RunCloudSyncLoopAsync(_cloudSyncCancellation.Token));
         }
         catch (Exception error)
         {
             ShowFatalError("Ошибка создания главного окна", error);
+        }
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _cloudSyncCancellation.Cancel();
+        try
+        {
+            Task.Run(async () =>
+            {
+                try { await new GitHubCloudSyncService().PushApplicationDataAsync(); }
+                catch { }
+            }).Wait(TimeSpan.FromSeconds(20));
+        }
+        catch { }
+        _cloudSyncCancellation.Dispose();
+        base.OnExit(e);
+    }
+
+    private static async Task RunCloudSyncLoopAsync(CancellationToken cancellationToken)
+    {
+        var sync = new GitHubCloudSyncService();
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            try { await sync.PushApplicationDataAsync(cancellationToken); }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return; }
+            catch { }
+            try { await Task.Delay(TimeSpan.FromMinutes(5), cancellationToken); }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return; }
         }
     }
 
