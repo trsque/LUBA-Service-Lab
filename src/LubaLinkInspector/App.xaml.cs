@@ -25,6 +25,11 @@ public partial class App : System.Windows.Application
         {
             AppPaths.MigrateLegacy();
             _ = new CloudSyncRetentionService().DeleteExpiredApplicationLogs();
+            if (!GitHubTokenStore.HasToken)
+            {
+                var tokenWindow = new GitHubTokenPromptWindow();
+                tokenWindow.ShowDialog();
+            }
             var window = new MainWindow();
             MainWindow = window;
             window.Show();
