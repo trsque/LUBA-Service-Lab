@@ -18,6 +18,7 @@ namespace LubaLinkInspector;
 public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 {
     public event EventHandler? WorkspaceHeaderChanged;
+    private readonly UiSettingsStore _uiSettings = new();
 
     private Window OwnerWindow => Window.GetWindow(this) ?? System.Windows.Application.Current.MainWindow
         ?? throw new InvalidOperationException("Robot workspace is not attached to a window.");
@@ -371,6 +372,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         LogFolderBox.Text = Path.Combine(AppPaths.Root, "Logs");
         _nodesWindow.ConfigureWorkspace(BindIpBox.Text, LogFolderBox.Text, _packets);
         _nodesWindow.SetChargingSessions([]);
+        // Install after constructor defaults are assigned, on the actual hosted
+        // visual tree. This prevents defaults from overwriting restored values.
+        _uiSettings.Install(this);
 
         _robot.DeviceSeen += RobotOnDeviceSeen;
         _robot.StateChanged += RobotOnStateChanged;

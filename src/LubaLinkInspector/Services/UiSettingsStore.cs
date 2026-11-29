@@ -14,22 +14,22 @@ public sealed class UiSettingsStore
     private bool _restoring;
     private bool _installed;
 
-    public void Install(Window window)
+    public void Install(FrameworkElement root)
     {
         if (_installed) return;
         _installed = true;
         Load();
-        window.AddHandler(ToggleButton.CheckedEvent, new RoutedEventHandler((_, e) => SaveControl(e.OriginalSource as DependencyObject)));
-        window.AddHandler(ToggleButton.UncheckedEvent, new RoutedEventHandler((_, e) => SaveControl(e.OriginalSource as DependencyObject)));
-        window.AddHandler(RangeBase.ValueChangedEvent, new RoutedPropertyChangedEventHandler<double>((_, e) => SaveControl(e.OriginalSource as DependencyObject)));
-        window.AddHandler(Selector.SelectionChangedEvent, new SelectionChangedEventHandler((_, e) => SaveControl(e.OriginalSource as DependencyObject)));
-        window.AddHandler(System.Windows.Controls.Primitives.TextBoxBase.LostFocusEvent, new RoutedEventHandler((_, e) => SaveControl(e.OriginalSource as DependencyObject)));
-        window.Closing += (_, _) => Flush(window);
+        root.AddHandler(ToggleButton.CheckedEvent, new RoutedEventHandler((_, e) => SaveControl(e.OriginalSource as DependencyObject)));
+        root.AddHandler(ToggleButton.UncheckedEvent, new RoutedEventHandler((_, e) => SaveControl(e.OriginalSource as DependencyObject)));
+        root.AddHandler(RangeBase.ValueChangedEvent, new RoutedPropertyChangedEventHandler<double>((_, e) => SaveControl(e.OriginalSource as DependencyObject)));
+        root.AddHandler(Selector.SelectionChangedEvent, new SelectionChangedEventHandler((_, e) => SaveControl(e.OriginalSource as DependencyObject)));
+        root.AddHandler(System.Windows.Controls.Primitives.TextBoxBase.LostFocusEvent, new RoutedEventHandler((_, e) => SaveControl(e.OriginalSource as DependencyObject)));
         // Workspace controls are created lazily after the main window is shown.
         // Restore each control when it enters the visual tree, not only during startup.
-        window.AddHandler(FrameworkElement.LoadedEvent, new RoutedEventHandler((_, e) => RestoreControl(e.OriginalSource as DependencyObject)));
-        Restore(window);
-        window.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new Action(() => Restore(window)));
+        root.AddHandler(FrameworkElement.LoadedEvent, new RoutedEventHandler((_, e) => RestoreControl(e.OriginalSource as DependencyObject)));
+        if (root is Window window) window.Closing += (_, _) => Flush(root);
+        Restore(root);
+        root.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new Action(() => Restore(root)));
     }
 
     private void Load()
@@ -49,12 +49,12 @@ public sealed class UiSettingsStore
         catch (Exception error) { AppLogger.Warning("ui_settings_load_failed", new { error = error.Message }); }
     }
 
-    private void Restore(Window window)
+    private void Restore(FrameworkElement root)
     {
         _restoring = true;
         try
         {
-            foreach (var control in FindControls(window))
+            foreach (var control in FindControls(root))
                 RestoreControl(control);
         }
         finally { _restoring = false; }
@@ -97,10 +97,10 @@ public sealed class UiSettingsStore
         Persist();
     }
 
-    private void Flush(Window window)
+    private void Flush(FrameworkElement root)
     {
         if (_restoring) return;
-        foreach (var control in FindControls(window)) SaveControl(control);
+        foreach (var control in FindControls(root)) SaveControl(control);
         Persist();
     }
 
