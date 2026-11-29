@@ -407,3 +407,4 @@
 {"time":"2026-11-29T20:58:22.6364941+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavChargingButton","type":"Button"},"processId":12928,"version":"0.62.2.0"}
 {"time":"2026-11-29T20:58:23.2002986+00:00","level":"INFO","eventName":"ui_selection","data":{"control":"NodeTabs","selected":1},"processId":12928,"version":"0.62.2.0"}
 {"time":"2026-11-29T20:58:23.2006698+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavDischargeButton","type":"Button"},"processId":12928,"version":"0.62.2.0"}
+{"time":"2026-11-29T20:58:39.5277605+00:00","level":"INFO","eventName":"cloud_sync_completed","data":{"uploaded":17},"processId":12928,"version":"0.62.2.0"}
