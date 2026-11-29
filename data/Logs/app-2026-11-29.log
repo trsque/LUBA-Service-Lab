@@ -512,3 +512,23 @@
 {"time":"2026-11-29T21:29:53.085573+00:00","level":"INFO","eventName":"ui_toggle","data":{"control":"AutoPollCheckBox","value":true},"processId":21648,"version":"0.62.2.0"}
 {"time":"2026-11-29T21:29:53.0868685+00:00","level":"INFO","eventName":"ui_settings_restored","data":{"path":"C:\\Users\\GamingPC1304\\AppData\\Local\\LUBA Service Lab\\Settings\\app-settings.json","root":"RobotWorkspaceControl","restored":8},"processId":21648,"version":"0.62.2.0"}
 {"time":"2026-11-29T21:29:53.0873816+00:00","level":"INFO","eventName":"ui_settings_restored","data":{"path":"C:\\Users\\GamingPC1304\\AppData\\Local\\LUBA Service Lab\\Settings\\app-settings.json","root":"RobotWorkspaceControl","restored":8},"processId":21648,"version":"0.62.2.0"}
+{"time":"2026-11-29T21:30:16.6721145+00:00","level":"INFO","eventName":"ui_selection","data":{"control":"NodeTabs","selected":1},"processId":21648,"version":"0.62.2.0"}
+{"time":"2026-11-29T21:30:16.6739054+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavChargingButton","type":"Button"},"processId":21648,"version":"0.62.2.0"}
+{"time":"2026-11-29T21:30:17.5864336+00:00","level":"INFO","eventName":"ui_selection","data":{"control":"NodeTabs","selected":1},"processId":21648,"version":"0.62.2.0"}
+{"time":"2026-11-29T21:30:17.5868349+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavDischargeButton","type":"Button"},"processId":21648,"version":"0.62.2.0"}
+{"time":"2026-11-29T21:30:20.7719235+00:00","level":"INFO","eventName":"cloud_sync_completed","data":{"uploaded":18},"processId":21648,"version":"0.62.2.0"}
+{"time":"2026-11-29T21:30:25.2743722+00:00","level":"INFO","eventName":"ui_toggle","data":{"control":"DischargeWheelCurrentSeriesCheckBox","value":false},"processId":21648,"version":"0.62.2.0"}
+{"time":"2026-11-29T21:30:25.2751992+00:00","level":"INFO","eventName":"ui_toggle","data":{"control":"DischargeWheelSpeedSeriesCheckBox","value":false},"processId":21648,"version":"0.62.2.0"}
+{"time":"2026-11-29T21:30:25.2760522+00:00","level":"INFO","eventName":"ui_toggle","data":{"control":"DischargeWheelTemperatureSeriesCheckBox","value":false},"processId":21648,"version":"0.62.2.0"}
+{"time":"2026-11-29T21:30:25.276847+00:00","level":"INFO","eventName":"ui_toggle","data":{"control":"DischargeLiftTemperatureSeriesCheckBox","value":false},"processId":21648,"version":"0.62.2.0"}
+{"time":"2026-11-29T21:30:25.2776227+00:00","level":"INFO","eventName":"ui_toggle","data":{"control":"DischargeCuttersCheckBox","value":true},"processId":21648,"version":"0.62.2.0"}
+{"time":"2026-11-29T21:30:25.2777821+00:00","level":"INFO","eventName":"ui_click","data":{"control":"DischargeCuttersCheckBox","type":"CheckBox"},"processId":21648,"version":"0.62.2.0"}
+{"time":"2026-11-29T21:30:25.7747425+00:00","level":"INFO","eventName":"ui_toggle","data":{"control":"DischargeWheelCurrentSeriesCheckBox","value":true},"processId":21648,"version":"0.62.2.0"}
+{"time":"2026-11-29T21:30:25.77554+00:00","level":"INFO","eventName":"ui_toggle","data":{"control":"DischargeWheelSpeedSeriesCheckBox","value":true},"processId":21648,"version":"0.62.2.0"}
+{"time":"2026-11-29T21:30:25.7764591+00:00","level":"INFO","eventName":"ui_toggle","data":{"control":"DischargeWheelTemperatureSeriesCheckBox","value":true},"processId":21648,"version":"0.62.2.0"}
+{"time":"2026-11-29T21:30:25.7774373+00:00","level":"INFO","eventName":"ui_toggle","data":{"control":"DischargeWheelsCheckBox","value":true},"processId":21648,"version":"0.62.2.0"}
+{"time":"2026-11-29T21:30:25.7776255+00:00","level":"INFO","eventName":"ui_click","data":{"control":"DischargeWheelsCheckBox","type":"CheckBox"},"processId":21648,"version":"0.62.2.0"}
+{"time":"2026-11-29T21:30:26.3900115+00:00","level":"INFO","eventName":"ui_toggle","data":{"control":"DischargeLiftTemperatureSeriesCheckBox","value":true},"processId":21648,"version":"0.62.2.0"}
+{"time":"2026-11-29T21:30:26.3908299+00:00","level":"INFO","eventName":"ui_toggle","data":{"control":"DischargeIncludeLiftCheckBox","value":true},"processId":21648,"version":"0.62.2.0"}
+{"time":"2026-11-29T21:30:26.3910039+00:00","level":"INFO","eventName":"ui_click","data":{"control":"DischargeIncludeLiftCheckBox","type":"CheckBox"},"processId":21648,"version":"0.62.2.0"}
+{"time":"2026-11-29T21:30:31.3690228+00:00","level":"INFO","eventName":"application_exiting","data":{"exitCode":0},"processId":21648,"version":"0.62.2.0"}
