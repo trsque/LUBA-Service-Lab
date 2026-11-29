@@ -229,3 +229,11 @@
 {"time":"2026-11-29T20:31:15.9035172+00:00","level":"INFO","eventName":"cloud_sync_completed","data":{"uploaded":16},"processId":45832,"version":"0.62.2.0"}
 {"time":"2026-11-29T20:36:37.8054329+00:00","level":"INFO","eventName":"cloud_sync_completed","data":{"uploaded":16},"processId":45832,"version":"0.62.2.0"}
 {"time":"2026-11-29T20:38:50.7163837+00:00","level":"INFO","eventName":"application_exiting","data":{"exitCode":0},"processId":45832,"version":"0.62.2.0"}
+{"time":"2026-11-29T20:39:18.2098071+00:00","level":"INFO","eventName":"application_started","data":{"args":[],"root":"C:\\Users\\GamingPC1304\\AppData\\Local\\LUBA Service Lab"},"processId":21940,"version":"0.62.2.0"}
+{"time":"2026-11-29T20:39:18.2416894+00:00","level":"INFO","eventName":"application_log_retention_applied","data":{"deletedLogs":0},"processId":21940,"version":"0.62.2.0"}
+{"time":"2026-11-29T20:39:19.2434508+00:00","level":"INFO","eventName":"workspace_selected","data":{"number":1,"robot":"\u041D\u043E\u0432\u044B\u0439 \u0440\u043E\u0431\u043E\u0442","connected":false},"processId":21940,"version":"0.62.2.0"}
+{"time":"2026-11-29T20:39:19.3841122+00:00","level":"INFO","eventName":"main_window_shown","data":{"connected":false},"processId":21940,"version":"0.62.2.0"}
+{"time":"2026-11-29T20:39:27.1502272+00:00","level":"INFO","eventName":"ui_selection","data":{"control":"NodeTabs","selected":1},"processId":21940,"version":"0.62.2.0"}
+{"time":"2026-11-29T20:39:27.1518715+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavWheelButton","type":"Button"},"processId":21940,"version":"0.62.2.0"}
+{"time":"2026-11-29T20:39:28.5692153+00:00","level":"INFO","eventName":"ui_selection","data":{"control":"NodeTabs","selected":1},"processId":21940,"version":"0.62.2.0"}
+{"time":"2026-11-29T20:39:28.5698768+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavCuttingButton","type":"Button"},"processId":21940,"version":"0.62.2.0"}
