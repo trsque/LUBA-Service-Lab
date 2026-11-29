@@ -22,6 +22,7 @@ public partial class App : System.Windows.Application
         try
         {
             AppPaths.MigrateLegacy();
+            _ = new CloudSyncRetentionService().DeleteExpiredApplicationLogs();
             var window = new MainWindow();
             MainWindow = window;
             window.Show();
