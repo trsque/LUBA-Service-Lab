@@ -56,7 +56,7 @@ public sealed class UiSettingsStore
 
     private void RestoreControl(DependencyObject? source)
     {
-        if (_restoring || source is not FrameworkElement control) return;
+        if (source is not FrameworkElement control) return;
         var key = KeyFor(control);
         if (key is null || !_values.TryGetValue(key, out var value)) return;
         _restoring = true;
