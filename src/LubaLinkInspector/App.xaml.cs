@@ -21,7 +21,7 @@ public partial class App : System.Windows.Application
         TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
     }
 
-    protected override void OnStartup(StartupEventArgs e)
+    protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
         try
@@ -37,6 +37,10 @@ public partial class App : System.Windows.Application
                 var tokenWindow = new GitHubTokenPromptWindow();
                 tokenWindow.ShowDialog();
             }
+            // Settings are synchronized before any workspace is constructed.
+            // This guarantees that the last cloud version is the one restored
+            // by UiSettingsStore after the visual tree becomes idle.
+            await PullSettingsBeforeUiAsync();
             var window = new MainWindow();
             MainWindow = window;
             InstallUiJournal(window);
@@ -48,6 +52,33 @@ public partial class App : System.Windows.Application
         {
             AppLogger.Error("startup_failed", error);
             ShowFatalError("Ошибка создания главного окна", error);
+        }
+    }
+
+    private static async Task PullSettingsBeforeUiAsync()
+    {
+        var localPath = AppPaths.In("Settings", "app-settings.json");
+        try
+        {
+            var sync = new GitHubCloudSyncService();
+            if (!sync.IsConfigured)
+            {
+                AppLogger.Info("cloud_settings_pull_skipped", new { reason = "not_configured", path = localPath });
+                return;
+            }
+
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+            var pulled = await sync.PullSettingsAsync(localPath, timeout.Token);
+            AppLogger.Info("cloud_settings_pull_completed", new { pulled, path = localPath });
+        }
+        catch (OperationCanceledException)
+        {
+            AppLogger.Warning("cloud_settings_pull_timeout", new { path = localPath });
+        }
+        catch (Exception error)
+        {
+            // Local settings remain authoritative when cloud access is unavailable.
+            AppLogger.Warning("cloud_settings_pull_failed", new { path = localPath, error = error.Message });
         }
     }
 
