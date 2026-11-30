@@ -13,6 +13,8 @@ namespace LubaLinkInspector.Services;
 /// </summary>
 public sealed class GitHubCloudSyncService
 {
+    public static event Action<string>? ProgressChanged;
+    private static void Report(string message) => ProgressChanged?.Invoke(message);
     private const string Owner = "trsque";
     private const string Repository = "LUBA-Service-Lab";
     private const string Branch = "cloud-sync";
