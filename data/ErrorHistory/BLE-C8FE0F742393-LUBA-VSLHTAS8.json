@@ -1,0 +1,239 @@
+{
+  "RobotName": "Luba-VSLHTAS8",
+  "UpdatedAt": "2026-11-11T16:15:19.453537+00:00",
+  "DeclaredCount": null,
+  "FormatVersion": 2,
+  "Entries": [
+    {
+      "Time": "2026-11-10T09:24:56+00:00",
+      "Code": 9010,
+      "Name": "Embedded module process OOM crash",
+      "Recommendation": "Please contact the R\u0026D personnel for analysis and confirmation, and upload the logs.",
+      "Node": "\u0421\u0438\u0441\u0442\u0435\u043C\u0430",
+      "Source": "Robot memory",
+      "RawTimestamp": 1794302696,
+      "LocalTimeText": "2026-11-10 09:24:56",
+      "CodeText": "9010"
+    },
+    {
+      "Time": "2026-11-01T08:13:50+00:00",
+      "Code": 2709,
+      "Name": "Battery voltage is low",
+      "Recommendation": "Please charge",
+      "Node": "\u041F\u0438\u0442\u0430\u043D\u0438\u0435 \u0438 \u0437\u0430\u0440\u044F\u0434",
+      "Source": "Robot memory",
+      "RawTimestamp": 1793520830,
+      "LocalTimeText": "2026-11-01 08:13:50",
+      "CodeText": "2709"
+    },
+    {
+      "Time": "2026-11-01T08:12:33+00:00",
+      "Code": 2709,
+      "Name": "Battery voltage is low",
+      "Recommendation": "Please charge",
+      "Node": "\u041F\u0438\u0442\u0430\u043D\u0438\u0435 \u0438 \u0437\u0430\u0440\u044F\u0434",
+      "Source": "Robot memory",
+      "RawTimestamp": 1793520753,
+      "LocalTimeText": "2026-11-01 08:12:33",
+      "CodeText": "2709"
+    },
+    {
+      "Time": "2026-11-01T08:11:15+00:00",
+      "Code": 2709,
+      "Name": "Battery voltage is low",
+      "Recommendation": "Please charge",
+      "Node": "\u041F\u0438\u0442\u0430\u043D\u0438\u0435 \u0438 \u0437\u0430\u0440\u044F\u0434",
+      "Source": "Robot memory",
+      "RawTimestamp": 1793520675,
+      "LocalTimeText": "2026-11-01 08:11:15",
+      "CodeText": "2709"
+    },
+    {
+      "Time": "2026-11-01T08:10:34+00:00",
+      "Code": 2709,
+      "Name": "Battery voltage is low",
+      "Recommendation": "Please charge",
+      "Node": "\u041F\u0438\u0442\u0430\u043D\u0438\u0435 \u0438 \u0437\u0430\u0440\u044F\u0434",
+      "Source": "Robot memory",
+      "RawTimestamp": 1793520634,
+      "LocalTimeText": "2026-11-01 08:10:34",
+      "CodeText": "2709"
+    },
+    {
+      "Time": "2026-11-01T08:09:56+00:00",
+      "Code": 2709,
+      "Name": "Battery voltage is low",
+      "Recommendation": "Please charge",
+      "Node": "\u041F\u0438\u0442\u0430\u043D\u0438\u0435 \u0438 \u0437\u0430\u0440\u044F\u0434",
+      "Source": "Robot memory",
+      "RawTimestamp": 1793520596,
+      "LocalTimeText": "2026-11-01 08:09:56",
+      "CodeText": "2709"
+    },
+    {
+      "Time": "2026-11-01T08:08:38+00:00",
+      "Code": 2709,
+      "Name": "Battery voltage is low",
+      "Recommendation": "Please charge",
+      "Node": "\u041F\u0438\u0442\u0430\u043D\u0438\u0435 \u0438 \u0437\u0430\u0440\u044F\u0434",
+      "Source": "Robot memory",
+      "RawTimestamp": 1793520518,
+      "LocalTimeText": "2026-11-01 08:08:38",
+      "CodeText": "2709"
+    },
+    {
+      "Time": "2026-11-01T08:07:59+00:00",
+      "Code": 2709,
+      "Name": "Battery voltage is low",
+      "Recommendation": "Please charge",
+      "Node": "\u041F\u0438\u0442\u0430\u043D\u0438\u0435 \u0438 \u0437\u0430\u0440\u044F\u0434",
+      "Source": "Robot memory",
+      "RawTimestamp": 1793520479,
+      "LocalTimeText": "2026-11-01 08:07:59",
+      "CodeText": "2709"
+    },
+    {
+      "Time": "2026-11-01T08:07:20+00:00",
+      "Code": 2709,
+      "Name": "Battery voltage is low",
+      "Recommendation": "Please charge",
+      "Node": "\u041F\u0438\u0442\u0430\u043D\u0438\u0435 \u0438 \u0437\u0430\u0440\u044F\u0434",
+      "Source": "Robot memory",
+      "RawTimestamp": 1793520440,
+      "LocalTimeText": "2026-11-01 08:07:20",
+      "CodeText": "2709"
+    },
+    {
+      "Time": "2026-11-01T08:06:41+00:00",
+      "Code": 2709,
+      "Name": "Battery voltage is low",
+      "Recommendation": "Please charge",
+      "Node": "\u041F\u0438\u0442\u0430\u043D\u0438\u0435 \u0438 \u0437\u0430\u0440\u044F\u0434",
+      "Source": "Robot memory",
+      "RawTimestamp": 1793520401,
+      "LocalTimeText": "2026-11-01 08:06:41",
+      "CodeText": "2709"
+    },
+    {
+      "Time": "2026-11-01T08:06:03+00:00",
+      "Code": 2709,
+      "Name": "Battery voltage is low",
+      "Recommendation": "Please charge",
+      "Node": "\u041F\u0438\u0442\u0430\u043D\u0438\u0435 \u0438 \u0437\u0430\u0440\u044F\u0434",
+      "Source": "Robot memory",
+      "RawTimestamp": 1793520363,
+      "LocalTimeText": "2026-11-01 08:06:03",
+      "CodeText": "2709"
+    },
+    {
+      "Time": "2026-11-01T08:05:24+00:00",
+      "Code": 2709,
+      "Name": "Battery voltage is low",
+      "Recommendation": "Please charge",
+      "Node": "\u041F\u0438\u0442\u0430\u043D\u0438\u0435 \u0438 \u0437\u0430\u0440\u044F\u0434",
+      "Source": "Robot memory",
+      "RawTimestamp": 1793520324,
+      "LocalTimeText": "2026-11-01 08:05:24",
+      "CodeText": "2709"
+    },
+    {
+      "Time": "2026-11-01T08:04:45+00:00",
+      "Code": 2709,
+      "Name": "Battery voltage is low",
+      "Recommendation": "Please charge",
+      "Node": "\u041F\u0438\u0442\u0430\u043D\u0438\u0435 \u0438 \u0437\u0430\u0440\u044F\u0434",
+      "Source": "Robot memory",
+      "RawTimestamp": 1793520285,
+      "LocalTimeText": "2026-11-01 08:04:45",
+      "CodeText": "2709"
+    },
+    {
+      "Time": "2026-11-01T08:04:06+00:00",
+      "Code": 2709,
+      "Name": "Battery voltage is low",
+      "Recommendation": "Please charge",
+      "Node": "\u041F\u0438\u0442\u0430\u043D\u0438\u0435 \u0438 \u0437\u0430\u0440\u044F\u0434",
+      "Source": "Robot memory",
+      "RawTimestamp": 1793520246,
+      "LocalTimeText": "2026-11-01 08:04:06",
+      "CodeText": "2709"
+    },
+    {
+      "Time": "2026-11-01T08:03:27+00:00",
+      "Code": 2709,
+      "Name": "Battery voltage is low",
+      "Recommendation": "Please charge",
+      "Node": "\u041F\u0438\u0442\u0430\u043D\u0438\u0435 \u0438 \u0437\u0430\u0440\u044F\u0434",
+      "Source": "Robot memory",
+      "RawTimestamp": 1793520207,
+      "LocalTimeText": "2026-11-01 08:03:27",
+      "CodeText": "2709"
+    },
+    {
+      "Time": "2026-11-01T08:02:48+00:00",
+      "Code": 2709,
+      "Name": "Battery voltage is low",
+      "Recommendation": "Please charge",
+      "Node": "\u041F\u0438\u0442\u0430\u043D\u0438\u0435 \u0438 \u0437\u0430\u0440\u044F\u0434",
+      "Source": "Robot memory",
+      "RawTimestamp": 1793520168,
+      "LocalTimeText": "2026-11-01 08:02:48",
+      "CodeText": "2709"
+    },
+    {
+      "Time": "2026-11-01T08:02:09+00:00",
+      "Code": 2709,
+      "Name": "Battery voltage is low",
+      "Recommendation": "Please charge",
+      "Node": "\u041F\u0438\u0442\u0430\u043D\u0438\u0435 \u0438 \u0437\u0430\u0440\u044F\u0434",
+      "Source": "Robot memory",
+      "RawTimestamp": 1793520129,
+      "LocalTimeText": "2026-11-01 08:02:09",
+      "CodeText": "2709"
+    },
+    {
+      "Time": "2026-11-01T08:01:30+00:00",
+      "Code": 2709,
+      "Name": "Battery voltage is low",
+      "Recommendation": "Please charge",
+      "Node": "\u041F\u0438\u0442\u0430\u043D\u0438\u0435 \u0438 \u0437\u0430\u0440\u044F\u0434",
+      "Source": "Robot memory",
+      "RawTimestamp": 1793520090,
+      "LocalTimeText": "2026-11-01 08:01:30",
+      "CodeText": "2709"
+    },
+    {
+      "Time": "2026-11-01T08:00:50+00:00",
+      "Code": 2709,
+      "Name": "Battery voltage is low",
+      "Recommendation": "Please charge",
+      "Node": "\u041F\u0438\u0442\u0430\u043D\u0438\u0435 \u0438 \u0437\u0430\u0440\u044F\u0434",
+      "Source": "Robot memory",
+      "RawTimestamp": 1793520050,
+      "LocalTimeText": "2026-11-01 08:00:50",
+      "CodeText": "2709"
+    },
+    {
+      "Time": "2026-11-01T07:59:33+00:00",
+      "Code": 2709,
+      "Name": "Battery voltage is low",
+      "Recommendation": "Please charge",
+      "Node": "\u041F\u0438\u0442\u0430\u043D\u0438\u0435 \u0438 \u0437\u0430\u0440\u044F\u0434",
+      "Source": "Robot memory",
+      "RawTimestamp": 1793519973,
+      "LocalTimeText": "2026-11-01 07:59:33",
+      "CodeText": "2709"
+    },
+    {
+      "Time": "2026-11-01T07:58:54+00:00",
+      "Code": 2709,
+      "Name": "Battery voltage is low",
+      "Recommendation": "Please charge",
+      "Node": "\u041F\u0438\u0442\u0430\u043D\u0438\u0435 \u0438 \u0437\u0430\u0440\u044F\u0434",
+      "Source": "Robot memory",
+      "RawTimestamp": 1793519934,
+      "LocalTimeText": "2026-11-01 07:58:54",
+      "CodeText": "2709"
+    }
+  ]
+}
