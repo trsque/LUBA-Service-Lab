@@ -1,0 +1,11 @@
+{
+  "DischargeActuatorCurrentSeriesCheckBox": "True",
+  "DischargeCutterSpeedSeriesCheckBox": "True",
+  "DischargeCutterTemperatureSeriesCheckBox": "True",
+  "DischargeLiftTemperatureSeriesCheckBox": "True",
+  "DischargeWheelsCheckBox": "True",
+  "DischargeCuttersCheckBox": "True",
+  "DischargeIncludeLiftCheckBox": "True",
+  "DischargeTimeLimitCheckBox": "True",
+  "DischargeSocLimitCheckBox": "True"
+}
