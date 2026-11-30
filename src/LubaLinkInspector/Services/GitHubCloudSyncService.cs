@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Net.NetworkInformation;
 using System.Text;
 using System.Text.Json;
+using System.Security.Cryptography;
 
 namespace LubaLinkInspector.Services;
 
@@ -15,6 +16,9 @@ public sealed class GitHubCloudSyncService
 {
     public static event Action<string>? ProgressChanged;
     private static void Report(string message) => ProgressChanged?.Invoke(message);
+    private const string JournalRelativePath = "Settings/.cloud-sync-journal.json";
+    private sealed class JournalEntry { public string Hash { get; set; } = ""; public long Size { get; set; } public DateTimeOffset UpdatedUtc { get; set; } }
+    private static string JournalPath => AppPaths.In("Settings", ".cloud-sync-journal.json");
     private const string Owner = "trsque";
     private const string Repository = "LUBA-Service-Lab";
     private const string Branch = "cloud-sync";
