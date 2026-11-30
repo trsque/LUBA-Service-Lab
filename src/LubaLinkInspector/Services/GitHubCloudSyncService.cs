@@ -93,6 +93,8 @@ public sealed class GitHubCloudSyncService
     {
         if (!await IsInternetAvailableAsync(cancellationToken) || !Directory.Exists(AppPaths.Root)) return 0;
 
+        await PullMissingRemoteFilesAsync(cancellationToken);
+
         var journalPath = AppPaths.In("Settings", ".cloud-sync-journal.json");
         var previous = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         try
@@ -160,6 +162,78 @@ public sealed class GitHubCloudSyncService
         var index = 0;
         while (size >= 1024 && index < units.Length - 1) { size /= 1024; index++; }
         return $"{size:0.##} {units[index]}";
+    }
+
+    private async Task PullMissingRemoteFilesAsync(CancellationToken cancellationToken)
+    {
+        var remoteFiles = await ListRemoteFilesAsync("data", cancellationToken);
+        var journalPath = AppPaths.In("Settings", ".cloud-sync-journal.json");
+        var journal = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            if (File.Exists(journalPath))
+                journal = JsonSerializer.Deserialize<Dictionary<string, string>>(await File.ReadAllTextAsync(journalPath, cancellationToken)) ?? journal;
+        }
+        catch { }
+
+        foreach (var remotePath in remoteFiles)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var relative = remotePath["data/".Length..];
+            if (relative.Equals("Settings/.cloud-sync-journal.json", StringComparison.OrdinalIgnoreCase)) continue;
+            var localPath = AppPaths.In(relative.Replace('/', Path.DirectorySeparatorChar));
+            var bytes = await DownloadAsync(remotePath, cancellationToken);
+            if (bytes is null) continue;
+            var remoteHash = Convert.ToHexString(SHA256.HashData(bytes));
+
+            if (!File.Exists(localPath))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(localPath)!);
+                await File.WriteAllBytesAsync(localPath, bytes, cancellationToken);
+                Report($"Синхронизация: скачано {relative}");
+                continue;
+            }
+
+            var localBytes = await File.ReadAllBytesAsync(localPath, cancellationToken);
+            var localHash = Convert.ToHexString(SHA256.HashData(localBytes));
+            if (localHash.Equals(remoteHash, StringComparison.OrdinalIgnoreCase)) continue;
+
+            if (journal.TryGetValue(relative, out var knownHash) &&
+                localHash.Equals(knownHash, StringComparison.OrdinalIgnoreCase))
+            {
+                await File.WriteAllBytesAsync(localPath, bytes, cancellationToken);
+                Report($"Синхронизация: обновлено {relative}");
+            }
+            else
+            {
+                var conflictPath = localPath + ".cloud-conflict-" +
+                    DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + Path.GetExtension(localPath);
+                await File.WriteAllBytesAsync(conflictPath, bytes, cancellationToken);
+                Report($"Синхронизация: конфликт {relative}");
+            }
+        }
+    }
+
+    private async Task<List<string>> ListRemoteFilesAsync(string remotePath, CancellationToken cancellationToken)
+    {
+        var result = new List<string>();
+        var json = await GetJsonAsync(
+            $"repos/{Owner}/{Repository}/contents/{Uri.EscapeDataString(remotePath)}?ref={Uri.EscapeDataString(Branch)}",
+            cancellationToken);
+        if (json is null || json.RootElement.ValueKind != JsonValueKind.Array) return result;
+
+        foreach (var item in json.RootElement.EnumerateArray())
+        {
+            if (!item.TryGetProperty("path", out var pathValue) ||
+                !item.TryGetProperty("type", out var typeValue)) continue;
+            var path = pathValue.GetString();
+            if (string.IsNullOrWhiteSpace(path)) continue;
+            if (string.Equals(typeValue.GetString(), "file", StringComparison.OrdinalIgnoreCase))
+                result.Add(path);
+            else if (string.Equals(typeValue.GetString(), "dir", StringComparison.OrdinalIgnoreCase))
+                result.AddRange(await ListRemoteFilesAsync(path, cancellationToken));
+        }
+        return result;
     }
 
     private static bool ShouldSkip(string relativePath)
