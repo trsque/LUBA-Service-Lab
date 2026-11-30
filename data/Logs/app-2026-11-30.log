@@ -38,3 +38,58 @@
 {"time":"2026-11-30T09:30:38.3310449+00:00","level":"INFO","eventName":"ui_settings_restored","data":{"path":"C:\\Users\\user\\AppData\\Local\\LUBA Service Lab\\Settings\\app-settings.json","root":"Grid","restored":0},"processId":21380,"version":"0.62.2.0"}
 {"time":"2026-11-30T09:30:38.3357222+00:00","level":"INFO","eventName":"ui_settings_restored","data":{"path":"C:\\Users\\user\\AppData\\Local\\LUBA Service Lab\\Settings\\app-settings.json","root":"RobotWorkspaceControl","restored":0},"processId":21380,"version":"0.62.2.0"}
 {"time":"2026-11-30T09:30:38.3403642+00:00","level":"INFO","eventName":"ui_settings_restored","data":{"path":"C:\\Users\\user\\AppData\\Local\\LUBA Service Lab\\Settings\\app-settings.json","root":"Grid","restored":0},"processId":21380,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:34:00.2364967+00:00","level":"INFO","eventName":"ui_selection","data":{"control":"NodeTabs","selected":1},"processId":21380,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:34:00.2397219+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavDischargeButton","type":"Button"},"processId":21380,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:34:00.8194692+00:00","level":"INFO","eventName":"ui_selection","data":{"control":"NodeTabs","selected":1},"processId":21380,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:34:00.821142+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavChargingButton","type":"Button"},"processId":21380,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:34:01.5995399+00:00","level":"INFO","eventName":"ui_selection","data":{"control":"NodeTabs","selected":1},"processId":21380,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:34:01.6012219+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavStressButton","type":"Button"},"processId":21380,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:34:03.3784956+00:00","level":"INFO","eventName":"ui_selection","data":{"control":"NodeTabs","selected":1},"processId":21380,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:34:03.3904921+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavComplexButton","type":"Button"},"processId":21380,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:34:04.0510277+00:00","level":"INFO","eventName":"ui_selection","data":{"control":"NodeTabs","selected":1},"processId":21380,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:34:04.0524216+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavTestingButton","type":"Button"},"processId":21380,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:34:05.0749455+00:00","level":"INFO","eventName":"ui_selection","data":{"control":"NodeTabs","selected":1},"processId":21380,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:34:05.0763177+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavErrorsButton","type":"Button"},"processId":21380,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:34:05.9774382+00:00","level":"INFO","eventName":"ui_selection","data":{"control":"NodeTabs","selected":1},"processId":21380,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:34:05.9791658+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavPositioningButton","type":"Button"},"processId":21380,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:34:08.2336281+00:00","level":"INFO","eventName":"ui_selection","data":{"control":"NodeTabs","selected":1},"processId":21380,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:34:08.2349448+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavSystemsButton","type":"Button"},"processId":21380,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:34:09.7361244+00:00","level":"INFO","eventName":"ui_selection","data":{"control":"NodeTabs","selected":1},"processId":21380,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:34:09.7375582+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavWheelButton","type":"Button"},"processId":21380,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:34:10.6318386+00:00","level":"INFO","eventName":"ui_selection","data":{"control":"NodeTabs","selected":1},"processId":21380,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:34:10.6326621+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavDischargeButton","type":"Button"},"processId":21380,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:34:16.1643407+00:00","level":"INFO","eventName":"ui_toggle","data":{"control":"DischargeActuatorCurrentSeriesCheckBox","value":false},"processId":21380,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:34:16.1713952+00:00","level":"INFO","eventName":"ui_toggle","data":{"control":"DischargeCutterSpeedSeriesCheckBox","value":false},"processId":21380,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:34:16.1773694+00:00","level":"INFO","eventName":"ui_toggle","data":{"control":"DischargeCutterTemperatureSeriesCheckBox","value":false},"processId":21380,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:34:16.182418+00:00","level":"INFO","eventName":"ui_toggle","data":{"control":"DischargeLiftTemperatureSeriesCheckBox","value":false},"processId":21380,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:34:16.1888666+00:00","level":"INFO","eventName":"ui_toggle","data":{"control":"DischargeWheelsCheckBox","value":true},"processId":21380,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:34:16.1898438+00:00","level":"INFO","eventName":"ui_click","data":{"control":"DischargeWheelsCheckBox","type":"CheckBox"},"processId":21380,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:34:16.8709064+00:00","level":"INFO","eventName":"ui_toggle","data":{"control":"DischargeActuatorCurrentSeriesCheckBox","value":true},"processId":21380,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:34:16.8746564+00:00","level":"INFO","eventName":"ui_toggle","data":{"control":"DischargeCutterSpeedSeriesCheckBox","value":true},"processId":21380,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:34:16.8796641+00:00","level":"INFO","eventName":"ui_toggle","data":{"control":"DischargeCutterTemperatureSeriesCheckBox","value":true},"processId":21380,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:34:16.8835785+00:00","level":"INFO","eventName":"ui_toggle","data":{"control":"DischargeCuttersCheckBox","value":true},"processId":21380,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:34:16.8842905+00:00","level":"INFO","eventName":"ui_click","data":{"control":"DischargeCuttersCheckBox","type":"CheckBox"},"processId":21380,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:34:17.722629+00:00","level":"INFO","eventName":"ui_toggle","data":{"control":"DischargeLiftTemperatureSeriesCheckBox","value":true},"processId":21380,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:34:17.7270516+00:00","level":"INFO","eventName":"ui_toggle","data":{"control":"DischargeIncludeLiftCheckBox","value":true},"processId":21380,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:34:17.7278383+00:00","level":"INFO","eventName":"ui_click","data":{"control":"DischargeIncludeLiftCheckBox","type":"CheckBox"},"processId":21380,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:34:19.3248867+00:00","level":"INFO","eventName":"ui_toggle","data":{"control":"DischargeTimeLimitCheckBox","value":true},"processId":21380,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:34:19.3255632+00:00","level":"INFO","eventName":"ui_click","data":{"control":"DischargeTimeLimitCheckBox","type":"CheckBox"},"processId":21380,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:34:20.3354556+00:00","level":"INFO","eventName":"ui_toggle","data":{"control":"DischargeSocLimitCheckBox","value":true},"processId":21380,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:34:20.3359898+00:00","level":"INFO","eventName":"ui_click","data":{"control":"DischargeSocLimitCheckBox","type":"CheckBox"},"processId":21380,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:34:24.4057759+00:00","level":"INFO","eventName":"application_exiting","data":{"exitCode":0},"processId":21380,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:37:13.8098313+00:00","level":"INFO","eventName":"application_started","data":{"args":[],"root":"C:\\Users\\user\\AppData\\Local\\LUBA Service Lab"},"processId":2924,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:37:13.8454571+00:00","level":"INFO","eventName":"application_log_retention_applied","data":{"deletedLogs":0},"processId":2924,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:37:14.2192874+00:00","level":"INFO","eventName":"cloud_settings_pull_completed","data":{"pulled":false,"path":"C:\\Users\\user\\AppData\\Local\\LUBA Service Lab\\Settings\\app-settings.json"},"processId":2924,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:37:14.9401482+00:00","level":"INFO","eventName":"ui_settings_loaded","data":{"path":"C:\\Users\\user\\AppData\\Local\\LUBA Service Lab\\Settings\\app-settings.json","source":"C:\\Users\\user\\AppData\\Local\\LUBA Service Lab\\Settings\\app-settings.json","values":9},"processId":2924,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:37:14.9580606+00:00","level":"INFO","eventName":"ui_settings_restored","data":{"path":"C:\\Users\\user\\AppData\\Local\\LUBA Service Lab\\Settings\\app-settings.json","root":"RobotWorkspaceControl","restored":9},"processId":2924,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:37:14.9621089+00:00","level":"INFO","eventName":"ui_settings_restored","data":{"path":"C:\\Users\\user\\AppData\\Local\\LUBA Service Lab\\Settings\\app-settings.json","root":"Grid","restored":9},"processId":2924,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:37:15.0596799+00:00","level":"INFO","eventName":"workspace_selected","data":{"number":1,"robot":"\u041D\u043E\u0432\u044B\u0439 \u0440\u043E\u0431\u043E\u0442","connected":false},"processId":2924,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:37:15.3002412+00:00","level":"INFO","eventName":"main_window_shown","data":{"connected":false},"processId":2924,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:37:15.363665+00:00","level":"INFO","eventName":"ui_settings_restored","data":{"path":"C:\\Users\\user\\AppData\\Local\\LUBA Service Lab\\Settings\\app-settings.json","root":"RobotWorkspaceControl","restored":9},"processId":2924,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:37:15.3700862+00:00","level":"INFO","eventName":"ui_settings_restored","data":{"path":"C:\\Users\\user\\AppData\\Local\\LUBA Service Lab\\Settings\\app-settings.json","root":"Grid","restored":9},"processId":2924,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:37:15.3744877+00:00","level":"INFO","eventName":"ui_settings_restored","data":{"path":"C:\\Users\\user\\AppData\\Local\\LUBA Service Lab\\Settings\\app-settings.json","root":"RobotWorkspaceControl","restored":9},"processId":2924,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:37:15.3833891+00:00","level":"INFO","eventName":"ui_settings_restored","data":{"path":"C:\\Users\\user\\AppData\\Local\\LUBA Service Lab\\Settings\\app-settings.json","root":"Grid","restored":9},"processId":2924,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:37:17.5958774+00:00","level":"INFO","eventName":"ui_selection","data":{"control":"NodeTabs","selected":1},"processId":2924,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:37:17.5984553+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavChargingButton","type":"Button"},"processId":2924,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:37:18.4891413+00:00","level":"INFO","eventName":"ui_selection","data":{"control":"NodeTabs","selected":1},"processId":2924,"version":"0.62.2.0"}
+{"time":"2026-11-30T09:37:18.4902783+00:00","level":"INFO","eventName":"ui_click","data":{"control":"NavDischargeButton","type":"Button"},"processId":2924,"version":"0.62.2.0"}
