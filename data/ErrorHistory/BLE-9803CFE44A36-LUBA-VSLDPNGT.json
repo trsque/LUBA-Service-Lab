@@ -1,0 +1,272 @@
+{
+  "RobotName": "Luba-VSLDPNGT",
+  "UpdatedAt": "2026-11-17T12:53:25.5415924+00:00",
+  "DeclaredCount": null,
+  "FormatVersion": 2,
+  "Entries": [
+    {
+      "Time": "2026-11-17T09:17:58+00:00",
+      "Code": 1004,
+      "Name": "Tilt sensor activated",
+      "Recommendation": "Place the robot on a flat surface and unlock it to continue.",
+      "Node": "\u0414\u0430\u0442\u0447\u0438\u043A\u0438 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u0438",
+      "Source": "Robot memory",
+      "RawTimestamp": 1794907078,
+      "LocalTimeText": "2026-11-17 09:17:58",
+      "CodeText": "1004"
+    },
+    {
+      "Time": "2026-11-17T09:07:43+00:00",
+      "Code": 1004,
+      "Name": "Tilt sensor activated",
+      "Recommendation": "Place the robot on a flat surface and unlock it to continue.",
+      "Node": "\u0414\u0430\u0442\u0447\u0438\u043A\u0438 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u0438",
+      "Source": "Robot memory",
+      "RawTimestamp": 1794906463,
+      "LocalTimeText": "2026-11-17 09:07:43",
+      "CodeText": "1004"
+    },
+    {
+      "Time": "2026-11-17T09:07:43+00:00",
+      "Code": 2801,
+      "Name": "Lift sensor triggered",
+      "Recommendation": "Please handle promptly.\u200B\u200B",
+      "Node": "\u0414\u0430\u0442\u0447\u0438\u043A\u0438 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u0438",
+      "Source": "Robot memory",
+      "RawTimestamp": 1794906463,
+      "LocalTimeText": "2026-11-17 09:07:43",
+      "CodeText": "2801"
+    },
+    {
+      "Time": "2026-11-16T17:30:44+00:00",
+      "Code": 2800,
+      "Name": "STOP button triggered",
+      "Recommendation": "No recommendation was provided in the official error-code database.",
+      "Node": "\u0414\u0430\u0442\u0447\u0438\u043A\u0438 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u0438",
+      "Source": "Robot memory",
+      "RawTimestamp": 1794850244,
+      "LocalTimeText": "2026-11-16 17:30:44",
+      "CodeText": "2800"
+    },
+    {
+      "Time": "2026-11-16T17:29:59+00:00",
+      "Code": 2801,
+      "Name": "Lift sensor triggered",
+      "Recommendation": "Please handle promptly.\u200B\u200B",
+      "Node": "\u0414\u0430\u0442\u0447\u0438\u043A\u0438 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u0438",
+      "Source": "Robot memory",
+      "RawTimestamp": 1794850199,
+      "LocalTimeText": "2026-11-16 17:29:59",
+      "CodeText": "2801"
+    },
+    {
+      "Time": "2026-11-03T13:52:42+00:00",
+      "Code": 2801,
+      "Name": "Lift sensor triggered",
+      "Recommendation": "Please handle promptly.\u200B\u200B",
+      "Node": "\u0414\u0430\u0442\u0447\u0438\u043A\u0438 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u0438",
+      "Source": "Robot memory",
+      "RawTimestamp": 1793713962,
+      "LocalTimeText": "2026-11-03 13:52:42",
+      "CodeText": "2801"
+    },
+    {
+      "Time": "2026-11-03T13:51:55+00:00",
+      "Code": 1004,
+      "Name": "Tilt sensor activated",
+      "Recommendation": "Place the robot on a flat surface and unlock it to continue.",
+      "Node": "\u0414\u0430\u0442\u0447\u0438\u043A\u0438 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u0438",
+      "Source": "Robot memory",
+      "RawTimestamp": 1793713915,
+      "LocalTimeText": "2026-11-03 13:51:55",
+      "CodeText": "1004"
+    },
+    {
+      "Time": "2026-11-03T13:51:54+00:00",
+      "Code": 2801,
+      "Name": "Lift sensor triggered",
+      "Recommendation": "Please handle promptly.\u200B\u200B",
+      "Node": "\u0414\u0430\u0442\u0447\u0438\u043A\u0438 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u0438",
+      "Source": "Robot memory",
+      "RawTimestamp": 1793713914,
+      "LocalTimeText": "2026-11-03 13:51:54",
+      "CodeText": "2801"
+    },
+    {
+      "Time": "2026-11-03T13:51:17+00:00",
+      "Code": 1004,
+      "Name": "Tilt sensor activated",
+      "Recommendation": "Place the robot on a flat surface and unlock it to continue.",
+      "Node": "\u0414\u0430\u0442\u0447\u0438\u043A\u0438 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u0438",
+      "Source": "Robot memory",
+      "RawTimestamp": 1793713877,
+      "LocalTimeText": "2026-11-03 13:51:17",
+      "CodeText": "1004"
+    },
+    {
+      "Time": "2026-11-03T13:51:17+00:00",
+      "Code": 2801,
+      "Name": "Lift sensor triggered",
+      "Recommendation": "Please handle promptly.\u200B\u200B",
+      "Node": "\u0414\u0430\u0442\u0447\u0438\u043A\u0438 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u0438",
+      "Source": "Robot memory",
+      "RawTimestamp": 1793713877,
+      "LocalTimeText": "2026-11-03 13:51:17",
+      "CodeText": "2801"
+    },
+    {
+      "Time": "2026-11-03T13:45:45+00:00",
+      "Code": 1004,
+      "Name": "Tilt sensor activated",
+      "Recommendation": "Place the robot on a flat surface and unlock it to continue.",
+      "Node": "\u0414\u0430\u0442\u0447\u0438\u043A\u0438 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u0438",
+      "Source": "Robot memory",
+      "RawTimestamp": 1793713545,
+      "LocalTimeText": "2026-11-03 13:45:45",
+      "CodeText": "1004"
+    },
+    {
+      "Time": "2026-11-03T13:45:45+00:00",
+      "Code": 2801,
+      "Name": "Lift sensor triggered",
+      "Recommendation": "Please handle promptly.\u200B\u200B",
+      "Node": "\u0414\u0430\u0442\u0447\u0438\u043A\u0438 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u0438",
+      "Source": "Robot memory",
+      "RawTimestamp": 1793713545,
+      "LocalTimeText": "2026-11-03 13:45:45",
+      "CodeText": "2801"
+    },
+    {
+      "Time": "2026-11-03T13:44:44+00:00",
+      "Code": 1004,
+      "Name": "Tilt sensor activated",
+      "Recommendation": "Place the robot on a flat surface and unlock it to continue.",
+      "Node": "\u0414\u0430\u0442\u0447\u0438\u043A\u0438 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u0438",
+      "Source": "Robot memory",
+      "RawTimestamp": 1793713484,
+      "LocalTimeText": "2026-11-03 13:44:44",
+      "CodeText": "1004"
+    },
+    {
+      "Time": "2026-11-03T13:44:43+00:00",
+      "Code": 2801,
+      "Name": "Lift sensor triggered",
+      "Recommendation": "Please handle promptly.\u200B\u200B",
+      "Node": "\u0414\u0430\u0442\u0447\u0438\u043A\u0438 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u0438",
+      "Source": "Robot memory",
+      "RawTimestamp": 1793713483,
+      "LocalTimeText": "2026-11-03 13:44:43",
+      "CodeText": "2801"
+    },
+    {
+      "Time": "2026-11-03T13:34:28+00:00",
+      "Code": 2800,
+      "Name": "STOP button triggered",
+      "Recommendation": "No recommendation was provided in the official error-code database.",
+      "Node": "\u0414\u0430\u0442\u0447\u0438\u043A\u0438 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u0438",
+      "Source": "Robot memory",
+      "RawTimestamp": 1793712868,
+      "LocalTimeText": "2026-11-03 13:34:28",
+      "CodeText": "2800"
+    },
+    {
+      "Time": "2026-11-03T13:32:35+00:00",
+      "Code": 1004,
+      "Name": "Tilt sensor activated",
+      "Recommendation": "Place the robot on a flat surface and unlock it to continue.",
+      "Node": "\u0414\u0430\u0442\u0447\u0438\u043A\u0438 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u0438",
+      "Source": "Robot memory",
+      "RawTimestamp": 1793712755,
+      "LocalTimeText": "2026-11-03 13:32:35",
+      "CodeText": "1004"
+    },
+    {
+      "Time": "2026-11-03T13:32:35+00:00",
+      "Code": 2801,
+      "Name": "Lift sensor triggered",
+      "Recommendation": "Please handle promptly.\u200B\u200B",
+      "Node": "\u0414\u0430\u0442\u0447\u0438\u043A\u0438 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u0438",
+      "Source": "Robot memory",
+      "RawTimestamp": 1793712755,
+      "LocalTimeText": "2026-11-03 13:32:35",
+      "CodeText": "2801"
+    },
+    {
+      "Time": "2026-11-03T12:22:15+00:00",
+      "Code": 2800,
+      "Name": "STOP button triggered",
+      "Recommendation": "No recommendation was provided in the official error-code database.",
+      "Node": "\u0414\u0430\u0442\u0447\u0438\u043A\u0438 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u0438",
+      "Source": "Robot memory",
+      "RawTimestamp": 1793708535,
+      "LocalTimeText": "2026-11-03 12:22:15",
+      "CodeText": "2800"
+    },
+    {
+      "Time": "2026-11-03T12:19:32+00:00",
+      "Code": 1004,
+      "Name": "Tilt sensor activated",
+      "Recommendation": "Place the robot on a flat surface and unlock it to continue.",
+      "Node": "\u0414\u0430\u0442\u0447\u0438\u043A\u0438 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u0438",
+      "Source": "Robot memory",
+      "RawTimestamp": 1793708372,
+      "LocalTimeText": "2026-11-03 12:19:32",
+      "CodeText": "1004"
+    },
+    {
+      "Time": "2026-11-03T12:18:23+00:00",
+      "Code": 1004,
+      "Name": "Tilt sensor activated",
+      "Recommendation": "Place the robot on a flat surface and unlock it to continue.",
+      "Node": "\u0414\u0430\u0442\u0447\u0438\u043A\u0438 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u0438",
+      "Source": "Robot memory",
+      "RawTimestamp": 1793708303,
+      "LocalTimeText": "2026-11-03 12:18:23",
+      "CodeText": "1004"
+    },
+    {
+      "Time": "2026-11-03T12:18:23+00:00",
+      "Code": 2801,
+      "Name": "Lift sensor triggered",
+      "Recommendation": "Please handle promptly.\u200B\u200B",
+      "Node": "\u0414\u0430\u0442\u0447\u0438\u043A\u0438 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u0438",
+      "Source": "Robot memory",
+      "RawTimestamp": 1793708303,
+      "LocalTimeText": "2026-11-03 12:18:23",
+      "CodeText": "2801"
+    },
+    {
+      "Time": "2026-11-03T11:12:13+00:00",
+      "Code": 1004,
+      "Name": "Tilt sensor activated",
+      "Recommendation": "Place the robot on a flat surface and unlock it to continue.",
+      "Node": "\u0414\u0430\u0442\u0447\u0438\u043A\u0438 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u0438",
+      "Source": "Robot memory",
+      "RawTimestamp": 1793704333,
+      "LocalTimeText": "2026-11-03 11:12:13",
+      "CodeText": "1004"
+    },
+    {
+      "Time": "2026-11-03T11:11:20+00:00",
+      "Code": 1004,
+      "Name": "Tilt sensor activated",
+      "Recommendation": "Place the robot on a flat surface and unlock it to continue.",
+      "Node": "\u0414\u0430\u0442\u0447\u0438\u043A\u0438 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u0438",
+      "Source": "Robot memory",
+      "RawTimestamp": 1793704280,
+      "LocalTimeText": "2026-11-03 11:11:20",
+      "CodeText": "1004"
+    },
+    {
+      "Time": "2026-11-03T10:05:02+00:00",
+      "Code": 323,
+      "Name": "The right cutting disk motor is overloaded",
+      "Recommendation": "The right cutting disk is jammed or the current cutting height is too low. Please clean the cutting disk or increase the cutting height",
+      "Node": "\u0420\u0435\u0436\u0443\u0449\u0430\u044F \u0441\u0438\u0441\u0442\u0435\u043C\u0430",
+      "Source": "Robot memory",
+      "RawTimestamp": 1793700302,
+      "LocalTimeText": "2026-11-03 10:05:02",
+      "CodeText": "323"
+    }
+  ]
+}
