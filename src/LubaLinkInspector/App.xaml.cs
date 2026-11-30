@@ -127,9 +127,7 @@ public partial class App : System.Windows.Application
                 {
                     CloudSyncStatusChanged?.Invoke("Синхронизация: выполняется");
                     var uploaded = await new GitHubCloudSyncService().PushApplicationDataAsync();
-                    CloudSyncStatusChanged?.Invoke(uploaded > 0
-                        ? $"Синхронизировано: {uploaded} · {DateTime.Now:dd.MM.yyyy HH:mm:ss}"
-                        : $"Синхронизация: без изменений · {DateTime.Now:dd.MM.yyyy HH:mm:ss}");
+                    // Final totals are reported by GitHubCloudSyncService.
                     AppLogger.Info("cloud_sync_on_exit_completed", new { uploaded });
                 }
                 catch (Exception error) { CloudSyncStatusChanged?.Invoke("Синхронизация: ошибка"); AppLogger.Error("cloud_sync_on_exit_failed", error); }
@@ -149,9 +147,7 @@ public partial class App : System.Windows.Application
             {
                 CloudSyncStatusChanged?.Invoke("Синхронизация: выполняется");
                 var uploaded = await sync.PushApplicationDataAsync(cancellationToken);
-                CloudSyncStatusChanged?.Invoke(uploaded > 0
-                    ? $"Синхронизировано: {uploaded} · {DateTime.Now:dd.MM.yyyy HH:mm:ss}"
-                    : $"Синхронизация: без изменений · {DateTime.Now:dd.MM.yyyy HH:mm:ss}");
+                    // Final totals are reported by GitHubCloudSyncService.
                 if (uploaded > 0) AppLogger.Info("cloud_sync_completed", new { uploaded });
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return; }
