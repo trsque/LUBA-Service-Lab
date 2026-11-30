@@ -1,0 +1,250 @@
+{
+  "RobotName": "Luba-VPY9Y866",
+  "UpdatedAt": "2026-11-03T11:08:42.4096716+00:00",
+  "DeclaredCount": null,
+  "FormatVersion": 2,
+  "Entries": [
+    {
+      "Time": "2026-11-02T16:11:44+00:00",
+      "Code": 1004,
+      "Name": "Tilt sensor activated",
+      "Recommendation": "Place the robot on a flat surface and unlock it to continue.",
+      "Node": "\u0414\u0430\u0442\u0447\u0438\u043A\u0438 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u0438",
+      "Source": "Robot memory",
+      "RawTimestamp": 1793635904,
+      "LocalTimeText": "2026-11-02 16:11:44",
+      "CodeText": "1004"
+    },
+    {
+      "Time": "2026-11-02T16:11:14+00:00",
+      "Code": 1300,
+      "Name": "Poor positioning status",
+      "Recommendation": "Please wait for the robot positioning to restore.",
+      "Node": "\u041D\u0430\u0432\u0438\u0433\u0430\u0446\u0438\u044F",
+      "Source": "Robot memory",
+      "RawTimestamp": 1793635874,
+      "LocalTimeText": "2026-11-02 16:11:14",
+      "CodeText": "1300"
+    },
+    {
+      "Time": "2026-10-09T10:21:34+00:00",
+      "Code": 1004,
+      "Name": "Tilt sensor activated",
+      "Recommendation": "Place the robot on a flat surface and unlock it to continue.",
+      "Node": "\u0414\u0430\u0442\u0447\u0438\u043A\u0438 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u0438",
+      "Source": "Robot memory",
+      "RawTimestamp": 1791541294,
+      "LocalTimeText": "2026-10-09 11:21:34",
+      "CodeText": "1004"
+    },
+    {
+      "Time": "2026-09-29T11:45:45+00:00",
+      "Code": 2801,
+      "Name": "Lift sensor triggered",
+      "Recommendation": "Please handle promptly.\u200B\u200B",
+      "Node": "\u0414\u0430\u0442\u0447\u0438\u043A\u0438 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u0438",
+      "Source": "Robot memory",
+      "RawTimestamp": 1790682345,
+      "LocalTimeText": "2026-09-29 12:45:45",
+      "CodeText": "2801"
+    },
+    {
+      "Time": "2026-09-29T11:45:24+00:00",
+      "Code": 1004,
+      "Name": "Tilt sensor activated",
+      "Recommendation": "Place the robot on a flat surface and unlock it to continue.",
+      "Node": "\u0414\u0430\u0442\u0447\u0438\u043A\u0438 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u0438",
+      "Source": "Robot memory",
+      "RawTimestamp": 1790682324,
+      "LocalTimeText": "2026-09-29 12:45:24",
+      "CodeText": "1004"
+    },
+    {
+      "Time": "2026-09-29T11:45:07+00:00",
+      "Code": 2801,
+      "Name": "Lift sensor triggered",
+      "Recommendation": "Please handle promptly.\u200B\u200B",
+      "Node": "\u0414\u0430\u0442\u0447\u0438\u043A\u0438 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u0438",
+      "Source": "Robot memory",
+      "RawTimestamp": 1790682307,
+      "LocalTimeText": "2026-09-29 12:45:07",
+      "CodeText": "2801"
+    },
+    {
+      "Time": "2026-09-28T15:48:57+00:00",
+      "Code": 2801,
+      "Name": "Lift sensor triggered",
+      "Recommendation": "Please handle promptly.\u200B\u200B",
+      "Node": "\u0414\u0430\u0442\u0447\u0438\u043A\u0438 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u0438",
+      "Source": "Robot memory",
+      "RawTimestamp": 1790610537,
+      "LocalTimeText": "2026-09-28 16:48:57",
+      "CodeText": "2801"
+    },
+    {
+      "Time": "2026-09-28T15:48:51+00:00",
+      "Code": 2800,
+      "Name": "STOP button triggered",
+      "Recommendation": "No recommendation was provided in the official error-code database.",
+      "Node": "\u0414\u0430\u0442\u0447\u0438\u043A\u0438 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u0438",
+      "Source": "Robot memory",
+      "RawTimestamp": 1790610531,
+      "LocalTimeText": "2026-09-28 16:48:51",
+      "CodeText": "2800"
+    },
+    {
+      "Time": "2026-09-28T15:37:20+00:00",
+      "Code": 2801,
+      "Name": "Lift sensor triggered",
+      "Recommendation": "Please handle promptly.\u200B\u200B",
+      "Node": "\u0414\u0430\u0442\u0447\u0438\u043A\u0438 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u0438",
+      "Source": "Robot memory",
+      "RawTimestamp": 1790609840,
+      "LocalTimeText": "2026-09-28 16:37:20",
+      "CodeText": "2801"
+    },
+    {
+      "Time": "2026-09-21T14:45:21+00:00",
+      "Code": 468,
+      "Name": "Temperature error detected in the right cutting disk motor",
+      "Recommendation": "The robot will come back to normal once the motor temperature decreases. This may take several minutes. Alternatively, you can restart the robot. If the issue persists, please contact our after-sales support.",
+      "Node": "\u0420\u0435\u0436\u0443\u0449\u0430\u044F \u0441\u0438\u0441\u0442\u0435\u043C\u0430",
+      "Source": "Robot memory",
+      "RawTimestamp": 1790001921,
+      "LocalTimeText": "2026-09-21 15:45:21",
+      "CodeText": "468"
+    },
+    {
+      "Time": "2026-09-21T14:22:07+00:00",
+      "Code": 468,
+      "Name": "Temperature error detected in the right cutting disk motor",
+      "Recommendation": "The robot will come back to normal once the motor temperature decreases. This may take several minutes. Alternatively, you can restart the robot. If the issue persists, please contact our after-sales support.",
+      "Node": "\u0420\u0435\u0436\u0443\u0449\u0430\u044F \u0441\u0438\u0441\u0442\u0435\u043C\u0430",
+      "Source": "Robot memory",
+      "RawTimestamp": 1790000527,
+      "LocalTimeText": "2026-09-21 15:22:07",
+      "CodeText": "468"
+    },
+    {
+      "Time": "2026-09-21T14:06:03+00:00",
+      "Code": 468,
+      "Name": "Temperature error detected in the right cutting disk motor",
+      "Recommendation": "The robot will come back to normal once the motor temperature decreases. This may take several minutes. Alternatively, you can restart the robot. If the issue persists, please contact our after-sales support.",
+      "Node": "\u0420\u0435\u0436\u0443\u0449\u0430\u044F \u0441\u0438\u0441\u0442\u0435\u043C\u0430",
+      "Source": "Robot memory",
+      "RawTimestamp": 1789999563,
+      "LocalTimeText": "2026-09-21 15:06:03",
+      "CodeText": "468"
+    },
+    {
+      "Time": "2026-09-21T13:52:46+00:00",
+      "Code": 468,
+      "Name": "Temperature error detected in the right cutting disk motor",
+      "Recommendation": "The robot will come back to normal once the motor temperature decreases. This may take several minutes. Alternatively, you can restart the robot. If the issue persists, please contact our after-sales support.",
+      "Node": "\u0420\u0435\u0436\u0443\u0449\u0430\u044F \u0441\u0438\u0441\u0442\u0435\u043C\u0430",
+      "Source": "Robot memory",
+      "RawTimestamp": 1789998766,
+      "LocalTimeText": "2026-09-21 14:52:46",
+      "CodeText": "468"
+    },
+    {
+      "Time": "2026-09-21T12:41:30+00:00",
+      "Code": 468,
+      "Name": "Temperature error detected in the right cutting disk motor",
+      "Recommendation": "The robot will come back to normal once the motor temperature decreases. This may take several minutes. Alternatively, you can restart the robot. If the issue persists, please contact our after-sales support.",
+      "Node": "\u0420\u0435\u0436\u0443\u0449\u0430\u044F \u0441\u0438\u0441\u0442\u0435\u043C\u0430",
+      "Source": "Robot memory",
+      "RawTimestamp": 1789994490,
+      "LocalTimeText": "2026-09-21 13:41:30",
+      "CodeText": "468"
+    },
+    {
+      "Time": "2026-09-21T10:01:39+00:00",
+      "Code": 468,
+      "Name": "Temperature error detected in the right cutting disk motor",
+      "Recommendation": "The robot will come back to normal once the motor temperature decreases. This may take several minutes. Alternatively, you can restart the robot. If the issue persists, please contact our after-sales support.",
+      "Node": "\u0420\u0435\u0436\u0443\u0449\u0430\u044F \u0441\u0438\u0441\u0442\u0435\u043C\u0430",
+      "Source": "Robot memory",
+      "RawTimestamp": 1789984899,
+      "LocalTimeText": "2026-09-21 11:01:39",
+      "CodeText": "468"
+    },
+    {
+      "Time": "2026-09-21T10:00:03+00:00",
+      "Code": 468,
+      "Name": "Temperature error detected in the right cutting disk motor",
+      "Recommendation": "The robot will come back to normal once the motor temperature decreases. This may take several minutes. Alternatively, you can restart the robot. If the issue persists, please contact our after-sales support.",
+      "Node": "\u0420\u0435\u0436\u0443\u0449\u0430\u044F \u0441\u0438\u0441\u0442\u0435\u043C\u0430",
+      "Source": "Robot memory",
+      "RawTimestamp": 1789984803,
+      "LocalTimeText": "2026-09-21 11:00:03",
+      "CodeText": "468"
+    },
+    {
+      "Time": "2026-09-21T09:58:58+00:00",
+      "Code": 468,
+      "Name": "Temperature error detected in the right cutting disk motor",
+      "Recommendation": "The robot will come back to normal once the motor temperature decreases. This may take several minutes. Alternatively, you can restart the robot. If the issue persists, please contact our after-sales support.",
+      "Node": "\u0420\u0435\u0436\u0443\u0449\u0430\u044F \u0441\u0438\u0441\u0442\u0435\u043C\u0430",
+      "Source": "Robot memory",
+      "RawTimestamp": 1789984738,
+      "LocalTimeText": "2026-09-21 10:58:58",
+      "CodeText": "468"
+    },
+    {
+      "Time": "2026-09-21T09:58:38+00:00",
+      "Code": 468,
+      "Name": "Temperature error detected in the right cutting disk motor",
+      "Recommendation": "The robot will come back to normal once the motor temperature decreases. This may take several minutes. Alternatively, you can restart the robot. If the issue persists, please contact our after-sales support.",
+      "Node": "\u0420\u0435\u0436\u0443\u0449\u0430\u044F \u0441\u0438\u0441\u0442\u0435\u043C\u0430",
+      "Source": "Robot memory",
+      "RawTimestamp": 1789984718,
+      "LocalTimeText": "2026-09-21 10:58:38",
+      "CodeText": "468"
+    },
+    {
+      "Time": "2026-09-21T09:55:53+00:00",
+      "Code": 468,
+      "Name": "Temperature error detected in the right cutting disk motor",
+      "Recommendation": "The robot will come back to normal once the motor temperature decreases. This may take several minutes. Alternatively, you can restart the robot. If the issue persists, please contact our after-sales support.",
+      "Node": "\u0420\u0435\u0436\u0443\u0449\u0430\u044F \u0441\u0438\u0441\u0442\u0435\u043C\u0430",
+      "Source": "Robot memory",
+      "RawTimestamp": 1789984553,
+      "LocalTimeText": "2026-09-21 10:55:53",
+      "CodeText": "468"
+    },
+    {
+      "Time": "2026-09-21T09:54:04+00:00",
+      "Code": 468,
+      "Name": "Temperature error detected in the right cutting disk motor",
+      "Recommendation": "The robot will come back to normal once the motor temperature decreases. This may take several minutes. Alternatively, you can restart the robot. If the issue persists, please contact our after-sales support.",
+      "Node": "\u0420\u0435\u0436\u0443\u0449\u0430\u044F \u0441\u0438\u0441\u0442\u0435\u043C\u0430",
+      "Source": "Robot memory",
+      "RawTimestamp": 1789984444,
+      "LocalTimeText": "2026-09-21 10:54:04",
+      "CodeText": "468"
+    },
+    {
+      "Time": "2026-09-21T09:51:15+00:00",
+      "Code": 468,
+      "Name": "Temperature error detected in the right cutting disk motor",
+      "Recommendation": "The robot will come back to normal once the motor temperature decreases. This may take several minutes. Alternatively, you can restart the robot. If the issue persists, please contact our after-sales support.",
+      "Node": "\u0420\u0435\u0436\u0443\u0449\u0430\u044F \u0441\u0438\u0441\u0442\u0435\u043C\u0430",
+      "Source": "Robot memory",
+      "RawTimestamp": 1789984275,
+      "LocalTimeText": "2026-09-21 10:51:15",
+      "CodeText": "468"
+    },
+    {
+      "Time": "2026-09-21T09:46:40+00:00",
+      "Code": 468,
+      "Name": "Temperature error detected in the right cutting disk motor",
+      "Recommendation": "The robot will come back to normal once the motor temperature decreases. This may take several minutes. Alternatively, you can restart the robot. If the issue persists, please contact our after-sales support.",
+      "Node": "\u0420\u0435\u0436\u0443\u0449\u0430\u044F \u0441\u0438\u0441\u0442\u0435\u043C\u0430",
+      "Source": "Robot memory",
+      "RawTimestamp": 1789984000,
+      "LocalTimeText": "2026-09-21 10:46:40",
+      "CodeText": "468"
+    }
+  ]
+}
