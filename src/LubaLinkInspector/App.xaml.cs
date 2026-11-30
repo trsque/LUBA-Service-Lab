@@ -19,6 +19,7 @@ public partial class App : System.Windows.Application
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         AppDomain.CurrentDomain.UnhandledException += OnAppDomainUnhandledException;
         TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
+        GitHubCloudSyncService.ProgressChanged += status => CloudSyncStatusChanged?.Invoke(status);
     }
 
     protected override async void OnStartup(StartupEventArgs e)
