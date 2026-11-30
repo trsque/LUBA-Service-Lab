@@ -1,0 +1,200 @@
+[
+  {
+    "Time": "2026-11-27T16:17:53.9099769+00:00",
+    "Code": 40,
+    "Name": "RTK \u043D\u0435 \u0433\u043E\u0442\u043E\u0432\u0430",
+    "Recommendation": "\u0411\u0430\u0437\u043E\u0432\u0430\u044F RTK-\u0441\u0442\u0430\u043D\u0446\u0438\u044F \u0435\u0449\u0451 \u043D\u0435 \u0433\u043E\u0442\u043E\u0432\u0430",
+    "Node": "\u0420\u043E\u0431\u043E\u0442",
+    "Source": "SYS_REPORT_SELF_CHECK_STATUS",
+    "RawTimestamp": null,
+    "LocalTimeText": "2026-11-27 16:17:53",
+    "CodeText": "40"
+  },
+  {
+    "Time": "2026-11-27T14:58:32.8604121+00:00",
+    "Code": 40,
+    "Name": "RTK \u043D\u0435 \u0433\u043E\u0442\u043E\u0432\u0430",
+    "Recommendation": "\u0411\u0430\u0437\u043E\u0432\u0430\u044F RTK-\u0441\u0442\u0430\u043D\u0446\u0438\u044F \u0435\u0449\u0451 \u043D\u0435 \u0433\u043E\u0442\u043E\u0432\u0430",
+    "Node": "\u0420\u043E\u0431\u043E\u0442",
+    "Source": "SYS_REPORT_SELF_CHECK_STATUS",
+    "RawTimestamp": null,
+    "LocalTimeText": "2026-11-27 14:58:32",
+    "CodeText": "40"
+  },
+  {
+    "Time": "2026-11-27T14:57:11.7838557+00:00",
+    "Code": 20,
+    "Name": "\u0414\u043E\u0436\u0434\u044C",
+    "Recommendation": "\u041A\u043E\u0448\u0435\u043D\u0438\u0435 \u043E\u0442\u043A\u043B\u044E\u0447\u0435\u043D\u043E \u0438\u0437-\u0437\u0430 \u0434\u043E\u0436\u0434\u044F",
+    "Node": "\u0420\u043E\u0431\u043E\u0442",
+    "Source": "SYS_REPORT_SELF_CHECK_STATUS",
+    "RawTimestamp": null,
+    "LocalTimeText": "2026-11-27 14:57:11",
+    "CodeText": "20"
+  },
+  {
+    "Time": "2026-11-27T14:53:24.8531656+00:00",
+    "Code": 20,
+    "Name": "\u0414\u043E\u0436\u0434\u044C",
+    "Recommendation": "\u041A\u043E\u0448\u0435\u043D\u0438\u0435 \u043E\u0442\u043A\u043B\u044E\u0447\u0435\u043D\u043E \u0438\u0437-\u0437\u0430 \u0434\u043E\u0436\u0434\u044F",
+    "Node": "\u0420\u043E\u0431\u043E\u0442",
+    "Source": "SYS_REPORT_SELF_CHECK_STATUS",
+    "RawTimestamp": null,
+    "LocalTimeText": "2026-11-27 14:53:24",
+    "CodeText": "20"
+  },
+  {
+    "Time": "2026-11-27T14:46:24.1600149+00:00",
+    "Code": 20,
+    "Name": "\u0414\u043E\u0436\u0434\u044C",
+    "Recommendation": "\u041A\u043E\u0448\u0435\u043D\u0438\u0435 \u043E\u0442\u043A\u043B\u044E\u0447\u0435\u043D\u043E \u0438\u0437-\u0437\u0430 \u0434\u043E\u0436\u0434\u044F",
+    "Node": "\u0420\u043E\u0431\u043E\u0442",
+    "Source": "SYS_REPORT_SELF_CHECK_STATUS",
+    "RawTimestamp": null,
+    "LocalTimeText": "2026-11-27 14:46:24",
+    "CodeText": "20"
+  },
+  {
+    "Time": "2026-11-27T14:26:20.4552228+00:00",
+    "Code": 20,
+    "Name": "\u0414\u043E\u0436\u0434\u044C",
+    "Recommendation": "\u041A\u043E\u0448\u0435\u043D\u0438\u0435 \u043E\u0442\u043A\u043B\u044E\u0447\u0435\u043D\u043E \u0438\u0437-\u0437\u0430 \u0434\u043E\u0436\u0434\u044F",
+    "Node": "\u0420\u043E\u0431\u043E\u0442",
+    "Source": "SYS_REPORT_SELF_CHECK_STATUS",
+    "RawTimestamp": null,
+    "LocalTimeText": "2026-11-27 14:26:20",
+    "CodeText": "20"
+  },
+  {
+    "Time": "2026-11-27T13:34:40.9303032+00:00",
+    "Code": 20,
+    "Name": "\u0414\u043E\u0436\u0434\u044C",
+    "Recommendation": "\u041A\u043E\u0448\u0435\u043D\u0438\u0435 \u043E\u0442\u043A\u043B\u044E\u0447\u0435\u043D\u043E \u0438\u0437-\u0437\u0430 \u0434\u043E\u0436\u0434\u044F",
+    "Node": "\u0420\u043E\u0431\u043E\u0442",
+    "Source": "SYS_REPORT_SELF_CHECK_STATUS",
+    "RawTimestamp": null,
+    "LocalTimeText": "2026-11-27 13:34:40",
+    "CodeText": "20"
+  },
+  {
+    "Time": "2026-11-27T13:27:48.6374263+00:00",
+    "Code": 40,
+    "Name": "RTK \u043D\u0435 \u0433\u043E\u0442\u043E\u0432\u0430",
+    "Recommendation": "\u0411\u0430\u0437\u043E\u0432\u0430\u044F RTK-\u0441\u0442\u0430\u043D\u0446\u0438\u044F \u0435\u0449\u0451 \u043D\u0435 \u0433\u043E\u0442\u043E\u0432\u0430",
+    "Node": "\u0420\u043E\u0431\u043E\u0442",
+    "Source": "SYS_REPORT_SELF_CHECK_STATUS",
+    "RawTimestamp": null,
+    "LocalTimeText": "2026-11-27 13:27:48",
+    "CodeText": "40"
+  },
+  {
+    "Time": "2026-11-27T13:21:23.8490542+00:00",
+    "Code": 20,
+    "Name": "\u0414\u043E\u0436\u0434\u044C",
+    "Recommendation": "\u041A\u043E\u0448\u0435\u043D\u0438\u0435 \u043E\u0442\u043A\u043B\u044E\u0447\u0435\u043D\u043E \u0438\u0437-\u0437\u0430 \u0434\u043E\u0436\u0434\u044F",
+    "Node": "\u0420\u043E\u0431\u043E\u0442",
+    "Source": "SYS_REPORT_SELF_CHECK_STATUS",
+    "RawTimestamp": null,
+    "LocalTimeText": "2026-11-27 13:21:23",
+    "CodeText": "20"
+  },
+  {
+    "Time": "2026-11-27T13:21:12.5051154+00:00",
+    "Code": 20,
+    "Name": "\u0414\u043E\u0436\u0434\u044C",
+    "Recommendation": "\u041A\u043E\u0448\u0435\u043D\u0438\u0435 \u043E\u0442\u043A\u043B\u044E\u0447\u0435\u043D\u043E \u0438\u0437-\u0437\u0430 \u0434\u043E\u0436\u0434\u044F",
+    "Node": "\u0420\u043E\u0431\u043E\u0442",
+    "Source": "SYS_REPORT_SELF_CHECK_STATUS",
+    "RawTimestamp": null,
+    "LocalTimeText": "2026-11-27 13:21:12",
+    "CodeText": "20"
+  },
+  {
+    "Time": "2026-11-27T13:14:15.6746989+00:00",
+    "Code": 20,
+    "Name": "\u0414\u043E\u0436\u0434\u044C",
+    "Recommendation": "\u041A\u043E\u0448\u0435\u043D\u0438\u0435 \u043E\u0442\u043A\u043B\u044E\u0447\u0435\u043D\u043E \u0438\u0437-\u0437\u0430 \u0434\u043E\u0436\u0434\u044F",
+    "Node": "\u0420\u043E\u0431\u043E\u0442",
+    "Source": "SYS_REPORT_SELF_CHECK_STATUS",
+    "RawTimestamp": null,
+    "LocalTimeText": "2026-11-27 13:14:15",
+    "CodeText": "20"
+  },
+  {
+    "Time": "2026-11-27T13:07:49.5729293+00:00",
+    "Code": 20,
+    "Name": "\u0414\u043E\u0436\u0434\u044C",
+    "Recommendation": "\u041A\u043E\u0448\u0435\u043D\u0438\u0435 \u043E\u0442\u043A\u043B\u044E\u0447\u0435\u043D\u043E \u0438\u0437-\u0437\u0430 \u0434\u043E\u0436\u0434\u044F",
+    "Node": "\u0420\u043E\u0431\u043E\u0442",
+    "Source": "SYS_REPORT_SELF_CHECK_STATUS",
+    "RawTimestamp": null,
+    "LocalTimeText": "2026-11-27 13:07:49",
+    "CodeText": "20"
+  },
+  {
+    "Time": "2026-11-27T13:07:41.0572481+00:00",
+    "Code": 20,
+    "Name": "\u0414\u043E\u0436\u0434\u044C",
+    "Recommendation": "\u041A\u043E\u0448\u0435\u043D\u0438\u0435 \u043E\u0442\u043A\u043B\u044E\u0447\u0435\u043D\u043E \u0438\u0437-\u0437\u0430 \u0434\u043E\u0436\u0434\u044F",
+    "Node": "\u0420\u043E\u0431\u043E\u0442",
+    "Source": "SYS_REPORT_SELF_CHECK_STATUS",
+    "RawTimestamp": null,
+    "LocalTimeText": "2026-11-27 13:07:41",
+    "CodeText": "20"
+  },
+  {
+    "Time": "2026-11-27T12:57:30.4879792+00:00",
+    "Code": 20,
+    "Name": "\u0414\u043E\u0436\u0434\u044C",
+    "Recommendation": "\u041A\u043E\u0448\u0435\u043D\u0438\u0435 \u043E\u0442\u043A\u043B\u044E\u0447\u0435\u043D\u043E \u0438\u0437-\u0437\u0430 \u0434\u043E\u0436\u0434\u044F",
+    "Node": "\u0420\u043E\u0431\u043E\u0442",
+    "Source": "SYS_REPORT_SELF_CHECK_STATUS",
+    "RawTimestamp": null,
+    "LocalTimeText": "2026-11-27 12:57:30",
+    "CodeText": "20"
+  },
+  {
+    "Time": "2026-11-27T12:43:50.1220283+00:00",
+    "Code": 20,
+    "Name": "\u0414\u043E\u0436\u0434\u044C",
+    "Recommendation": "\u041A\u043E\u0448\u0435\u043D\u0438\u0435 \u043E\u0442\u043A\u043B\u044E\u0447\u0435\u043D\u043E \u0438\u0437-\u0437\u0430 \u0434\u043E\u0436\u0434\u044F",
+    "Node": "\u0420\u043E\u0431\u043E\u0442",
+    "Source": "SYS_REPORT_SELF_CHECK_STATUS",
+    "RawTimestamp": null,
+    "LocalTimeText": "2026-11-27 12:43:50",
+    "CodeText": "20"
+  },
+  {
+    "Time": "2026-11-27T11:42:41.8555617+00:00",
+    "Code": 40,
+    "Name": "RTK \u043D\u0435 \u0433\u043E\u0442\u043E\u0432\u0430",
+    "Recommendation": "\u0411\u0430\u0437\u043E\u0432\u0430\u044F RTK-\u0441\u0442\u0430\u043D\u0446\u0438\u044F \u0435\u0449\u0451 \u043D\u0435 \u0433\u043E\u0442\u043E\u0432\u0430",
+    "Node": "\u0420\u043E\u0431\u043E\u0442",
+    "Source": "SYS_REPORT_SELF_CHECK_STATUS",
+    "RawTimestamp": null,
+    "LocalTimeText": "2026-11-27 11:42:41",
+    "CodeText": "40"
+  },
+  {
+    "Time": "2026-11-27T11:42:38.6489878+00:00",
+    "Code": 11,
+    "Name": "\u0410\u0432\u0430\u0440\u0438\u0439\u043D\u044B\u0439 STOP",
+    "Recommendation": "\u0410\u043A\u0442\u0438\u0432\u0438\u0440\u043E\u0432\u0430\u043D\u043E \u0441\u043E\u0441\u0442\u043E\u044F\u043D\u0438\u0435 \u0430\u0432\u0430\u0440\u0438\u0439\u043D\u043E\u0439 \u043E\u0441\u0442\u0430\u043D\u043E\u0432\u043A\u0438",
+    "Node": "\u0420\u043E\u0431\u043E\u0442",
+    "Source": "SYS_REPORT_SELF_CHECK_STATUS",
+    "RawTimestamp": null,
+    "LocalTimeText": "2026-11-27 11:42:38",
+    "CodeText": "11"
+  },
+  {
+    "Time": "2026-11-27T11:41:55.6548778+00:00",
+    "Code": 40,
+    "Name": "RTK \u043D\u0435 \u0433\u043E\u0442\u043E\u0432\u0430",
+    "Recommendation": "\u0411\u0430\u0437\u043E\u0432\u0430\u044F RTK-\u0441\u0442\u0430\u043D\u0446\u0438\u044F \u0435\u0449\u0451 \u043D\u0435 \u0433\u043E\u0442\u043E\u0432\u0430",
+    "Node": "\u0420\u043E\u0431\u043E\u0442",
+    "Source": "SYS_REPORT_SELF_CHECK_STATUS",
+    "RawTimestamp": null,
+    "LocalTimeText": "2026-11-27 11:41:55",
+    "CodeText": "40"
+  }
+]
