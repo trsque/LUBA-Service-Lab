@@ -6,6 +6,7 @@ namespace LubaLinkInspector.Services;
 
 public sealed class CaptureStore : IAsyncDisposable
 {
+    private const int RetainedCaptureCount = 2;
     private readonly SemaphoreSlim _lifecycleGate = new(1, 1);
     private CaptureSession? _session;
 
@@ -24,6 +25,7 @@ public sealed class CaptureStore : IAsyncDisposable
             Directory.CreateDirectory(directory);
             CurrentPath = Path.Combine(directory, $"{safeName}_{DateTime.Now:yyyyMMdd_HHmmss}.jsonl");
             _session = await CaptureSession.CreateAsync(CurrentPath, deviceName);
+            CleanupOldCaptures(directory);
         }
         finally
         {
@@ -55,6 +57,27 @@ public sealed class CaptureStore : IAsyncDisposable
     {
         await StopAsync();
         _lifecycleGate.Dispose();
+    }
+
+    private static void CleanupOldCaptures(string directory)
+    {
+        try
+        {
+            var oldCaptures = Directory.EnumerateFiles(directory, "*.jsonl", SearchOption.TopDirectoryOnly)
+                .Select(path => new FileInfo(path))
+                .OrderByDescending(file => file.LastWriteTimeUtc)
+                .ThenByDescending(file => file.Name, StringComparer.OrdinalIgnoreCase)
+                .Skip(RetainedCaptureCount);
+
+            foreach (var file in oldCaptures)
+            {
+                try { file.Delete(); }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+        }
+        catch (DirectoryNotFoundException) { }
+        catch (UnauthorizedAccessException) { }
     }
 
     private sealed class CaptureSession : IAsyncDisposable
