@@ -136,6 +136,7 @@ public sealed class GitHubCloudSyncService
             Report($"Синхронизация: {index + 1} / {files.Length} файлов · {FormatBytes(doneBytes)} / {FormatBytes(totalBytes)}");
         }
 
+        Report($"Синхронизация завершена: {files.Length} файлов, изменено {uploaded}");
         Directory.CreateDirectory(Path.GetDirectoryName(journalPath)!);
         await File.WriteAllTextAsync(journalPath, JsonSerializer.Serialize(current), cancellationToken);
         return uploaded;
@@ -206,10 +207,11 @@ public sealed class GitHubCloudSyncService
             }
             else
             {
-                var conflictPath = localPath + ".cloud-conflict-" +
-                    DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + Path.GetExtension(localPath);
-                await File.WriteAllBytesAsync(conflictPath, bytes, cancellationToken);
-                Report($"Синхронизация: конфликт {relative}");
+                // Hard conflict rule: the cloud branch is authoritative.
+                // Replace the local copy instead of creating conflict duplicates that
+                // would be picked up by the next synchronization cycle.
+                await File.WriteAllBytesAsync(localPath, bytes, cancellationToken);
+                Report($"Синхронизация: конфликт {relative} — применена облачная версия");
             }
         }
     }
