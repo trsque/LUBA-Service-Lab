@@ -261,3 +261,4 @@ public sealed class GitHubCloudSyncService
         return JsonDocument.Parse(await response.Content.ReadAsStreamAsync(cancellationToken));
     }
 }
+
