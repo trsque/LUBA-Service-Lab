@@ -1,0 +1,2157 @@
+{
+  "Id": "838965f43abc4c5c892c4860d9950c29",
+  "RobotName": "Luba-VSVFPM98",
+  "RobotKey": "BLE-C8FE0F7400A7-LUBA-VSVFPM98",
+  "ProductName": "LUBA 2 AWD 5000",
+  "HardwareProfile": "UNKNOWN",
+  "TestType": "Complex",
+  "StartedAt": "2026-11-12T17:45:34.2720966+00:00",
+  "EndedAt": "2026-11-12T17:46:20.9773971+00:00",
+  "Verdict": "\u041E\u0422\u041C\u0415\u041D\u0401\u041D",
+  "Conclusion": "\u041C\u043E\u043D\u0438\u0442\u043E\u0440\u0438\u043D\u0433 PARK \u043E\u0442\u043C\u0435\u043D\u0451\u043D. \u0428\u0442\u0430\u0442\u043D\u043E\u0435 OEM-\u0434\u0432\u0438\u0436\u0435\u043D\u0438\u0435 \u043C\u043E\u0436\u0435\u0442 \u043F\u0440\u043E\u0434\u043E\u043B\u0436\u0430\u0442\u044C\u0441\u044F \u0430\u0432\u0442\u043E\u043D\u043E\u043C\u043D\u043E: \u043F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0440\u043E\u0431\u043E\u0442 \u0438 \u043E\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u0442\u0435 \u0435\u0433\u043E \u0448\u0442\u0430\u0442\u043D\u044B\u043C\u0438 \u0441\u0440\u0435\u0434\u0441\u0442\u0432\u0430\u043C\u0438 \u043F\u0440\u0438 \u043D\u0435\u043E\u0431\u0445\u043E\u0434\u0438\u043C\u043E\u0441\u0442\u0438.\n\n\u0422\u043E\u0447\u0435\u043A 64; Umin 23.8 V; |I|max 4.2 A; \u043F\u0440\u043E\u0441\u0430\u0434\u043A\u0430 0.0 V; \u043F\u0440\u043E\u043F\u0443\u0441\u043A\u043E\u0432 \u003E8 \u0441: 0.",
+  "LoadOptions": null,
+  "StressOptions": null,
+  "Firmware": null,
+  "RawCapturePath": null,
+  "Events": [
+    "2026-11-12T17:45:34.2726933\u002B00:00 \u00B7 \u044D\u0442\u0430\u043F 1 \u00B7 \u0412\u042B\u041F\u041E\u041B\u041D\u042F\u0415\u0422\u0421\u042F \u00B7 \u0426\u0438\u043A\u043B 1: \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 \u0438\u0441\u0445\u043E\u0434\u043D\u043E\u0433\u043E \u0434\u043E\u043A\u0430/\u0437\u0430\u0440\u044F\u0434\u043A\u0438 (DeviceWorkState 15 / BMS)",
+    "2026-11-12T17:45:34.2727637\u002B00:00 \u00B7 \u044D\u0442\u0430\u043F 1 \u00B7 PASS \u00B7 \u0426\u0438\u043A\u043B 1: \u0434\u043E\u043A \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0451\u043D \u043F\u043E BMS positive charging current",
+    "2026-11-12T17:45:34.2728624\u002B00:00 \u00B7 \u0426\u0438\u043A\u043B 1: \u0434\u043E\u043A \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0451\u043D \u043F\u043E BMS positive charging current",
+    "2026-11-12T17:45:34.2728655\u002B00:00 \u00B7 \u044D\u0442\u0430\u043F 2 \u00B7 \u0412\u042B\u041F\u041E\u041B\u041D\u042F\u0415\u0422\u0421\u042F \u00B7 \u0426\u0438\u043A\u043B 1: OEM ONE-TOUCH LEAVE DOCK \u00B7 \u043E\u0434\u043D\u043E\u043A\u0440\u0430\u0442\u043D\u044B\u0439 \u0432\u044B\u0435\u0437\u0434",
+    "2026-11-12T17:45:34.3269953\u002B00:00 \u00B7 17:45:34.272 \u00B7 \u0446\u0438\u043A\u043B 1 \u00B7 OEM \u0432\u044B\u0435\u0437\u0434 TX; \u043E\u0436\u0438\u0434\u0430\u044E \u043D\u043E\u0432\u043E\u0435 \u0441\u043E\u0441\u0442\u043E\u044F\u043D\u0438\u0435 \u0440\u043E\u0431\u043E\u0442\u0430",
+    "2026-11-12T17:45:35.3985812\u002B00:00 \u00B7 \u044D\u0442\u0430\u043F 2 \u00B7 PASS \u00B7 \u0426\u0438\u043A\u043B 1: OEM ONE-TOUCH LEAVE DOCK \u00B7 \u043E\u0434\u043D\u043E\u043A\u0440\u0430\u0442\u043D\u044B\u0439 \u0432\u044B\u0435\u0437\u0434",
+    "2026-11-12T17:45:35.4198165\u002B00:00 \u00B7 \u044D\u0442\u0430\u043F 3 \u00B7 \u0412\u042B\u041F\u041E\u041B\u041D\u042F\u0415\u0422\u0421\u042F \u00B7 \u0426\u0438\u043A\u043B 1: \u043D\u0430\u0431\u043B\u044E\u0434\u0430\u044E \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0451\u043D\u043D\u044B\u0439 \u0432\u044B\u0435\u0437\u0434, \u043D\u043E\u0432\u044B\u0435 SystemStatus/BMS/Wheel RX",
+    "2026-11-12T17:46:21.8146562\u002B00:00 \u00B7 \u044D\u0442\u0430\u043F 3 \u00B7 \u041E\u0422\u041C\u0415\u041D\u0401\u041D \u00B7 \u0426\u0438\u043A\u043B 1: \u0432\u044B\u0435\u0437\u0434 \u043D\u0435 \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0451\u043D; PARK \u041D\u0415 \u041E\u0422\u041F\u0420\u0410\u0412\u041B\u042F\u041B\u0421\u042F. \u041E\u0441\u043C\u043E\u0442\u0440\u0438\u0442\u0435 \u0440\u043E\u0431\u043E\u0442."
+  ],
+  "CommandTimeline": [],
+  "Anomalies": [],
+  "RawEvents": [],
+  "Telemetry": [],
+  "Samples": [
+    {
+      "Time": "2026-11-12T17:45:34.77722+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.23,
+      "StateOfCharge": 76,
+      "BatteryTemperature": 20,
+      "StationTemperature": 8,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 21,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:45:35.6292058+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.23,
+      "StateOfCharge": 76,
+      "BatteryTemperature": 20,
+      "StationTemperature": 8,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 21,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:45:36.0340125+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.21,
+      "StateOfCharge": 76,
+      "BatteryTemperature": 20,
+      "StationTemperature": 8,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 21,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:45:36.2602389+00:00",
+      "Voltage": 23.8,
+      "Current": 4.21,
+      "StateOfCharge": 76,
+      "BatteryTemperature": 20,
+      "StationTemperature": 8,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 21,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:45:37.0467147+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.21,
+      "StateOfCharge": 76,
+      "BatteryTemperature": 20,
+      "StationTemperature": 8,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 21,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:45:38.2086333+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.19,
+      "StateOfCharge": 76,
+      "BatteryTemperature": 20,
+      "StationTemperature": 8,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 21,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:45:38.7140486+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.19,
+      "StateOfCharge": 76,
+      "BatteryTemperature": 20,
+      "StationTemperature": 8,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 21,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:45:39.3345138+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.2,
+      "StateOfCharge": 76,
+      "BatteryTemperature": 20,
+      "StationTemperature": 8,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 21,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:45:40.5148007+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.19,
+      "StateOfCharge": 76,
+      "BatteryTemperature": 20,
+      "StationTemperature": 8,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 21,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:45:41.7537239+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.2,
+      "StateOfCharge": 76,
+      "BatteryTemperature": 20,
+      "StationTemperature": 8,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 21,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:45:42.8206058+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.18,
+      "StateOfCharge": 76,
+      "BatteryTemperature": 20,
+      "StationTemperature": 8,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 21,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:45:43.9274519+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.18,
+      "StateOfCharge": 76,
+      "BatteryTemperature": 20,
+      "StationTemperature": 8,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 21,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:45:44.3402502+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.18,
+      "StateOfCharge": 76,
+      "BatteryTemperature": 20,
+      "StationTemperature": 8,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 21,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:45:44.5826856+00:00",
+      "Voltage": 23.8,
+      "Current": 4.18,
+      "StateOfCharge": 76,
+      "BatteryTemperature": 20,
+      "StationTemperature": 8,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 21,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:45:44.854121+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.2,
+      "StateOfCharge": 76,
+      "BatteryTemperature": 20,
+      "StationTemperature": 8,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 21,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:45:44.9960137+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.2,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 8,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 21,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:45:46.1578659+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.19,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 8,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 21,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:45:47.3404443+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.16,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 8,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 21,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:45:47.9483124+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.2,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 8,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 21,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:45:48.547766+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.2,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 8,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 21,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:45:49.6467594+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.2,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 8,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 21,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:45:50.8115706+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.19,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 8,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 21,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:45:51.4092578+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.19,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 8,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 21,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:45:51.9878112+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.2,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 8,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 21,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:45:52.7400171+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.18,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 8,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 21,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:45:52.9640733+00:00",
+      "Voltage": 23.8,
+      "Current": 4.18,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 8,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 22,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:45:53.3590648+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.18,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 8,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 22,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:45:54.266444+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.15,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 8,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 22,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:45:54.5399086+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.15,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 8,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 22,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:45:55.724598+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.17,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 8,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 22,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:45:56.8278342+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.16,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 8,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 22,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:45:57.3148582+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.16,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 8,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 22,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:45:58.0913133+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.17,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 8,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 22,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:45:59.1340042+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.2,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 8,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 22,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:46:00.38956+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.17,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 8,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 22,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:46:00.4096321+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.17,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 8,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 22,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:46:01.083845+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.14,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 8,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 22,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:46:01.3913981+00:00",
+      "Voltage": 23.8,
+      "Current": 4.14,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 8,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 22,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:46:01.7587833+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.17,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 8,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 22,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:46:02.9051164+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.15,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 8,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 22,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:46:03.5215063+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.15,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 8,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 22,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:46:04.027848+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.14,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 8,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 22,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:46:05.2299825+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.16,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 8,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 22,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:46:06.3501421+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.17,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 8,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 22,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:46:06.6160245+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.17,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 8,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 22,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:46:07.4965128+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.17,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 6,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 22,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:46:08.7128096+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.14,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 6,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 22,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:46:09.4830357+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.14,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 6,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 22,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:46:09.8204925+00:00",
+      "Voltage": 23.8,
+      "Current": 4.15,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 6,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 22,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:46:09.8403273+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.15,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 6,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 22,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:46:10.1987062+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.15,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 6,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 22,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:46:11.3777263+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.14,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 6,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 22,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:46:12.708602+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.13,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 6,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 22,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:46:12.8101929+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.15,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 6,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 22,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:46:13.7191551+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.15,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 6,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 22,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:46:14.9257074+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.12,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 6,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 22,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:46:16.0823485+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.17,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 6,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 22,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:46:17.3273506+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.17,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 6,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 22,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:46:18.2376948+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.14,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 6,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 22,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:46:18.2951917+00:00",
+      "Voltage": 23.8,
+      "Current": 4.14,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 6,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 22,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:46:18.7253311+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.14,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 6,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 22,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:46:19.1405173+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.14,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 6,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 22,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:46:19.834828+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.15,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 6,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 22,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    },
+    {
+      "Time": "2026-11-12T17:46:20.9773971+00:00",
+      "Voltage": 23.800001,
+      "Current": 4.14,
+      "StateOfCharge": 77,
+      "BatteryTemperature": 20,
+      "StationTemperature": 6,
+      "MotorCurrents": {
+        "lift": 0,
+        "cutter_left": 0,
+        "cutter_right": 0
+      },
+      "MotorTemperatures": {
+        "wheel_lf_temp": 22,
+        "wheel_rf_temp": 22,
+        "wheel_lb_temp": 22,
+        "wheel_rb_temp": 22
+      },
+      "MotorSpeeds": {
+        "wheel_lf_speed": -0,
+        "wheel_rf_speed": 0,
+        "wheel_lb_speed": -0,
+        "wheel_rb_speed": 0,
+        "cutter_left_rpm": 0,
+        "cutter_right_rpm": 0
+      },
+      "BqTemperature": 22,
+      "MosTemperature": 21,
+      "StateOfHealth": null,
+      "CycleCount": null
+    }
+  ],
+  "Steps": [
+    {
+      "Index": 1,
+      "Name": "\u0426\u0438\u043A\u043B 1: \u0438\u0441\u0445\u043E\u0434\u043D\u044B\u0439 \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0451\u043D\u043D\u044B\u0439 \u0434\u043E\u043A / \u0437\u0430\u0440\u044F\u0434\u043A\u0430",
+      "Status": "PASS",
+      "StartedAt": "2026-11-12T17:45:34.2726916+00:00",
+      "EndedAt": "2026-11-12T17:45:34.2727633+00:00",
+      "Details": "\u0426\u0438\u043A\u043B 1: \u0434\u043E\u043A \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0451\u043D \u043F\u043E BMS positive charging current",
+      "TargetText": "\u2014",
+      "ActualText": "\u2014",
+      "PeakText": "\u2014",
+      "CurrentText": "\u2014",
+      "SpeedText": "\u2014",
+      "VoltageText": "\u2014",
+      "SocText": "\u2014",
+      "TemperatureText": "\u2014",
+      "PositionText": "\u2014",
+      "TelemetryText": "\u2014",
+      "ResultText": "PASS"
+    },
+    {
+      "Index": 2,
+      "Name": "\u0426\u0438\u043A\u043B 1: \u0441\u0435\u0440\u0432\u0438\u0441\u043D\u0430\u044F \u043A\u043E\u043C\u0430\u043D\u0434\u0430 \u0432\u044B\u0435\u0437\u0434\u0430 \u0441\u043E \u0441\u0442\u0430\u043D\u0446\u0438\u0438",
+      "Status": "PASS",
+      "StartedAt": "2026-11-12T17:45:34.2728653+00:00",
+      "EndedAt": "2026-11-12T17:45:35.3985794+00:00",
+      "Details": "\u0426\u0438\u043A\u043B 1: OEM ONE-TOUCH LEAVE DOCK \u00B7 \u043E\u0434\u043D\u043E\u043A\u0440\u0430\u0442\u043D\u044B\u0439 \u0432\u044B\u0435\u0437\u0434",
+      "TargetText": "\u2014",
+      "ActualText": "50.0 \u043C\u043C",
+      "PeakText": "0.0 rpm",
+      "CurrentText": "4.2 A",
+      "SpeedText": "0.0 speed",
+      "VoltageText": "23.8 V",
+      "SocText": "76.0%",
+      "TemperatureText": "8.0\u202620.0 \u00B0C",
+      "PositionText": "\u2014",
+      "TelemetryText": "\u2014",
+      "ResultText": "PASS"
+    },
+    {
+      "Index": 3,
+      "Name": "\u0426\u0438\u043A\u043B 1: \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043D\u0438\u0435 \u0432\u044B\u0435\u0437\u0434\u0430 \u0438 \u0441\u043D\u044F\u0442\u0438\u044F charging state",
+      "Status": "\u041E\u0422\u041C\u0415\u041D\u0401\u041D",
+      "StartedAt": "2026-11-12T17:45:35.4198121+00:00",
+      "EndedAt": "2026-11-12T17:46:21.8146501+00:00",
+      "Details": "\u0426\u0438\u043A\u043B 1: \u0432\u044B\u0435\u0437\u0434 \u043D\u0435 \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0451\u043D; PARK \u041D\u0415 \u041E\u0422\u041F\u0420\u0410\u0412\u041B\u042F\u041B\u0421\u042F. \u041E\u0441\u043C\u043E\u0442\u0440\u0438\u0442\u0435 \u0440\u043E\u0431\u043E\u0442.",
+      "TargetText": "\u2014",
+      "ActualText": "50.0 \u043C\u043C",
+      "PeakText": "0.0 rpm",
+      "CurrentText": "4.1 A",
+      "SpeedText": "0.0 speed",
+      "VoltageText": "23.8 V",
+      "SocText": "77.0%",
+      "TemperatureText": "6.0\u202620.0 \u00B0C",
+      "PositionText": "\u0421\u0438\u0441\u0442\u0435\u043C\u0430 11 \u00B7 \u0437\u0430\u0440\u044F\u0434 2",
+      "TelemetryText": "\u2014",
+      "ResultText": "\u041E\u0422\u041C\u0415\u041D\u0401\u041D"
+    },
+    {
+      "Index": 4,
+      "Name": "\u0426\u0438\u043A\u043B 1: \u0430\u0432\u0442\u043E\u043C\u0430\u0442\u0438\u0447\u0435\u0441\u043A\u0430\u044F \u043A\u043E\u043C\u0430\u043D\u0434\u0430 \u0432\u043E\u0437\u0432\u0440\u0430\u0442\u0430 \u043D\u0430 \u0441\u0442\u0430\u043D\u0446\u0438\u044E",
+      "Status": "\u041E\u0416\u0418\u0414\u0410\u041D\u0418\u0415",
+      "StartedAt": null,
+      "EndedAt": null,
+      "Details": "",
+      "TargetText": "\u2014",
+      "ActualText": "\u2014",
+      "PeakText": "\u2014",
+      "CurrentText": "\u2014",
+      "SpeedText": "\u2014",
+      "VoltageText": "\u2014",
+      "SocText": "\u2014",
+      "TemperatureText": "\u2014",
+      "PositionText": "\u2014",
+      "TelemetryText": "\u2014",
+      "ResultText": "\u2014"
+    },
+    {
+      "Index": 5,
+      "Name": "\u0426\u0438\u043A\u043B 1: \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043D\u0438\u0435 \u0432\u043E\u0437\u0432\u0440\u0430\u0442\u043D\u043E\u0433\u043E \u0434\u0432\u0438\u0436\u0435\u043D\u0438\u044F",
+      "Status": "\u041E\u0416\u0418\u0414\u0410\u041D\u0418\u0415",
+      "StartedAt": null,
+      "EndedAt": null,
+      "Details": "",
+      "TargetText": "\u2014",
+      "ActualText": "\u2014",
+      "PeakText": "\u2014",
+      "CurrentText": "\u2014",
+      "SpeedText": "\u2014",
+      "VoltageText": "\u2014",
+      "SocText": "\u2014",
+      "TemperatureText": "\u2014",
+      "PositionText": "\u2014",
+      "TelemetryText": "\u2014",
+      "ResultText": "\u2014"
+    },
+    {
+      "Index": 6,
+      "Name": "\u0426\u0438\u043A\u043B 1: \u043A\u043E\u043D\u0442\u0430\u043A\u0442 \u0441\u043E \u0441\u0442\u0430\u043D\u0446\u0438\u0435\u0439",
+      "Status": "\u041E\u0416\u0418\u0414\u0410\u041D\u0418\u0415",
+      "StartedAt": null,
+      "EndedAt": null,
+      "Details": "",
+      "TargetText": "\u2014",
+      "ActualText": "\u2014",
+      "PeakText": "\u2014",
+      "CurrentText": "\u2014",
+      "SpeedText": "\u2014",
+      "VoltageText": "\u2014",
+      "SocText": "\u2014",
+      "TemperatureText": "\u2014",
+      "PositionText": "\u2014",
+      "TelemetryText": "\u2014",
+      "ResultText": "\u2014"
+    },
+    {
+      "Index": 7,
+      "Name": "\u0426\u0438\u043A\u043B 1: \u0441\u0442\u0430\u0431\u0438\u043B\u044C\u043D\u0430\u044F \u0437\u0430\u0440\u044F\u0434\u043A\u0430 20 \u0441",
+      "Status": "\u041E\u0416\u0418\u0414\u0410\u041D\u0418\u0415",
+      "StartedAt": null,
+      "EndedAt": null,
+      "Details": "",
+      "TargetText": "\u2014",
+      "ActualText": "\u2014",
+      "PeakText": "\u2014",
+      "CurrentText": "\u2014",
+      "SpeedText": "\u2014",
+      "VoltageText": "\u2014",
+      "SocText": "\u2014",
+      "TemperatureText": "\u2014",
+      "PositionText": "\u2014",
+      "TelemetryText": "\u2014",
+      "ResultText": "\u2014"
+    }
+  ],
+  "Metrics": {
+    "minimum_voltage": 23.8,
+    "maximum_current_absolute": 4.23,
+    "voltage_sag": 1.0000000010279564E-06,
+    "sample_count": 64
+  }
+}
