@@ -1,0 +1,228 @@
+{
+  "RobotName": "Luba-VSTLKCC3",
+  "UpdatedAt": "2026-11-12T15:56:45.4135053+00:00",
+  "DeclaredCount": null,
+  "FormatVersion": 2,
+  "Entries": [
+    {
+      "Time": "2026-11-12T11:38:55+00:00",
+      "Code": 1004,
+      "Name": "Tilt sensor activated",
+      "Recommendation": "Place the robot on a flat surface and unlock it to continue.",
+      "Node": "\u0414\u0430\u0442\u0447\u0438\u043A\u0438 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u0438",
+      "Source": "Robot memory",
+      "RawTimestamp": 1794483535,
+      "LocalTimeText": "2026-11-12 11:38:55",
+      "CodeText": "1004"
+    },
+    {
+      "Time": "2026-11-11T09:02:19+00:00",
+      "Code": 1551,
+      "Name": "The RTK reference station has been disconnected",
+      "Recommendation": "Please wait for automatic reconnection",
+      "Node": "\u041D\u0430\u0432\u0438\u0433\u0430\u0446\u0438\u044F",
+      "Source": "Robot memory",
+      "RawTimestamp": 1794387739,
+      "LocalTimeText": "2026-11-11 09:02:19",
+      "CodeText": "1551"
+    },
+    {
+      "Time": "2026-10-19T16:17:15+00:00",
+      "Code": 11115,
+      "Name": "Unknown error 11115",
+      "Recommendation": "This code is not present in the supplied official database. Correlate its timestamp with robot telemetry and logs.",
+      "Node": "\u0414\u0440\u0443\u0433\u043E\u0435",
+      "Source": "Robot memory",
+      "RawTimestamp": 1792426635,
+      "LocalTimeText": "2026-10-19 17:17:15",
+      "CodeText": "11115"
+    },
+    {
+      "Time": "2026-10-15T09:36:03+00:00",
+      "Code": 11115,
+      "Name": "Unknown error 11115",
+      "Recommendation": "This code is not present in the supplied official database. Correlate its timestamp with robot telemetry and logs.",
+      "Node": "\u0414\u0440\u0443\u0433\u043E\u0435",
+      "Source": "Robot memory",
+      "RawTimestamp": 1792056963,
+      "LocalTimeText": "2026-10-15 10:36:03",
+      "CodeText": "11115"
+    },
+    {
+      "Time": "2026-10-13T17:08:14+00:00",
+      "Code": 11115,
+      "Name": "Unknown error 11115",
+      "Recommendation": "This code is not present in the supplied official database. Correlate its timestamp with robot telemetry and logs.",
+      "Node": "\u0414\u0440\u0443\u0433\u043E\u0435",
+      "Source": "Robot memory",
+      "RawTimestamp": 1791911294,
+      "LocalTimeText": "2026-10-13 18:08:14",
+      "CodeText": "11115"
+    },
+    {
+      "Time": "2026-10-13T14:47:25+00:00",
+      "Code": 11115,
+      "Name": "Unknown error 11115",
+      "Recommendation": "This code is not present in the supplied official database. Correlate its timestamp with robot telemetry and logs.",
+      "Node": "\u0414\u0440\u0443\u0433\u043E\u0435",
+      "Source": "Robot memory",
+      "RawTimestamp": 1791902845,
+      "LocalTimeText": "2026-10-13 15:47:25",
+      "CodeText": "11115"
+    },
+    {
+      "Time": "2026-10-13T12:19:45+00:00",
+      "Code": 11115,
+      "Name": "Unknown error 11115",
+      "Recommendation": "This code is not present in the supplied official database. Correlate its timestamp with robot telemetry and logs.",
+      "Node": "\u0414\u0440\u0443\u0433\u043E\u0435",
+      "Source": "Robot memory",
+      "RawTimestamp": 1791893985,
+      "LocalTimeText": "2026-10-13 13:19:45",
+      "CodeText": "11115"
+    },
+    {
+      "Time": "2026-10-06T12:07:43+00:00",
+      "Code": 11115,
+      "Name": "Unknown error 11115",
+      "Recommendation": "This code is not present in the supplied official database. Correlate its timestamp with robot telemetry and logs.",
+      "Node": "\u0414\u0440\u0443\u0433\u043E\u0435",
+      "Source": "Robot memory",
+      "RawTimestamp": 1791288463,
+      "LocalTimeText": "2026-10-06 13:07:43",
+      "CodeText": "11115"
+    },
+    {
+      "Time": "2026-10-06T06:17:13+00:00",
+      "Code": 11115,
+      "Name": "Unknown error 11115",
+      "Recommendation": "This code is not present in the supplied official database. Correlate its timestamp with robot telemetry and logs.",
+      "Node": "\u0414\u0440\u0443\u0433\u043E\u0435",
+      "Source": "Robot memory",
+      "RawTimestamp": 1791267433,
+      "LocalTimeText": "2026-10-06 07:17:13",
+      "CodeText": "11115"
+    },
+    {
+      "Time": "2026-10-06T02:21:58+00:00",
+      "Code": 11115,
+      "Name": "Unknown error 11115",
+      "Recommendation": "This code is not present in the supplied official database. Correlate its timestamp with robot telemetry and logs.",
+      "Node": "\u0414\u0440\u0443\u0433\u043E\u0435",
+      "Source": "Robot memory",
+      "RawTimestamp": 1791253318,
+      "LocalTimeText": "2026-10-06 03:21:58",
+      "CodeText": "11115"
+    },
+    {
+      "Time": "2026-10-05T12:03:32+00:00",
+      "Code": 11115,
+      "Name": "Unknown error 11115",
+      "Recommendation": "This code is not present in the supplied official database. Correlate its timestamp with robot telemetry and logs.",
+      "Node": "\u0414\u0440\u0443\u0433\u043E\u0435",
+      "Source": "Robot memory",
+      "RawTimestamp": 1791201812,
+      "LocalTimeText": "2026-10-05 13:03:32",
+      "CodeText": "11115"
+    },
+    {
+      "Time": "2026-10-04T18:15:29+00:00",
+      "Code": 11115,
+      "Name": "Unknown error 11115",
+      "Recommendation": "This code is not present in the supplied official database. Correlate its timestamp with robot telemetry and logs.",
+      "Node": "\u0414\u0440\u0443\u0433\u043E\u0435",
+      "Source": "Robot memory",
+      "RawTimestamp": 1791137729,
+      "LocalTimeText": "2026-10-04 19:15:29",
+      "CodeText": "11115"
+    },
+    {
+      "Time": "2026-10-04T17:48:11+00:00",
+      "Code": 11115,
+      "Name": "Unknown error 11115",
+      "Recommendation": "This code is not present in the supplied official database. Correlate its timestamp with robot telemetry and logs.",
+      "Node": "\u0414\u0440\u0443\u0433\u043E\u0435",
+      "Source": "Robot memory",
+      "RawTimestamp": 1791136091,
+      "LocalTimeText": "2026-10-04 18:48:11",
+      "CodeText": "11115"
+    },
+    {
+      "Time": "2026-09-30T15:02:43+00:00",
+      "Code": 1551,
+      "Name": "The RTK reference station has been disconnected",
+      "Recommendation": "Please wait for automatic reconnection",
+      "Node": "\u041D\u0430\u0432\u0438\u0433\u0430\u0446\u0438\u044F",
+      "Source": "Robot memory",
+      "RawTimestamp": 1790780563,
+      "LocalTimeText": "2026-09-30 16:02:43",
+      "CodeText": "1551"
+    },
+    {
+      "Time": "2026-09-26T13:15:00+00:00",
+      "Code": 2801,
+      "Name": "Lift sensor triggered",
+      "Recommendation": "Please handle promptly.\u200B\u200B",
+      "Node": "\u0414\u0430\u0442\u0447\u0438\u043A\u0438 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u0438",
+      "Source": "Robot memory",
+      "RawTimestamp": 1790428500,
+      "LocalTimeText": "2026-09-26 14:15:00",
+      "CodeText": "2801"
+    },
+    {
+      "Time": "2026-09-26T09:53:08+00:00",
+      "Code": 2800,
+      "Name": "STOP button triggered",
+      "Recommendation": "No recommendation was provided in the official error-code database.",
+      "Node": "\u0414\u0430\u0442\u0447\u0438\u043A\u0438 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u0438",
+      "Source": "Robot memory",
+      "RawTimestamp": 1790416388,
+      "LocalTimeText": "2026-09-26 10:53:08",
+      "CodeText": "2800"
+    },
+    {
+      "Time": "2026-09-26T09:42:40+00:00",
+      "Code": 1004,
+      "Name": "Tilt sensor activated",
+      "Recommendation": "Place the robot on a flat surface and unlock it to continue.",
+      "Node": "\u0414\u0430\u0442\u0447\u0438\u043A\u0438 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u0438",
+      "Source": "Robot memory",
+      "RawTimestamp": 1790415760,
+      "LocalTimeText": "2026-09-26 10:42:40",
+      "CodeText": "1004"
+    },
+    {
+      "Time": "2026-09-26T09:40:45+00:00",
+      "Code": 2800,
+      "Name": "STOP button triggered",
+      "Recommendation": "No recommendation was provided in the official error-code database.",
+      "Node": "\u0414\u0430\u0442\u0447\u0438\u043A\u0438 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u0438",
+      "Source": "Robot memory",
+      "RawTimestamp": 1790415645,
+      "LocalTimeText": "2026-09-26 10:40:45",
+      "CodeText": "2800"
+    },
+    {
+      "Time": "2026-09-25T18:06:13+00:00",
+      "Code": 1004,
+      "Name": "Tilt sensor activated",
+      "Recommendation": "Place the robot on a flat surface and unlock it to continue.",
+      "Node": "\u0414\u0430\u0442\u0447\u0438\u043A\u0438 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u0438",
+      "Source": "Robot memory",
+      "RawTimestamp": 1790359573,
+      "LocalTimeText": "2026-09-25 19:06:13",
+      "CodeText": "1004"
+    },
+    {
+      "Time": "2026-09-25T18:05:50+00:00",
+      "Code": 2800,
+      "Name": "STOP button triggered",
+      "Recommendation": "No recommendation was provided in the official error-code database.",
+      "Node": "\u0414\u0430\u0442\u0447\u0438\u043A\u0438 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u0438",
+      "Source": "Robot memory",
+      "RawTimestamp": 1790359550,
+      "LocalTimeText": "2026-09-25 19:05:50",
+      "CodeText": "2800"
+    }
+  ]
+}
