@@ -92,15 +92,74 @@ public sealed class GitHubCloudSyncService
     public async Task<int> PushApplicationDataAsync(CancellationToken cancellationToken = default)
     {
         if (!await IsInternetAvailableAsync(cancellationToken) || !Directory.Exists(AppPaths.Root)) return 0;
+
+        var journalPath = AppPaths.In("Settings", ".cloud-sync-journal.json");
+        var previous = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            if (File.Exists(journalPath))
+                previous = JsonSerializer.Deserialize<Dictionary<string, string>>(await File.ReadAllTextAsync(journalPath, cancellationToken))
+                    ?? previous;
+        }
+        catch { }
+
+        var files = Directory.EnumerateFiles(AppPaths.Root, "*", SearchOption.AllDirectories)
+            .Select(file => new { File = file, Relative = Path.GetRelativePath(AppPaths.Root, file).Replace('\\', '/') })
+            .Where(item => ShouldSkip(item.Relative) == false && !item.Relative.Equals("Settings/.cloud-sync-journal.json", StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+
+        var totalBytes = files.Sum(item => new FileInfo(item.File).Length);
+        var doneBytes = 0L;
         var uploaded = 0;
-        foreach (var file in Directory.EnumerateFiles(AppPaths.Root, "*", SearchOption.AllDirectories))
+        var current = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var localPaths = files.Select(x => x.Relative).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var deleted in previous.Keys.Where(path => !localPaths.Contains(path)).ToArray())
+        {
+            Report($"Синхронизация: удаление {deleted}");
+            await DeleteRemoteFileAsync("data/" + deleted, cancellationToken);
+        }
+
+        for (var index = 0; index < files.Length; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var relative = Path.GetRelativePath(AppPaths.Root, file).Replace('\\', '/');
-            if (ShouldSkip(relative) || new FileInfo(file).Length > 90L * 1024 * 1024) continue;
-            if (await PushFileAsync(file, "data/" + relative, "sync: " + relative, cancellationToken)) uploaded++;
+            var item = files[index];
+            var bytes = await File.ReadAllBytesAsync(item.File, cancellationToken);
+            var hash = Convert.ToHexString(SHA256.HashData(bytes));
+            current[item.Relative] = hash;
+            Report($"Синхронизация: {index} / {files.Length} файлов · {FormatBytes(doneBytes)} / {FormatBytes(totalBytes)}\n{item.Relative}");
+            if (!previous.TryGetValue(item.Relative, out var oldHash) || !hash.Equals(oldHash, StringComparison.OrdinalIgnoreCase))
+                if (await PushFileAsync(item.File, "data/" + item.Relative, "sync: " + item.Relative, cancellationToken)) uploaded++;
+            doneBytes += bytes.LongLength;
+            Report($"Синхронизация: {index + 1} / {files.Length} файлов · {FormatBytes(doneBytes)} / {FormatBytes(totalBytes)}");
         }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(journalPath)!);
+        await File.WriteAllTextAsync(journalPath, JsonSerializer.Serialize(current), cancellationToken);
         return uploaded;
+    }
+
+    private async Task DeleteRemoteFileAsync(string remotePath, CancellationToken cancellationToken)
+    {
+        var endpoint = $"repos/{Owner}/{Repository}/contents/{Uri.EscapeDataString(remotePath)}?ref={Uri.EscapeDataString(Branch)}";
+        var existing = await GetJsonAsync(endpoint, cancellationToken);
+        if (existing is null || !existing.RootElement.TryGetProperty("sha", out var sha)) return;
+        var payload = JsonSerializer.Serialize(new { message = "sync: delete " + remotePath, branch = Branch, sha = sha.GetString() }, _json);
+        using var request = new HttpRequestMessage(HttpMethod.Delete, endpoint)
+        {
+            Content = new StringContent(payload, Encoding.UTF8, "application/json")
+        };
+        using var response = await _http.SendAsync(request, cancellationToken);
+        response.EnsureSuccessStatusCode();
+    }
+
+    private static string FormatBytes(long value)
+    {
+        string[] units = ["B", "KB", "MB", "GB"];
+        var size = (double)value;
+        var index = 0;
+        while (size >= 1024 && index < units.Length - 1) { size /= 1024; index++; }
+        return $"{size:0.##} {units[index]}";
     }
 
     private static bool ShouldSkip(string relativePath)
