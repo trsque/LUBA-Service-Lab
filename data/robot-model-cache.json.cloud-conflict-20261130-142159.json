@@ -1,0 +1,172 @@
+{
+  "addr:C8FE0F1D2570": {
+    "DeviceName": "Luba-VSQSQ58W",
+    "ProductModelName": "LUBA 2 AWD 10000",
+    "UpdatedAt": "2026-11-11T16:15:10.3141551+00:00"
+  },
+  "addr:94BA064E45AB": {
+    "DeviceName": "Luba-VA32XZEJ",
+    "ProductModelName": "LUBA 3 AWD 5000",
+    "UpdatedAt": "2026-10-27T09:04:16.4623339+00:00"
+  },
+  "addr:FC23CD0153DB": {
+    "DeviceName": "Luba-VPT6TY8Z",
+    "ProductModelName": "LUBA 2",
+    "UpdatedAt": "2026-10-27T16:57:32.8036724+00:00"
+  },
+  "addr:C8FE0F7433D1": {
+    "DeviceName": "Luba-VSL4T3D3",
+    "ProductModelName": "LUBA 2 AWD 5000",
+    "UpdatedAt": "2026-10-28T13:28:33.4599051+00:00"
+  },
+  "addr:C8FE0F1D145A": {
+    "DeviceName": "Luba-VSJLRFRD",
+    "ProductModelName": "LUBA 2 AWD 5000",
+    "UpdatedAt": "2026-10-28T13:07:30.8520906+00:00"
+  },
+  "addr:C8FE0F1B9F55": {
+    "DeviceName": "Luba-VSW2958G",
+    "ProductModelName": "LUBA 2 AWD 3000",
+    "UpdatedAt": "2026-10-28T17:47:08.6279966+00:00"
+  },
+  "addr:6CD5520C5D9A": {
+    "DeviceName": "Luba-VAMNCL6A",
+    "ProductModelName": "LUBA 3 AWD 5000",
+    "UpdatedAt": "2026-11-27T12:41:37.0138931+00:00"
+  },
+  "addr:C8F09E1ADAD6": {
+    "DeviceName": "Luba-AMXHANY6",
+    "ProductModelName": "LUBA AWD 1000",
+    "UpdatedAt": "2026-10-30T10:24:40.6860779+00:00"
+  },
+  "addr:CC641A46B170": {
+    "DeviceName": "Luba-VPY9Y866",
+    "ProductModelName": "LUBA 2",
+    "UpdatedAt": "2026-11-03T14:14:30.6876111+00:00"
+  },
+  "addr:9803CF7ECC09": {
+    "DeviceName": "Luba-VSN8TFF5",
+    "ProductModelName": "LUBA 2 AWD 10000",
+    "UpdatedAt": "2026-11-03T09:35:02.7851277+00:00"
+  },
+  "addr:9803CF7EA91B": {
+    "DeviceName": "Luba-VSCP6L6X",
+    "ProductModelName": "LUBA 2 AWD 5000",
+    "UpdatedAt": "2026-11-04T11:43:12.1645014+00:00"
+  },
+  "addr:C8FE0F73FC13": {
+    "DeviceName": "Luba-VSHH239V",
+    "ProductModelName": "LUBA 2 AWD 5000",
+    "UpdatedAt": "2026-11-04T12:13:23.8702786+00:00"
+  },
+  "addr:C8FE0F743921": {
+    "DeviceName": "Luba-VSZQKWXK",
+    "ProductModelName": "LUBA 2 AWD 5000",
+    "UpdatedAt": "2026-11-05T13:46:52.6517033+00:00"
+  },
+  "addr:9803CF7ECB5F": {
+    "DeviceName": "Luba-VS7FZT76",
+    "ProductModelName": "LUBA 2 AWD 10000",
+    "UpdatedAt": "2026-11-05T10:17:41.6132695+00:00"
+  },
+  "addr:145D341A0781": {
+    "DeviceName": "Luba-VP8PA6Q7",
+    "ProductModelName": "LUBA 2",
+    "UpdatedAt": "2026-11-06T11:52:14.7504478+00:00"
+  },
+  "addr:C8FE0F73FA0F": {
+    "DeviceName": "Luba-VSPZUK9F",
+    "ProductModelName": "LUBA 2 AWD 5000",
+    "UpdatedAt": "2026-11-06T14:39:29.440937+00:00"
+  },
+  "addr:6CD5520BD2D2": {
+    "DeviceName": "Luba-VAVPUPY6",
+    "ProductModelName": "LUBA 3 AWD 1500",
+    "UpdatedAt": "2026-11-09T10:01:23.8342476+00:00"
+  },
+  "addr:C8FE0F742393": {
+    "DeviceName": "Luba-VSLHTAS8",
+    "ProductModelName": "LUBA 2 AWD 5000",
+    "UpdatedAt": "2026-11-12T10:21:01.2811923+00:00"
+  },
+  "addr:C8FE0F1D4374": {
+    "DeviceName": "Luba-VSYK4NWR",
+    "ProductModelName": "LUBA 2 AWD 5000",
+    "UpdatedAt": "2026-11-12T14:45:39.7458213+00:00"
+  },
+  "addr:C8FE0F7400A7": {
+    "DeviceName": "Luba-VSVFPM98",
+    "ProductModelName": "LUBA 2 AWD 5000",
+    "UpdatedAt": "2026-11-13T10:38:13.260349+00:00"
+  },
+  "addr:C8FE0F1D1348": {
+    "DeviceName": "Luba-VSTLKCC3",
+    "ProductModelName": "LUBA 2 AWD 5000",
+    "UpdatedAt": "2026-11-12T15:58:43.9903349+00:00"
+  },
+  "addr:C8FE0F73C111": {
+    "DeviceName": "Luba-VS92BGP6",
+    "ProductModelName": "LUBA 2 AWD 5000",
+    "UpdatedAt": "2026-11-13T16:30:49.5743666+00:00"
+  },
+  "addr:C8F09E19B6C2": {
+    "DeviceName": "Luba-VTJVTWH9",
+    "ProductModelName": "LUBA AWD 3000",
+    "UpdatedAt": "2026-11-13T15:15:06.4773144+00:00"
+  },
+  "addr:6CD5520C33A6": {
+    "DeviceName": "Luba-VAU9JKUY",
+    "ProductModelName": "LUBA 3 AWD 10000",
+    "UpdatedAt": "2026-11-19T09:10:55.7397021+00:00"
+  },
+  "addr:9803CFE44A36": {
+    "DeviceName": "Luba-VSLDPNGT",
+    "ProductModelName": "LUBA 2 AWD 5000",
+    "UpdatedAt": "2026-11-17T12:53:25.904295+00:00"
+  },
+  "addr:C8FE0F18187F": {
+    "DeviceName": "Luba-VSRDGN6C",
+    "ProductModelName": "LUBA 2 AWD 5000",
+    "UpdatedAt": "2026-11-20T10:32:16.0057525+00:00"
+  },
+  "addr:9803CFE44610": {
+    "DeviceName": "Luba-VSQ8RAPK",
+    "ProductModelName": "LUBA 2 AWD 5000",
+    "UpdatedAt": "2026-11-20T17:13:57.9793785+00:00"
+  },
+  "addr:C8FE0F1D20EA": {
+    "DeviceName": "Luba-VSF6EBAD",
+    "ProductModelName": "LUBA 2 AWD 10000",
+    "UpdatedAt": "2026-11-23T17:45:37.2808993+00:00"
+  },
+  "addr:9803CF7EA339": {
+    "DeviceName": "Luba-VS95Y43R",
+    "ProductModelName": "LUBA 2 AWD 5000",
+    "UpdatedAt": "2026-11-24T10:01:00.9291448+00:00"
+  },
+  "addr:FC23CD016C77": {
+    "DeviceName": "Luba-VP2CSGK8",
+    "ProductModelName": "LUBA 2",
+    "UpdatedAt": "2026-11-25T10:52:52.8040666+00:00"
+  },
+  "addr:9803CFE434A2": {
+    "DeviceName": "Luba-VSRV5Z76",
+    "ProductModelName": "LUBA 2 AWD 10000",
+    "UpdatedAt": "2026-11-26T09:13:03.673572+00:00"
+  },
+  "addr:CC641A46C670": {
+    "DeviceName": "Luba-VPSABSXU",
+    "ProductModelName": "LUBA 2",
+    "UpdatedAt": "2026-11-25T17:39:01.4878066+00:00"
+  },
+  "addr:C8FE0F744ACF": {
+    "DeviceName": "Luba-VSN94BES",
+    "ProductModelName": "LUBA 2 AWD 5000",
+    "UpdatedAt": "2026-11-27T11:05:18.5638368+00:00"
+  },
+  "addr:C8FE0F73BC23": {
+    "DeviceName": "Luba-VSCWRNQU",
+    "ProductModelName": "LUBA 2 AWD 3000",
+    "UpdatedAt": "2026-11-27T16:18:02.034827+00:00"
+  }
+}
