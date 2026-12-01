@@ -157,10 +157,11 @@ public static class MammotionKitMetadataReader
             var hasTargetOnLine = device.Success && targetContext > 0;
             if (hasTargetOnLine)
             {
-                var model = ProductModelRegex.Match(line);
-                if (!model.Success) model = ProductNameRegex.Match(line);
-                if (model.Success) productModel = RobotProfileCatalog.NormalizeProductName(
-                    CleanModelName(model.Groups["value"].Value));
+                var modelValues = new[] { ProductModelRegex.Match(line), ProductNameRegex.Match(line) }
+                    .Where(match => match.Success)
+                    .Select(match => CleanModelName(match.Groups["value"].Value));
+                productModel = RobotProfileCatalog.SelectBestProductName(
+                    new[] { productModel }.Concat(modelValues));
             }
 
             if (targetContext > 0)
