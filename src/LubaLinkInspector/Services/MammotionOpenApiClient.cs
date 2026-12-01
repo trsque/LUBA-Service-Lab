@@ -176,9 +176,17 @@ public sealed class MammotionServiceClient : IDisposable
 
         // productModelName is the user-facing field used by Mammotion Kit. productName
         // may contain an internal Chinese development suffix and must only be fallback.
-        var rawModel = FindFirstText(roots, "productModelName", "productModel", "modelName",
-            "deviceModel", "model", "deviceTypeName", "productName");
-        var model = RobotProfileCatalog.NormalizeProductName(rawModel) ?? string.Empty;
+        var model = RobotProfileCatalog.SelectBestProductName(
+            roots.SelectMany(root => new[]
+            {
+                FindText(root, "productModelName"),
+                FindText(root, "productModel"),
+                FindText(root, "modelName"),
+                FindText(root, "deviceModel"),
+                FindText(root, "model"),
+                FindText(root, "deviceTypeName"),
+                FindText(root, "productName")
+            })) ?? string.Empty;
         var firmware = FindFirstText(roots, "firmwareVersion", "firmware", "version", "deviceVersion") ?? string.Empty;
         var status = FindFirstText(roots, "status", "onlineStatus", "iotStatus", "state") ?? string.Empty;
         var nickname = FindFirstText(roots, "nickname", "deviceNickname", "alias") ?? string.Empty;
@@ -226,8 +234,17 @@ public sealed class MammotionServiceClient : IDisposable
         var warrantyRoots = new[] { warranty?.RootElement ?? default };
         var activeRoots = new[] { activeTime?.RootElement ?? default };
         var bindRoots = new[] { bindStatus?.RootElement ?? default };
-        var rawModel = FindFirstText(roots, "productModelName", "productModel", "modelName",
-            "deviceModel", "model", "deviceTypeName", "productName");
+        var model = RobotProfileCatalog.SelectBestProductName(
+            roots.SelectMany(root => new[]
+            {
+                FindText(root, "productModelName"),
+                FindText(root, "productModel"),
+                FindText(root, "modelName"),
+                FindText(root, "deviceModel"),
+                FindText(root, "model"),
+                FindText(root, "deviceTypeName"),
+                FindText(root, "productName")
+            }));
         var start = FindFirstDate(warrantyRoots, "startTime", "warrantyStart", "warrantyStartDate",
             "effectiveTime", "effectiveStartTime");
         var end = FindFirstDate(warrantyRoots, "endTime", "warrantyEnd", "warrantyEndDate",
