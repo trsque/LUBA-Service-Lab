@@ -1763,7 +1763,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         }
 
         var generation = Interlocked.Read(ref _connectedRobotGeneration);
-        await RefreshCloudErrorHistoryAsync(_connectedDevice.Name, showFailure, generation);
+        await RefreshCombinedErrorHistoryAsync(_connectedDevice.Name, showFailure, generation);
     }
 
     private static RobotErrorHistorySnapshot MergeErrorHistorySources(
