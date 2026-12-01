@@ -121,6 +121,30 @@ public static class RobotProfileCatalog
     /// Converts service-internal product labels (including CJK development suffixes)
     /// into the stable human-readable names used throughout Service Lab.
     /// </summary>
+    public static string? SelectBestProductName(IEnumerable<string?> values)
+    {
+        return values
+            .Select(NormalizeProductName)
+            .Where(value => !string.IsNullOrWhiteSpace(value))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderByDescending(value => ProductNameCompletenessScore(value!))
+            .ThenByDescending(value => value!.Length)
+            .FirstOrDefault();
+    }
+
+    private static int ProductNameCompletenessScore(string value)
+    {
+        var score = 0;
+        if (value.Contains("3000", StringComparison.OrdinalIgnoreCase) ||
+            value.Contains("5000", StringComparison.OrdinalIgnoreCase) ||
+            value.Contains("10000", StringComparison.OrdinalIgnoreCase)) score += 1000;
+        if (value.Contains("AWD", StringComparison.OrdinalIgnoreCase)) score += 100;
+        if (value.Contains(" X", StringComparison.OrdinalIgnoreCase)) score += 50;
+        if (value.Contains("MINI", StringComparison.OrdinalIgnoreCase)) score += 20;
+        if (value.Contains("PLUS", StringComparison.OrdinalIgnoreCase)) score += 10;
+        return score;
+    }
+
     public static string? NormalizeProductName(string? value)
     {
         if (string.IsNullOrWhiteSpace(value)) return null;
@@ -154,6 +178,7 @@ public static class RobotProfileCatalog
             var parts = new List<string> { "LUBA" };
             if (generation.Length > 0) parts.Add(generation);
             if (tail.Contains("MINI", StringComparison.OrdinalIgnoreCase)) parts.Add("MINI");
+            if (tail.Contains('X', StringComparison.OrdinalIgnoreCase)) parts.Add("X");
             if (tail.Contains("AWD", StringComparison.OrdinalIgnoreCase)) parts.Add("AWD");
             var digits = new string(tail.Where(char.IsDigit).ToArray());
             if (digits.Length >= 3) parts.Add(digits);
