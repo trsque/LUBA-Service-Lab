@@ -41,10 +41,24 @@ public partial class MainWindow : Window
     private bool _shutdownComplete;
     private int _workspaceSequence;
     private string _lastCloudSync = "Последняя синхронизация: ещё не выполнялась";
+    private readonly TextBlock _cloudSyncTooltipText = new()
+    {
+        Text = "Облачная синхронизация\\nОжидание",
+        TextWrapping = TextWrapping.Wrap,
+        MaxWidth = 420,
+        FontSize = 12
+    };
 
     public MainWindow()
     {
         InitializeComponent();
+        _cloudSyncTooltipText.Foreground = (WpfBrush)FindResource("PageForegroundBrush");
+        CloudSyncStatusBorder.ToolTip = new ToolTip
+        {
+            Content = _cloudSyncTooltipText,
+            Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
+            StaysOpen = false
+        };
         App.CloudSyncStatusChanged += OnCloudSyncStatusChanged;
         Closed += (_, _) => App.CloudSyncStatusChanged -= OnCloudSyncStatusChanged;
         Title = $"LUBA Service Lab v{typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "—"}";
