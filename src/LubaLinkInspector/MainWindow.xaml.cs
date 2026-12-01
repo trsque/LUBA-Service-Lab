@@ -52,7 +52,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        _cloudSyncTooltipText.Foreground = (WpfBrush)FindResource("PageForegroundBrush");
+        _cloudSyncTooltipText.Foreground = (WpfBrush)FindResource("TextBrush");
         CloudSyncStatusBorder.ToolTip = new ToolTip
         {
             Content = _cloudSyncTooltipText,
