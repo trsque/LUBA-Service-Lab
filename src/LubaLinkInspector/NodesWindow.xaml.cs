@@ -1861,7 +1861,7 @@ public partial class NodesWindow : Window
 
     private void MarkElectronicsModuleLive(string key, string detail, DateTimeOffset time)
     {
-        if (!_connectCheckingBusy || time < _connectCheckingCaptureStartedAt) return;
+        // Passive RX must update the module cards even outside the manual Connect Checking window.\n        // Hardware PASS/FAIL remains restricted to the explicit PDT_INFO 54 check.\n        if (time < _connectCheckingCaptureStartedAt) return;
         if (!_mamoSuiteConnectivityByKey.TryGetValue(key, out var row) || row.UnsupportedByModel) return;
         if (row.LiveStatus == "LIVE RX" && row.LiveUpdatedAt is { } last &&
             time - last < TimeSpan.FromSeconds(1)) return;
