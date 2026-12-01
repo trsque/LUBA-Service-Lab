@@ -1,13 +1,6 @@
 name: LUBA Service Lab — main build
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/cloud-sync-build.yml'
-      - 'CHANGELOG.md'
-      - 'src/**'
-      - 'tools/**'
   workflow_dispatch:
 
 permissions:
