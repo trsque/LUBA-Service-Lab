@@ -39,12 +39,15 @@ assert '_nodesWindow.ShowAndActivate(OwnerWindow, "history");' in workspace
 assert 'await RefreshErrorHistoryAsync(showFailure: true);' in workspace
 assert '_mammotionService.GetCloudErrorHistoryAsync' in workspace
 assert 'BuildCloudErrorSnapshot' in workspace
-assert 'RefreshCloudErrorHistoryAsync(name, showFailure: false, generation)' in workspace
-assert 'await RefreshCloudErrorHistoryAsync(_connectedDevice.Name, showFailure, generation)' in workspace
+assert 'RefreshCombinedErrorHistoryAsync(name, showFailure: false, generation)' in workspace
+assert 'await RefreshCombinedErrorHistoryAsync(_connectedDevice.Name, showFailure, generation)' in workspace
 assert '!_robot.IsConnected || _connectedDevice is null' in workspace
 assert 'expectedConnectionGeneration != Interlocked.Read(ref _connectedRobotGeneration)' in workspace
 assert 'RequestedHistoryDeviceName' not in workspace
-assert '_robot.RequestErrorHistoryAsync()' not in workspace
+assert '_robot.RequestErrorHistoryAsync()' in workspace
+assert 'MergeErrorHistorySources' in workspace
+assert 'ROBOT_MEMORY+MAMMOTION_CLOUD' in workspace
+assert 'unique errors' in workspace
 assert 'Source: "MAMMOTION_CLOUD"' in workspace
 assert 'SourceLabel: "MAMMOTION_CLOUD"' in workspace
 
