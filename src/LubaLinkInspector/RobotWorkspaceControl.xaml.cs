@@ -1766,6 +1766,115 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         await RefreshCloudErrorHistoryAsync(_connectedDevice.Name, showFailure, generation);
     }
 
+    private static RobotErrorHistorySnapshot MergeErrorHistorySources(
+        RobotErrorHistorySnapshot? robot,
+        RobotErrorHistorySnapshot? cloud)
+    {
+        var merged = new Dictionary<(int Code, long? Timestamp), RobotErrorOccurrence>();
+
+        void Add(IEnumerable<RobotErrorOccurrence> entries, bool preferExisting)
+        {
+            foreach (var entry in entries.Where(item => item.Code != 0))
+            {
+                var timestamp = entry.RawTimestamp ?? entry.Time?.ToUnixTimeSeconds();
+                var key = (Math.Abs(entry.Code), timestamp);
+                if (!merged.TryGetValue(key, out var existing))
+                {
+                    merged[key] = entry with { Code = Math.Abs(entry.Code) };
+                    continue;
+                }
+
+                var existingIsUnknown = existing.Name.StartsWith("Unknown error", StringComparison.OrdinalIgnoreCase);
+                var entryIsUnknown = entry.Name.StartsWith("Unknown error", StringComparison.OrdinalIgnoreCase);
+                var selected = preferExisting || !existingIsUnknown && entryIsUnknown ? existing : entry;
+                var source = existing.Source.Equals(entry.Source, StringComparison.OrdinalIgnoreCase)
+                    ? existing.Source
+                    : "ROBOT_MEMORY+MAMMOTION_CLOUD";
+                merged[key] = selected with { Code = Math.Abs(selected.Code), Source = source };
+            }
+        }
+
+        Add(robot?.Entries ?? Array.Empty<RobotErrorOccurrence>(), preferExisting: true);
+        Add(cloud?.Entries ?? Array.Empty<RobotErrorOccurrence>(), preferExisting: false);
+
+        var entries = merged.Values
+            .OrderByDescending(item => item.Time ?? DateTimeOffset.MinValue)
+            .ThenBy(item => item.Code)
+            .ToArray();
+        return new RobotErrorHistorySnapshot(
+            entries,
+            robot?.DeclaredCount,
+            robot?.FormatVersion,
+            robot?.RawValues ?? Array.Empty<long>(),
+            robot?.TotalEventCounter,
+            robot?.BufferLength,
+            SourceLabel: robot is not null && cloud is not null
+                ? "ROBOT_MEMORY+MAMMOTION_CLOUD"
+                : robot is not null ? "ROBOT_MEMORY" : "MAMMOTION_CLOUD");
+    }
+
+    private async Task RefreshCombinedErrorHistoryAsync(
+        string exactDeviceName, bool showFailure, long expectedConnectionGeneration)
+    {
+        if (!_robot.IsConnected ||
+            expectedConnectionGeneration != Interlocked.Read(ref _connectedRobotGeneration) ||
+            !string.Equals(_connectedDevice?.Name, exactDeviceName, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        _nodesWindow.SetErrorHistoryLoading(
+            $"Mammotion Service + Robot memory — loading errors for {exactDeviceName}.");
+
+        RobotErrorHistorySnapshot? robot = null;
+        MammotionCloudErrorHistory? cloud = null;
+        Exception? robotError = null;
+        Exception? cloudError = null;
+
+        var robotTask = Task.Run(async () =>
+        {
+            try { robot = await _robot.RequestErrorHistoryAsync(); }
+            catch (Exception error) { robotError = error; }
+        });
+        var cloudTask = Task.Run(async () =>
+        {
+            try
+            {
+                using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(35));
+                cloud = await _mammotionService.GetCloudErrorHistoryAsync(exactDeviceName,
+                    cancellation.Token);
+            }
+            catch (Exception error) { cloudError = error; }
+        });
+        await Task.WhenAll(robotTask, cloudTask);
+
+        if (expectedConnectionGeneration != Interlocked.Read(ref _connectedRobotGeneration) ||
+            !_robot.IsConnected ||
+            !string.Equals(_connectedDevice?.Name, exactDeviceName, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        if (robot is null && cloud is null)
+        {
+            var message = $"Robot memory: {robotError?.Message ?? "no response"}; " +
+                          $"Mammotion Service: {cloudError?.Message ?? "no response"}";
+            _nodesWindow.SetErrorHistoryStatus(message, true);
+            if (showFailure)
+                MessageBox.Show(OwnerWindow, message, "Error history", MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            return;
+        }
+
+        var cloudSnapshot = cloud is null ? null : BuildCloudErrorSnapshot(cloud);
+        var combined = MergeErrorHistorySources(robot, cloudSnapshot);
+        _hasErrorHistory = true;
+        _nodesWindow.ApplyErrorHistory(combined);
+
+        var sourceStatus = robot is not null && cloud is not null
+            ? $"Robot memory + Mammotion Service: {combined.Entries.Count} unique errors"
+            : robot is not null
+                ? $"Robot memory: {combined.Entries.Count} errors; server unavailable"
+                : $"Mammotion Service: {combined.Entries.Count} errors; robot memory unavailable";
+        _nodesWindow.SetErrorHistoryStatus(sourceStatus, robot is null || cloud is null);
+    }
+
     private async Task RefreshCloudErrorHistoryAsync(
         string exactDeviceName, bool showFailure, long expectedConnectionGeneration)
     {
@@ -1823,7 +1932,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 !_robot.IsConnected || _hasErrorHistory) return;
             var name = _connectedDevice?.Name;
             if (string.IsNullOrWhiteSpace(name)) return;
-            await RefreshCloudErrorHistoryAsync(name, showFailure: false, generation);
+            await RefreshCombinedErrorHistoryAsync(name, showFailure: false, generation);
         }
         catch (Exception error)
         {
