@@ -144,9 +144,23 @@ public sealed class ErrorTimelineChart : FrameworkElement
 
             var labelHit = new Rect(Math.Max(plot.Left, x - 42), plot.Bottom + 5, 84, 48);
             _axisLabelHits.Add(labelHit);
+            var periodEnd = _level switch
+            {
+                0 => tick.Time.AddMonths(1),
+                1 => tick.Time.AddDays(1),
+                _ => tick.Time.AddHours(1)
+            };
+            var hasErrors = _items.Any(item => item.Occurrence.Time is { } eventTime &&
+                                               eventTime >= tick.Time && eventTime < periodEnd);
+            var labelFill = hasErrors
+                ? MediaColor.FromArgb(210, 150, 43, 52)
+                : MediaColor.FromArgb(150, 92, 99, 108);
+            var labelBorder = hasErrors
+                ? MediaColor.FromRgb(255, 104, 112)
+                : MediaColor.FromRgb(165, 176, 188);
             dc.DrawRoundedRectangle(
-                new SolidColorBrush(MediaColor.FromArgb(95, 31, 77, 116)),
-                new WpfPen(new SolidColorBrush(MediaColor.FromRgb(92, 169, 255)), 1),
+                new SolidColorBrush(labelFill),
+                new WpfPen(new SolidColorBrush(labelBorder), hasErrors ? 1.4 : 1),
                 labelHit, 5, 5);
             DrawCenteredText(dc, tick.Primary, 10.6, x, plot.Bottom + 10,
                 MediaColor.FromRgb(221, 237, 252), 78);
