@@ -11842,6 +11842,9 @@ public partial class NodesWindow : Window
         MonitorCurrentValueText.Text = fresh && current is not null ? $"{current:+0.0;-0.0;0.0} A" : "— A";
         MonitorSocValueText.Text = fresh && soc is not null ? $"SOC {soc:0.0}%" : "SOC —";
         MonitorPowerValueText.Text = fresh && power is not null ? $"{power:+0.0;-0.0;0.0} W" : "— W";
+        ParkingVoltageLiveText.Text = fresh && voltage is not null ? $"{voltage:0.0} V" : "—";
+        ParkingCurrentLiveText.Text = fresh && current is not null ? $"{current:+0.0;-0.0;0.0} A" : "—";
+        ParkingSocLiveText.Text = fresh && soc is not null ? $"{soc:0.0}%" : "—";
         if (fresh)
         {
             MonitorVoltageValueText.ToolTip = null;
@@ -11875,6 +11878,7 @@ public partial class NodesWindow : Window
         MonitorCurrentValueText.ToolTip = hint;
         MonitorSocValueText.ToolTip = hint;
         MonitorPowerValueText.ToolTip = hint;
+        ParkingVoltageLiveText.Text = ParkingCurrentLiveText.Text = ParkingSocLiveText.Text = "—";
         SetPulsing(MonitorVoltageIcon, false, 0.9);
         SetPulsing(MonitorCurrentIcon, false, 0.9);
     }
