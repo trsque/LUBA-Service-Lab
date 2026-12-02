@@ -24,7 +24,9 @@ public static class MammotionKitMetadataReader
         RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
     private static readonly Regex ProductModelRegex = KeyTextRegex("productModelName");
     private static readonly Regex ProductNameRegex = KeyTextRegex("productName");
-    private static readonly Regex ModelNameRegex = KeyTextRegex("modelName|deviceModel|deviceTypeName|model");
+    private static readonly Regex ModelNameRegex = new(
+        """['"](?:modelName|deviceModel|deviceTypeName|model)['"]\s*:\s*['"](?<value>[^'"]+)['"]""",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
     private static readonly Regex WorkingAreaRegex = new(
         """['"](?:maxWorkingArea|maxWorkArea|maximumWorkingArea|workingArea|workArea|maxArea|areaSize|productArea|cuttingArea|maxSize|working_size|max_working_area|max_work_area|maximum_working_area)['"]\s*:\s*(?:['"](?<value>[^'"]+)['"]|(?<number>[-+]?(?:\d+[.,]?\d*)))""",
         RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
