@@ -9,14 +9,16 @@ var recent = now.AddSeconds(-1);
 var stale = now.AddSeconds(-13);
 string? Dock(int? state, DateTimeOffset? stateAt,
     double? chargeState = null, double? current = null,
-    DateTimeOffset? bmsAt = null) =>
+    double? bmsLevel = null, DateTimeOffset? bmsAt = null) =>
     ParkingDockEvidence.ConfirmedSource(now, state, stateAt,
-        chargeState, current, bmsAt);
+        chargeState, current, bmsLevel, bmsAt);
 
-Check(Dock(15, recent, 0, 0, recent) is not null,
+Check(Dock(15, recent, 0, 0, null, recent) is not null,
     "CHARGING 15 confirms docking even at zero amps/full charge");
 Check(Dock(6, recent) is null, "legacy 6 is not charging state");
 Check(Dock(15, stale) is null, "old dock status must expire");
+Check(Dock(11, recent, 0, 0, 100, recent) is not null,
+    "100% BMS with near-zero current confirms docked station");
 Check(Dock(11, recent, 0, 0, recent) is null,
     "READY plus 0A is NOT proof of docking");
 Check(Dock(null, null, 1, 0, recent) is not null,
