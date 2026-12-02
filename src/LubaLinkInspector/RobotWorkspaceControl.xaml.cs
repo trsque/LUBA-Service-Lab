@@ -1430,15 +1430,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 _serviceMetadata?.ProductModelName,
                 _connectedDevice?.ProductModelName,
                 profile.ProductName);
-            // Cached product labels written by older versions may contradict
-            // a confirmed firmware family. Prefer the verified family in that case.
-            if (profile.HardwareCode == "LB2PL" &&
-                trustedName.StartsWith("LUBA 2", StringComparison.OrdinalIgnoreCase))
-            {
-                trustedName = "LUBA 3";
-                _connectedDevice!.ProductModelName = trustedName;
-                _robotModelCache.Save(_connectedDevice.Address, _connectedDevice.Name, trustedName);
-            }
+            // Keep the most complete confirmed label. A cached or server label must
+            // never replace a verified model with a shorter or contradictory value.
             ProductNameHeaderText.Text = trustedName;
             ApplyLocalProductTooltip();
         }
@@ -5721,15 +5714,16 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private void ApplyServerRobotDetails(MammotionMowerDetails details, bool configureProductProfile = true)
     {
-        var normalizedModel = RobotProfileCatalog.NormalizeProductName(details.Model);
-        if (_robot.Profile.HardwareCode == "LB2PL" &&
-            normalizedModel?.StartsWith("LUBA 2", StringComparison.OrdinalIgnoreCase) == true)
-        {
-            // Old service caches can disagree with the live LUBA 3 X5/MCU
-            // firmware signature. Keep the verified generation visible.
-            normalizedModel = _robot.Profile.ProductName;
-        }
-        if (!string.IsNullOrWhiteSpace(normalizedModel))
+        var serverModel = RobotProfileCatalog.NormalizeProductName(details.Model);
+        var normalizedModel = ResolveBestDisplayProductName(
+            ProductNameHeaderText.Text,
+            serverModel,
+            _serviceMetadata?.ProductModelName,
+            _connectedDevice?.ProductModelName,
+            _robot.Profile.ProductName);
+        if (!string.IsNullOrWhiteSpace(normalizedModel) &&
+            !normalizedModel.Equals("Модель не подтверждена", StringComparison.OrdinalIgnoreCase) &&
+            !normalizedModel.Equals("Модель не найдена", StringComparison.OrdinalIgnoreCase))
         {
             ProductNameHeaderText.Text = normalizedModel;
             if (_connectedDevice is not null)
