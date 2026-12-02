@@ -45,8 +45,9 @@ public sealed class GitHubCloudSyncService
         if (!NetworkInterface.GetIsNetworkAvailable() || !IsConfigured) return false;
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Head, "zen");
-            using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            // GitHub's /zen endpoint is a GET resource; HEAD may return a
+            // non-success response even when the API and token are reachable.
+            using var response = await _http.GetAsync("zen", HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             return response.IsSuccessStatusCode;
         }
         catch (HttpRequestException) { return false; }
