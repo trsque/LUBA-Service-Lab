@@ -3608,13 +3608,13 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 index = await RunParkingFromOutsideStationAsync(request, index, count, cycle, token);
                 continue;
             }
-            await ConfirmInitialParkingDockAsync(stageIndex++, count, cycle, token);
+            await ConfirmInitialParkingDockAsync(index++, count, cycle, token);
             if (!_robot.IsConnected)
                 throw new InvalidOperationException("Нет BLE-связи перед выездом со станции.");
 
             // Workshop exit: continuous wheel command, stopped by integrated fresh WLine RX.
             var undockRequestedAt = DateTimeOffset.MinValue;
-            await RunComplexStageAsync(stageIndex++, count,
+            await RunComplexStageAsync(index++, count,
                 $"Цикл {cycle}: выезд колёсами до {request.ParkingExitDistanceMeters:0.0} м", 1, token,
                 () =>
                 {
@@ -3716,7 +3716,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 CaptureUiMarker("PARK · UNDOCK INCONCLUSIVE", $"cycle={cycle}; status={_lastRobotSystemStatus}");
                 throw;
             }
-            stageIndex++;
+            index++;
 
             // One-shot OEM recharge-test action=10 follows the supervised exit,
             // even if the robot's autonomous movement temporarily set READ ONLY.
@@ -3725,7 +3725,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             Volatile.Write(ref _parkingReturnPending, 1);
             try
             {
-                await RunComplexStageAsync(stageIndex++, count,
+                await RunComplexStageAsync(index++, count,
                     $"Цикл {cycle}: отправляю OEM recharge test NavTaskCtrl action=10", 1, token,
                     async () =>
                     {
@@ -3745,7 +3745,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                     });
 
                 var sawReturnWheelMotion = false;
-                await WaitForParkingConditionAsync(stageIndex++, count,
+                await WaitForParkingConditionAsync(index++, count,
                     $"Цикл {cycle}: ожидаю движение колёс при RETURNING (14) или док",
                     () =>
                     {
@@ -3769,12 +3769,12 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                         return (returning && sawReturnWheelMotion) || dockAfter;
                     }, TimeSpan.FromMinutes(2), token);
 
-                await WaitForParkingConditionAsync(stageIndex++, count,
+                await WaitForParkingConditionAsync(index++, count,
                     $"Цикл {cycle}: ожидаю свежий док / зарядный контакт",
                     () => HasDockEvidenceAfter(parkRequestedAt), TimeSpan.FromMinutes(3), token);
 
                 var stableSince = DateTimeOffset.MinValue;
-                await WaitForParkingConditionAsync(stageIndex++, count,
+                await WaitForParkingConditionAsync(index++, count,
                     $"Цикл {cycle}: стабильно подтверждённый док {request.ParkingChargeStabilitySeconds} с",
                     () =>
                     {
@@ -3892,7 +3892,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         if (samples.Count < 2) return samples.Count == 1 && predicate(samples[0]) ? 100 : 0;
         double total = 0;
         double matched = 0;
-        for (var index = 1; index < samples.Count; stageIndex++)
+        for (var index = 1; index < samples.Count; index++)
         {
             var seconds = Math.Max(0, (samples[index].Time - samples[index - 1].Time).TotalSeconds);
             total += seconds;
