@@ -10271,6 +10271,24 @@ public partial class NodesWindow : Window
         try
         {
             var request = new ComplexScenarioRequest(kind, title);
+            if (kind == ComplexScenarioKind.ParkingCharge)
+            {
+                var choice = MessageBox.Show(
+                    WpfApplication.Current?.MainWindow ?? this,
+                    "Выберите исходное положение робота:\n\n" +
+                    "Да — робот уже стоит на зарядной станции.\n" +
+                    "Нет — робот находится перед станцией, вне контактов.",
+                    "Начало теста парковки",
+                    MessageBoxButton.YesNoCancel,
+                    MessageBoxImage.Question);
+                if (choice == MessageBoxResult.Cancel) return;
+                request = request with
+                {
+                    ParkingStartPosition = choice == MessageBoxResult.Yes
+                        ? ParkingStartPosition.Docked
+                        : ParkingStartPosition.OutsideStation
+                };
+            }
             if (kind == ComplexScenarioKind.PositionRecovery)
             {
                 var clientLora = ClientLoraNumberBox.Text.Trim();
@@ -10486,13 +10504,10 @@ public partial class NodesWindow : Window
             };
         }
 
-        // Dedicated parking/lift entries must use the same embedded workspace as
-        // the other tests. Do not create a separate OS window here.
+        // Navigation only: the dedicated workspace tab must not start a test.
+        // The operator starts the scenario explicitly with its tab button.
         ShowAndActivate(WpfApplication.Current?.MainWindow ?? this,
             request.Kind == ComplexScenarioKind.ParkingCharge ? "parking" : "lift-cycle");
-        if (StartComplexScenarioRequested is null)
-            throw new InvalidOperationException("Обработчик автоматического сценария не подключён.");
-        await StartComplexScenarioRequested(request);
     }
 
     private void RestoreComplexTestWindow()
