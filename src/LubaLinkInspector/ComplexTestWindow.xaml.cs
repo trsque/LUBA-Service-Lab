@@ -28,6 +28,15 @@ public partial class ComplexTestWindow : Window
         _request = request;
         InitializeComponent();
         TitleText.Text = request.DisplayName;
+        if (request.Kind == ComplexScenarioKind.ParkingCharge)
+        {
+            ParkingConfigBorder.Visibility = Visibility.Visible;
+            ParkingMetricsGrid.Visibility = Visibility.Visible;
+            ParkingCyclesText.Text = request.ParkingCycles.ToString();
+            ParkingStabilityText.Text = $"{request.ParkingChargeStabilitySeconds}s";
+            ParkingExitText.Text = $"{request.ParkingExitDistanceMeters:0.0}m";
+            ParkingSpeedText.Text = $"{request.ParkingExitSpeed:0.0}m/s";
+        }
         try
         {
             ConfigureTable();
@@ -134,6 +143,14 @@ public partial class ComplexTestWindow : Window
         if (Pick("voltage") is { } voltage) step.VoltageText = $"{voltage:0.0} V";
         if (Pick("soc") is { } soc) step.SocText = $"{soc:0.0}%";
         if (Pick("current") is { } bmsCurrent) step.CurrentText = $"{bmsCurrent:0.0} A";
+        if (_request.Kind == ComplexScenarioKind.ParkingCharge)
+        {
+            if (Pick("system_status") is { } dockValue) ParkingDockMetricText.Text = dockValue.ToString("0");
+            if (Pick("charge_state") is { } chargeValue) ParkingChargeMetricText.Text = chargeValue.ToString("0");
+            if (Pick("current") is { } currentValue) ParkingCurrentMetricText.Text = $"{currentValue:0.0} A";
+            if (Pick("voltage") is { } voltageValue) ParkingVoltageMetricText.Text = $"{voltageValue:0.0} V";
+            if (Pick("soc") is { } socValue) ParkingSocMetricText.Text = $"{socValue:0.0}%";
+        }
         var temperatures = new[] { Pick("battery_temperature"), Pick("station_temperature") }
             .Where(value => value is not null).Select(value => value!.Value).ToArray();
         if (temperatures.Length > 0)
