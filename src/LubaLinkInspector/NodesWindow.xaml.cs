@@ -10484,7 +10484,8 @@ public partial class NodesWindow : Window
         try
         {
             if (!window.IsVisible) window.Show();
-            window.WindowState = WindowState.Maximized;
+            if (window.WindowState == WindowState.Minimized)
+                window.WindowState = WindowState.Normal;
             window.Activate();
             window.Focus();
         }
