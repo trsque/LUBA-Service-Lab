@@ -1141,22 +1141,6 @@
                             </Border>
                             <Border Style="{StaticResource MetricCard}">
                                 <StackPanel>
-                                    <TextBlock FontSize="19" FontWeight="Bold" Text="⌂  Парковка и начало зарядки" />
-                                    <TextBlock Margin="0,6,0,10" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"
-                                               Text="Стендовый цикл: подтвердить док → плавный выезд колёсами до заданного пути → остановка → PARK → зарядка. Перед станцией нужна свободная зона." />
-                                    <UniformGrid Columns="4" Margin="0,0,0,8">
-                                        <StackPanel Margin="0,0,6,0"><TextBlock Text="Циклы"/><TextBox x:Name="ParkingCyclesBox" Text="1"/></StackPanel>
-                                        <StackPanel Margin="0,0,6,0"><TextBlock Text="Стабильность, с"/><TextBox x:Name="ParkingStabilitySecondsBox" Text="20"/></StackPanel>
-                                        <StackPanel Margin="0,0,6,0"><TextBlock Text="Цель выезда, м"/><TextBox x:Name="ParkingExitDistanceBox" Text="1.0"/></StackPanel>
-                                        <StackPanel><TextBlock Text="Скорость колёс, м/с"/><TextBox x:Name="ParkingExitSpeedBox" Text="0.3"/></StackPanel>
-                                    </UniformGrid>
-                                    <TextBlock Margin="0,0,0,8" FontSize="11" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
-                                               Text="Время планируется как дистанция / заданная скорость. Остановка — по измеренному WLine колёс; путь остаётся оценочным."/>
-                                    <Button Tag="ParkingCharge" Content="Запустить циклический тест парковки" Click="StartComplexScenarioButton_Click" />
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource MetricCard}">
-                                <StackPanel>
                                     <TextBlock FontSize="19" FontWeight="Bold" Text="⚡  Стабильность питания под нагрузкой" />
                                     <TextBlock Margin="0,6,0,12" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"
                                                Text="Последовательная и совместная нагрузка колёс, ножей и подъёма. Анализ просадки и восстановления напряжения, мощности, температур, ошибок, пропусков связи и возможных перезапусков." />
@@ -1250,11 +1234,29 @@
                                 <Button Tag="ParkingCharge" Content="Запустить тест парковки" Click="StartComplexScenarioButton_Click" Width="260" HorizontalAlignment="Left"/>
                             </StackPanel>
                         </Border>
-                        <Border Background="#10273A" BorderBrush="#2A4261" BorderThickness="1" CornerRadius="10" Padding="14">
+                            <Border Style="{StaticResource MetricCard}">
+                                <StackPanel>
+                                    <TextBlock FontSize="19" FontWeight="Bold" Text="⌂  Парковка и начало зарядки" />
+                                    <TextBlock Margin="0,6,0,10" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"
+                                               Text="Стендовый цикл: подтвердить док → плавный выезд колёсами до заданного пути → остановка → PARK → зарядка. Перед станцией нужна свободная зона." />
+                                    <UniformGrid Columns="4" Margin="0,0,0,8">
+                                        <StackPanel Margin="0,0,6,0"><TextBlock Text="Циклы"/><TextBox x:Name="ParkingCyclesBox" Text="1"/></StackPanel>
+                                        <StackPanel Margin="0,0,6,0"><TextBlock Text="Стабильность, с"/><TextBox x:Name="ParkingStabilitySecondsBox" Text="20"/></StackPanel>
+                                        <StackPanel Margin="0,0,6,0"><TextBlock Text="Цель выезда, м"/><TextBox x:Name="ParkingExitDistanceBox" Text="1.0"/></StackPanel>
+                                        <StackPanel><TextBlock Text="Скорость колёс, м/с"/><TextBox x:Name="ParkingExitSpeedBox" Text="0.3"/></StackPanel>
+                                    </UniformGrid>
+                                    <TextBlock Margin="0,0,0,8" FontSize="11" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
+                                               Text="Время планируется как дистанция / заданная скорость. Остановка — по измеренному WLine колёс; путь остаётся оценочным."/>
+                                    <Button Tag="ParkingCharge" Content="Запустить циклический тест парковки" Click="StartComplexScenarioButton_Click" />
+                                </StackPanel>
+                            </Border>
+                        <Border x:Name="ParkingDedicatedStatusBorder" Background="#10243A" BorderBrush="#2A4261"
+                                BorderThickness="1" CornerRadius="9" Padding="12" Margin="0,10,0,10">
                             <StackPanel>
-                                <TextBlock FontSize="17" FontWeight="Bold" Text="Сценарий"/>
-                                <TextBlock x:Name="ParkingDedicatedStatusText" Margin="0,7,0,0" TextWrapping="Wrap"
-                                           Foreground="{StaticResource MutedBrush}" Text="Готов к запуску. При старте будет выбран режим: робот на станции или перед станцией."/>
+                                <TextBlock x:Name="ParkingDedicatedStatusText" Text="Готов к запуску." TextWrapping="Wrap"
+                                           Foreground="{StaticResource MutedBrush}"/>
+                                <ProgressBar x:Name="ParkingDedicatedProgress" Height="10" Margin="0,10,0,0"
+                                             Minimum="0" Maximum="100" Value="0"/>
                             </StackPanel>
                         </Border>
                     </StackPanel>
