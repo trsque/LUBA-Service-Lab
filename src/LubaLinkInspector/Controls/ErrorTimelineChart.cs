@@ -143,7 +143,7 @@ public sealed class ErrorTimelineChart : FrameworkElement
             dc.DrawLine(gridPen, new WpfPoint(x, plot.Top), new WpfPoint(x, plot.Bottom));
             dc.DrawLine(axisPen, new WpfPoint(x, plot.Bottom), new WpfPoint(x, plot.Bottom + 7));
 
-            var tickIndex = ticks.IndexOf(tick);
+            var tickIndex = ticks.TakeWhile(candidate => !candidate.Equals(tick)).Count();
             var previousX = tickIndex > 0
                 ? plot.Left + plot.Width * Math.Clamp((ticks[tickIndex - 1].Time - start).TotalSeconds /
                     Math.Max(.001, (end - start).TotalSeconds), 0, 1)
