@@ -370,9 +370,6 @@
                                     Style="{StaticResource ServiceSidebarButtonStyle}" Click="WorkspaceNavigationButton_Click" />
                             <Button x:Name="NavParkingChargeButton" Tag="parking" Content="▣  Парковка и начало зарядки"
                                     Style="{StaticResource ServiceSidebarButtonStyle}" Click="WorkspaceNavigationButton_Click" />
-                            <Button x:Name="NavLiftCycleButton" Tag="lift-cycle" Content="↕  Циклический подъём"
-                                    Style="{StaticResource ServiceSidebarButtonStyle}" Click="WorkspaceNavigationButton_Click"
-                                    ToolTip="Циклический тест подъёмного механизма" />
                             <Button x:Name="NavStressButton" Tag="stress" Content="⚙  Стресс-тест"
                                     Style="{StaticResource ServiceSidebarButtonStyle}" Click="WorkspaceNavigationButton_Click" />
                             <Button x:Name="NavChargingButton" Tag="charging" Content="⚡  Тест зарядки"
