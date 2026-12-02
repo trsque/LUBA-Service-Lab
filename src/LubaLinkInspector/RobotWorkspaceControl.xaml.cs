@@ -1285,6 +1285,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             BeginPreferredRobotWifiCheck(connectionGeneration);
             _ = RefreshErrorHistoryAfterConnectAsync(connectionGeneration);
             _ = RefreshConnectedRobotMetadataAsync(device, connectionGeneration);
+            _ = RefreshConnectivityModulesAfterConnectAsync(connectionGeneration);
             _ = RefreshMatchingServerRobotAsync();
             if (!working) _ = InitializeServiceCapabilitiesAsync();
             else ServiceModeHeaderText.Text = "READ ONLY · LIVE ON";
@@ -1918,6 +1919,38 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             if (showFailure)
                 MessageBox.Show(OwnerWindow, error.Message,
                     "Ошибка облачной истории", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private async Task RefreshConnectivityModulesAfterConnectAsync(long generation)
+    {
+        if (!_robot.IsConnected) return;
+
+        try
+        {
+            await RunServiceRequestAsync(() => _robot.RequestConnectivityCheckAsync());
+            if (generation != Interlocked.Read(ref _connectedRobotGeneration) ||
+                !_robot.IsConnected) return;
+
+            await Dispatcher.InvokeAsync(() =>
+            {
+                StatusText.Text = "Связь и модули обновлены при подключении";
+                ServiceModeHeaderText.Text = "PDT INFO · LIVE ON";
+            });
+        }
+        catch (TimeoutException)
+        {
+            if (generation != Interlocked.Read(ref _connectedRobotGeneration)) return;
+            await Dispatcher.InvokeAsync(() =>
+            {
+                StatusText.Text = "Робот подключён; PDT_INFO модулей не ответил";
+                ServiceModeHeaderText.Text = "PDT INFO TIMEOUT · LIVE ON";
+            });
+        }
+        catch (Exception error)
+        {
+            if (generation != Interlocked.Read(ref _connectedRobotGeneration)) return;
+            Debug.WriteLine($"Connectivity modules refresh after connect: {error.Message}");
         }
     }
 
