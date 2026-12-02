@@ -3551,43 +3551,7 @@
                             </StackPanel>
                         </Grid>
                     </Border>
-                    <UniformGrid Grid.Row="1" Columns="6" Margin="0,0,0,8">
-                        <Border Style="{StaticResource MetricCard}" Cursor="Hand" MouseLeftButtonUp="ErrorTotalCard_Click" ToolTip="Показать снова все события и сбросить масштаб графика"><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="ВСЕГО СОБЫТИЙ"/><TextBlock x:Name="ErrorTotalText" Style="{StaticResource MetricValue}" Text="0"/></StackPanel></Border>
-                        <Border Style="{StaticResource MetricCard}"><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="УНИКАЛЬНЫХ КОДОВ"/><TextBlock x:Name="ErrorUniqueText" Style="{StaticResource MetricValue}" Text="0"/></StackPanel></Border>
-                        <Border Style="{StaticResource MetricCard}"><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="ЗАТРОНУТО УЗЛОВ"/><TextBlock x:Name="ErrorNodeCountText" Style="{StaticResource MetricValue}" Text="0"/></StackPanel></Border>
-                        <Border Style="{StaticResource MetricCard}"><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="КРИТИЧЕСКИЕ"/><TextBlock x:Name="ErrorCriticalText" Style="{StaticResource MetricValue}" Text="0"/></StackPanel></Border>
-                        <Border Style="{StaticResource MetricCard}"><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="КРАШИ / РЕСТАРТЫ"/><TextBlock x:Name="ErrorCrashText" Style="{StaticResource MetricValue}" Text="0"/></StackPanel></Border>
-                        <Border Style="{StaticResource MetricCard}"><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="ПЕРИОД"/><TextBlock x:Name="ErrorRangeText" FontSize="13" Text="—" TextWrapping="Wrap"/></StackPanel></Border>
-                    </UniformGrid>
-                    <Grid Grid.Row="2" Margin="0,0,0,8">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                        <GroupBox Header="События по узлам · выберите узел" Margin="0,0,5,0">
-                            <ListBox x:Name="ErrorNodeBarsItems" Padding="8" Background="Transparent" BorderThickness="0"
-                                     HorizontalContentAlignment="Stretch" SelectionChanged="ErrorNodeBarsItems_SelectionChanged">
-                                <ListBox.ItemTemplate>
-                                    <DataTemplate>
-                                        <controls:ErrorBarView Label="{Binding Label}" Count="{Binding Count}" Percent="{Binding Percent}"
-                                                               BarBrush="#5CA9FF"/>
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
-                        </GroupBox>
-                        <GroupBox Grid.Column="1" Header="Топ ошибок выбранного узла" Margin="5,0,0,0">
-                            <DockPanel>
-                                <TextBlock x:Name="ErrorSelectedNodeText" DockPanel.Dock="Top" Margin="12,8,8,4"
-                                           Foreground="#8DC8FF" FontWeight="SemiBold" Text="Все узлы"/>
-                                <ListBox x:Name="ErrorTopItems" Padding="8" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch">
-                                    <ListBox.ItemTemplate>
-                                    <DataTemplate>
-                                        <controls:ErrorBarView Label="{Binding Label}" Count="{Binding Count}" Percent="{Binding Percent}"
-                                                               BarBrush="#FFB648"/>
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
-                                </ListBox>
-                            </DockPanel>
-                        </GroupBox>
-                    </Grid>
-                    <GroupBox Grid.Row="3" Margin="0,0,0,8">
+                    <GroupBox Grid.Row="1" Margin="0,0,0,8">
                         <GroupBox.Header>
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="Временная диаграмма ошибок" FontWeight="SemiBold"/>
@@ -3597,7 +3561,7 @@
                         </GroupBox.Header>
                         <controls:ErrorTimelineChart x:Name="RobotErrorTimeline" Height="370" Margin="0,2,0,0"/>
                     </GroupBox>
-                    <Grid Grid.Row="4" Margin="0,0,0,8">
+                    <Grid Grid.Row="2" Margin="0,0,0,8">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="310"/><ColumnDefinition Width="280"/><ColumnDefinition Width="260"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
@@ -3615,7 +3579,7 @@
                         </ComboBox>
                         <Button Grid.Column="4" Content="Сбросить фильтры" Style="{StaticResource SecondaryButtonStyle}" Padding="16,7" Click="ResetErrorFilters_Click"/>
                     </Grid>
-                    <DataGrid x:Name="RobotErrorHistoryGrid" Grid.Row="5" AutoGenerateColumns="False" IsReadOnly="True"
+                    <DataGrid x:Name="RobotErrorHistoryGrid" Grid.Row="3" LoadingRow="RobotErrorHistoryGrid_LoadingRow" AutoGenerateColumns="False" IsReadOnly="True"
                               Height="520" MinHeight="420" RowHeight="50" MinRowHeight="50" ColumnHeaderHeight="46" FontSize="16" CanUserResizeRows="True"
                               EnableRowVirtualization="True" EnableColumnVirtualization="True"
                               VirtualizingPanel.IsVirtualizing="True"
@@ -3637,7 +3601,7 @@
                             <DataGridTextColumn Header="Узел" Binding="{Binding Node}" Width="1.7*" />
                         </DataGrid.Columns>
                     </DataGrid>
-                    <DockPanel Grid.Row="6" Margin="4,8,4,4">
+                    <DockPanel Grid.Row="4" Margin="4,8,4,4">
                         <TextBlock x:Name="ErrorPageStatusText" VerticalAlignment="Center"
                                    Foreground="{StaticResource MutedBrush}" Text="Показано 0 из 0"/>
                         <Button x:Name="LoadMoreErrorsButton" DockPanel.Dock="Right" MinWidth="170"
