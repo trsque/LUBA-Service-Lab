@@ -1439,6 +1439,7 @@
                             <StackPanel>
                                 <DockPanel LastChildFill="False" Margin="0,0,0,7">
                                     <Button DockPanel.Dock="Right" Content="↻  Проверить модули" Click="RunConnectCheckingButton_Click" Padding="8,3" ToolTip="Разовый заводской опрос PDT_INFO 54 и подтверждённые безопасные OEM-проверки"/>
+                                    <CheckBox x:Name="HideUnconfirmedModulesCheckBox" DockPanel.Dock="Right" Content="Скрывать жёлтые" IsChecked="True" Checked="HideUnconfirmedModulesCheckBox_Changed" Unchecked="HideUnconfirmedModulesCheckBox_Changed" Margin="0,0,10,0" VerticalAlignment="Center" Foreground="#B5D5E8" ToolTip="Скрывать NO DATA, NONE и UNVERIFIED; PASS и FAIL остаются видимыми"/>
                                     <TextBlock Style="{StaticResource MetricTitle}" FontWeight="Bold" Foreground="#77D5ED" Text="◉  СВЯЗЬ И МОДУЛИ"/>
                                 </DockPanel>
                                 <TextBlock x:Name="ElectronicsModuleSummaryText" Text="Нажмите «Проверить модули» для разового снимка" Foreground="#9DB9CF" FontSize="11" Margin="2,0,0,4"/>
