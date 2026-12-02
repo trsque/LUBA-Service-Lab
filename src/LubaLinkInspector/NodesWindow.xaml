@@ -1262,27 +1262,6 @@
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
-            <TabItem x:Name="LiftCycleTestTab" Header="Циклический подъём">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="8">
-                    <StackPanel>
-                        <Border Background="#10273A" BorderBrush="#5CA9FF" BorderThickness="1" CornerRadius="10" Padding="16" Margin="0,0,0,12">
-                            <StackPanel>
-                                <TextBlock FontSize="22" FontWeight="Bold" Text="↕  Циклический тест подъёмного механизма"/>
-                                <TextBlock Margin="0,6,0,12" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
-                                           Text="Автоматический прогон подъёмного механизма вверх и вниз с записью положения, тока, температуры и времени движения."/>
-                                <Button Tag="LiftCycle" Content="Запустить циклический тест" Click="StartComplexScenarioButton_Click" Width="260" HorizontalAlignment="Left"/>
-                            </StackPanel>
-                        </Border>
-                        <Border Background="#10273A" BorderBrush="#2A4261" BorderThickness="1" CornerRadius="10" Padding="14">
-                            <StackPanel>
-                                <TextBlock FontSize="17" FontWeight="Bold" Text="Сценарий"/>
-                                <TextBlock x:Name="LiftDedicatedStatusText" Margin="0,7,0,0" TextWrapping="Wrap"
-                                           Foreground="{StaticResource MutedBrush}" Text="Готов к запуску."/>
-                            </StackPanel>
-                        </Border>
-                    </StackPanel>
-                </ScrollViewer>
-            </TabItem>
             <TabItem x:Name="PositioningTestTab" Header="Тест RTK / VIO / LiDAR">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="8">
                     <StackPanel>
