@@ -474,8 +474,8 @@ def check_project() -> None:
         "Battery UI still exposes the raw PDT_INFO 53 block"
     workspace_xaml = (ROOT / "src/LubaLinkInspector/RobotWorkspaceControl.xaml").read_text(encoding="utf-8")
     workspace_source = (ROOT / "src/LubaLinkInspector/RobotWorkspaceControl.xaml.cs").read_text(encoding="utf-8")
-    assert 'NavLogsButton" Tag="ai" Content="✦  Логи робота"' in workspace_xaml
-        and '(NavLogsButton, "✦", "ChatGPT логи")' in workspace_source, \
+    assert ('NavLogsButton" Tag="ai" Content="✦  Логи робота"' in workspace_xaml
+            and '(NavLogsButton, "✦", "ChatGPT логи")' in workspace_source), \
         "Robot logs navigation entry is missing"
     assert 'x:Name="NavForensicButton" Tag="forensic"' in workspace_xaml \
         and '(NavForensicButton, "⌕", "Forensic Lab")' in workspace_source \
