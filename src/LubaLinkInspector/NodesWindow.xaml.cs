@@ -12466,14 +12466,6 @@ public partial class NodesWindow : Window
         return mileage >= 1000 ? $"{mileage / 1000d:0.0} км" : $"{mileage:0.0} м";
     }
 
-    private static IEnumerable<T> FindVisualChildrenForCharts<T>(DependencyObject root) where T : DependencyObject
-    {
-        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)
-        {
-            var child = VisualTreeHelper.GetChild(root, index);
-            if (child is T match) yield return match;
-            foreach (var nested in FindVisualChildrenForCharts<T>(child)) yield return nested;
-        }
-    }
+
 
 }
