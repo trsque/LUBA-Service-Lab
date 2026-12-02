@@ -59,6 +59,7 @@ public partial class NodesWindow : Window
     };
     private bool _connectionModulesAutoRefreshBusy;
     private bool _connectionModulesAutoRefreshArmed;
+    private DateTimeOffset _connectionModulesAutoRefreshStartedAt = DateTimeOffset.MinValue;
     private DateTimeOffset _connectCheckingCaptureStartedAt = DateTimeOffset.MinValue;
     private bool _electronicsFastProbeBusy;
     private bool _electronicsFastProbeBumperTurn;
@@ -1628,6 +1629,7 @@ public partial class NodesWindow : Window
     public void StartConnectionModulesAutoRefresh()
     {
         _connectionModulesAutoRefreshArmed = true;
+        _connectionModulesAutoRefreshStartedAt = DateTimeOffset.Now;
         _connectionModulesAutoRefreshTimer.Stop();
         _connectionModulesAutoRefreshTimer.Start();
     }
@@ -1635,6 +1637,7 @@ public partial class NodesWindow : Window
     public void StopConnectionModulesAutoRefresh()
     {
         _connectionModulesAutoRefreshArmed = false;
+        _connectionModulesAutoRefreshStartedAt = DateTimeOffset.MinValue;
         _connectionModulesAutoRefreshTimer.Stop();
     }
 
@@ -1642,7 +1645,8 @@ public partial class NodesWindow : Window
     {
         return _mamoSuiteConnectivityRows.Any(row =>
             !row.UnsupportedByModel &&
-            (row.HardwareUpdatedAt is not null || row.LiveUpdatedAt is not null));
+            (row.HardwareUpdatedAt >= _connectionModulesAutoRefreshStartedAt ||
+             row.LiveUpdatedAt >= _connectionModulesAutoRefreshStartedAt));
     }
 
     private async Task RunConnectionModulesAutoRefreshAsync()
