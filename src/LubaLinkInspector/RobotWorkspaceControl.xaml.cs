@@ -1961,37 +1961,41 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         if (!_robot.IsConnected) return;
 
         // Let the initial SYNC/SNAPSHOT RX burst settle before sending PDT_INFO.
-        // Starting the module probe immediately competes with the first telemetry
-        // requests and can leave the cards showing NO DATA after a successful link.
+        // Keep retrying while this exact connection is alive: some LUBA 2X units
+        // do not answer the first service probe although the BLE link is healthy.
         await Task.Delay(750);
-        if (generation != Interlocked.Read(ref _connectedRobotGeneration) ||
-            !_robot.IsConnected) return;
-
-        try
+        var attempt = 0;
+        while (generation == Interlocked.Read(ref _connectedRobotGeneration) &&
+               _robot.IsConnected)
         {
-            await RunServiceRequestAsync(() => _robot.RequestConnectivityCheckAsync());
-            if (generation != Interlocked.Read(ref _connectedRobotGeneration) ||
-                !_robot.IsConnected) return;
-
-            await Dispatcher.InvokeAsync(() =>
+            attempt++;
+            try
             {
-                StatusText.Text = "Связь и модули обновлены при подключении";
-                ServiceModeHeaderText.Text = "PDT INFO · LIVE ON";
-            });
-        }
-        catch (TimeoutException)
-        {
-            if (generation != Interlocked.Read(ref _connectedRobotGeneration)) return;
-            await Dispatcher.InvokeAsync(() =>
+                await RunServiceRequestAsync(() => _robot.RequestConnectivityCheckAsync());
+                if (generation != Interlocked.Read(ref _connectedRobotGeneration) ||
+                    !_robot.IsConnected) return;
+
+                await Dispatcher.InvokeAsync(() =>
+                {
+                    StatusText.Text = $"Связь и модули обновлены при подключении (попытка {attempt})";
+                    ServiceModeHeaderText.Text = "PDT INFO · LIVE ON";
+                });
+                return;
+            }
+            catch (Exception error)
             {
-                StatusText.Text = "Робот подключён; PDT_INFO модулей не ответил";
-                ServiceModeHeaderText.Text = "PDT INFO TIMEOUT · LIVE ON";
-            });
-        }
-        catch (Exception error)
-        {
-            if (generation != Interlocked.Read(ref _connectedRobotGeneration)) return;
-            Debug.WriteLine($"Connectivity modules refresh after connect: {error.Message}");
+                if (generation != Interlocked.Read(ref _connectedRobotGeneration) ||
+                    !_robot.IsConnected) return;
+
+                var delaySeconds = Math.Min(15, 2 + attempt);
+                await Dispatcher.InvokeAsync(() =>
+                {
+                    StatusText.Text = $"Связь и модули: ожидание данных (попытка {attempt})";
+                    ServiceModeHeaderText.Text = "PDT INFO · ОПРОС";
+                });
+                Debug.WriteLine($"Connectivity modules refresh attempt {attempt}: {error.Message}");
+                await Task.Delay(TimeSpan.FromSeconds(delaySeconds));
+            }
         }
     }
 
