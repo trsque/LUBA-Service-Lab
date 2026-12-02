@@ -3529,9 +3529,11 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     }
 
     private async Task RunParkingFromOutsideStationAsync(
-        ComplexScenarioRequest request, ref int index, int count, int cycle, CancellationToken token)
+        ComplexScenarioRequest request, int index, int count, int cycle, CancellationToken token)
     {
-        await RunComplexStageAsync(index++, count,
+        var stageIndex = index;
+    {
+        await RunComplexStageAsync(stageIndex++, count,
             $"Цикл {cycle}: проверяю робота перед станцией", 1, token,
             () =>
             {
@@ -3545,7 +3547,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
         var parkRequestedAt = DateTimeOffset.Now;
         Volatile.Write(ref _parkingReturnPending, 1);
-        await RunComplexStageAsync(index++, count,
+        await RunComplexStageAsync(stageIndex++, count,
             $"Цикл {cycle}: отправляю PARK из положения перед станцией", 1, token,
             async () =>
             {
@@ -3558,7 +3560,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             });
 
         var sawReturnWheelMotion = false;
-        await WaitForParkingConditionAsync(index++, count,
+        await WaitForParkingConditionAsync(stageIndex++, count,
             $"Цикл {cycle}: ожидаю движение колёс и возврат на станцию",
             () =>
             {
@@ -3569,12 +3571,12 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 return (returning && sawReturnWheelMotion) || HasDockEvidenceAfter(parkRequestedAt);
             }, TimeSpan.FromMinutes(3), token);
 
-        await WaitForParkingConditionAsync(index++, count,
+        await WaitForParkingConditionAsync(stageIndex++, count,
             $"Цикл {cycle}: ожидаю свежий док / зарядный контакт",
             () => HasDockEvidenceAfter(parkRequestedAt), TimeSpan.FromMinutes(3), token);
 
         var stableSince = DateTimeOffset.MinValue;
-        await WaitForParkingConditionAsync(index++, count,
+        await WaitForParkingConditionAsync(stageIndex++, count,
             $"Цикл {cycle}: стабильная зарядка {request.ParkingChargeStabilitySeconds} с",
             () =>
             {
@@ -3606,13 +3608,13 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 await RunParkingFromOutsideStationAsync(request, ref index, count, cycle, token);
                 continue;
             }
-            await ConfirmInitialParkingDockAsync(index++, count, cycle, token);
+            await ConfirmInitialParkingDockAsync(stageIndex++, count, cycle, token);
             if (!_robot.IsConnected)
                 throw new InvalidOperationException("Нет BLE-связи перед выездом со станции.");
 
             // Workshop exit: continuous wheel command, stopped by integrated fresh WLine RX.
             var undockRequestedAt = DateTimeOffset.MinValue;
-            await RunComplexStageAsync(index++, count,
+            await RunComplexStageAsync(stageIndex++, count,
                 $"Цикл {cycle}: выезд колёсами до {request.ParkingExitDistanceMeters:0.0} м", 1, token,
                 () =>
                 {
@@ -3714,7 +3716,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 CaptureUiMarker("PARK · UNDOCK INCONCLUSIVE", $"cycle={cycle}; status={_lastRobotSystemStatus}");
                 throw;
             }
-            index++;
+            stageIndex++;
 
             // One-shot OEM recharge-test action=10 follows the supervised exit,
             // even if the robot's autonomous movement temporarily set READ ONLY.
@@ -3723,7 +3725,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             Volatile.Write(ref _parkingReturnPending, 1);
             try
             {
-                await RunComplexStageAsync(index++, count,
+                await RunComplexStageAsync(stageIndex++, count,
                     $"Цикл {cycle}: отправляю OEM recharge test NavTaskCtrl action=10", 1, token,
                     async () =>
                     {
@@ -3743,7 +3745,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                     });
 
                 var sawReturnWheelMotion = false;
-                await WaitForParkingConditionAsync(index++, count,
+                await WaitForParkingConditionAsync(stageIndex++, count,
                     $"Цикл {cycle}: ожидаю движение колёс при RETURNING (14) или док",
                     () =>
                     {
@@ -3767,12 +3769,12 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                         return (returning && sawReturnWheelMotion) || dockAfter;
                     }, TimeSpan.FromMinutes(2), token);
 
-                await WaitForParkingConditionAsync(index++, count,
+                await WaitForParkingConditionAsync(stageIndex++, count,
                     $"Цикл {cycle}: ожидаю свежий док / зарядный контакт",
                     () => HasDockEvidenceAfter(parkRequestedAt), TimeSpan.FromMinutes(3), token);
 
                 var stableSince = DateTimeOffset.MinValue;
-                await WaitForParkingConditionAsync(index++, count,
+                await WaitForParkingConditionAsync(stageIndex++, count,
                     $"Цикл {cycle}: стабильно подтверждённый док {request.ParkingChargeStabilitySeconds} с",
                     () =>
                     {
@@ -3890,7 +3892,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         if (samples.Count < 2) return samples.Count == 1 && predicate(samples[0]) ? 100 : 0;
         double total = 0;
         double matched = 0;
-        for (var index = 1; index < samples.Count; index++)
+        for (var index = 1; index < samples.Count; stageIndex++)
         {
             var seconds = Math.Max(0, (samples[index].Time - samples[index - 1].Time).TotalSeconds);
             total += seconds;
