@@ -4214,8 +4214,12 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             var associated = await _robot.GetRobotNetworkInfoAsync();
             if (associated is { Ssid.Length: > 0 })
             {
+                // A fresh associated SSID is positive evidence even when the
+                // preceding system snapshot reported a stale/unsupported status
+                // on LUBA 2X firmware.
                 _lastRobotWifiSsid = associated.Ssid;
                 _lastRobotWifiReportedAt = DateTimeOffset.UtcNow;
+                _workspaceWifiConnected = true;
             }
         }
         catch (Exception) { /* Preflight visibly reports UNKNOWN rather than guessing. */ }
