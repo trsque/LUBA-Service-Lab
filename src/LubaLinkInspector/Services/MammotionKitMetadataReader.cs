@@ -61,7 +61,7 @@ public static class MammotionKitMetadataReader
         {
             try
             {
-                var candidate = ParseFile(ReadTail(path, 16 * 1024 * 1024), robotName, path);
+                var candidate = ParseFile(ReadHeadAndTail(path, 16 * 1024 * 1024), robotName, path);
                 if (candidate is null) continue;
 
                 productModel ??= candidate.ProductModelName;
@@ -214,12 +214,24 @@ public static class MammotionKitMetadataReader
         $"(?:(?:['\"])?{Regex.Escape(key)}(?:['\"])?)\\s*(?::|=)\\s*['\"](?<value>[^'\"]+)['\"]",
         RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
-    private static string ReadTail(string path, int maximumBytes)
+    private static string ReadHeadAndTail(string path, int chunkBytes)
     {
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-        if (stream.Length > maximumBytes) stream.Seek(-maximumBytes, SeekOrigin.End);
-        using var reader = new StreamReader(stream, detectEncodingFromByteOrderMarks: true);
-        return reader.ReadToEnd();
+        if (stream.Length <= chunkBytes * 2L)
+        {
+            using var wholeReader = new StreamReader(stream, detectEncodingFromByteOrderMarks: true);
+            return wholeReader.ReadToEnd();
+        }
+
+        var head = new byte[chunkBytes];
+        _ = stream.Read(head, 0, head.Length);
+        stream.Seek(-chunkBytes, SeekOrigin.End);
+        var tail = new byte[chunkBytes];
+        _ = stream.Read(tail, 0, tail.Length);
+
+        var headText = System.Text.Encoding.UTF8.GetString(head);
+        var tailText = System.Text.Encoding.UTF8.GetString(tail);
+        return headText + Environment.NewLine + tailText;
     }
 
     private static DateTime? ParseDate(Match match)
