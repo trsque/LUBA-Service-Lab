@@ -1312,8 +1312,10 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
     private void ApplyConnectedRobotMetadata(string robotName, MammotionServiceMetadata? serviceMetadata)
     {
-        var normalizedModel = RobotProfileCatalog.NormalizeProductName(serviceMetadata?.ProductModelName)
-            ?? RobotProfileCatalog.NormalizeProductName(_connectedDevice?.ProductModelName);
+        var normalizedModel = ResolveBestDisplayProductName(
+            serviceMetadata?.ProductModelName,
+            _connectedDevice?.ProductModelName,
+            _robot.Profile.ProductName);
         if (serviceMetadata is not null) serviceMetadata = serviceMetadata with { ProductModelName = normalizedModel };
         if (!string.IsNullOrWhiteSpace(normalizedModel) && _connectedDevice is not null)
         {
@@ -1390,9 +1392,24 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 "Модель не найдена", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
+    private static string ResolveBestDisplayProductName(params string?[] candidates)
+    {
+        var normalized = RobotProfileCatalog.SelectBestProductName(candidates);
+        if (!string.IsNullOrWhiteSpace(normalized) &&
+            !normalized.Equals("Unknown product", StringComparison.OrdinalIgnoreCase) &&
+            !normalized.Equals("Mammotion mower", StringComparison.OrdinalIgnoreCase))
+            return normalized;
+
+        return normalized ?? "Модель не подтверждена";
+    }
+
     private void ApplyRobotIdentity(BleDeviceItem device, RobotProfile profile)
     {
-        _connectedIdentity = RobotIdentity.Create(device.Name, profile.ProductName,
+        var displayProductName = ResolveBestDisplayProductName(
+            _serviceMetadata?.ProductModelName,
+            device.ProductModelName,
+            profile.ProductName);
+        _connectedIdentity = RobotIdentity.Create(device.Name, displayProductName,
             profile.HardwareCode, device.Address);
         _chargingSessions.SetRobot(_connectedIdentity);
         _nodesWindow.SetRobotIdentity(_connectedIdentity, profile);
@@ -1409,22 +1426,20 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             ApplyServerRobotDetails(_serverSelectedDetails, configureProductProfile: false);
         else
         {
-            var trustedName = RobotProfileCatalog.NormalizeProductName(_connectedDevice?.ProductModelName);
-            // Cached product labels written by v0.56.3 may say LUBA 2 even
-            // though current LB2PL firmware proves this is a LUBA 3 chassis.
+            var trustedName = ResolveBestDisplayProductName(
+                _serviceMetadata?.ProductModelName,
+                _connectedDevice?.ProductModelName,
+                profile.ProductName);
+            // Cached product labels written by older versions may contradict
+            // a confirmed firmware family. Prefer the verified family in that case.
             if (profile.HardwareCode == "LB2PL" &&
-                trustedName?.StartsWith("LUBA 2", StringComparison.OrdinalIgnoreCase) == true)
+                trustedName.StartsWith("LUBA 2", StringComparison.OrdinalIgnoreCase))
             {
-                trustedName = null;
-                _connectedDevice!.ProductModelName = profile.ProductName;
-                _robotModelCache.Save(_connectedDevice.Address, _connectedDevice.Name, profile.ProductName);
+                trustedName = "LUBA 3";
+                _connectedDevice!.ProductModelName = trustedName;
+                _robotModelCache.Save(_connectedDevice.Address, _connectedDevice.Name, trustedName);
             }
-            var displayProductName = trustedName ?? profile.ProductName;
-            ProductNameHeaderText.Text =
-                displayProductName.Equals("Unknown product", StringComparison.OrdinalIgnoreCase) ||
-                displayProductName.Equals("Mammotion mower", StringComparison.OrdinalIgnoreCase)
-                    ? (profile.Generation == 2 ? "LUBA 2" : "Модель не подтверждена")
-                    : displayProductName;
+            ProductNameHeaderText.Text = trustedName;
             ApplyLocalProductTooltip();
         }
         _liftMinimum = 25;
