@@ -10204,6 +10204,7 @@ public partial class NodesWindow : Window
     }
 
     public void SetLogFolder(string path) => LogFolderBox.Text = path;
+    public void SetBindIp(string path) => BindIpBox.Text = path;
 
     private void UpdateWheelCards(NodeTelemetrySnapshot snapshot)
     {
