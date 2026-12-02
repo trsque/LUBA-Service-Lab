@@ -23,6 +23,7 @@ public partial class NodesWindow : Window
 {
     private readonly LogAnalysisService _logAnalysis = new();
     private readonly ChatGptMainLogsPackagingService _chatGptLogsPackaging = new();
+    private readonly HashSet<System.Windows.Controls.GroupBox> _autoCollapsedChartCards = [];
     private CancellationTokenSource? _aiCancellation;
     private bool _aiBusy;
     private string? _capturePath;
@@ -515,6 +516,8 @@ public partial class NodesWindow : Window
     public NodesWindow()
     {
         InitializeComponent();
+        Loaded += (_, _) => Dispatcher.BeginInvoke(new Action(AutoCollapseChartCards),
+            System.Windows.Threading.DispatcherPriority.Loaded);
         _mamoSuiteConnectivityByKey = _mamoSuiteConnectivityRows.ToDictionary(
             row => row.Key, StringComparer.OrdinalIgnoreCase);
         RefreshElectronicsModuleCards();
@@ -1837,6 +1840,57 @@ public partial class NodesWindow : Window
     private void RefreshAvailableConnectivityRows()
     {
         RefreshElectronicsModuleCards();
+    }
+
+    private void AutoCollapseChartCards()
+    {
+        foreach (var chart in FindVisualChildren<RealtimeChart>(this).ToArray())
+        {
+            var card = FindVisualParent<System.Windows.Controls.GroupBox>(chart);
+            if (card is null || _autoCollapsedChartCards.Contains(card)) continue;
+            if (FindVisualParent<System.Windows.Controls.Expander>(card) is not null) continue;
+
+            var content = card.Content;
+            var header = card.Header;
+            card.Header = null;
+            card.Content = new System.Windows.Controls.Expander
+            {
+                Header = header,
+                IsExpanded = false,
+                Margin = new Thickness(-4, -2, -4, -2),
+                Content = content
+            };
+            _autoCollapsedChartCards.Add(card);
+        }
+
+        foreach (var expander in FindVisualChildren<System.Windows.Controls.Expander>(this))
+        {
+            if (FindVisualChildren<RealtimeChart>(expander).Any())
+                expander.IsExpanded = false;
+        }
+    }
+
+    private static IEnumerable<T> FindVisualChildren<T>(DependencyObject root) where T : DependencyObject
+    {
+        if (root is null) yield break;
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var index = 0; index < count; index++)
+        {
+            var child = VisualTreeHelper.GetChild(root, index);
+            if (child is T match) yield return match;
+            foreach (var nested in FindVisualChildren<T>(child)) yield return nested;
+        }
+    }
+
+    private static T? FindVisualParent<T>(DependencyObject child) where T : DependencyObject
+    {
+        var parent = VisualTreeHelper.GetParent(child);
+        while (parent is not null)
+        {
+            if (parent is T match) return match;
+            parent = VisualTreeHelper.GetParent(parent);
+        }
+        return null;
     }
 
     private void HideUnconfirmedModulesCheckBox_Changed(object sender, RoutedEventArgs e)
