@@ -176,10 +176,11 @@ public sealed class MammotionServiceClient : IDisposable
 
         // productModelName is the user-facing field used by Mammotion Kit. productName
         // may contain an internal Chinese development suffix and must only be fallback.
+        var preferredProductModelName = FindFirstText(roots, "productModelName");
         var model = RobotProfileCatalog.SelectBestProductName(
             roots.SelectMany(root => new[]
             {
-                FindText(root, "productModelName"),
+                preferredProductModelName,
                 FindText(root, "productModel"),
                 FindText(root, "modelName"),
                 FindText(root, "deviceModel"),
