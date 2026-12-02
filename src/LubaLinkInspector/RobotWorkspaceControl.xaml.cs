@@ -4221,11 +4221,14 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         catch (Exception) { /* Preflight visibly reports UNKNOWN rather than guessing. */ }
         var network = await LogDownloadNetworkPreflightService.CheckAsync(bindIp,
             _workspaceWifiConnected, _lastRobotWifiSsid, _lastRobotWifiReportedAt);
-        if (network.NeedsConfirmation && MessageBox.Show(OwnerWindow,
-                network.Warning, "Сеть перед выгрузкой логов",
-                MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No)
-            != MessageBoxResult.Yes)
-            return null;
+        if (network.NeedsConfirmation)
+        {
+            // LUBA 2/LUBA 2X can report Wi-Fi as OFFLINE/UNKNOWN while the
+            // BLE-triggered archive route is still usable. The preflight is
+            // diagnostic only; do not abort before the local receiver starts.
+            _nodesWindow.SetLogDownloadState(false,
+                "Сеть робота не подтверждена — продолжаю выгрузку и проверю фактический HTTP-трафик.");
+        }
 
         using var archiveTraffic = _bleWorkload.Enter(BleWorkloadMode.Archive);
         CaptureUiMarker("BLE MODE · ARCHIVE",
