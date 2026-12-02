@@ -20,7 +20,7 @@ public sealed record MammotionServiceMetadata(
 public static class MammotionKitMetadataReader
 {
     private static readonly Regex DeviceNameRegex = new(
-        "['\"](?:deviceName|device_name|robotName|robot_name|productNickname)['\"]\\s*:\\s*['\"](?<value>[^'\"]+)['\"]",
+        "(?:(?:['\"])?(?:deviceName|device_name|robotName|robot_name|productNickname)(?:['\"])?)\\s*(?::|=)\\s*['\"](?<value>[^'\"]+)['\"]",
         RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
     private static readonly Regex ProductModelRegex = KeyTextRegex("productModelName");
     private static readonly Regex ProductNameRegex = KeyTextRegex("productName");
@@ -211,7 +211,7 @@ public static class MammotionKitMetadataReader
     }
 
     private static Regex KeyTextRegex(string key) => new(
-        $"['\"]{Regex.Escape(key)}['\"]\\s*:\\s*['\"](?<value>[^'\"]+)['\"]",
+        $"(?:(?:['\"])?{Regex.Escape(key)}(?:['\"])?)\\s*(?::|=)\\s*['\"](?<value>[^'\"]+)['\"]",
         RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
     private static string ReadTail(string path, int maximumBytes)
