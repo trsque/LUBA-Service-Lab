@@ -3741,7 +3741,7 @@
                 </Grid>
             </TabItem>
 
-            <TabItem x:Name="AiDiagnosticsTab" Header="ChatGPT логи">
+            <TabItem x:Name="AiDiagnosticsTab" Header="Логи робота">
                 <Grid Margin="10">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -3754,7 +3754,7 @@
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                             <StackPanel>
-                                <TextBlock FontSize="23" FontWeight="Bold" Text="Архив для ChatGPT · Mammotion / LUBA"/>
+                                <TextBlock FontSize="23" FontWeight="Bold" Text="Архив логов робота · Mammotion / LUBA"/>
                                 <TextBlock Margin="0,5,0,0" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
                                            Text="Один клик: Service Lab сам выгружает полный архив из робота во временную папку, сохраняет FULL и MINI в одном ZIP, исключая только *.raw внутри MINI/sensorpub из рабочей копии. Оригинальный архив не меняется. Итог обязательно проверяется: строго меньше 500 MB. Если лимит превышен, ZIP делится на части без дальнейшего удаления логов. Никакой ChatGPT/файловый диалог автоматически не открывается."/>
                             </StackPanel>
