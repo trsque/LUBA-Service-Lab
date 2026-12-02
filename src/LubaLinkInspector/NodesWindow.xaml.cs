@@ -10061,6 +10061,17 @@ public partial class NodesWindow : Window
         ComplexMotorChart.Clear();
         ConfigureComplexScenarioCharts(request.Kind);
         ComplexScenarioStepsGrid.ItemsSource = _activeComplexRun.Steps;
+        if (request.Kind == ComplexScenarioKind.ParkingCharge)
+        {
+            ParkingStageGrid.ItemsSource = _activeComplexRun.Steps;
+            ParkingLiveStageText.Text = "Подготовка теста парковки…";
+            ParkingLiveDetailsText.Text = "Определяю положение робота по свежей телеметрии и готовлю первый этап.";
+            ParkingDockLiveText.Text = "ПРОВЕРКА";
+            ParkingChargeLiveText.Text = "ПРОВЕРКА";
+            ParkingSocLiveText.Text = "—";
+            ParkingCurrentLiveText.Text = "—";
+            ParkingVoltageLiveText.Text = "—";
+        }
         ComplexScenarioTitleText.Text = request.DisplayName;
         ComplexScenarioStatusText.Text = "Подготовка автоматического алгоритма и запуск высокочастотной телеметрии…";
         ComplexScenarioStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
@@ -10101,6 +10112,16 @@ public partial class NodesWindow : Window
         ComplexMotorChart.UpsertOperation(operation);
         ComplexScenarioProgress.Value = Math.Clamp(progress, 0, 100);
         ComplexScenarioStatusText.Text = $"Этап {index + 1}/{_activeComplexRun.Steps.Count}: {step.Name} · {details}";
+        if (_activeComplexKind == ComplexScenarioKind.ParkingCharge)
+        {
+            ParkingLiveStageText.Text = $"Этап {index + 1}/{_activeComplexRun.Steps.Count}: {step.Name}";
+            ParkingLiveDetailsText.Text = details;
+            ParkingStageGrid.Items.Refresh();
+            if (details.Contains("док", StringComparison.OrdinalIgnoreCase) || details.Contains("станц", StringComparison.OrdinalIgnoreCase))
+                ParkingDockLiveText.Text = status == "PASS" ? "ПОДТВЕРЖДЁН" : "ПРОВЕРКА";
+            if (details.Contains("заряд", StringComparison.OrdinalIgnoreCase))
+                ParkingChargeLiveText.Text = status == "PASS" ? "ПОДТВЕРЖДЕНА" : "ПРОВЕРКА";
+        }
         ComplexScenarioStepsGrid.Items.Refresh();
         ComplexScenarioStepsGrid.ScrollIntoView(step);
         _complexTestWindow?.UpdateStep(index, status, details, progress);
