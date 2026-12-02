@@ -143,7 +143,18 @@ public sealed class ErrorTimelineChart : FrameworkElement
             dc.DrawLine(gridPen, new WpfPoint(x, plot.Top), new WpfPoint(x, plot.Bottom));
             dc.DrawLine(axisPen, new WpfPoint(x, plot.Bottom), new WpfPoint(x, plot.Bottom + 7));
 
-            var labelHit = new Rect(Math.Max(plot.Left, x - 42), plot.Bottom + 5, 84, 48);
+            var tickIndex = ticks.IndexOf(tick);
+            var previousX = tickIndex > 0
+                ? plot.Left + plot.Width * Math.Clamp((ticks[tickIndex - 1].Time - start).TotalSeconds /
+                    Math.Max(.001, (end - start).TotalSeconds), 0, 1)
+                : plot.Left;
+            var nextX = tickIndex + 1 < ticks.Count
+                ? plot.Left + plot.Width * Math.Clamp((ticks[tickIndex + 1].Time - start).TotalSeconds /
+                    Math.Max(.001, (end - start).TotalSeconds), 0, 1)
+                : plot.Right;
+            var labelWidth = Math.Clamp((nextX - previousX) * .78, 42, 84);
+            var labelHit = new Rect(Math.Clamp(x - labelWidth / 2, plot.Left, Math.Max(plot.Left, plot.Right - labelWidth)),
+                plot.Bottom + 5, labelWidth, 48);
             _axisLabelHits.Add(labelHit);
             var periodEnd = _level switch
             {
@@ -163,11 +174,11 @@ public sealed class ErrorTimelineChart : FrameworkElement
                 new SolidColorBrush(labelFill),
                 new WpfPen(new SolidColorBrush(labelBorder), hasErrors ? 1.4 : 1),
                 labelHit, 5, 5);
-            DrawCenteredText(dc, tick.Primary, 10.6, x, plot.Bottom + 10,
-                MediaColor.FromRgb(221, 237, 252), 78);
+            DrawCenteredText(dc, tick.Primary, labelWidth < 58 ? 9.2 : 10.6, x, plot.Bottom + 10,
+                MediaColor.FromRgb(221, 237, 252), labelWidth - 6);
             if (!string.IsNullOrWhiteSpace(tick.Secondary))
-                DrawCenteredText(dc, tick.Secondary, 10.8, x, plot.Bottom + 29,
-                    MediaColor.FromRgb(171, 211, 245), 78);
+                DrawCenteredText(dc, tick.Secondary, labelWidth < 58 ? 9.2 : 10.8, x, plot.Bottom + 29,
+                    MediaColor.FromRgb(171, 211, 245), labelWidth - 6);
         }
         DrawCenteredText(dc, "ДАТА / ВРЕМЯ", 10.5, plot.Left + plot.Width / 2, plot.Bottom + 59,
             MediaColor.FromRgb(120, 151, 185), 140);
@@ -343,7 +354,14 @@ public sealed class ErrorTimelineChart : FrameworkElement
     {
         if (_items.Count == 0 || _minimum is null || _maximum is null) return (DateTimeOffset.Now, DateTimeOffset.Now.AddHours(1));
         var offset = _minimum.Value.Offset;
-        if (_level == 0) return (_minimum.Value, _maximum.Value.AddTicks(1));
+        if (_level == 0)
+        {
+            var monthStart = new DateTimeOffset(_minimum.Value.Year, _minimum.Value.Month, 1, 0, 0, 0, offset);
+            var lastEventMonthStart = new DateTimeOffset(_maximum.Value.Year, _maximum.Value.Month, 1, 0, 0, 0, offset);
+            var currentMonthStart = new DateTimeOffset(DateTimeOffset.Now.Year, DateTimeOffset.Now.Month, 1, 0, 0, 0, offset);
+            var lastVisibleMonth = lastEventMonthStart > currentMonthStart ? lastEventMonthStart : currentMonthStart;
+            return (monthStart, lastVisibleMonth.AddMonths(1));
+        }
         if (_level == 1 && _selectedMonth is not null)
         {
             var start = _selectedMonth.Value;
@@ -389,7 +407,7 @@ public sealed class ErrorTimelineChart : FrameworkElement
         if (_level == 0)
         {
             var cursor = new DateTimeOffset(start.Year, start.Month, 1, 0, 0, 0, offset);
-            while (cursor <= end)
+            while (cursor < end)
             {
                 var local = cursor.ToLocalTime();
                 ticks.Add((cursor, local.ToString("MM.yyyy", CultureInfo.InvariantCulture),
