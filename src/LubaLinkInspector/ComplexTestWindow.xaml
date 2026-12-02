@@ -23,12 +23,29 @@
                     <ProgressBar x:Name="Progress" Height="10" Margin="0,10,0,0" Minimum="0" Maximum="100" />
                 </StackPanel>
             </DockPanel>
+            <Border x:Name="ParkingConfigBorder" Visibility="Collapsed" Background="#0D2134" BorderBrush="#355B7D" BorderThickness="1" CornerRadius="9" Padding="10" Margin="0,10,0,0">
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="150"/><ColumnDefinition Width="150"/><ColumnDefinition Width="150"/><ColumnDefinition Width="150"/></Grid.ColumnDefinitions>
+                    <StackPanel><TextBlock FontSize="17" FontWeight="Bold" Text="PARKING / CHARGING TEST"/><TextBlock Margin="0,3,12,0" Foreground="{StaticResource MutedBrush}" Text="Повторная парковка, подтверждение зарядки и контроль выхода из док-станции." TextWrapping="Wrap"/></StackPanel>
+                    <StackPanel Grid.Column="1" Margin="8,0,0,0"><TextBlock Text="Циклы"/><TextBlock x:Name="ParkingCyclesText" FontSize="22" FontWeight="Bold" Text="-"/></StackPanel>
+                    <StackPanel Grid.Column="2" Margin="8,0,0,0"><TextBlock Text="Стабилизация"/><TextBlock x:Name="ParkingStabilityText" FontSize="22" FontWeight="Bold" Text="-"/></StackPanel>
+                    <StackPanel Grid.Column="3" Margin="8,0,0,0"><TextBlock Text="Выход"/><TextBlock x:Name="ParkingExitText" FontSize="22" FontWeight="Bold" Text="-"/></StackPanel>
+                    <StackPanel Grid.Column="4" Margin="8,0,0,0"><TextBlock Text="Скорость"/><TextBlock x:Name="ParkingSpeedText" FontSize="22" FontWeight="Bold" Text="-"/></StackPanel>
+                </Grid>
+            </Border>
         </Border>
         <DataGrid x:Name="StepsGrid" Grid.Row="1" Height="210" Margin="0,0,0,10"
                   IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False"
                   RowHeight="34" ColumnHeaderHeight="36" />
         <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
             <StackPanel>
+                <UniformGrid x:Name="ParkingMetricsGrid" Visibility="Collapsed" Columns="5" Margin="0,0,0,8">
+                    <Border Style="{StaticResource MetricCard}"><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="ДОК"/><TextBlock x:Name="ParkingDockMetricText" Style="{StaticResource MetricValue}" Text="-"/></StackPanel></Border>
+                    <Border Style="{StaticResource MetricCard}"><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="ЗАРЯДКА"/><TextBlock x:Name="ParkingChargeMetricText" Style="{StaticResource MetricValue}" Text="-"/></StackPanel></Border>
+                    <Border Style="{StaticResource MetricCard}"><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="ТОК BMS"/><TextBlock x:Name="ParkingCurrentMetricText" Style="{StaticResource MetricValue}" Text="-"/></StackPanel></Border>
+                    <Border Style="{StaticResource MetricCard}"><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="НАПРЯЖЕНИЕ"/><TextBlock x:Name="ParkingVoltageMetricText" Style="{StaticResource MetricValue}" Text="-"/></StackPanel></Border>
+                    <Border Style="{StaticResource MetricCard}"><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="SOC"/><TextBlock x:Name="ParkingSocMetricText" Style="{StaticResource MetricValue}" Text="-"/></StackPanel></Border>
+                </UniformGrid>
                 <GroupBox x:Name="PrimaryGroup" Header="Основные параметры теста">
                     <controls:RealtimeChart x:Name="PrimaryChart" Height="360" />
                 </GroupBox>
