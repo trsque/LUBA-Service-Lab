@@ -870,7 +870,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     [
         (NavMonitorButton, "⌂", "Главный экран"),
         (NavTestingButton, "⚗", "TESTING"),
-        (NavComplexButton, "◆", "Комплексные тесты"),
+        (NavParkingButton, "▣", "Тест парковки"),
+        (NavChargeStartButton, "⚡", "Начало зарядки"),
+        (NavLiftCycleButton, "↕", "Циклический подъём"),
         (NavStressButton, "⚙", "Стресс-тест"),
         (NavChargingButton, "⚡", "Тест зарядки"),
         (NavDischargeButton, "▾", "Тест разрядки"),
