@@ -75,10 +75,18 @@ public partial class MainWindow : Window
 
         var isError = status.Contains("ошибка", StringComparison.OrdinalIgnoreCase);
         var isWorking = status.Contains("выполняется", StringComparison.OrdinalIgnoreCase);
-        if (status.Contains("Синхронизировано", StringComparison.OrdinalIgnoreCase) ||
-            status.Contains("без изменений", StringComparison.OrdinalIgnoreCase))
-            _lastCloudSync = status;
-        var color = isError ? "ErrorBrush" : isWorking ? "WarnBrush" : "AccentBrush";
+        var isSuccess = status.Contains("завершена", StringComparison.OrdinalIgnoreCase) ||
+                        status.Contains("синхронизировано", StringComparison.OrdinalIgnoreCase) ||
+                        status.Contains("без изменений", StringComparison.OrdinalIgnoreCase);
+        var isWaiting = status.Contains("ожидание", StringComparison.OrdinalIgnoreCase) ||
+                        status.Contains("пропущена", StringComparison.OrdinalIgnoreCase) ||
+                        status.Contains("нет сети", StringComparison.OrdinalIgnoreCase) ||
+                        status.Contains("не настроен", StringComparison.OrdinalIgnoreCase);
+        if (isSuccess) _lastCloudSync = status;
+        var color = isError ? "ErrorBrush" :
+            isWorking ? "WarnBrush" :
+            isSuccess ? "AccentBrush" :
+            isWaiting ? "MutedBrush" : "MutedBrush";
         CloudSyncIcon.Foreground = (WpfBrush)FindResource(color);
         CloudSyncStatusBorder.ToolTip = $"Облачная синхронизация\n{status}\n{_lastCloudSync}";
     }
