@@ -176,7 +176,7 @@ public sealed class MammotionServiceClient : IDisposable
 
         // productModelName is the user-facing field used by Mammotion Kit. productName
         // may contain an internal Chinese development suffix and must only be fallback.
-        var preferredProductModelName = FindFirstText(roots, "productModelName");
+        var preferredProductModelName = ResolveProductModelName(roots);
         var model = RobotProfileCatalog.SelectBestProductName(
             roots.SelectMany(root => new[]
             {
@@ -235,7 +235,7 @@ public sealed class MammotionServiceClient : IDisposable
         var warrantyRoots = new[] { warranty?.RootElement ?? default };
         var activeRoots = new[] { activeTime?.RootElement ?? default };
         var bindRoots = new[] { bindStatus?.RootElement ?? default };
-        var preferredProductModelName = FindFirstText(roots, "productModelName");
+        var preferredProductModelName = ResolveProductModelName(roots);
         var rawModel = RobotProfileCatalog.SelectBestProductName(
             roots.SelectMany(root => new[]
             {
@@ -594,6 +594,30 @@ public sealed class MammotionServiceClient : IDisposable
     private static bool ParseOnline(string? value) => value is not null &&
         (value.Equals("online", StringComparison.OrdinalIgnoreCase) || value.Equals("true", StringComparison.OrdinalIgnoreCase) ||
          value.Equals("connected", StringComparison.OrdinalIgnoreCase) || value == "1");
+
+    private static string? ResolveProductModelName(IEnumerable<JsonElement> roots)
+    {
+        var baseModel = FindFirstText(roots, "productModelName", "productModel", "modelName", "deviceModel", "model", "deviceTypeName", "productName");
+        var workingArea = FindFirstText(roots,
+            "maxWorkingArea", "maxWorkArea", "maximumWorkingArea", "workingArea", "workArea",
+            "maxArea", "areaSize", "area", "productArea", "cuttingArea", "maxSize", "working_size",
+            "max_working_area", "max_work_area", "maximum_working_area");
+
+        // Mammotion responses may expose the product as only "LUBA 2X" and put
+        // the capacity in a separate numeric field. Preserve the explicit model
+        // name while adding the capacity suffix used by the service UI.
+        if (!string.IsNullOrWhiteSpace(baseModel) &&
+            !baseModel.Contains("3000", StringComparison.OrdinalIgnoreCase) &&
+            !baseModel.Contains("5000", StringComparison.OrdinalIgnoreCase) &&
+            !baseModel.Contains("10000", StringComparison.OrdinalIgnoreCase) &&
+            !string.IsNullOrWhiteSpace(workingArea))
+        {
+            var digits = new string(workingArea.Where(char.IsDigit).ToArray());
+            if (digits is "3000" or "5000" or "10000")
+                return $"{baseModel.Trim()} {digits}";
+        }
+        return baseModel;
+    }
 
     private static string? FindFirstText(IEnumerable<JsonElement> roots, params string[] names)
     {
