@@ -1872,24 +1872,29 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
         var robotTask = Task.Run(async () =>
         {
-            try
+            // The first BLE request can be acknowledged before the robot has
+            // assembled the complete persistent-memory page. Retry empty/failed
+            // responses and keep the richest snapshot received from the robot.
+            for (var attempt = 1; attempt <= 3; attempt++)
             {
-                // LUBA 2/2X firmware can acknowledge the first history request
-                // without returning the persistent memory page. Retry once while
-                // the same BLE connection is still valid before falling back to cloud only.
                 try
                 {
-                    robot = await _robot.RequestErrorHistoryAsync();
+                    if (!_robot.IsConnected || expectedConnectionGeneration != Interlocked.Read(ref _connectedRobotGeneration))
+                        return;
+                    var candidate = await _robot.RequestErrorHistoryAsync();
+                    if (robot is null || candidate.Entries.Count > robot.Entries.Count)
+                        robot = candidate;
+                    if (candidate.Entries.Count > 0) return;
+                    robotError = new InvalidOperationException("Robot returned an empty error-history page.");
                 }
-                catch (Exception firstError)
+                catch (Exception error)
                 {
-                    robotError = firstError;
-                    await Task.Delay(750);
-                    if (_robot.IsConnected && expectedConnectionGeneration == Interlocked.Read(ref _connectedRobotGeneration))
-                        robot = await _robot.RequestErrorHistoryAsync();
+                    robotError = error;
                 }
+
+                if (attempt < 3)
+                    await Task.Delay(TimeSpan.FromMilliseconds(750 * attempt));
             }
-            catch (Exception error) { robotError = error; }
         });
         var cloudTask = Task.Run(async () =>
         {
