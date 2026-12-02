@@ -3128,7 +3128,7 @@
                                 </StackPanel>
                             </Grid>
                         </Border>
-                        <Border Visibility="Collapsed" Background="#2A2516" BorderBrush="{StaticResource WarnBrush}"
+                        <Border Background="#2A2516" BorderBrush="{StaticResource WarnBrush}"
                                 BorderThickness="1" CornerRadius="9" Padding="12" Margin="0,0,0,10">
                             <Grid>
                                 <Grid.ColumnDefinitions>
@@ -3178,7 +3178,7 @@
                                            Text="Height — · Current —&#x0a;Limit/RPM/target/Voltage/Motor T/MOS/status/errors: N/A&#x0a;Legacy transport 43 live-validated on VS 1.30.29.26; numeric firmware typeCommand Lift still unknown."/>
                             </StackPanel>
                         </GroupBox>
-                        <Border x:Name="LiftCycleStatusBorder" Visibility="Collapsed" Background="#16243A" BorderBrush="#2A4261"
+                        <Border x:Name="LiftCycleStatusBorder" Background="#16243A" BorderBrush="#2A4261"
                                 BorderThickness="1" CornerRadius="9" Padding="12" Margin="0,0,0,14">
                             <TextBlock x:Name="LiftCycleStatusText" Text="Циклический тест не запущен." TextWrapping="Wrap" />
                         </Border>
