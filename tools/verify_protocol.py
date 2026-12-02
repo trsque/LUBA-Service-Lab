@@ -829,6 +829,8 @@ if __name__ == "__main__":
         check_vectors()
         check_project()
     except AssertionError as error:
+        import traceback
+        traceback.print_exc()
         print(f"FAIL: {error}")
         sys.exit(1)
     print("PASS: protocol vectors, XML and restricted-control boundary verified")
