@@ -505,8 +505,14 @@ public sealed class ErrorTimelineChart : FrameworkElement
     private double EstimateLabelWidth(string text, double labelWidth)
     {
         if (string.IsNullOrWhiteSpace(text)) return 0;
-        var formatted = CreateText(text, 10.6, MediaColor.FromRgb(221, 237, 252), double.PositiveInfinity);
-        return Math.Max(labelWidth, formatted.Width + 14);
+
+        // WPF FormattedText rejects NaN and Infinity for MaxTextWidth.
+        // Axis labels are measured before the first finite arrange width exists,
+        // so use a large finite measurement width instead of PositiveInfinity.
+        var safeMinimum = double.IsFinite(labelWidth) && labelWidth > 0 ? labelWidth : 0;
+        var formatted = CreateText(text, 10.6, MediaColor.FromRgb(221, 237, 252), 10000);
+        var measured = double.IsFinite(formatted.Width) ? formatted.Width : 0;
+        return Math.Max(safeMinimum, measured + 14);
     }
 
     private void DrawCenteredText(DrawingContext dc, string text, double size, double centerX, double y,
@@ -521,8 +527,15 @@ public sealed class ErrorTimelineChart : FrameworkElement
         dc.DrawText(CreateText(text, size, color, maxWidth), origin);
     }
 
-    private FormattedText CreateText(string text, double size, MediaColor color, double maxWidth) =>
-        new(text, CultureInfo.CurrentCulture, System.Windows.FlowDirection.LeftToRight,
-            _typeface, size, new SolidColorBrush(color), VisualTreeHelper.GetDpi(this).PixelsPerDip)
-        { MaxTextWidth = maxWidth, Trimming = TextTrimming.CharacterEllipsis };
+    private FormattedText CreateText(string text, double size, MediaColor color, double maxWidth)
+    {
+        var safeMaxWidth = double.IsFinite(maxWidth) && maxWidth > 0 ? maxWidth : 10000;
+        var safeSize = double.IsFinite(size) && size > 0 ? size : 10;
+        return new FormattedText(text, CultureInfo.CurrentCulture, System.Windows.FlowDirection.LeftToRight,
+            _typeface, safeSize, new SolidColorBrush(color), VisualTreeHelper.GetDpi(this).PixelsPerDip)
+        {
+            MaxTextWidth = safeMaxWidth,
+            Trimming = TextTrimming.CharacterEllipsis
+        };
+    }
 }
