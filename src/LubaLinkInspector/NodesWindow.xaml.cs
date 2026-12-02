@@ -110,6 +110,7 @@ public partial class NodesWindow : Window
     private readonly Dictionary<string, string> _pdtNetworkFields = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<MamoSuiteConnectivityRow> _mamoSuiteConnectivityRows = CreateMamoSuiteConnectivityRows();
     private readonly Dictionary<string, MamoSuiteConnectivityRow> _mamoSuiteConnectivityByKey;
+    private bool _hideUnconfirmedModules = true;
     private DateTimeOffset? _lastMamoSuiteConnectivityAt;
     private int? _lastMamoSuiteConnectivityType;
     private readonly AglxArchiveSeriesReader _aglxArchiveReader = new();
@@ -1838,6 +1839,18 @@ public partial class NodesWindow : Window
         RefreshElectronicsModuleCards();
     }
 
+    private void HideUnconfirmedModulesCheckBox_Changed(object sender, RoutedEventArgs e)
+    {
+        _hideUnconfirmedModules = HideUnconfirmedModulesCheckBox.IsChecked == true;
+        RefreshElectronicsModuleCards();
+    }
+
+    private static bool IsUnconfirmedConnectivityStatus(string status) =>
+        status.Equals("NO DATA", StringComparison.OrdinalIgnoreCase) ||
+        status.Equals("NONE", StringComparison.OrdinalIgnoreCase) ||
+        status.Equals("UNVERIFIED", StringComparison.OrdinalIgnoreCase) ||
+        status.Equals("N/A", StringComparison.OrdinalIgnoreCase);
+
     private void RefreshElectronicsModuleCards()
     {
         if (ElectronicsModuleCards is null) return;
@@ -1845,6 +1858,7 @@ public partial class NodesWindow : Window
         // not returned. Passive telemetry is evidence, never a hardware PASS.
         var rows = _mamoSuiteConnectivityRows
             .Where(row => !row.UnsupportedByModel && ElectronicsModuleKeys.Contains(row.Key))
+            .Where(row => !_hideUnconfirmedModules || !IsUnconfirmedConnectivityStatus(row.HardwareStatus))
             .OrderBy(row => row.Group).ThenBy(row => row.Name).ToArray();
         if (ElectronicsModuleCards.ItemsSource is not MamoSuiteConnectivityRow[] shown ||
             !shown.SequenceEqual(rows))
