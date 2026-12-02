@@ -3179,10 +3179,11 @@
                         <Border Style="{StaticResource MetricCard}" MinHeight="390" Margin="0,0,0,8">
                             <Grid>
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" MinWidth="620"/>
-                                    <ColumnDefinition Width="390" MinWidth="330"/>
+                                    <ColumnDefinition Width="*" MinWidth="0"/>
+                                    <ColumnDefinition Width="Auto" MinWidth="210" MaxWidth="300"/>
                                 </Grid.ColumnDefinitions>
-                                <Grid Grid.Column="0" Margin="0,0,14,0">
+                                <Border Grid.Column="0" Margin="0,0,14,0" BorderBrush="#2A4261" BorderThickness="1" CornerRadius="7" Padding="10">
+                                    <Grid>
                                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                                     <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
                                         <TextBlock x:Name="LiftTargetVisualText" Style="{StaticResource MetricValue}" Text="Цель 70 мм" Margin="0,0,24,0"/>
@@ -3222,13 +3223,15 @@
                                             </Border>
                                         </Canvas>
                                     </Grid>
-                                </Grid>
-                                <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled">
-                                    <StackPanel Margin="4,0,0,0">
+                                    </Grid>
+                                </Border>
+                                <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled" HorizontalAlignment="Stretch">
+
+                                    <StackPanel Margin="4,0,0,0" HorizontalAlignment="Stretch" MinWidth="190" MaxWidth="300">
                                         <TextBlock Text="ПОЛОЖЕНИЯ" Foreground="{StaticResource MutedBrush}" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,6"/>
-                                        <Button Tag="70" Content="70 мм" Height="58" MinWidth="190" FontSize="20" FontWeight="Bold" Margin="0,0,0,6" Click="SetLiftPresetButton_Click" />
-                                        <Button Tag="45" Content="45 мм" Height="52" MinWidth="190" FontSize="18" Margin="0,0,0,6" Click="SetLiftPresetButton_Click" />
-                                        <Button Tag="25" Content="25 мм" Height="58" MinWidth="190" FontSize="20" FontWeight="Bold" Margin="0,0,0,14" Click="SetLiftPresetButton_Click" />
+                                        <Button Tag="70" Content="70 мм" Height="58" HorizontalAlignment="Stretch" FontSize="20" FontWeight="Bold" Margin="0,0,0,6" Click="SetLiftPresetButton_Click" />
+                                        <Button Tag="45" Content="45 мм" Height="52" HorizontalAlignment="Stretch" FontSize="18" Margin="0,0,0,6" Click="SetLiftPresetButton_Click" />
+                                        <Button Tag="25" Content="25 мм" Height="58" HorizontalAlignment="Stretch" FontSize="20" FontWeight="Bold" Margin="0,0,0,14" Click="SetLiftPresetButton_Click" />
                                         <TextBlock Text="СКОРОСТЬ ПОДЪЁМА" Foreground="{StaticResource MutedBrush}" FontSize="14" FontWeight="SemiBold"/>
                                         <TextBlock x:Name="LiftLiveSpeedText" Text="— мм/с" FontSize="30" FontWeight="Bold" Margin="0,2,0,12"/>
                                         <TextBlock Text="ТОК ПОДЪЁМНОГО МЕХАНИЗМА" Foreground="{StaticResource MutedBrush}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"/>
