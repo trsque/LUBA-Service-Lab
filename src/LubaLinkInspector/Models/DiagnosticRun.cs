@@ -50,7 +50,8 @@ public sealed record ComplexScenarioRequest(
     int ParkingCycles = 3,
     int ParkingChargeStabilitySeconds = 20,
     double ParkingExitDistanceMeters = 1.0,
-    double ParkingExitSpeed = 0.3);
+    double ParkingExitSpeed = 0.3,
+    ParkingStartPosition ParkingStartPosition = ParkingStartPosition.Docked);
 
 public enum AutoMapRunVariant
 {
