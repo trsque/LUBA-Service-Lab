@@ -235,10 +235,11 @@ public sealed class MammotionServiceClient : IDisposable
         var warrantyRoots = new[] { warranty?.RootElement ?? default };
         var activeRoots = new[] { activeTime?.RootElement ?? default };
         var bindRoots = new[] { bindStatus?.RootElement ?? default };
-        var model = RobotProfileCatalog.SelectBestProductName(
+        var preferredProductModelName = FindFirstText(roots, "productModelName");
+        var rawModel = RobotProfileCatalog.SelectBestProductName(
             roots.SelectMany(root => new[]
             {
-                FindText(root, "productModelName"),
+                preferredProductModelName,
                 FindText(root, "productModel"),
                 FindText(root, "modelName"),
                 FindText(root, "deviceModel"),
