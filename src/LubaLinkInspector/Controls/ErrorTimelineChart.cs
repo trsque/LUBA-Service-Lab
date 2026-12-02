@@ -196,18 +196,13 @@ public sealed class ErrorTimelineChart : FrameworkElement
 
     private void DrawLegend(DrawingContext dc, Rect plot)
     {
-        var entries = new[]
-        {
-            ("Информация", "info"), ("Предупреждение", "warning"),
-            ("Ошибка", "error"), ("Критическая", "critical")
-        };
         var x = plot.Left;
-        foreach (var (label, severity) in entries)
+        foreach (var node in _nodes.Take(8))
         {
-            var color = SeverityColor(severity);
+            var color = NodeColor(node, "info");
             dc.DrawEllipse(new SolidColorBrush(color), null, new WpfPoint(x + 5, 16), 4.5, 4.5);
-            DrawText(dc, label, 10.5, new WpfPoint(x + 14, 7), color, 130);
-            x += label.Length * 6.5 + 34;
+            DrawText(dc, node, 10.5, new WpfPoint(x + 14, 7), color, 160);
+            x += Math.Min(190, node.Length * 6.5 + 34);
         }
     }
 
@@ -291,7 +286,7 @@ public sealed class ErrorTimelineChart : FrameworkElement
             var occurrence = point.Occurrence;
             var line = new System.Windows.Controls.TextBlock
             {
-                Text = $"{occurrence.Name}\n{occurrence.Time?.ToLocalTime():dd.MM.yyyy HH:mm:ss} · Код {occurrence.Code} · {point.Node} · {SeverityLabel(point.Severity)}",
+                Text = $"{occurrence.Name}\n{occurrence.Time?.ToLocalTime():dd.MM.yyyy HH:mm:ss} · Код {occurrence.Code} · {point.Node}",
                 TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 5)
             };
             line.Foreground = new SolidColorBrush(SeverityColor(point.Severity));
