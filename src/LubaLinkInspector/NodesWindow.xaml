@@ -3551,6 +3551,17 @@
                             </StackPanel>
                         </Grid>
                     </Border>
+                    <StackPanel Visibility="Collapsed">
+                        <TextBlock x:Name="ErrorTotalText"/>
+                        <TextBlock x:Name="ErrorUniqueText"/>
+                        <TextBlock x:Name="ErrorNodeCountText"/>
+                        <TextBlock x:Name="ErrorCriticalText"/>
+                        <TextBlock x:Name="ErrorCrashText"/>
+                        <TextBlock x:Name="ErrorRangeText"/>
+                        <TextBlock x:Name="ErrorSelectedNodeText"/>
+                        <ListBox x:Name="ErrorNodeBarsItems" SelectionChanged="ErrorNodeBarsItems_SelectionChanged"/>
+                        <ListBox x:Name="ErrorTopItems"/>
+                    </StackPanel>
                     <GroupBox Grid.Row="1" Margin="0,0,0,8">
                         <GroupBox.Header>
                             <StackPanel Orientation="Horizontal">
