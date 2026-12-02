@@ -1645,8 +1645,8 @@ public partial class NodesWindow : Window
     {
         return _mamoSuiteConnectivityRows.Any(row =>
             !row.UnsupportedByModel &&
-            (row.HardwareUpdatedAt >= _connectionModulesAutoRefreshStartedAt ||
-             row.LiveUpdatedAt >= _connectionModulesAutoRefreshStartedAt));
+            (row.HardwareUpdatedAt is { } hardwareAt && hardwareAt >= _connectionModulesAutoRefreshStartedAt) ||
+            (row.LiveUpdatedAt is { } liveAt && liveAt >= _connectionModulesAutoRefreshStartedAt));
     }
 
     private async Task RunConnectionModulesAutoRefreshAsync()
