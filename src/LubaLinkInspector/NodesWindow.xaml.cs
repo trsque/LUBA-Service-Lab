@@ -97,6 +97,8 @@ public partial class NodesWindow : Window
     private DateTimeOffset? _liftMovementStartedAt;
     private string _liftDirection = "Остановлен";
     private double? _lastLiftTravelSeconds;
+    private double _displayedLiftSpeedMmPerSecond;
+    private DateTimeOffset? _lastLiftMotionAt;
     private bool _directLiftCurrentAlwaysZero = true;
     private bool _cuttingControlRunning;
     private bool _wheelControlRunning;
@@ -5909,13 +5911,23 @@ public partial class NodesWindow : Window
         if (_lastLiftHeight is not null && _lastLiftAt is not null)
         {
             var seconds = Math.Max((time - _lastLiftAt.Value).TotalSeconds, 0.001);
-            speed = (height.Value - _lastLiftHeight.Value) / seconds;
-            if (Math.Abs(speed) >= 0.2)
+            var rawSpeed = (height.Value - _lastLiftHeight.Value) / seconds;
+            if (Math.Abs(rawSpeed) >= 0.2)
             {
+                speed = rawSpeed;
+                _displayedLiftSpeedMmPerSecond = rawSpeed;
+                _lastLiftMotionAt = time;
                 _liftEstimateActiveUntil = time.AddSeconds(3);
-                var direction = speed > 0 ? "Поднимается" : "Опускается";
+                var direction = rawSpeed > 0 ? "Поднимается" : "Опускается";
                 if (_liftDirection == "Остановлен") _liftMovementStartedAt = time;
                 _liftDirection = direction;
+            }
+            else if (_liftDirection != "Остановлен" && _lastLiftMotionAt is { } motionAt &&
+                     time - motionAt <= TimeSpan.FromSeconds(1.5))
+            {
+                // Hold the last valid non-zero speed through duplicate/stale height
+                // packets. A brief telemetry plateau is not a physical stop.
+                speed = _displayedLiftSpeedMmPerSecond;
             }
             else if (_liftDirection != "Остановлен")
             {
@@ -5923,6 +5935,8 @@ public partial class NodesWindow : Window
                     _lastLiftTravelSeconds = (time - _liftMovementStartedAt.Value).TotalSeconds;
                 _liftDirection = "Остановлен";
                 _liftMovementStartedAt = null;
+                _displayedLiftSpeedMmPerSecond = 0;
+                _lastLiftMotionAt = null;
             }
         }
 
@@ -5941,6 +5955,8 @@ public partial class NodesWindow : Window
         combined["liftEstimatedCurrent"] = _estimatedLiftCurrent;
         LiftHeightChart.AddSample(time, combined);
         LiftSpeedChart.AddSample(time, new Dictionary<string, double> { ["liftSpeed"] = speed });
+        LiftLiveSpeedText.Text = Math.Abs(speed) >= 0.2 ? $"{speed:+0.0;-0.0;0.0} мм/с" : "0.0 мм/с";
+        LiftLiveCurrentText.Text = actualCurrent is { } liveCurrent ? $"{liveCurrent:+0.00;-0.00;0.00} A" : "— A";
         _lastLiftHeight = height;
         _lastLiftAt = time;
         LiftPositionNodeText.Text = $"Факт {height:0.0} мм · цель {target:0.0} мм · Δ {Math.Abs(target - height.Value):0.0} мм\n{_liftDirection}" +
@@ -10797,6 +10813,7 @@ public partial class NodesWindow : Window
         LiftTargetMarkerTextTranslate.Y = Math.Clamp(targetY - 42, -12, 221);
         LiftTargetMarkerText.Text = $"цель {target:0.0} мм";
         LiftTargetVisualText.Text = $"Цель {target:0.0} мм";
+        LiftActualVisualText.Text = $"Фактически {height.Value:0.0} мм";
         if (actual is null)
         {
             LiftActualVisualText.Text = "Нет данных";
