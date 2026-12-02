@@ -10397,12 +10397,26 @@ public partial class NodesWindow : Window
             var window = new ComplexTestWindow(request)
             {
                 ShowActivated = true,
-                WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                WindowState = WindowState.Maximized
+                WindowStartupLocation = WindowStartupLocation.Manual,
+                WindowState = WindowState.Normal,
+                Width = 980,
+                Height = 760,
+                MinWidth = 760,
+                MinHeight = 560
             };
             var mainWindow = WpfApplication.Current?.MainWindow;
-            if (mainWindow is { IsLoaded: true }) window.Owner = mainWindow;
-            else window.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            if (mainWindow is { IsLoaded: true })
+            {
+                window.Owner = mainWindow;
+                window.Width = Math.Max(760, mainWindow.ActualWidth * 0.62);
+                window.Height = Math.Max(560, mainWindow.ActualHeight - 70);
+                window.Left = mainWindow.Left + mainWindow.ActualWidth - window.Width - 12;
+                window.Top = mainWindow.Top + 35;
+            }
+            else
+            {
+                window.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            }
 
             window.StopRequested += async () =>
             {
@@ -10423,7 +10437,8 @@ public partial class NodesWindow : Window
                 new Action(() =>
                 {
                     if (!window.IsVisible) return;
-                    window.WindowState = WindowState.Maximized;
+                    if (window.WindowState == WindowState.Minimized)
+                        window.WindowState = WindowState.Normal;
                     window.Activate();
                     window.Focus();
                 }));
