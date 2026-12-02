@@ -5001,7 +5001,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     {
         try
         {
-            var merged = await MergeErrorHistoryAsync(history);
+            await MergeErrorHistoryAsync(history);
             _latestRobotErrorHistory = history;
             var cloud = _latestCloudErrorHistory;
             var displaySnapshot = cloud is null
