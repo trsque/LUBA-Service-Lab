@@ -153,7 +153,11 @@ public sealed class ErrorTimelineChart : FrameworkElement
                     Math.Max(.001, (end - start).TotalSeconds), 0, 1)
                 : plot.Right;
             // Keep a visible gap between neighbouring boxes at every zoom level.
-            var labelWidth = Math.Min(84, Math.Max(12, (nextX - previousX) * .72));
+            var estimatedTextWidth = Math.Max(
+                EstimateLabelWidth(tick.Primary, labelWidth: 0),
+                EstimateLabelWidth(tick.Secondary, labelWidth: 0));
+            var availableWidth = Math.Max(12, (nextX - previousX) * .82);
+            var labelWidth = Math.Max(availableWidth, estimatedTextWidth);
             var labelHit = new Rect(Math.Clamp(x - labelWidth / 2, plot.Left, Math.Max(plot.Left, plot.Right - labelWidth)),
                 plot.Bottom + 5, labelWidth, 48);
             _axisLabelHits.Add(labelHit);
@@ -185,14 +189,17 @@ public sealed class ErrorTimelineChart : FrameworkElement
             MediaColor.FromRgb(120, 151, 185), 140);
 
         var visible = _items.Where(item => item.Occurrence.Time >= start && item.Occurrence.Time <= end).ToArray();
-        var xBuckets = Math.Max(30, (int)Math.Min(plot.Width / 5, MaximumVisiblePoints));
+        var gridTicks = ticks.ToArray();
         var clustered = visible.GroupBy(item =>
         {
-            var nodeIndex = IndexOfNode(item.Node);
-            var fraction = Math.Clamp((item.Occurrence.Time!.Value - start).TotalSeconds /
-                                      Math.Max(.001, (end - start).TotalSeconds), 0, 1);
-            var bucket = (int)Math.Floor(fraction * Math.Max(1, xBuckets - 1));
-            return (nodeIndex, bucket);
+            var eventTime = item.Occurrence.Time!.Value;
+            var bucket = _level switch
+            {
+                0 => (eventTime.Year - start.Year) * 12 + eventTime.Month - start.Month,
+                1 => (int)(eventTime.Date - start.Date).TotalDays,
+                _ => (int)(eventTime - start).TotalHours
+            };
+            return (Node: IndexOfNode(item.Node), Bucket: Math.Max(0, bucket));
         }).Select(group => group.OrderBy(item => item.Occurrence.Time).ToArray())
           .Take(MaximumVisiblePoints).ToArray();
 
@@ -203,8 +210,18 @@ public sealed class ErrorTimelineChart : FrameworkElement
                 .ThenByDescending(item => item.Occurrence.Time).First();
             var nodeIndex = IndexOfNode(representative.Node);
             if (nodeIndex < 0) continue;
-            var averageSeconds = points.Average(item => (item.Occurrence.Time!.Value - start).TotalSeconds);
-            var fraction = Math.Clamp(averageSeconds / Math.Max(.001, (end - start).TotalSeconds), 0, 1);
+
+            var eventTime = representative.Occurrence.Time!.Value;
+            var bucket = _level switch
+            {
+                0 => (eventTime.Year - start.Year) * 12 + eventTime.Month - start.Month,
+                1 => (int)(eventTime.Date - start.Date).TotalDays,
+                _ => (int)(eventTime - start).TotalHours
+            };
+            var tickIndex = Math.Clamp(bucket, 0, Math.Max(0, gridTicks.Length - 1));
+            var tickTime = gridTicks.Length == 0 ? start : gridTicks[tickIndex].Time;
+            var fraction = Math.Clamp((tickTime - start).TotalSeconds /
+                                      Math.Max(.001, (end - start).TotalSeconds), 0, 1);
             var x = plot.Left + plot.Width * fraction;
             var y = plot.Top + rowHeight * (nodeIndex + .5);
             var color = NodeColor(representative.Node, representative.Severity);
@@ -484,6 +501,13 @@ public sealed class ErrorTimelineChart : FrameworkElement
         "critical" => "Критическая", "error" => "Ошибка", "warning" => "Предупреждение", _ => "Информация"
     };
 
+
+    private double EstimateLabelWidth(string text, double labelWidth)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return 0;
+        var formatted = CreateText(text, 10.6, MediaColor.FromRgb(221, 237, 252), double.PositiveInfinity);
+        return Math.Max(labelWidth, formatted.Width + 14);
+    }
 
     private void DrawCenteredText(DrawingContext dc, string text, double size, double centerX, double y,
         MediaColor color, double maxWidth)
