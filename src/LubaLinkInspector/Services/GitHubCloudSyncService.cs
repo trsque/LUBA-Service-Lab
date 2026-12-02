@@ -91,7 +91,11 @@ public sealed class GitHubCloudSyncService
 
     public async Task<int> PushApplicationDataAsync(CancellationToken cancellationToken = default)
     {
-        if (!await IsInternetAvailableAsync(cancellationToken) || !Directory.Exists(AppPaths.Root)) return 0;
+        if (!await IsInternetAvailableAsync(cancellationToken) || !Directory.Exists(AppPaths.Root))
+        {
+            Report("Синхронизация: ожидание — нет сети, GitHub не настроен или папка данных недоступна");
+            return 0;
+        }
 
         await PullMissingRemoteFilesAsync(cancellationToken);
 
