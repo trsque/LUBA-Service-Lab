@@ -3856,7 +3856,9 @@ public partial class NodesWindow : Window
             "tests" => NodeTabs.Items[1],
             "monitor" or "power" => NodeTabs.Items[1],
             "parking" => ParkingChargeTestTab,
-            "lift-cycle" => LiftCycleTestTab,
+            // The cycle-lift navigation must open the full lift workspace:
+            // cycle count, pause, step, live cards and charts are hosted in LiftTestTab.
+            "lift-cycle" => LiftTestTab,
             "testing" => TestingLabTab,
             "stress" => StressTestTab,
             "charging" => ChargingTestTab,
