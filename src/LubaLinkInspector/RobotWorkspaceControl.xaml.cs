@@ -1747,6 +1747,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     }
 
     private int _cloudErrorHistoryRequestId;
+    private RobotErrorHistorySnapshot? _latestRobotErrorHistory;
+    private RobotErrorHistorySnapshot? _latestCloudErrorHistory;
 
     private static RobotErrorHistorySnapshot BuildCloudErrorSnapshot(MammotionCloudErrorHistory cloud)
     {
@@ -1875,6 +1877,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         }
 
         var cloudSnapshot = cloud is null ? null : BuildCloudErrorSnapshot(cloud);
+        _latestRobotErrorHistory = robot;
+        _latestCloudErrorHistory = cloudSnapshot;
         var combined = MergeErrorHistorySources(robot, cloudSnapshot);
         _hasErrorHistory = true;
         _nodesWindow.ApplyErrorHistory(combined);
@@ -4998,8 +5002,15 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         try
         {
             var merged = await MergeErrorHistoryAsync(history);
+            _latestRobotErrorHistory = history;
+            var cloud = _latestCloudErrorHistory;
+            var displaySnapshot = cloud is null
+                ? history
+                : MergeErrorHistorySources(history, cloud);
             await Dispatcher.InvokeAsync(() =>
             {
+                _hasErrorHistory = true;
+                _nodesWindow.ApplyErrorHistory(displaySnapshot);
                 // Persistent history can arrive in multiple pages. Mirror every exact
                 // code+timestamp occurrence into Notifications.  Do not toast old events;
                 // live SYS_TOAPP_ERR_CODE packets still produce immediate popups.
