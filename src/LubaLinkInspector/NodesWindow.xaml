@@ -3529,7 +3529,8 @@
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <Border Background="#10273A" BorderBrush="{StaticResource WarnBrush}"
-                            BorderThickness="1" CornerRadius="9" Padding="12" Margin="0,0,0,8">
+                            BorderThickness="1" CornerRadius="9" Padding="12" Margin="0,0,0,8"
+                            Cursor="Hand" MouseLeftButtonUp="ErrorHistoryHeader_Click" ToolTip="Сбросить все фильтры и масштаб">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -3584,10 +3585,10 @@
                         </Grid>
                         <ComboBox x:Name="ErrorNodeFilterBox" Grid.Column="1" Margin="0,0,10,0" SelectionChanged="ErrorFilter_Changed"
                                   Style="{StaticResource ErrorFilterComboStyle}" ItemContainerStyle="{StaticResource ErrorFilterItemStyle}"/>
-                        <ComboBox x:Name="ErrorSeverityFilterBox" Grid.Column="2" Margin="0,0,10,0" SelectionChanged="ErrorFilter_Changed"
-                                  Style="{StaticResource ErrorFilterComboStyle}" ItemContainerStyle="{StaticResource ErrorFilterItemStyle}">
-                            <ComboBoxItem Content="Все события" IsSelected="True" Foreground="{StaticResource TextBrush}" Background="#101D31"/><ComboBoxItem Content="Критические" Foreground="{StaticResource TextBrush}" Background="#101D31"/><ComboBoxItem Content="Краши / рестарты" Foreground="{StaticResource TextBrush}" Background="#101D31"/><ComboBoxItem Content="Время не распознано" Foreground="{StaticResource TextBrush}" Background="#101D31"/>
-                        </ComboBox>
+                        <ComboBox x:Name="ErrorTopFilterBox" Grid.Column="2" Margin="0,0,10,0"
+                                  SelectionChanged="ErrorFilter_Changed"
+                                  Style="{StaticResource ErrorFilterComboStyle}" ItemContainerStyle="{StaticResource ErrorFilterItemStyle}"
+                                  ToolTip="Второй уровень фильтра: топ ошибок выбранного узла"/>
                         <Button Grid.Column="4" Content="Сбросить фильтры" Style="{StaticResource SecondaryButtonStyle}" Padding="16,7" Click="ResetErrorFilters_Click"/>
                     </Grid>
                     <DataGrid x:Name="RobotErrorHistoryGrid" Grid.Row="3" LoadingRow="RobotErrorHistoryGrid_LoadingRow" AutoGenerateColumns="False" IsReadOnly="True"
