@@ -10464,6 +10464,26 @@ public partial class NodesWindow : Window
             RestoreComplexTestWindow();
             return;
         }
+
+        if (request.Kind == ComplexScenarioKind.ParkingCharge)
+        {
+            var choice = MessageBox.Show(
+                WpfApplication.Current?.MainWindow ?? this,
+                "Выберите исходное положение робота:\n\n" +
+                "Да — робот уже стоит на зарядной станции.\n" +
+                "Нет — робот находится перед станцией, вне контактов.",
+                "Начало теста парковки",
+                MessageBoxButton.YesNoCancel,
+                MessageBoxImage.Question);
+            if (choice == MessageBoxResult.Cancel) return;
+            request = request with
+            {
+                ParkingStartPosition = choice == MessageBoxResult.Yes
+                    ? ParkingStartPosition.Docked
+                    : ParkingStartPosition.OutsideStation
+            };
+        }
+
         if (!TryOpenComplexTestWindow(request)) return;
         if (StartComplexScenarioRequested is null)
             throw new InvalidOperationException("Обработчик автоматического сценария не подключён.");
