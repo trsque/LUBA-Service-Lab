@@ -1844,7 +1844,7 @@ public partial class NodesWindow : Window
 
     private void AutoCollapseChartCards()
     {
-        foreach (var chart in FindVisualChildren<RealtimeChart>(this).ToArray())
+        foreach (var chart in FindVisualChildrenForCharts<RealtimeChart>(this).ToArray())
         {
             var card = FindVisualParent<System.Windows.Controls.GroupBox>(chart);
             if (card is null || _autoCollapsedChartCards.Contains(card)) continue;
@@ -1863,14 +1863,14 @@ public partial class NodesWindow : Window
             _autoCollapsedChartCards.Add(card);
         }
 
-        foreach (var expander in FindVisualChildren<System.Windows.Controls.Expander>(this))
+        foreach (var expander in FindVisualChildrenForCharts<System.Windows.Controls.Expander>(this))
         {
-            if (FindVisualChildren<RealtimeChart>(expander).Any())
+            if (FindVisualChildrenForCharts<RealtimeChart>(expander).Any())
                 expander.IsExpanded = false;
         }
     }
 
-    private static IEnumerable<T> FindVisualChildren<T>(DependencyObject root) where T : DependencyObject
+    private static IEnumerable<T> FindVisualChildrenForCharts<T>(DependencyObject root) where T : DependencyObject
     {
         if (root is null) yield break;
         var count = VisualTreeHelper.GetChildrenCount(root);
@@ -1878,7 +1878,7 @@ public partial class NodesWindow : Window
         {
             var child = VisualTreeHelper.GetChild(root, index);
             if (child is T match) yield return match;
-            foreach (var nested in FindVisualChildren<T>(child)) yield return nested;
+            foreach (var nested in FindVisualChildrenForCharts<T>(child)) yield return nested;
         }
     }
 
@@ -10099,7 +10099,7 @@ public partial class NodesWindow : Window
 
     private void SetComplexScenarioButtonsEnabled(bool enabled)
     {
-        foreach (var button in FindVisualChildren<System.Windows.Controls.Button>(ComplexTestsTab))
+        foreach (var button in FindVisualChildrenForCharts<System.Windows.Controls.Button>(ComplexTestsTab))
         {
             if (button.Tag is null || !Enum.TryParse<ComplexScenarioKind>(button.Tag.ToString(), out _)) continue;
             button.IsEnabled = enabled;
@@ -12466,13 +12466,13 @@ public partial class NodesWindow : Window
         return mileage >= 1000 ? $"{mileage / 1000d:0.0} км" : $"{mileage:0.0} м";
     }
 
-    private static IEnumerable<T> FindVisualChildren<T>(DependencyObject root) where T : DependencyObject
+    private static IEnumerable<T> FindVisualChildrenForCharts<T>(DependencyObject root) where T : DependencyObject
     {
         for (var index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)
         {
             var child = VisualTreeHelper.GetChild(root, index);
             if (child is T match) yield return match;
-            foreach (var nested in FindVisualChildren<T>(child)) yield return nested;
+            foreach (var nested in FindVisualChildrenForCharts<T>(child)) yield return nested;
         }
     }
 
