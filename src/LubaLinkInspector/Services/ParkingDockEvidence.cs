@@ -19,16 +19,16 @@ public static class ParkingDockEvidence
         // of a robot resting on its station. This evidence must precede the
         // generic non-charging interpretation, which otherwise reports outside.
         if (Fresh(now, bmsAt) && bmsLevel is >= 99.5 and <= 100.0 &&
-            bmsCurrent is >= -0.10 and <= 0.10)
-            return "BMS 100% with near-zero current (docked)";
+            bmsCurrent is >= -0.15 and <= 0.15)
+            return "BMS 100% with current within ±0.15 A (docked)";
 
         // Measured incoming current is physical evidence even when a work-state
         // report says STANDBY. At full charge, zero current is valid only when
         // the same fresh BMS sample still reports a charging state. A negative
         // current is discharge and never proves contact by itself.
-        if (Fresh(now, bmsAt) && bmsCurrent is > 0.10)
+        if (Fresh(now, bmsAt) && bmsCurrent is > 0.15)
             return "BMS positive charging current";
-        if (Fresh(now, bmsAt) && bmsChargeState is > 0 && bmsCurrent is >= 0 and <= 0.10)
+        if (Fresh(now, bmsAt) && bmsChargeState is > 0 && bmsCurrent is >= 0 and <= 0.15)
             return "BMS charging state with non-negative current";
         // Mammotion DeviceWorkState CHARGING=15 (legacy value 6 was incorrect).
         if (Fresh(now, systemStatusAt) && systemStatus is { } state)
