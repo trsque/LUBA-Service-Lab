@@ -1612,6 +1612,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _connectedDevice = null;
         _connectedIdentity = null;
         _hasErrorHistory = false;
+        _latestRobotErrorHistory = null;
+        _latestCloudErrorHistory = null;
         _loadedLocalErrorHistoryKey = null;
         _activeErrors.Clear();
         _currentRobotAlerts.Clear();
@@ -1681,6 +1683,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         _currentRobotAlerts.Clear();
         _currentRobotNotificationAlerts.Clear();
         _hasErrorHistory = false;
+        _latestRobotErrorHistory = null;
+        _latestCloudErrorHistory = null;
         _loadedLocalErrorHistoryKey = null;
         _chargingSessions.ObservationEnabled = true;
         _nodesWindow.ResetLiveTelemetry();
@@ -1864,7 +1868,23 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
 
         var robotTask = Task.Run(async () =>
         {
-            try { robot = await _robot.RequestErrorHistoryAsync(); }
+            try
+            {
+                // LUBA 2/2X firmware can acknowledge the first history request
+                // without returning the persistent memory page. Retry once while
+                // the same BLE connection is still valid before falling back to cloud only.
+                try
+                {
+                    robot = await _robot.RequestErrorHistoryAsync();
+                }
+                catch (Exception firstError)
+                {
+                    robotError = firstError;
+                    await Task.Delay(750);
+                    if (_robot.IsConnected && expectedConnectionGeneration == Interlocked.Read(ref _connectedRobotGeneration))
+                        robot = await _robot.RequestErrorHistoryAsync();
+                }
+            }
             catch (Exception error) { robotError = error; }
         });
         var cloudTask = Task.Run(async () =>
@@ -5076,9 +5096,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                     AddRobotNotification(entry with { Source = "ROBOT_ERROR_HISTORY" },
                         showToast: false, markUnread: false);
 
-                // Preserve the old per-robot BLE archive for forensic continuity.
-                // History page itself is now exclusively populated by the server.
-                // Do not replace cloud rows/status with unsolicited BLE snapshots.
+                // The visible history is always the merged result. Robot memory
+                // must remain visible even when the cloud response arrived first.
             }, System.Windows.Threading.DispatcherPriority.Background);
         }
         catch (Exception error)
