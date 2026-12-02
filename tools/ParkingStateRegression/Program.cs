@@ -21,23 +21,23 @@ Check(Dock(11, recent, 0, 0, 100, recent) is not null,
     "100% BMS with near-zero current confirms docked station");
 Check(Dock(11, recent, 0, 0, 100, recent) is not null,
     "100% BMS with near-zero current confirms docked station");
-Check(Dock(11, recent, 0, 0, recent) is null,
+Check(Dock(11, recent, 0, 0, null, recent) is null,
     "READY plus 0A is NOT proof of docking");
-Check(Dock(null, null, 1, 0, recent) is not null,
+Check(Dock(null, null, 1, 0, null, recent) is not null,
     "fresh charging BMS state with 0A confirms a fully charged dock");
-Check(Dock(11, recent, 2, 0, recent) is not null,
+Check(Dock(11, recent, 2, 0, null, recent) is not null,
     "fresh charge_state=2 and 0A confirms dock while work state is READY");
-Check(Dock(11, recent, 2, -0.01, recent) is null,
+Check(Dock(11, recent, 2, -0.01, null, recent) is null,
     "negative current is not dock evidence even with charging state");
-Check(Dock(11, recent, 0, 0, recent) is null,
+Check(Dock(11, recent, 0, 0, null, recent) is null,
     "zero current without charging state is inconclusive");
-Check(Dock(11, recent, 2, 0, stale) is null,
+Check(Dock(11, recent, 2, 0, null, stale) is null,
     "stale BMS charging state and 0A cannot confirm dock");
-Check(Dock(14, recent, 2, 0.22, recent) is not null,
+Check(Dock(14, recent, 2, 0.22, null, recent) is not null,
     "measured positive current confirms electrical dock even if work state lags");
-Check(Dock(null, null, 0, 0.22, recent) is not null,
+Check(Dock(null, null, 0, 0.22, null, recent) is not null,
     "fresh positive charging current is evidence");
-Check(Dock(null, null, 0, 0.22, stale) is null,
+Check(Dock(null, null, 0, 0.22, null, stale) is null,
     "stale BMS cannot confirm dock");
 Check(Dock(null, null) is null, "absent telemetry is not an asserted failure");
 
