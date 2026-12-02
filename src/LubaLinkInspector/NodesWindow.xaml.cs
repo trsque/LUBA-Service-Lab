@@ -10844,11 +10844,10 @@ public partial class NodesWindow : Window
         LiftTargetMarkerTextTranslate.Y = Math.Clamp(targetY - 42, -12, 221);
         LiftTargetMarkerText.Text = $"цель {target:0.0} мм";
         LiftTargetVisualText.Text = $"Цель {target:0.0} мм";
-        LiftActualVisualText.Text = $"Фактически {height.Value:0.0} мм";
+        LiftActualVisualText.Text = actual is { } currentHeight ? $"Фактически {currentHeight:0.0} мм" : "Фактически —";
         if (actual is null)
         {
             LiftActualVisualText.Text = "Нет данных";
-            LiftDeltaVisualText.Text = "Δ —";
             LiftActualMarkerText.Text = "— мм";
             LiftDeckBody.Opacity = 0.45;
             LiftMovementRangeFill.Visibility = Visibility.Collapsed;
@@ -10861,7 +10860,6 @@ public partial class NodesWindow : Window
         LiftDeckTranslate.Y = actualY - 25;
         LiftActualMarkerTranslate.Y = actualY - 15;
         LiftActualVisualText.Text = $"{actual.Value:0.0} мм";
-        LiftDeltaVisualText.Text = $"Δ {delta:0.0} мм";
         LiftActualMarkerText.Text = $"{actual.Value:0.0} мм";
         System.Windows.Controls.Canvas.SetTop(LiftMovementRangeFill, Math.Min(targetY, actualY));
         LiftMovementRangeFill.Height = Math.Abs(targetY - actualY);
