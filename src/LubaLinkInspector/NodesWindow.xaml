@@ -3176,61 +3176,65 @@
                                 BorderThickness="1" CornerRadius="9" Padding="12" Margin="0,0,0,14">
                             <TextBlock x:Name="LiftCycleStatusText" Text="Циклический тест не запущен." TextWrapping="Wrap" />
                         </Border>
-                        <Border Style="{StaticResource MetricCard}" Height="390" Margin="0,0,0,8">
+                        <Border Style="{StaticResource MetricCard}" MinHeight="390" Margin="0,0,0,8">
                             <Grid>
-                                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                                <Grid Grid.Row="0" Margin="0,0,0,8">
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="220"/><ColumnDefinition Width="260"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0" HorizontalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" MinWidth="620"/>
+                                    <ColumnDefinition Width="390" MinWidth="330"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid Grid.Column="0" Margin="0,0,14,0">
+                                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                                    <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
+                                        <TextBlock x:Name="LiftTargetVisualText" Style="{StaticResource MetricValue}" Text="Цель 70 мм" Margin="0,0,24,0"/>
+                                        <TextBlock x:Name="LiftActualVisualText" Text="Фактически — мм" FontSize="18" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                    <Grid Grid.Row="1">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="150"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <Canvas x:Name="LiftRulerTicksCanvas" Width="140" Height="275" HorizontalAlignment="Center"/>
+                                        <Canvas x:Name="LiftDeckCanvas" Grid.Column="1" Height="275" Background="#01000000"
+                                                Cursor="Hand" MouseLeftButtonDown="LiftDeckRuler_MouseLeftButtonDown"
+                                                MouseMove="LiftDeckRuler_MouseMove" MouseLeftButtonUp="LiftDeckRuler_MouseLeftButtonUp">
+                                            <Line X1="38" Y1="18" X2="38" Y2="263" Stroke="#49627E" StrokeThickness="2"/>
+                                            <Border x:Name="LiftMovementRangeFill" Canvas.Left="42" Canvas.Top="18" Width="680" Height="0"
+                                                    Background="#66378FE6" BorderBrush="#995CA9FF" BorderThickness="0,1"
+                                                    IsHitTestVisible="False" Visibility="Collapsed"/>
+                                            <Border x:Name="LiftTargetMarker" Canvas.Left="42" Canvas.Top="18" Width="680" Height="3"
+                                                    Background="#FFB648" Opacity="0.95">
+                                                <Border.RenderTransform><TranslateTransform x:Name="LiftTargetMarkerTranslate"/></Border.RenderTransform>
+                                            </Border>
+                                            <TextBlock x:Name="LiftTargetMarkerText" Canvas.Left="48" Canvas.Top="18" Text="цель 70 мм"
+                                                       Foreground="#FFB648" FontWeight="Bold" IsHitTestVisible="False" Visibility="Collapsed">
+                                                <TextBlock.RenderTransform><TranslateTransform x:Name="LiftTargetMarkerTextTranslate"/></TextBlock.RenderTransform>
+                                            </TextBlock>
+                                            <Grid x:Name="LiftDeckBody" Canvas.Left="95" Canvas.Top="8" Width="520" Height="38">
+                                                <Grid.RenderTransform><TranslateTransform x:Name="LiftDeckTranslate"/></Grid.RenderTransform>
+                                                <Border Background="#45D49D" BorderBrush="#DFFCF2" BorderThickness="2" CornerRadius="7"/>
+                                                <TextBlock Text="РЕЖУЩАЯ ДЕКА" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="Bold" Foreground="#071726"/>
+                                            </Grid>
+                                            <TextBlock x:Name="LiftUpArrow" Canvas.Left="350" Canvas.Top="0" Text="↑  ВВЕРХ" FontSize="22"
+                                                       FontWeight="Bold" Foreground="#45D49D" Visibility="Collapsed" />
+                                            <TextBlock x:Name="LiftDownArrow" Canvas.Left="350" Canvas.Top="48" Text="↓  ВНИЗ" FontSize="22"
+                                                       FontWeight="Bold" Foreground="#45D49D" Visibility="Collapsed" />
+                                            <Border x:Name="LiftActualMarker" Canvas.Left="630" Canvas.Top="8" Padding="8,4"
+                                                    Background="#10273A" BorderBrush="#45D49D" BorderThickness="1" CornerRadius="6">
+                                                <Border.RenderTransform><TranslateTransform x:Name="LiftActualMarkerTranslate"/></Border.RenderTransform>
+                                                <TextBlock x:Name="LiftActualMarkerText" Text="— мм" FontFamily="Segoe UI" FontSize="26" FontWeight="Bold"/>
+                                            </Border>
+                                        </Canvas>
+                                    </Grid>
+                                </Grid>
+                                <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled">
+                                    <StackPanel Margin="4,0,0,0">
+                                        <TextBlock Text="ПОЛОЖЕНИЯ" Foreground="{StaticResource MutedBrush}" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,6"/>
                                         <Button Tag="70" Content="70 мм" Height="58" MinWidth="190" FontSize="20" FontWeight="Bold" Margin="0,0,0,6" Click="SetLiftPresetButton_Click" />
                                         <Button Tag="45" Content="45 мм" Height="52" MinWidth="190" FontSize="18" Margin="0,0,0,6" Click="SetLiftPresetButton_Click" />
-                                        <Button Tag="25" Content="25 мм" Height="58" MinWidth="190" FontSize="20" FontWeight="Bold" Click="SetLiftPresetButton_Click" />
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="1" Margin="18,0,18,0" VerticalAlignment="Center">
+                                        <Button Tag="25" Content="25 мм" Height="58" MinWidth="190" FontSize="20" FontWeight="Bold" Margin="0,0,0,14" Click="SetLiftPresetButton_Click" />
                                         <TextBlock Text="СКОРОСТЬ ПОДЪЁМА" Foreground="{StaticResource MutedBrush}" FontSize="14" FontWeight="SemiBold"/>
                                         <TextBlock x:Name="LiftLiveSpeedText" Text="— мм/с" FontSize="30" FontWeight="Bold" Margin="0,2,0,12"/>
-                                        <TextBlock Text="ТОК ПОДЪЁМНОГО МЕХАНИЗМА" Foreground="{StaticResource MutedBrush}" FontSize="14" FontWeight="SemiBold"/>
+                                        <TextBlock Text="ТОК ПОДЪЁМНОГО МЕХАНИЗМА" Foreground="{StaticResource MutedBrush}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"/>
                                         <TextBlock x:Name="LiftLiveCurrentText" Text="— A" FontSize="30" FontWeight="Bold" Margin="0,2,0,0"/>
                                     </StackPanel>
-                                    <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                                        <TextBlock x:Name="LiftTargetVisualText" Style="{StaticResource MetricValue}" Text="Цель 70 мм" />
-                                        <TextBlock x:Name="LiftActualVisualText" Text="Фактически — мм" FontSize="18" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,0"/>
-                                    </StackPanel>
-                                </Grid>
-                                <Grid Grid.Row="1">
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="150"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                    <Canvas x:Name="LiftRulerTicksCanvas" Width="140" Height="275" HorizontalAlignment="Center"/>
-                                    <Canvas x:Name="LiftDeckCanvas" Grid.Column="1" Height="275" Background="#01000000"
-                                            Cursor="Hand" MouseLeftButtonDown="LiftDeckRuler_MouseLeftButtonDown"
-                                            MouseMove="LiftDeckRuler_MouseMove" MouseLeftButtonUp="LiftDeckRuler_MouseLeftButtonUp">
-                                        <Line X1="38" Y1="18" X2="38" Y2="263" Stroke="#49627E" StrokeThickness="2"/>
-                                        <Border x:Name="LiftMovementRangeFill" Canvas.Left="42" Canvas.Top="18" Width="680" Height="0"
-                                                Background="#66378FE6" BorderBrush="#995CA9FF" BorderThickness="0,1"
-                                                IsHitTestVisible="False" Visibility="Collapsed"/>
-                                        <Border x:Name="LiftTargetMarker" Canvas.Left="42" Canvas.Top="18" Width="680" Height="3"
-                                                Background="#FFB648" Opacity="0.95">
-                                            <Border.RenderTransform><TranslateTransform x:Name="LiftTargetMarkerTranslate"/></Border.RenderTransform>
-                                        </Border>
-                                        <TextBlock x:Name="LiftTargetMarkerText" Canvas.Left="48" Canvas.Top="18" Text="цель 70 мм"
-                                                   Foreground="#FFB648" FontWeight="Bold" IsHitTestVisible="False" Visibility="Collapsed">
-                                            <TextBlock.RenderTransform><TranslateTransform x:Name="LiftTargetMarkerTextTranslate"/></TextBlock.RenderTransform>
-                                        </TextBlock>
-                                        <Grid x:Name="LiftDeckBody" Canvas.Left="95" Canvas.Top="8" Width="520" Height="38">
-                                            <Grid.RenderTransform><TranslateTransform x:Name="LiftDeckTranslate"/></Grid.RenderTransform>
-                                            <Border Background="#45D49D" BorderBrush="#DFFCF2" BorderThickness="2" CornerRadius="7"/>
-                                            <TextBlock Text="РЕЖУЩАЯ ДЕКА" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="Bold" Foreground="#071726"/>
-                                        </Grid>
-                                        <TextBlock x:Name="LiftUpArrow" Canvas.Left="350" Canvas.Top="0" Text="↑  ВВЕРХ" FontSize="22"
-                                                   FontWeight="Bold" Foreground="#45D49D" Visibility="Collapsed" />
-                                        <TextBlock x:Name="LiftDownArrow" Canvas.Left="350" Canvas.Top="48" Text="↓  ВНИЗ" FontSize="22"
-                                                   FontWeight="Bold" Foreground="#45D49D" Visibility="Collapsed" />
-                                        <Border x:Name="LiftActualMarker" Canvas.Left="630" Canvas.Top="8" Padding="8,4"
-                                                Background="#10273A" BorderBrush="#45D49D" BorderThickness="1" CornerRadius="6">
-                                            <Border.RenderTransform><TranslateTransform x:Name="LiftActualMarkerTranslate"/></Border.RenderTransform>
-                                            <TextBlock x:Name="LiftActualMarkerText" Text="— мм" FontFamily="Segoe UI" FontSize="26" FontWeight="Bold"/>
-                                        </Border>
-                                    </Canvas>
-                                </Grid>
+                                </ScrollViewer>
                                 <TextBlock x:Name="LiftPositionNodeText" Visibility="Collapsed" Text=""/>
                             </Grid>
                         </Border>
