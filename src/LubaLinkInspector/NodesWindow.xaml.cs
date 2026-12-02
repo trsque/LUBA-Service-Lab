@@ -1192,6 +1192,44 @@ public partial class NodesWindow : Window
         AiTranscriptTextBox.Text =
             "Сохраняю FULL + MINI вместе; исключаю только *.raw внутри MINI/sensorpub из GPT-копии.";
 
+        // A complete archive that is already below the safe upload threshold is
+        // already suitable for ChatGPT. Pass it through byte-for-byte: do not
+        // extract, filter, inspect, recompress or otherwise alter its contents.
+        if (source.Length < ChatGptMainLogsPackagingService.MaximumUploadBytes)
+        {
+            Directory.CreateDirectory(destinationFolder);
+            var outputPath = Path.GetFullPath(source.FullName).Equals(
+                Path.GetFullPath(Path.Combine(destinationFolder, source.Name)),
+                StringComparison.OrdinalIgnoreCase)
+                ? source.FullName
+                : Path.Combine(destinationFolder, source.Name);
+            if (!Path.GetFullPath(outputPath).Equals(Path.GetFullPath(source.FullName), StringComparison.OrdinalIgnoreCase))
+            {
+                if (File.Exists(outputPath))
+                {
+                    var stem = Path.GetFileNameWithoutExtension(source.Name);
+                    var extension = Path.GetExtension(source.Name);
+                    outputPath = Path.Combine(destinationFolder, $"{stem}_{DateTime.Now:yyyyMMdd_HHmmss}{extension}");
+                }
+                File.Copy(source.FullName, outputPath, overwrite: false);
+            }
+
+            var sizeText = FormatAiBytes(source.Length);
+            AiUsageText.Text = $"Оригинальный ZIP · {sizeText} · перепаковка не выполнялась";
+            AiSourceText.Text = $"{sourceLabel}\nГотовый оригинальный ZIP:\n{outputPath}\nРазмер: {sizeText}";
+            AiTranscriptTextBox.Text =
+                $"ОРИГИНАЛЬНЫЙ ZIP ГОТОВ\n\n" +
+                $"Файл: {outputPath}\n" +
+                $"Размер: {sizeText}\n\n" +
+                "Архив уже меньше безопасного лимита загрузки. Содержимое передано без изменений: " +
+                "без распаковки, удаления файлов, анализа и перепаковки.";
+            ApplyAiWorkflowProgress(new AiWorkflowProgress(100, "ОРИГИНАЛЬНЫЙ ZIP ГОТОВ",
+                $"{Path.GetFileName(outputPath)} · {sizeText}"));
+            AiStatusText.Text = "Оригинальный архив готов к загрузке без изменений.";
+            AiStatusText.Foreground = (MediaBrush)FindResource("AccentBrush");
+            return;
+        }
+
         var result = await _chatGptLogsPackaging.BuildAsync(
             sourcePath,
             _robotIdentity.RobotName,
