@@ -1111,7 +1111,7 @@
                 </ScrollViewer>
             </TabItem>
 
-            <TabItem x:Name="ComplexTestsTab" Header="Комплексные тесты">
+            <TabItem x:Name="ComplexTestsTab" Header="Комплексные тесты" Visibility="Collapsed">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="8">
                     <StackPanel>
                         <Border Background="#10273A" BorderBrush="#5CA9FF" BorderThickness="1"
