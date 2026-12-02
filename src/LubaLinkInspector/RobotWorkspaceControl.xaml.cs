@@ -3331,8 +3331,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             var liftSteps = new List<string> { "Фоновая телеметрия подъёмного механизма" };
             for (var cycle = 1; cycle <= request.LiftCycles; cycle++)
             {
-                liftSteps.Add($"Цикл {cycle}: подъём {request.LiftMinimum} → {request.LiftMaximum} мм");
                 liftSteps.Add($"Цикл {cycle}: опускание {request.LiftMaximum} → {request.LiftMinimum} мм");
+                liftSteps.Add($"Цикл {cycle}: подъём {request.LiftMinimum} → {request.LiftMaximum} мм");
             }
             liftSteps.Add("Финальная стабилизация и контроль положения");
             return liftSteps;
@@ -3395,9 +3395,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         var index = 1;
         for (var cycle = 1; cycle <= request.LiftCycles; cycle++)
         {
-            await RunLiftSweepStageAsync(index++, count, cycle, request.LiftMinimum, request.LiftMaximum,
-                request.LiftStep, request.LiftPauseSeconds, token);
             await RunLiftSweepStageAsync(index++, count, cycle, request.LiftMaximum, request.LiftMinimum,
+                request.LiftStep, request.LiftPauseSeconds, token);
+            await RunLiftSweepStageAsync(index++, count, cycle, request.LiftMinimum, request.LiftMaximum,
                 request.LiftStep, request.LiftPauseSeconds, token);
         }
         _nodesWindow.UpdateComplexScenarioStep(index, "ВЫПОЛНЯЕТСЯ",
