@@ -3528,11 +3528,10 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             "Проверьте физические контакты, отчет SystemStatus/BMS и журнал RX.");
     }
 
-    private async Task RunParkingFromOutsideStationAsync(
+    private async Task<int> RunParkingFromOutsideStationAsync(
         ComplexScenarioRequest request, int index, int count, int cycle, CancellationToken token)
     {
         var stageIndex = index;
-    {
         await RunComplexStageAsync(stageIndex++, count,
             $"Цикл {cycle}: проверяю робота перед станцией", 1, token,
             () =>
@@ -3594,6 +3593,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             $"Цикл {cycle}: возврат из внешнего положения и зарядка подтверждены",
             index * 100d / count);
         Volatile.Write(ref _parkingReturnPending, 0);
+        return stageIndex;
     }
 
     private async Task<bool> RunParkingComplexScenarioAsync(ComplexScenarioRequest request, int count, CancellationToken token)
@@ -3605,7 +3605,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             token.ThrowIfCancellationRequested();
             if (request.ParkingStartPosition == ParkingStartPosition.OutsideStation)
             {
-                await RunParkingFromOutsideStationAsync(request, ref index, count, cycle, token);
+                index = await RunParkingFromOutsideStationAsync(request, index, count, cycle, token);
                 continue;
             }
             await ConfirmInitialParkingDockAsync(stageIndex++, count, cycle, token);
