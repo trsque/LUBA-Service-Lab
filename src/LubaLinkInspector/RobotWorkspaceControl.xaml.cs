@@ -1199,17 +1199,13 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     {
         if (sender is not WpfButton button || button.Tag is not string mode) return;
         HighlightNavigation(mode);
-        if (mode is "parking" or "charge-start" or "lift-cycle")
+        if (mode is "parking" or "lift-cycle")
         {
-            var scenario = mode switch
-            {
-                "parking" => new ComplexScenarioRequest(
-                    ComplexScenarioKind.ParkingCharge, "Тест парковки"),
-                "charge-start" => new ComplexScenarioRequest(
-                    ComplexScenarioKind.ParkingCharge, "Начало зарядки"),
-                _ => new ComplexScenarioRequest(
-                    ComplexScenarioKind.LiftCycle, "Циклический тест подъёмного механизма")
-            };
+            var scenario = mode == "parking"
+                ? new ComplexScenarioRequest(
+                    ComplexScenarioKind.ParkingCharge, "Парковка и начало зарядки")
+                : new ComplexScenarioRequest(
+                    ComplexScenarioKind.LiftCycle, "Циклический тест подъёмного механизма");
             await _nodesWindow.StartDedicatedComplexScenarioAsync(scenario);
             return;
         }
