@@ -33,6 +33,7 @@ public sealed class ErrorTimelineChart : FrameworkElement
     private DateTimeOffset? _selectedMonth;
     private DateTimeOffset? _selectedDay;
     private readonly List<HitTarget> _hits = [];
+    private readonly List<Rect> _axisLabelHits = [];
     private HitTarget? _hovered;
     private readonly Popup _hoverPopup;
 
@@ -105,6 +106,7 @@ public sealed class ErrorTimelineChart : FrameworkElement
             new WpfPen(new SolidColorBrush(MediaColor.FromRgb(42, 66, 97)), 1),
             new Rect(0, 0, Math.Max(0, ActualWidth), Math.Max(0, ActualHeight)), 8, 8);
         _hits.Clear();
+        _axisLabelHits.Clear();
 
         if (_items.Count == 0 || _minimum is null || _maximum is null || _nodes.Count == 0)
         {
@@ -131,26 +133,26 @@ public sealed class ErrorTimelineChart : FrameworkElement
 
         var axisPen = new WpfPen(new SolidColorBrush(MediaColor.FromRgb(92, 122, 154)), 1.4);
         dc.DrawLine(axisPen, new WpfPoint(plot.Left, plot.Bottom), new WpfPoint(plot.Right, plot.Bottom));
-        var tickCount = Math.Clamp((int)(plot.Width / 180), 3, 6);
-        for (var tick = 0; tick <= tickCount; tick++)
+        var ticks = BuildAxisTicks(start, end);
+        foreach (var tick in ticks)
         {
-            var x = plot.Left + plot.Width * tick / tickCount;
+            var fraction = Math.Clamp((tick.Time - start).TotalSeconds /
+                                      Math.Max(.001, (end - start).TotalSeconds), 0, 1);
+            var x = plot.Left + plot.Width * fraction;
             dc.DrawLine(gridPen, new WpfPoint(x, plot.Top), new WpfPoint(x, plot.Bottom));
             dc.DrawLine(axisPen, new WpfPoint(x, plot.Bottom), new WpfPoint(x, plot.Bottom + 7));
-            var time = start + TimeSpan.FromSeconds((end - start).TotalSeconds * tick / tickCount);
-            var local = time.ToLocalTime();
-            var primaryLabel = _level == 0
-                ? local.ToString("MM.yyyy", CultureInfo.InvariantCulture)
-                : local.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
-            var secondaryLabel = _level == 0
-                ? local.ToString("yyyy", CultureInfo.InvariantCulture)
-                : _level == 1
-                    ? local.ToString("dd.MM", CultureInfo.InvariantCulture)
-                    : local.ToString("HH:mm", CultureInfo.InvariantCulture);
-            DrawCenteredText(dc, primaryLabel, 10.6, x, plot.Bottom + 10,
-                MediaColor.FromRgb(195, 211, 229), 142);
-            DrawCenteredText(dc, secondaryLabel, 11.5, x, plot.Bottom + 28,
-                MediaColor.FromRgb(230, 239, 249), 116);
+
+            var labelHit = new Rect(Math.Max(plot.Left, x - 42), plot.Bottom + 5, 84, 48);
+            _axisLabelHits.Add(labelHit);
+            dc.DrawRoundedRectangle(
+                new SolidColorBrush(MediaColor.FromArgb(95, 31, 77, 116)),
+                new WpfPen(new SolidColorBrush(MediaColor.FromRgb(92, 169, 255)), 1),
+                labelHit, 5, 5);
+            DrawCenteredText(dc, tick.Primary, 10.6, x, plot.Bottom + 10,
+                MediaColor.FromRgb(221, 237, 252), 78);
+            if (!string.IsNullOrWhiteSpace(tick.Secondary))
+                DrawCenteredText(dc, tick.Secondary, 10.8, x, plot.Bottom + 29,
+                    MediaColor.FromRgb(171, 211, 245), 78);
         }
         DrawCenteredText(dc, "ДАТА / ВРЕМЯ", 10.5, plot.Left + plot.Width / 2, plot.Bottom + 59,
             MediaColor.FromRgb(120, 151, 185), 140);
@@ -221,6 +223,12 @@ public sealed class ErrorTimelineChart : FrameworkElement
     {
         var p = e.GetPosition(this);
         var hit = _hits.FirstOrDefault(item => item.Hit.Contains(p));
+        if (hit is null && _axisLabelHits.Any(label => label.Contains(p)))
+        {
+            CloseHoverPopup();
+            Cursor = WpfCursors.Hand;
+            return;
+        }
         if (hit is null)
         {
             CloseHoverPopup();
@@ -302,7 +310,8 @@ public sealed class ErrorTimelineChart : FrameworkElement
         var p = e.GetPosition(this);
         var plotTop = 34.0;
         var plotBottom = Math.Max(plotTop + 40, ActualHeight - 94);
-        if (p.X >= PlotLeft && p.X <= ActualWidth - PlotRight && p.Y >= plotBottom && p.Y <= ActualHeight - 4)
+        if (_axisLabelHits.Any(label => label.Contains(p)) ||
+            (p.X >= PlotLeft && p.X <= ActualWidth - PlotRight && p.Y >= plotBottom && p.Y <= ActualHeight - 4))
         {
             DrillDownAt(p.X);
             e.Handled = true;
@@ -354,6 +363,47 @@ public sealed class ErrorTimelineChart : FrameworkElement
         _hovered = null;
         CloseHoverPopup();
         InvalidateVisual();
+    }
+
+    private IReadOnlyList<(DateTimeOffset Time, string Primary, string Secondary)> BuildAxisTicks(
+        DateTimeOffset start, DateTimeOffset end)
+    {
+        var ticks = new List<(DateTimeOffset, string, string)>();
+        var offset = start.Offset;
+        if (_level == 0)
+        {
+            var cursor = new DateTimeOffset(start.Year, start.Month, 1, 0, 0, 0, offset);
+            while (cursor <= end)
+            {
+                var local = cursor.ToLocalTime();
+                ticks.Add((cursor, local.ToString("MM.yyyy", CultureInfo.InvariantCulture),
+                    local.ToString("yyyy", CultureInfo.InvariantCulture)));
+                cursor = cursor.AddMonths(1);
+            }
+        }
+        else if (_level == 1)
+        {
+            var cursor = new DateTimeOffset(start.Year, start.Month, start.Day, 0, 0, 0, offset);
+            while (cursor <= end)
+            {
+                var local = cursor.ToLocalTime();
+                ticks.Add((cursor, local.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture),
+                    "день"));
+                cursor = cursor.AddDays(1);
+            }
+        }
+        else
+        {
+            var cursor = new DateTimeOffset(start.Year, start.Month, start.Day, start.Hour, 0, 0, offset);
+            while (cursor <= end)
+            {
+                var local = cursor.ToLocalTime();
+                ticks.Add((cursor, local.ToString("H\\:mm", CultureInfo.InvariantCulture),
+                    local.ToString("dd.MM", CultureInfo.InvariantCulture)));
+                cursor = cursor.AddHours(1);
+            }
+        }
+        return ticks;
     }
 
     private static MediaColor NodeColor(string node, string severity)
