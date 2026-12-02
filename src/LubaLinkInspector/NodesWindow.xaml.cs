@@ -10484,7 +10484,9 @@ public partial class NodesWindow : Window
             };
         }
 
-        if (!TryOpenComplexTestWindow(request)) return;
+        // Dedicated parking/lift entries must use the same embedded workspace as
+        // the other tests. Do not create a separate OS window here.
+        ShowAndActivate(WpfApplication.Current?.MainWindow ?? this, "complex");
         if (StartComplexScenarioRequested is null)
             throw new InvalidOperationException("Обработчик автоматического сценария не подключён.");
         await StartComplexScenarioRequested(request);
