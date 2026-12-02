@@ -139,9 +139,17 @@ public sealed class ErrorTimelineChart : FrameworkElement
             dc.DrawLine(axisPen, new WpfPoint(x, plot.Bottom), new WpfPoint(x, plot.Bottom + 7));
             var time = start + TimeSpan.FromSeconds((end - start).TotalSeconds * tick / tickCount);
             var local = time.ToLocalTime();
-            DrawCenteredText(dc, local.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture), 10.6, x, plot.Bottom + 10,
+            var primaryLabel = _level == 0
+                ? local.ToString("MM.yyyy", CultureInfo.InvariantCulture)
+                : local.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
+            var secondaryLabel = _level == 0
+                ? local.ToString("yyyy", CultureInfo.InvariantCulture)
+                : _level == 1
+                    ? local.ToString("dd.MM", CultureInfo.InvariantCulture)
+                    : local.ToString("HH:mm", CultureInfo.InvariantCulture);
+            DrawCenteredText(dc, primaryLabel, 10.6, x, plot.Bottom + 10,
                 MediaColor.FromRgb(195, 211, 229), 142);
-            DrawCenteredText(dc, local.ToString("HH:mm:ss", CultureInfo.InvariantCulture), 11.5, x, plot.Bottom + 28,
+            DrawCenteredText(dc, secondaryLabel, 11.5, x, plot.Bottom + 28,
                 MediaColor.FromRgb(230, 239, 249), 116);
         }
         DrawCenteredText(dc, "ДАТА / ВРЕМЯ", 10.5, plot.Left + plot.Width / 2, plot.Bottom + 59,
