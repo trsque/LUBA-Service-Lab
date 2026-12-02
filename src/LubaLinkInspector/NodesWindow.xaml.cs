@@ -3853,7 +3853,6 @@ public partial class NodesWindow : Window
         {
             "tests" => NodeTabs.Items[1],
             "monitor" or "power" => NodeTabs.Items[1],
-            "complex" => ComplexTestsTab,
             "parking" => ParkingChargeTestTab,
             "lift-cycle" => LiftCycleTestTab,
             "testing" => TestingLabTab,
@@ -3874,7 +3873,6 @@ public partial class NodesWindow : Window
             "history" => ErrorHistoryTab,
             _ => NodeTabs.SelectedItem
         };
-        if (mode == "complex") ComplexTestsTab.BringIntoView();
         if (mode is "battery" or "bms")
             Dispatcher.InvokeAsync(() => ElectronicsBatteryCard.BringIntoView(),
                 System.Windows.Threading.DispatcherPriority.Loaded);
@@ -10228,7 +10226,6 @@ public partial class NodesWindow : Window
         NodeTabs.SelectedItem = mode switch
         {
             "monitor" => NodeTabs.Items[1],
-            "complex" => ComplexTestsTab,
             "testing" => TestingLabTab,
             "stress" => StressTestTab,
             "charging" => ChargingTestTab,
