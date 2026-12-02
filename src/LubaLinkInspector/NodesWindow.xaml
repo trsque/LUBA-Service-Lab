@@ -1226,14 +1226,6 @@
             <TabItem x:Name="ParkingChargeTestTab" Header="Парковка и начало зарядки">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="8">
                     <StackPanel>
-                        <Border Background="#10273A" BorderBrush="#5CA9FF" BorderThickness="1" CornerRadius="10" Padding="16" Margin="0,0,0,12">
-                            <StackPanel>
-                                <TextBlock FontSize="22" FontWeight="Bold" Text="⌂  Парковка и начало зарядки"/>
-                                <TextBlock Margin="0,6,0,12" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
-                                           Text="Выберите фактическое исходное положение робота, затем выполните парковку и проверку начала зарядки."/>
-                                <Button Tag="ParkingCharge" Content="Запустить тест парковки" Click="StartComplexScenarioButton_Click" Width="260" HorizontalAlignment="Left"/>
-                            </StackPanel>
-                        </Border>
                             <Border Style="{StaticResource MetricCard}">
                                 <StackPanel>
                                     <TextBlock FontSize="19" FontWeight="Bold" Text="⌂  Парковка и начало зарядки" />
@@ -1250,6 +1242,27 @@
                                     <Button Tag="ParkingCharge" Content="Запустить циклический тест парковки" Click="StartComplexScenarioButton_Click" />
                                 </StackPanel>
                             </Border>
+                        <UniformGrid Columns="5" Margin="0,0,0,10">
+                            <Border Style="{StaticResource MetricCard}" Margin="0,0,6,0"><StackPanel><TextBlock Text="СТАТУС ДОКА" Foreground="{StaticResource MutedBrush}"/><TextBlock x:Name="ParkingDockLiveText" FontSize="18" FontWeight="Bold" Text="ОЖИДАНИЕ"/></StackPanel></Border>
+                            <Border Style="{StaticResource MetricCard}" Margin="0,0,6,0"><StackPanel><TextBlock Text="ЗАРЯДКА" Foreground="{StaticResource MutedBrush}"/><TextBlock x:Name="ParkingChargeLiveText" FontSize="18" FontWeight="Bold" Text="ОЖИДАНИЕ"/></StackPanel></Border>
+                            <Border Style="{StaticResource MetricCard}" Margin="0,0,6,0"><StackPanel><TextBlock Text="SOC" Foreground="{StaticResource MutedBrush}"/><TextBlock x:Name="ParkingSocLiveText" FontSize="18" FontWeight="Bold" Text="—"/></StackPanel></Border>
+                            <Border Style="{StaticResource MetricCard}" Margin="0,0,6,0"><StackPanel><TextBlock Text="ТОК BMS" Foreground="{StaticResource MutedBrush}"/><TextBlock x:Name="ParkingCurrentLiveText" FontSize="18" FontWeight="Bold" Text="—"/></StackPanel></Border>
+                            <Border Style="{StaticResource MetricCard}"><StackPanel><TextBlock Text="НАПРЯЖЕНИЕ" Foreground="{StaticResource MutedBrush}"/><TextBlock x:Name="ParkingVoltageLiveText" FontSize="18" FontWeight="Bold" Text="—"/></StackPanel></Border>
+                        </UniformGrid>
+                        <Border Background="#10243A" BorderBrush="#2A4261" BorderThickness="1" CornerRadius="9" Padding="12" Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock x:Name="ParkingLiveStageText" FontSize="16" FontWeight="SemiBold" Text="Готов к запуску."/>
+                                <TextBlock x:Name="ParkingLiveDetailsText" Margin="0,5,0,0" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Text="После запуска здесь появятся текущий этап и подтверждённые признаки докинга/зарядки."/>
+                            </StackPanel>
+                        </Border>
+                        <DataGrid x:Name="ParkingStageGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" Height="190" Margin="0,0,0,10" RowHeight="32" HeadersVisibility="Column">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="#" Binding="{Binding Index}" Width="45"/>
+                                <DataGridTextColumn Header="Этап" Binding="{Binding Name}" Width="2*"/>
+                                <DataGridTextColumn Header="Статус" Binding="{Binding Status}" Width="110"/>
+                                <DataGridTextColumn Header="Описание" Binding="{Binding Details}" Width="3*"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
                         <Border x:Name="ParkingDedicatedStatusBorder" Background="#10243A" BorderBrush="#2A4261"
                                 BorderThickness="1" CornerRadius="9" Padding="12" Margin="0,10,0,10">
                             <StackPanel>
