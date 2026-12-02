@@ -19,6 +19,8 @@ Check(Dock(6, recent) is null, "legacy 6 is not charging state");
 Check(Dock(15, stale) is null, "old dock status must expire");
 Check(Dock(11, recent, 0, 0, 100, recent) is not null,
     "100% BMS with near-zero current confirms docked station");
+Check(Dock(11, recent, 0, 0, 100, recent) is not null,
+    "100% BMS with near-zero current confirms docked station");
 Check(Dock(11, recent, 0, 0, recent) is null,
     "READY plus 0A is NOT proof of docking");
 Check(Dock(null, null, 1, 0, recent) is not null,
