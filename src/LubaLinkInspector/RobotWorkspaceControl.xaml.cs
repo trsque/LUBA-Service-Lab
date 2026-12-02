@@ -3379,6 +3379,19 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         CancellationToken token)
     {
         await RunComplexStageAsync(0, count, "Снимаю исходное положение, ток BMS и температуру", 3, token);
+
+        // Establish a deterministic starting point before the first cycle.
+        // The configured pause is intentionally applied after the maximum height
+        // is physically confirmed, not before the test starts.
+        _nodesWindow.UpdateComplexScenarioStep(0, "ВЫПОЛНЯЕТСЯ",
+            $"Начальный подъём к максимуму {request.LiftMaximum} мм · ожидаю подтверждение", 10);
+        await _robot.SetLiftHeightAsync(request.LiftMaximum);
+        await WaitForLiftTargetAsync(0, count, 0, "начальный подъём", request.LiftMaximum, 0, 1, token);
+        if (request.LiftPauseSeconds > 0)
+            await Task.Delay(TimeSpan.FromSeconds(request.LiftPauseSeconds), token);
+        _nodesWindow.UpdateComplexScenarioStep(0, "PASS",
+            $"Начальная максимальная точка {request.LiftMaximum} мм подтверждена · пауза выдержана", 100);
+
         var index = 1;
         for (var cycle = 1; cycle <= request.LiftCycles; cycle++)
         {
