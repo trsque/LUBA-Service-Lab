@@ -9661,25 +9661,32 @@ public partial class NodesWindow : Window
     private void UpdateTopErrorFilterOptions(string node)
     {
         if (ErrorTopFilterBox is null) return;
+        var current = ErrorTopFilterBox.SelectedItem?.ToString();
         var options = _errorHistoryEntries
             .Where(entry => node == "Все узлы" || ErrorNodeCategory(entry.Node) == node)
             .GroupBy(entry => entry.CodeText)
-            .Select(group => group.OrderByDescending(entry => entry.Time).First())
-            .OrderByDescending(entry => _errorHistoryEntries.Count(entry => entry.CodeText == groupCode(entry)))
-            .ThenBy(entry => entry.CodeText)
+            .Select(group => new
+            {
+                Code = group.Key,
+                Count = group.Count(),
+                Name = group.First().Name
+            })
+            .OrderByDescending(group => group.Count)
+            .ThenBy(group => group.Code)
             .Take(12)
-            .Select(entry => $"{entry.CodeText} · {entry.Name}")
+            .Select(group => $"{group.Code} · {group.Name}")
             .ToArray();
+        var values = new[] { "Все ошибки" }.Concat(options).ToArray();
 
         _suppressErrorFilterEvents = true;
         try
         {
-            ErrorTopFilterBox.ItemsSource = new[] { "Все ошибки" }.Concat(options).ToArray();
-            ErrorTopFilterBox.SelectedIndex = 0;
+            ErrorTopFilterBox.ItemsSource = values;
+            ErrorTopFilterBox.SelectedItem = current is not null && values.Contains(current)
+                ? current
+                : "Все ошибки";
         }
         finally { _suppressErrorFilterEvents = false; }
-
-        static string groupCode(RobotErrorOccurrence entry) => entry.CodeText;
     }
 
     private void ResetErrorFilters_Click(object sender, RoutedEventArgs e) => ResetErrorView();
