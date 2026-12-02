@@ -53,6 +53,11 @@ public partial class NodesWindow : Window
         Interval = TimeSpan.FromMilliseconds(250)
     };
     private bool _connectCheckingBusy;
+    private readonly System.Windows.Threading.DispatcherTimer _connectionModulesAutoRefreshTimer = new()
+    {
+        Interval = TimeSpan.FromSeconds(15)
+    };
+    private bool _connectionModulesAutoRefreshBusy;
     private DateTimeOffset _connectCheckingCaptureStartedAt = DateTimeOffset.MinValue;
     private bool _electronicsFastProbeBusy;
     private bool _electronicsFastProbeBumperTurn;
@@ -542,6 +547,8 @@ public partial class NodesWindow : Window
         _buttonsAutoPollTimer.Tick += async (_, _) => await RunButtonsAutoPollAsync();
         _electronicsLiveMirrorTimer.Tick += (_, _) => RefreshElectronicsLiveSummary();
         _electronicsLiveMirrorTimer.Start();
+        _connectionModulesAutoRefreshTimer.Tick += async (_, _) => await RunConnectionModulesAutoRefreshAsync();
+        _connectionModulesAutoRefreshTimer.Start();
         _dischargeLimitTimer.Tick += (_, _) => CheckDischargeLimits();
         Closed += (_, _) =>
         {
@@ -549,6 +556,7 @@ public partial class NodesWindow : Window
             _dischargeLimitTimer.Stop();
             _electronicsFastProbeCancellation?.Cancel();
             _electronicsLiveMirrorTimer.Stop();
+            _connectionModulesAutoRefreshTimer.Stop();
             _electronicsFastProbeTimer.Stop();
             _rainAutoPollTimer.Stop();
             _rainAutoPollCancellation?.Cancel();
@@ -1615,6 +1623,25 @@ public partial class NodesWindow : Window
             $"снимок {DateTime.Now:HH:mm:ss}";
         MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource(
             nativeReport || verified > 0 ? "AccentBrush" : "WarnBrush");
+    }
+
+    private async Task RunConnectionModulesAutoRefreshAsync()
+    {
+        // Keep the Connection & Modules panel live after a robot is connected.
+        // The same guarded request as the manual button is used, so no overlapping
+        // BLE requests or stale PASS/FAIL results can be created.
+        if (_connectionModulesAutoRefreshBusy || _connectCheckingBusy || ConnectCheckingRequested is null)
+            return;
+
+        _connectionModulesAutoRefreshBusy = true;
+        try
+        {
+            await RunConnectCheckingAsync();
+        }
+        finally
+        {
+            _connectionModulesAutoRefreshBusy = false;
+        }
     }
 
     private async Task RunConnectCheckingAsync()
