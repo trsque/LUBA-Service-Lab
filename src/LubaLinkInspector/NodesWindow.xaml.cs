@@ -10442,6 +10442,19 @@ public partial class NodesWindow : Window
         }
     }
 
+    public async Task StartDedicatedComplexScenarioAsync(ComplexScenarioRequest request)
+    {
+        if (_complexRecording)
+        {
+            RestoreComplexTestWindow();
+            return;
+        }
+        if (!TryOpenComplexTestWindow(request)) return;
+        if (StartComplexScenarioRequested is null)
+            throw new InvalidOperationException("Обработчик автоматического сценария не подключён.");
+        await StartComplexScenarioRequested(request);
+    }
+
     private void RestoreComplexTestWindow()
     {
         var window = _complexTestWindow;
