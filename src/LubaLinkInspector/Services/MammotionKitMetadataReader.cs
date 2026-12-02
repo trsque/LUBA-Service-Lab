@@ -24,6 +24,10 @@ public static class MammotionKitMetadataReader
         RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
     private static readonly Regex ProductModelRegex = KeyTextRegex("productModelName");
     private static readonly Regex ProductNameRegex = KeyTextRegex("productName");
+    private static readonly Regex ModelNameRegex = KeyTextRegex("modelName|deviceModel|deviceTypeName|model");
+    private static readonly Regex WorkingAreaRegex = new(
+        """['"](?:maxWorkingArea|maxWorkArea|maximumWorkingArea|workingArea|workArea|maxArea|areaSize|productArea|cuttingArea|maxSize|working_size|max_working_area|max_work_area|maximum_working_area)['"]\s*:\s*(?:['"](?<value>[^'"]+)['"]|(?<number>[-+]?(?:\d+[.,]?\d*)))""",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
     private static readonly Regex WarrantyStartRegex = new(
         """(?:['\"])?(?:warrantyStartTime|warranty_start_time|warrantyStartDate|warranty_start_date|activationTime|activationDate|effectiveTime|effectiveDate|startTime)(?:['\"])?\s*:\s*(?<value>['\"][^'\"]+['\"]|[-+]?\d{10,19})""",
         RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
@@ -131,6 +135,7 @@ public static class MammotionKitMetadataReader
         DateTime? warrantyEnd = null;
         double? totalMileage = null;
         var mileageUnit = "m";
+        string? workingArea = null;
         var targetContext = 0;
         var warrantyContext = 0;
 
@@ -154,18 +159,26 @@ public static class MammotionKitMetadataReader
             if (WarrantyContextRegex.IsMatch(line)) warrantyContext = 40;
             else if (warrantyContext > 0) warrantyContext--;
 
-            var hasTargetOnLine = device.Success && targetContext > 0;
-            if (hasTargetOnLine)
+            if (targetContext > 0)
             {
-                var modelValues = new[] { ProductModelRegex.Match(line), ProductNameRegex.Match(line) }
+                // Mammotion Kit commonly writes deviceName, productModelName
+                // and working-area fields on adjacent log lines.
+                var modelValues = new[]
+                    {
+                        ProductModelRegex.Match(line), ProductNameRegex.Match(line),
+                        ModelNameRegex.Match(line)
+                    }
                     .Where(match => match.Success)
                     .Select(match => CleanModelName(match.Groups["value"].Value));
                 productModel = RobotProfileCatalog.SelectBestProductName(
                     new[] { productModel }.Concat(modelValues));
-            }
 
-            if (targetContext > 0)
-            {
+                var area = WorkingAreaRegex.Match(line);
+                if (area.Success)
+                    workingArea = area.Groups["value"].Success
+                        ? area.Groups["value"].Value
+                        : area.Groups["number"].Value;
+
                 var mileage = TotalMileageRegex.Match(line);
                 if (mileage.Success && double.TryParse(mileage.Groups["value"].Value.Replace(',', '.'),
                         NumberStyles.Float, CultureInfo.InvariantCulture, out var parsedMileage) && parsedMileage >= 0)
@@ -179,9 +192,20 @@ public static class MammotionKitMetadataReader
             warrantyEnd = ParseDate(WarrantyEndRegex.Match(line)) ?? warrantyEnd;
         }
 
+        productModel = AppendWorkingAreaSuffix(productModel, workingArea);
         return string.IsNullOrWhiteSpace(productModel) && warrantyStart is null && warrantyEnd is null && totalMileage is null
             ? null
             : new MammotionServiceMetadata(productModel, warrantyStart, warrantyEnd, totalMileage, mileageUnit, source);
+    }
+
+    private static string? AppendWorkingAreaSuffix(string? model, string? area)
+    {
+        if (string.IsNullOrWhiteSpace(model) || string.IsNullOrWhiteSpace(area)) return model;
+        if (model.Contains("3000", StringComparison.OrdinalIgnoreCase) ||
+            model.Contains("5000", StringComparison.OrdinalIgnoreCase) ||
+            model.Contains("10000", StringComparison.OrdinalIgnoreCase)) return model;
+        var digits = new string(area.Where(char.IsDigit).ToArray());
+        return digits is "3000" or "5000" or "10000" ? $"{model.Trim()} {digits}" : model;
     }
 
     private static Regex KeyTextRegex(string key) => new(
