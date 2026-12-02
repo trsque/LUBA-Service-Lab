@@ -9579,6 +9579,20 @@ public partial class NodesWindow : Window
             nodeBars, top, timeline, lidarErrors.FirstOrDefault(), lidarErrors.Length, status);
     }
 
+    private void RobotErrorHistoryGrid_LoadingRow(object? sender, System.Windows.Controls.DataGridRowEventArgs e)
+    {
+        if (e.Row.DataContext is not RobotErrorOccurrence entry) return;
+        var category = ErrorNodeCategory(entry.Node).ToLowerInvariant();
+        var background = category.Contains("колёс") ? "#123B57"
+            : category.Contains("нож") ? "#51331F"
+            : category.Contains("подъ") ? "#3B285A"
+            : category.Contains("питан") ? "#164735"
+            : category.Contains("связ") || category.Contains("mcu") ? "#3A3A1D"
+            : "#203047";
+        e.Row.Background = new MediaBrush((MediaColor)MediaColorConverter.ConvertFromString(background));
+        e.Row.Foreground = new MediaBrush(MediaColor.FromRgb(238, 246, 255));
+    }
+
     private void ErrorFilter_Changed(object sender, RoutedEventArgs e)
     {
         if (ErrorSearchHint is not null && ErrorSearchBox is not null)
