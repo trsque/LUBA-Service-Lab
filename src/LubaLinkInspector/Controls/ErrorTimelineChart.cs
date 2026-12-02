@@ -178,7 +178,8 @@ public sealed class ErrorTimelineChart : FrameworkElement
             DrawCenteredText(dc, tick.Primary, labelWidth < 58 ? 9.2 : 10.6, x, plot.Bottom + 10,
                 MediaColor.FromRgb(221, 237, 252), labelWidth - 6);
             if (!string.IsNullOrWhiteSpace(tick.Secondary))
-
+                DrawCenteredText(dc, tick.Secondary, labelWidth < 58 ? 8.6 : 9.6, x, plot.Bottom + 27,
+                    MediaColor.FromRgb(221, 237, 252), labelWidth - 6);
         }
         DrawCenteredText(dc, "ДАТА / ВРЕМЯ", 10.5, plot.Left + plot.Width / 2, plot.Bottom + 59,
             MediaColor.FromRgb(120, 151, 185), 140);
