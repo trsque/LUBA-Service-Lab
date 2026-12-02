@@ -4200,6 +4200,25 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             return null;
         }
 
+        // Resolve the receiver address before any network preflight or listener allocation.
+        // A stale saved IP must never be passed to TcpListener: Windows rejects it with
+        // "The requested address is not valid in its context".
+        var resolvedBindIp = ResolveActiveBindIp(bindIp);
+        if (resolvedBindIp is null)
+        {
+            var message = "Не найден активный IPv4-адрес компьютера для приёма архива.";
+            _nodesWindow.SetLogDownloadState(false, message);
+            MessageBox.Show(OwnerWindow, message, "Не удалось получить логи", MessageBoxButton.OK, MessageBoxImage.Error);
+            return null;
+        }
+        if (!string.Equals(bindIp, resolvedBindIp, StringComparison.OrdinalIgnoreCase))
+        {
+            bindIp = resolvedBindIp;
+            BindIpBox.Text = bindIp;
+            _nodesWindow.SetBindIp(bindIp);
+            _nodesWindow.SetLogDownloadState(false, $"Bind IP обновлён автоматически: {bindIp}");
+        }
+
         // Common preflight before allocating any listener, staging or robot upload request.
         // A matching SSID is useful evidence, but never proof HTTP transport is reachable.
         if (_lastRobotWifiReportedAt is null ||
@@ -6641,6 +6660,34 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         using var serviceTraffic = _bleWorkload.Enter(BleWorkloadMode.Service);
         return await action();
     }
+
+    private static string? ResolveActiveBindIp(string requested)
+    {
+        if (IPAddress.TryParse(requested, out var requestedIp) && IsActiveLocalIpv4(requestedIp))
+            return requestedIp.ToString();
+
+        var candidates = NetworkInterface.GetAllNetworkInterfaces()
+            .Where(adapter => adapter.OperationalStatus == OperationalStatus.Up &&
+                              adapter.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+            .SelectMany(adapter => adapter.GetIPProperties().UnicastAddresses
+                .Select(address => (adapter, address: address.Address)))
+            .Where(item => item.address.AddressFamily == AddressFamily.InterNetwork &&
+                           !IPAddress.IsLoopback(item.address) &&
+                           !item.address.ToString().StartsWith("169.254."))
+            .OrderByDescending(item => item.adapter.NetworkInterfaceType == NetworkInterfaceType.Wireless80211)
+            .ThenByDescending(item => IsPrivateIpv4(item.address))
+            .Select(item => item.address.ToString())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        return candidates.FirstOrDefault();
+    }
+
+    private static bool IsActiveLocalIpv4(IPAddress address) =>
+        NetworkInterface.GetAllNetworkInterfaces()
+            .Where(adapter => adapter.OperationalStatus == OperationalStatus.Up &&
+                              adapter.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+            .SelectMany(adapter => adapter.GetIPProperties().UnicastAddresses)
+            .Any(item => item.Address.AddressFamily == AddressFamily.InterNetwork && item.Address.Equals(address));
 
     private static string? DetectLocalIpv4()
     {
