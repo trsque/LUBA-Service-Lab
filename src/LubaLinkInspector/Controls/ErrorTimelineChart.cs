@@ -29,6 +29,9 @@ public sealed class ErrorTimelineChart : FrameworkElement
     private DateTimeOffset? _maximum;
     private double _zoom = 1;
     private double _center = .5;
+    private int _level; // 0 = month, 1 = day, 2 = hour
+    private DateTimeOffset? _selectedMonth;
+    private DateTimeOffset? _selectedDay;
     private readonly List<HitTarget> _hits = [];
     private HitTarget? _hovered;
     private readonly Popup _hoverPopup;
@@ -71,6 +74,11 @@ public sealed class ErrorTimelineChart : FrameworkElement
         _maximum = _items.Count == 0 ? null : _items[^1].Occurrence.Time;
         _zoom = 1;
         _center = .5;
+        _selectedMonth = null;
+        _selectedDay = null;
+        var months = _items.Select(item => new DateTimeOffset(item.Occurrence.Time!.Value.Year, item.Occurrence.Time.Value.Month, 1, 0, 0, 0, item.Occurrence.Time.Value.Offset)).Distinct().Count();
+        _level = months <= 1 ? 1 : 0;
+        if (_level == 1) _selectedMonth = new DateTimeOffset(_items[0].Occurrence.Time!.Value.Year, _items[0].Occurrence.Time.Value.Month, 1, 0, 0, 0, _items[0].Occurrence.Time.Value.Offset);
         _hovered = null;
         CloseHoverPopup();
         InvalidateVisual();
@@ -80,6 +88,11 @@ public sealed class ErrorTimelineChart : FrameworkElement
     {
         _zoom = 1;
         _center = .5;
+        _selectedMonth = null;
+        _selectedDay = null;
+        var months = _items.Select(item => new DateTimeOffset(item.Occurrence.Time!.Value.Year, item.Occurrence.Time.Value.Month, 1, 0, 0, 0, item.Occurrence.Time.Value.Offset)).Distinct().Count();
+        _level = months <= 1 ? 1 : 0;
+        if (_level == 1) _selectedMonth = new DateTimeOffset(_items[0].Occurrence.Time!.Value.Year, _items[0].Occurrence.Time.Value.Month, 1, 0, 0, 0, _items[0].Occurrence.Time.Value.Offset);
         _hovered = null;
         CloseHoverPopup();
         InvalidateVisual();
@@ -104,12 +117,8 @@ public sealed class ErrorTimelineChart : FrameworkElement
         const double bottom = 94;
         var plot = new Rect(PlotLeft, top, Math.Max(20, ActualWidth - PlotLeft - PlotRight),
             Math.Max(40, ActualHeight - top - bottom));
-        var total = Math.Max(1, (_maximum.Value - _minimum.Value).TotalSeconds);
-        var visibleSpan = total / Math.Max(1, _zoom);
-        var centerSeconds = total * _center;
-        var startSeconds = Math.Clamp(centerSeconds - visibleSpan / 2, 0, Math.Max(0, total - visibleSpan));
-        var start = _minimum.Value.AddSeconds(startSeconds);
-        var end = start.AddSeconds(visibleSpan);
+        var (start, end) = GetLevelRange();
+        var total = Math.Max(1, (end - start).TotalSeconds);
 
         var gridPen = new WpfPen(new SolidColorBrush(MediaColor.FromRgb(31, 49, 73)), 1);
         var rowHeight = plot.Height / Math.Max(1, _nodes.Count);
@@ -161,7 +170,7 @@ public sealed class ErrorTimelineChart : FrameworkElement
             var fraction = Math.Clamp(averageSeconds / Math.Max(.001, (end - start).TotalSeconds), 0, 1);
             var x = plot.Left + plot.Width * fraction;
             var y = plot.Top + rowHeight * (nodeIndex + .5);
-            var color = SeverityColor(representative.Severity);
+            var color = NodeColor(representative.Node, representative.Severity);
             var radius = points.Length == 1 ? 7.2 : Math.Min(13.5, 9.2 + Math.Log(points.Length + 1, 2));
             var hovered = _hovered is not null && ReferenceEquals(_hovered.Points, points);
             if (hovered) radius += 2.5;
@@ -288,11 +297,79 @@ public sealed class ErrorTimelineChart : FrameworkElement
     private void OnMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         var p = e.GetPosition(this);
+        var plotTop = 34.0;
+        var plotBottom = Math.Max(plotTop + 40, ActualHeight - 94);
+        if (p.X >= PlotLeft && p.X <= ActualWidth - PlotRight && p.Y >= plotBottom && p.Y <= ActualHeight - 4)
+        {
+            DrillDownAt(p.X);
+            e.Handled = true;
+            return;
+        }
         var hit = _hits.FirstOrDefault(item => item.Hit.Contains(p));
         if (hit is null || hit.Points.Count == 0) return;
         OccurrenceSelected?.Invoke(hit.Points[^1].Occurrence);
         e.Handled = true;
     }
+
+    private (DateTimeOffset Start, DateTimeOffset End) GetLevelRange()
+    {
+        if (_items.Count == 0 || _minimum is null || _maximum is null) return (DateTimeOffset.Now, DateTimeOffset.Now.AddHours(1));
+        var offset = _minimum.Value.Offset;
+        if (_level == 0) return (_minimum.Value, _maximum.Value.AddTicks(1));
+        if (_level == 1 && _selectedMonth is not null)
+        {
+            var start = _selectedMonth.Value;
+            return (start, start.AddMonths(1));
+        }
+        if (_level >= 2 && _selectedDay is not null)
+        {
+            var start = _selectedDay.Value;
+            return (start, start.AddDays(1));
+        }
+        return (_minimum.Value, _maximum.Value.AddTicks(1));
+    }
+
+    private void DrillDownAt(double x)
+    {
+        if (_items.Count == 0) return;
+        var fraction = Math.Clamp((x - PlotLeft) / Math.Max(1, ActualWidth - PlotLeft - PlotRight), 0, 1);
+        var (start, end) = GetLevelRange();
+        var target = start + TimeSpan.FromTicks((long)((end - start).Ticks * fraction));
+        if (_level == 0)
+        {
+            _selectedMonth = new DateTimeOffset(target.Year, target.Month, 1, 0, 0, 0, target.Offset);
+            _level = 1;
+        }
+        else if (_level == 1)
+        {
+            _selectedDay = new DateTimeOffset(target.Year, target.Month, target.Day, 0, 0, 0, target.Offset);
+            _level = 2;
+        }
+        else return;
+        _zoom = 1;
+        _center = .5;
+        _hovered = null;
+        CloseHoverPopup();
+        InvalidateVisual();
+    }
+
+    private static MediaColor NodeColor(string node, string severity)
+    {
+        var key = node.ToLowerInvariant();
+        var baseColor = key.Contains("wheel") || key.Contains("chassis") ? MediaColor.FromRgb(64, 190, 255)
+            : key.Contains("blade") || key.Contains("cutter") ? MediaColor.FromRgb(255, 142, 72)
+            : key.Contains("lift") ? MediaColor.FromRgb(184, 128, 255)
+            : key.Contains("battery") || key.Contains("bms") ? MediaColor.FromRgb(69, 212, 157)
+            : key.Contains("rtk") || key.Contains("position") ? MediaColor.FromRgb(255, 202, 84)
+            : MediaColor.FromRgb(190, 207, 226);
+        if (severity.Equals("critical", StringComparison.OrdinalIgnoreCase)) return MediaColor.FromRgb(255, 74, 91);
+        if (severity.Equals("error", StringComparison.OrdinalIgnoreCase)) return Blend(baseColor, MediaColor.FromRgb(255, 107, 119), .35);
+        if (severity.Equals("warning", StringComparison.OrdinalIgnoreCase)) return Blend(baseColor, MediaColor.FromRgb(255, 182, 72), .25);
+        return baseColor;
+    }
+
+    private static MediaColor Blend(MediaColor a, MediaColor b, double amount) =>
+        MediaColor.FromRgb((byte)(a.R + (b.R - a.R) * amount), (byte)(a.G + (b.G - a.G) * amount), (byte)(a.B + (b.B - a.B) * amount));
 
     private int IndexOfNode(string node)
     {
