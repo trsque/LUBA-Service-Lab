@@ -1296,10 +1296,11 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             BeginPreferredRobotWifiCheck(connectionGeneration);
             _ = RefreshErrorHistoryAfterConnectAsync(connectionGeneration);
             _ = RefreshConnectedRobotMetadataAsync(device, connectionGeneration);
-            _ = RefreshConnectivityModulesAfterConnectAsync(connectionGeneration);
             _ = RefreshMatchingServerRobotAsync();
-            if (!working) _ = InitializeServiceCapabilitiesAsync();
-            else ServiceModeHeaderText.Text = "READ ONLY · LIVE ON";
+            if (!working)
+                _ = InitializeServiceCapabilitiesAndRefreshConnectivityAsync(connectionGeneration);
+            else
+                _ = RefreshConnectivityModulesAfterConnectAsync(connectionGeneration);
             _nodesWindow.SetErrorHistoryStatus(
                 "Локальный архив сохранён. Облачная история запрашивается через Mammotion Service.");
             UpdateConnectionHealth();
@@ -1460,6 +1461,24 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         StatusText.Text = $"Профиль определён: {profile.DisplayName} · " +
                           $"LiDAR: {(profile.Capabilities.Lidar ? "да" : "нет")}";
     }));
+
+    private async Task InitializeServiceCapabilitiesAndRefreshConnectivityAsync(long generation)
+    {
+        try
+        {
+            // Service mode owns the BLE service lane during startup. Wait for it to
+            // finish before requesting PDT_INFO, otherwise the automatic probe can
+            // be lost while the manual button still works later.
+            await InitializeServiceCapabilitiesAsync();
+            await Task.Delay(500);
+            await RefreshConnectivityModulesAfterConnectAsync(generation);
+        }
+        catch (Exception error)
+        {
+            if (generation == Interlocked.Read(ref _connectedRobotGeneration))
+                Debug.WriteLine($"Automatic connectivity modules refresh: {error.Message}");
+        }
+    }
 
     private async Task InitializeServiceCapabilitiesAsync()
     {
