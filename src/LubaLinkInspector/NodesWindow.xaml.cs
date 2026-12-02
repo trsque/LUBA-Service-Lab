@@ -1653,10 +1653,11 @@ public partial class NodesWindow : Window
 
     private bool HasConnectionModuleData()
     {
-        return _mamoSuiteConnectivityRows.Any(row =>
-            !row.UnsupportedByModel &&
-            (row.HardwareUpdatedAt is { } hardwareAt && hardwareAt >= _connectionModulesAutoRefreshStartedAt) ||
-            (row.LiveUpdatedAt is { } liveAt && liveAt >= _connectionModulesAutoRefreshStartedAt));
+        // Passive telemetry is not a completed Connection & Modules check.
+        // Stop the automatic retry loop only after a fresh correlated PDT_INFO 54
+        // snapshot has been received during this connection attempt.
+        return _lastMamoSuiteConnectivityAt is { } receivedAt &&
+               receivedAt >= _connectionModulesAutoRefreshStartedAt;
     }
 
     private async Task RunConnectionModulesAutoRefreshAsync()
