@@ -9589,8 +9589,8 @@ public partial class NodesWindow : Window
             : category.Contains("питан") ? "#164735"
             : category.Contains("связ") || category.Contains("mcu") ? "#3A3A1D"
             : "#203047";
-        e.Row.Background = new MediaBrush((MediaColor)MediaColorConverter.ConvertFromString(background));
-        e.Row.Foreground = new MediaBrush(MediaColor.FromRgb(238, 246, 255));
+        e.Row.Background = new System.Windows.Media.SolidColorBrush((MediaColor)MediaColorConverter.ConvertFromString(background));
+        e.Row.Foreground = new System.Windows.Media.SolidColorBrush(MediaColor.FromRgb(238, 246, 255));
     }
 
     private void ErrorFilter_Changed(object sender, RoutedEventArgs e)
