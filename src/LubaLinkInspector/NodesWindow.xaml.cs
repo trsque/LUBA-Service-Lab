@@ -10440,24 +10440,6 @@ public partial class NodesWindow : Window
         try
         {
             var request = new ComplexScenarioRequest(kind, title);
-            if (kind == ComplexScenarioKind.ParkingCharge)
-            {
-                var choice = MessageBox.Show(
-                    WpfApplication.Current?.MainWindow ?? this,
-                    "Выберите исходное положение робота:\n\n" +
-                    "Да — робот уже стоит на зарядной станции.\n" +
-                    "Нет — робот находится перед станцией, вне контактов.",
-                    "Начало теста парковки",
-                    MessageBoxButton.YesNoCancel,
-                    MessageBoxImage.Question);
-                if (choice == MessageBoxResult.Cancel) return;
-                request = request with
-                {
-                    ParkingStartPosition = choice == MessageBoxResult.Yes
-                        ? ParkingStartPosition.Docked
-                        : ParkingStartPosition.OutsideStation
-                };
-            }
             if (kind == ComplexScenarioKind.PositionRecovery)
             {
                 var clientLora = ClientLoraNumberBox.Text.Trim();
@@ -10540,7 +10522,7 @@ public partial class NodesWindow : Window
                 _ =>
                     "Начнётся высокочастотная проверка контроллеров, ответов и пропусков телеметрии."
             };
-            if (!usesMotors)
+            if (!usesMotors && kind != ComplexScenarioKind.ParkingCharge)
             {
                 var confirmation = new TestConfirmationDialog(title, warning, false)
                 {
@@ -10652,25 +10634,6 @@ public partial class NodesWindow : Window
         {
             RestoreComplexTestWindow();
             return;
-        }
-
-        if (request.Kind == ComplexScenarioKind.ParkingCharge)
-        {
-            var choice = MessageBox.Show(
-                WpfApplication.Current?.MainWindow ?? this,
-                "Выберите исходное положение робота:\n\n" +
-                "Да — робот уже стоит на зарядной станции.\n" +
-                "Нет — робот находится перед станцией, вне контактов.",
-                "Начало теста парковки",
-                MessageBoxButton.YesNoCancel,
-                MessageBoxImage.Question);
-            if (choice == MessageBoxResult.Cancel) return;
-            request = request with
-            {
-                ParkingStartPosition = choice == MessageBoxResult.Yes
-                    ? ParkingStartPosition.Docked
-                    : ParkingStartPosition.OutsideStation
-            };
         }
 
         // Navigation only: the dedicated workspace tab must not start a test.
