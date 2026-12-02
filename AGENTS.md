@@ -9,3 +9,27 @@
 - После команды на сборку предоставить полный список входящих коммитов.
 - Для каждого коммита указать краткое понятное пояснение, что именно он изменяет.
 - До команды пользователя на сборку не запускать GitHub build/release-процесс и не публиковать EXE.
+
+## Ключевые базы данных и справочники
+
+Основные встроенные базы находятся в src/LubaLinkInspector/Assets/:
+
+- src/LubaLinkInspector/Assets/MammotionErrorCodes.V251021.json — объединённый справочник кодов ошибок Mammotion.
+- src/LubaLinkInspector/Assets/MammotionWorkshopReferences.v2026.json — сервисные и диагностические ссылки Mammotion.
+- src/LubaLinkInspector/Assets/MamoSuite210ErrorMetadata.jsonl — метаданные ошибок MamoSuite 2.10.
+- src/LubaLinkInspector/Assets/ErrorCatalog.en.jsonl — общий каталог ошибок приложения.
+- src/LubaLinkInspector/Assets/MamoSuiteBatteryCurves.json — кривые и эталонные данные батареи.
+
+Дополнительные firmware/protocol reference материалы находятся в docs/:
+
+- docs/LUBA3_FIRMWARE_KNOWLEDGE.md
+- docs/MAMMOTION_KIT_PROTOCOL_20260807.md
+- docs/MAMMOTION_KIT_4.7.0.9_PROFILE_MATRIX.md
+- docs/MammotionKit_4.12.6.0_analysis.md
+- docs/DRIVE_BOARD_1_30_31_19_*.md
+
+Архив исходных материалов находится в:
+
+- source-archives/LUBA-Service-Lab-v0.43.0-FULL-source.zip
+
+При диагностике сначала проверять соответствующую базу в src/LubaLinkInspector/Assets/, затем связанные материалы в docs/; не смешивать справочники разных производителей и серий.
