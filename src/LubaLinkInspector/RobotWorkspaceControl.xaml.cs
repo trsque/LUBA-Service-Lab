@@ -1278,8 +1278,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             LoadRobotNotificationHistory();
             _nodesWindow.ConfigureTelemetryPerformance(_robot.Profile.IsMini);
             await _robot.ConnectAsync(device);
-            // Start the automatic equivalent of the “Проверить модули” button:
-            // first attempt is 15 seconds after BLE connection, then retry until data appears.
+            // Start only after BLE connection is fully established. The first attempt
+            // is 15 seconds after the real connection, then retries until module data appears.
             _nodesWindow.StartConnectionModulesAutoRefresh();
             await _capture.StartAsync(device.Name);
             CapturePathText.Text = _capture.CurrentPath ?? string.Empty;
