@@ -31,6 +31,11 @@ public partial class NodesWindow : Window
     {
         Interval = TimeSpan.FromMilliseconds(350)
     };
+    private readonly System.Windows.Threading.DispatcherTimer _liftFastRefreshTimer = new()
+    {
+        Interval = TimeSpan.FromMilliseconds(250)
+    };
+    private bool _liftFastRefreshBusy;
     private CancellationTokenSource? _electronicsFastProbeCancellation;
     private readonly System.Windows.Threading.DispatcherTimer _rainAutoPollTimer = new()
     {
@@ -547,6 +552,8 @@ public partial class NodesWindow : Window
         UpdateConnectionChecksSummary(force: true);
         _autoMapTimer.Tick += (_, _) => UpdateAutoMapTimer();
         _electronicsFastProbeTimer.Tick += async (_, _) => await RunElectronicsFastProbeTickAsync();
+        _liftFastRefreshTimer.Tick += async (_, _) => await RunLiftFastRefreshTickAsync();
+        _liftFastRefreshTimer.Start();
         _rainAutoPollTimer.Tick += async (_, _) => await RunRainAutoPollAsync();
         _buttonsAutoPollTimer.Tick += async (_, _) => await RunButtonsAutoPollAsync();
         _electronicsLiveMirrorTimer.Tick += (_, _) => RefreshElectronicsLiveSummary();
@@ -561,6 +568,7 @@ public partial class NodesWindow : Window
             _electronicsLiveMirrorTimer.Stop();
             _connectionModulesAutoRefreshTimer.Stop();
             _electronicsFastProbeTimer.Stop();
+            _liftFastRefreshTimer.Stop();
             _rainAutoPollTimer.Stop();
             _rainAutoPollCancellation?.Cancel();
             _buttonsAutoPollTimer.Stop();
@@ -5898,6 +5906,29 @@ public partial class NodesWindow : Window
             SetCutterHealth("Ножи остановлены. Диагностика нагрузки появится во время вращения.", false);
     }
 
+
+    private async Task RunLiftFastRefreshTickAsync()
+    {
+        if (_liftFastRefreshBusy || NodeTabs.SelectedItem != LiftTestTab || LiftRequested is null)
+            return;
+
+        _liftFastRefreshBusy = true;
+        try
+        {
+            // The lift screen needs a faster live stream than the general monitor.
+            // Keep requests serialized so a slow BLE response cannot create a queue.
+            await LiftRequested.Invoke();
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"Lift fast refresh failed: {ex.Message}");
+        }
+        finally
+        {
+            _liftFastRefreshBusy = false;
+        }
+    }
+
     private void ApplyLiftTelemetry(NodeTelemetrySnapshot snapshot, DateTimeOffset time)
     {
         var actualCurrent = snapshot.Value("current");
@@ -5923,7 +5954,7 @@ public partial class NodesWindow : Window
                 _liftDirection = direction;
             }
             else if (_liftDirection != "Остановлен" && _lastLiftMotionAt is { } motionAt &&
-                     time - motionAt <= TimeSpan.FromSeconds(1.5))
+                     time - motionAt <= TimeSpan.FromSeconds(2.5))
             {
                 // Hold the last valid non-zero speed through duplicate/stale height
                 // packets. A brief telemetry plateau is not a physical stop.
