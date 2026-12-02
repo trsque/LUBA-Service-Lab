@@ -58,6 +58,7 @@ public partial class NodesWindow : Window
         Interval = TimeSpan.FromSeconds(15)
     };
     private bool _connectionModulesAutoRefreshBusy;
+    private bool _connectionModulesAutoRefreshArmed;
     private DateTimeOffset _connectCheckingCaptureStartedAt = DateTimeOffset.MinValue;
     private bool _electronicsFastProbeBusy;
     private bool _electronicsFastProbeBumperTurn;
@@ -548,7 +549,6 @@ public partial class NodesWindow : Window
         _electronicsLiveMirrorTimer.Tick += (_, _) => RefreshElectronicsLiveSummary();
         _electronicsLiveMirrorTimer.Start();
         _connectionModulesAutoRefreshTimer.Tick += async (_, _) => await RunConnectionModulesAutoRefreshAsync();
-        _connectionModulesAutoRefreshTimer.Start();
         _dischargeLimitTimer.Tick += (_, _) => CheckDischargeLimits();
         Closed += (_, _) =>
         {
@@ -1625,11 +1625,37 @@ public partial class NodesWindow : Window
             nativeReport || verified > 0 ? "AccentBrush" : "WarnBrush");
     }
 
+    public void StartConnectionModulesAutoRefresh()
+    {
+        _connectionModulesAutoRefreshArmed = true;
+        _connectionModulesAutoRefreshTimer.Stop();
+        _connectionModulesAutoRefreshTimer.Start();
+    }
+
+    public void StopConnectionModulesAutoRefresh()
+    {
+        _connectionModulesAutoRefreshArmed = false;
+        _connectionModulesAutoRefreshTimer.Stop();
+    }
+
+    private bool HasConnectionModuleData()
+    {
+        return _mamoSuiteConnectivityRows.Any(row =>
+            !row.UnsupportedByModel &&
+            (row.HardwareUpdatedAt is not null || row.LiveUpdatedAt is not null));
+    }
+
     private async Task RunConnectionModulesAutoRefreshAsync()
     {
         // Keep the Connection & Modules panel live after a robot is connected.
         // The same guarded request as the manual button is used, so no overlapping
         // BLE requests or stale PASS/FAIL results can be created.
+        if (!_connectionModulesAutoRefreshArmed) return;
+        if (HasConnectionModuleData())
+        {
+            StopConnectionModulesAutoRefresh();
+            return;
+        }
         if (_connectionModulesAutoRefreshBusy || _connectCheckingBusy || ConnectCheckingRequested is null)
             return;
 
