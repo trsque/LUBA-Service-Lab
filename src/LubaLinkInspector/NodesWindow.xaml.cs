@@ -239,6 +239,7 @@ public partial class NodesWindow : Window
     private int _lastTimedMotorFreshnessMask = -1;
     private IReadOnlyList<RobotErrorOccurrence> _errorHistoryEntries = Array.Empty<RobotErrorOccurrence>();
     private IReadOnlyList<RobotErrorOccurrence> _filteredErrorHistoryEntries = Array.Empty<RobotErrorOccurrence>();
+    private IReadOnlySet<RobotErrorOccurrence>? _timelineSelectedOccurrences;
     private int _errorHistoryVersion;
     private int _visibleErrorCount;
     private bool _suppressErrorFilterEvents;
@@ -573,6 +574,7 @@ public partial class NodesWindow : Window
         DashboardPowerChart.MinimumSpan = 1;
         DashboardRecentEventsList.Items.Add("Ожидание подтверждённых событий");
         RobotErrorTimeline.OccurrenceSelected += SelectErrorOccurrenceFromTimeline;
+        RobotErrorTimeline.ClusterSelected += SelectErrorClusterFromTimeline;
         _positioningSettings = _positioningSettingsStore.Load();
         TestLoraNumberBox.Text = _positioningSettings.TestLoraNumber;
         SetDischargeSessions([]);
@@ -9630,8 +9632,10 @@ public partial class NodesWindow : Window
         {
             await Task.Delay(180, token);
             var selectedCode = topError == "Все ошибки" ? null : topError.Split('·')[0].Trim();
+            var timelineSelection = _timelineSelectedOccurrences;
             var filtered = await Task.Run(() => source.Where(entry =>
                 (node == "Все узлы" || ErrorNodeCategory(entry.Node) == node) &&
+                (timelineSelection is null || timelineSelection.Contains(entry)) &&
                 (selectedCode is null || entry.CodeText == selectedCode || entry.Code.ToString(CultureInfo.InvariantCulture) == selectedCode) &&
                 (search.Length == 0 || entry.CodeText.Contains(search, StringComparison.OrdinalIgnoreCase) ||
                  entry.Name.Contains(search, StringComparison.OrdinalIgnoreCase) ||
@@ -9712,6 +9716,7 @@ public partial class NodesWindow : Window
             ErrorNodeFilterBox.SelectedIndex = 0;
             ErrorTopFilterBox.SelectedIndex = 0;
             ErrorNodeBarsItems.SelectedItem = null;
+            _timelineSelectedOccurrences = null;
             ErrorSelectedNodeText.Text = "Все узлы";
         }
         finally { _suppressErrorFilterEvents = false; }
@@ -9730,6 +9735,23 @@ public partial class NodesWindow : Window
 
     private void LoadMoreErrorsButton_Click(object sender, RoutedEventArgs e) =>
         ShowErrorPage(_visibleErrorCount + ErrorPageSize);
+
+    private void SelectErrorClusterFromTimeline(IReadOnlyList<RobotErrorOccurrence> occurrences)
+    {
+        if (occurrences.Count == 0) return;
+        _timelineSelectedOccurrences = occurrences.ToHashSet();
+        var node = ErrorNodeCategory(occurrences[0].Node);
+        _suppressErrorFilterEvents = true;
+        try
+        {
+            ErrorNodeFilterBox.SelectedItem = node;
+            ErrorTopFilterBox.SelectedIndex = 0;
+        }
+        finally { _suppressErrorFilterEvents = false; }
+
+        ErrorSelectedNodeText.Text = $"{node} · выбрана группа событий: {occurrences.Count}";
+        QueueErrorFilter();
+    }
 
     private void SelectErrorOccurrenceFromTimeline(RobotErrorOccurrence occurrence)
     {
