@@ -1941,6 +1941,13 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     {
         if (!_robot.IsConnected) return;
 
+        // Let the initial SYNC/SNAPSHOT RX burst settle before sending PDT_INFO.
+        // Starting the module probe immediately competes with the first telemetry
+        // requests and can leave the cards showing NO DATA after a successful link.
+        await Task.Delay(750);
+        if (generation != Interlocked.Read(ref _connectedRobotGeneration) ||
+            !_robot.IsConnected) return;
+
         try
         {
             await RunServiceRequestAsync(() => _robot.RequestConnectivityCheckAsync());
