@@ -3854,6 +3854,8 @@ public partial class NodesWindow : Window
             "tests" => NodeTabs.Items[1],
             "monitor" or "power" => NodeTabs.Items[1],
             "complex" => ComplexTestsTab,
+            "parking" => ParkingChargeTestTab,
+            "lift-cycle" => LiftCycleTestTab,
             "testing" => TestingLabTab,
             "stress" => StressTestTab,
             "charging" => ChargingTestTab,
@@ -10363,7 +10365,10 @@ public partial class NodesWindow : Window
                 if (confirmation.ShowDialog() != true) return;
             }
 
-            if (!TryOpenComplexTestWindow(request)) return;
+            // Parking and lift-cycle are launched from their dedicated workspace tabs.
+            // Other legacy complex scenarios still use the dedicated scenario window.
+            if (kind is not (ComplexScenarioKind.ParkingCharge or ComplexScenarioKind.LiftCycle) &&
+                !TryOpenComplexTestWindow(request)) return;
             if (StartComplexScenarioRequested is null)
                 throw new InvalidOperationException("Обработчик автоматического сценария не подключён.");
             await StartComplexScenarioRequested(request);
@@ -10486,7 +10491,8 @@ public partial class NodesWindow : Window
 
         // Dedicated parking/lift entries must use the same embedded workspace as
         // the other tests. Do not create a separate OS window here.
-        ShowAndActivate(WpfApplication.Current?.MainWindow ?? this, "complex");
+        ShowAndActivate(WpfApplication.Current?.MainWindow ?? this,
+            request.Kind == ComplexScenarioKind.ParkingCharge ? "parking" : "lift-cycle");
         if (StartComplexScenarioRequested is null)
             throw new InvalidOperationException("Обработчик автоматического сценария не подключён.");
         await StartComplexScenarioRequested(request);
