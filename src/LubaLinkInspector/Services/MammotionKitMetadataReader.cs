@@ -25,10 +25,10 @@ public static class MammotionKitMetadataReader
     private static readonly Regex ProductModelRegex = KeyTextRegex("productModelName");
     private static readonly Regex ProductNameRegex = KeyTextRegex("productName");
     private static readonly Regex ModelNameRegex = new(
-        """['"](?:modelName|deviceModel|deviceTypeName|model)['"]\s*:\s*['"](?<value>[^'"]+)['"]""",
+        """(?:(?:['"])?(?:modelName|deviceModel|deviceTypeName|model|productModel|product_model|productModelName|product_model_name|productCode|product_code|hardwareModel|deviceType)(?:['"])?)\s*(?::|=)\s*['"](?<value>[^'"]+)['"]""",
         RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
     private static readonly Regex WorkingAreaRegex = new(
-        """['"](?:maxWorkingArea|maxWorkArea|maximumWorkingArea|workingArea|workArea|maxArea|areaSize|productArea|cuttingArea|maxSize|working_size|max_working_area|max_work_area|maximum_working_area)['"]\s*:\s*(?:['"](?<value>[^'"]+)['"]|(?<number>[-+]?(?:\d+[.,]?\d*)))""",
+        """(?:(?:['"])?(?:maxWorkingArea|maxWorkArea|maximumWorkingArea|workingArea|workArea|maxArea|areaSize|productArea|cuttingArea|maxSize|working_size|max_working_area|max_work_area|maximum_working_area|working_area|maxWorkingAreaSize|maxWorkAreaSize|workAreaSize|maxAreaSize|mowingArea|mowing_area|capacityArea|area_capacity)(?:['"])?)\s*(?::|=)\s*(?:['"](?<value>[^'"]+)['"]|(?<number>[-+]?(?:\d+[.,]?\d*)))""",
         RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
     private static readonly Regex WarrantyStartRegex = new(
         """(?:['\"])?(?:warrantyStartTime|warranty_start_time|warrantyStartDate|warranty_start_date|activationTime|activationDate|effectiveTime|effectiveDate|startTime)(?:['\"])?\s*:\s*(?<value>['\"][^'\"]+['\"]|[-+]?\d{10,19})""",
