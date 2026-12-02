@@ -3940,7 +3940,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private string? FreshDockEvidenceSource() =>
         !_robot.IsConnected ? null : ParkingDockEvidence.ConfirmedSource(
             DateTimeOffset.Now, _lastRobotSystemStatus, _lastSystemStatusAt,
-            _lastBmsChargeState, _lastBmsCurrent, _lastBmsSampleAt);
+            _lastBmsChargeState, _lastBmsCurrent, _lastBmsLevel, _lastBmsSampleAt);
 
     private bool HasFreshDockEvidence() => FreshDockEvidenceSource() is not null;
 
