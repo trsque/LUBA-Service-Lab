@@ -19,6 +19,12 @@ public sealed record DiagnosticPowerSample(
     double? DesignCapacityMah = null,
     double? MeasuredRemainingCapacityMah = null);
 
+public enum ParkingStartPosition
+{
+    Docked,
+    OutsideStation
+}
+
 public enum ComplexScenarioKind
 {
     CuttingStartStop,
