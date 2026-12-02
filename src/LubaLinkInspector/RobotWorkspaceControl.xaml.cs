@@ -3553,6 +3553,51 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             SafeStopComplexActuatorsAsync);
     }
 
+    private async Task<ParkingStartPosition> DetectParkingStartPositionAsync(CancellationToken token)
+    {
+        var deadline = DateTimeOffset.Now.AddSeconds(8);
+        var nextProbe = DateTimeOffset.MinValue;
+        while (DateTimeOffset.Now < deadline)
+        {
+            token.ThrowIfCancellationRequested();
+            if (!_robot.IsConnected)
+                throw new ParkingPreflightException("BLE отключён перед автоматическим определением положения робота.");
+
+            var dockSource = FreshDockEvidenceSource();
+            if (dockSource is not null)
+            {
+                _nodesWindow.AddComplexScenarioEvent(
+                    $"Автоопределение старта: робот на станции · {dockSource}");
+                return ParkingStartPosition.Docked;
+            }
+
+            var statusFresh = _lastSystemStatusAt is { } statusAt &&
+                              DateTimeOffset.Now - statusAt <= TimeSpan.FromSeconds(12);
+            var bmsFresh = _lastBmsSampleAt is { } bmsAt &&
+                           DateTimeOffset.Now - bmsAt <= TimeSpan.FromSeconds(12);
+            if (statusFresh || bmsFresh)
+            {
+                _nodesWindow.AddComplexScenarioEvent(
+                    "Автоопределение старта: робот перед станцией / зарядка не подтверждена");
+                return ParkingStartPosition.OutsideStation;
+            }
+
+            if (DateTimeOffset.Now >= nextProbe)
+            {
+                nextProbe = DateTimeOffset.Now.AddSeconds(2);
+                await _robot.RequestSystemSnapshotAsync();
+                await _robot.RequestAutomaticBmsPollAsync(token);
+            }
+            await Task.Delay(250, token);
+        }
+
+        // If no fresh telemetry arrived, let the existing dock preflight produce
+        // the detailed diagnostic instead of asking the operator for a guess.
+        _nodesWindow.AddComplexScenarioEvent(
+            "Автоопределение старта: свежих признаков нет, выполняю проверку дока");
+        return ParkingStartPosition.Docked;
+    }
+
     private async Task ConfirmInitialParkingDockAsync(int index, int count, int cycle,
         CancellationToken token)
     {
@@ -3676,6 +3721,10 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     {
         var index = 0;
         var allTargetsMet = true;
+        request = request with
+        {
+            ParkingStartPosition = await DetectParkingStartPositionAsync(token)
+        };
         for (var cycle = 1; cycle <= request.ParkingCycles; cycle++)
         {
             token.ThrowIfCancellationRequested();
