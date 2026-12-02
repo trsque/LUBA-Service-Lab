@@ -731,7 +731,7 @@ def check_project() -> None:
     assert '["LB2PL"] = Profile("LB2PL", "LUBA 3", 3' in profile_source
     assert 'Profiles.Keys.OrderByDescending(key => key.Length)' in profile_source
     assert 'code == "HM442" || code == "LB2PL"' in profile_source
-    assert 'profile.HardwareCode == "LB2PL"' in workspace
+    assert 'desired.HardwareCode, _robot.Profile.HardwareCode' in workspace
     assert 'if (!IsVisible) return;' in (
         ROOT / "src/LubaLinkInspector/NodesWindow.xaml.cs").read_text(encoding="utf-8")
 
