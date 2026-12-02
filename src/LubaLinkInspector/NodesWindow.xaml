@@ -3589,7 +3589,10 @@
                                   SelectionChanged="ErrorFilter_Changed"
                                   Style="{StaticResource ErrorFilterComboStyle}" ItemContainerStyle="{StaticResource ErrorFilterItemStyle}"
                                   ToolTip="Второй уровень фильтра: топ ошибок выбранного узла"/>
-                        <Button Grid.Column="4" Content="Сбросить фильтры" Style="{StaticResource SecondaryButtonStyle}" Padding="16,7" Click="ResetErrorFilters_Click"/>
+                        <Button Grid.Column="4" Content="Сбросить фильтры" Width="150" Height="40"
+                                VerticalAlignment="Center" HorizontalAlignment="Right"
+                                Style="{StaticResource SecondaryButtonStyle}" Padding="12,7"
+                                Click="ResetErrorFilters_Click"/>
                     </Grid>
                     <DataGrid x:Name="RobotErrorHistoryGrid" Grid.Row="3" LoadingRow="RobotErrorHistoryGrid_LoadingRow" AutoGenerateColumns="False" IsReadOnly="True"
                               Height="520" MinHeight="420" RowHeight="50" MinRowHeight="50" ColumnHeaderHeight="46" FontSize="16" CanUserResizeRows="True"
