@@ -9494,7 +9494,7 @@ public partial class NodesWindow : Window
         _suppressErrorFilterEvents = true;
         ErrorNodeFilterBox.ItemsSource = new[] { "Все узлы" }.Concat(prepared.Nodes).ToArray();
         ErrorNodeFilterBox.SelectedIndex = 0;
-        ErrorSeverityFilterBox.SelectedIndex = 0;
+        ErrorTopFilterBox.SelectedIndex = 0;
         _suppressErrorFilterEvents = false;
 
         _filteredErrorHistoryEntries = _errorHistoryEntries;
@@ -9617,24 +9617,22 @@ public partial class NodesWindow : Window
         var version = _errorHistoryVersion;
         var search = ErrorSearchBox?.Text?.Trim() ?? string.Empty;
         var node = ErrorNodeFilterBox?.SelectedItem?.ToString() ?? "Все узлы";
-        var severity = (ErrorSeverityFilterBox?.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Content?.ToString()
-                       ?? "Все события";
+        var topError = ErrorTopFilterBox?.SelectedItem?.ToString() ?? "Все ошибки";
+        UpdateTopErrorFilterOptions(node);
         var source = _errorHistoryEntries;
-        _ = FilterErrorsAsync(source, search, node, severity, version, token);
+        _ = FilterErrorsAsync(source, search, node, topError, version, token);
     }
 
     private async Task FilterErrorsAsync(IReadOnlyList<RobotErrorOccurrence> source, string search,
-        string node, string severity, int version, CancellationToken token)
+        string node, string topError, int version, CancellationToken token)
     {
         try
         {
             await Task.Delay(180, token);
+            var selectedCode = topError == "Все ошибки" ? null : topError.Split('·')[0].Trim();
             var filtered = await Task.Run(() => source.Where(entry =>
                 (node == "Все узлы" || ErrorNodeCategory(entry.Node) == node) &&
-                (severity == "Все события" ||
-                 severity == "Критические" && IsCriticalError(entry) ||
-                 severity == "Краши / рестарты" && IsCrashError(entry) ||
-                 severity == "Время не распознано" && entry.Time is null) &&
+                (selectedCode is null || entry.CodeText == selectedCode || entry.Code.ToString(CultureInfo.InvariantCulture) == selectedCode) &&
                 (search.Length == 0 || entry.CodeText.Contains(search, StringComparison.OrdinalIgnoreCase) ||
                  entry.Name.Contains(search, StringComparison.OrdinalIgnoreCase) ||
                  entry.Node.Contains(search, StringComparison.OrdinalIgnoreCase))).ToArray(), token);
@@ -9660,7 +9658,37 @@ public partial class NodesWindow : Window
         }
     }
 
+    private void UpdateTopErrorFilterOptions(string node)
+    {
+        if (ErrorTopFilterBox is null) return;
+        var options = _errorHistoryEntries
+            .Where(entry => node == "Все узлы" || ErrorNodeCategory(entry.Node) == node)
+            .GroupBy(entry => entry.CodeText)
+            .Select(group => group.OrderByDescending(entry => entry.Time).First())
+            .OrderByDescending(entry => _errorHistoryEntries.Count(entry => entry.CodeText == groupCode(entry)))
+            .ThenBy(entry => entry.CodeText)
+            .Take(12)
+            .Select(entry => $"{entry.CodeText} · {entry.Name}")
+            .ToArray();
+
+        _suppressErrorFilterEvents = true;
+        try
+        {
+            ErrorTopFilterBox.ItemsSource = new[] { "Все ошибки" }.Concat(options).ToArray();
+            ErrorTopFilterBox.SelectedIndex = 0;
+        }
+        finally { _suppressErrorFilterEvents = false; }
+
+        static string groupCode(RobotErrorOccurrence entry) => entry.CodeText;
+    }
+
     private void ResetErrorFilters_Click(object sender, RoutedEventArgs e) => ResetErrorView();
+
+    private void ErrorHistoryHeader_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        ResetErrorView();
+        e.Handled = true;
+    }
 
     private void ErrorTotalCard_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
@@ -9675,7 +9703,7 @@ public partial class NodesWindow : Window
         {
             ErrorSearchBox.Text = string.Empty;
             ErrorNodeFilterBox.SelectedIndex = 0;
-            ErrorSeverityFilterBox.SelectedIndex = 0;
+            ErrorTopFilterBox.SelectedIndex = 0;
             ErrorNodeBarsItems.SelectedItem = null;
             ErrorSelectedNodeText.Text = "Все узлы";
         }
