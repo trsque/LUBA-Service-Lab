@@ -41,6 +41,7 @@ public sealed class ErrorTimelineChart : FrameworkElement
     private const double PlotRight = 22;
     public int MaximumVisiblePoints { get; set; } = 1800;
     public event Action<RobotErrorOccurrence>? OccurrenceSelected;
+    public event Action<IReadOnlyList<RobotErrorOccurrence>>? ClusterSelected;
 
     public ErrorTimelineChart()
     {
@@ -195,7 +196,7 @@ public sealed class ErrorTimelineChart : FrameworkElement
             var x = plot.Left + plot.Width * fraction;
             var y = plot.Top + rowHeight * (nodeIndex + .5);
             var color = NodeColor(representative.Node, representative.Severity);
-            var radius = points.Length == 1 ? 7.2 : Math.Min(13.5, 9.2 + Math.Log(points.Length + 1, 2));
+            var radius = Math.Clamp(6.0 + 4.0 * Math.Sqrt(points.Length), 6.0, 34.0);
             var hovered = _hovered is not null && ReferenceEquals(_hovered.Points, points);
             if (hovered) radius += 2.5;
             dc.DrawEllipse(new SolidColorBrush(color), new WpfPen(MediaBrushes.White, hovered ? 2.0 : 1.15),
@@ -333,6 +334,7 @@ public sealed class ErrorTimelineChart : FrameworkElement
         }
         var hit = _hits.FirstOrDefault(item => item.Hit.Contains(p));
         if (hit is null || hit.Points.Count == 0) return;
+        ClusterSelected?.Invoke(hit.Points.Select(point => point.Occurrence).ToArray());
         OccurrenceSelected?.Invoke(hit.Points[^1].Occurrence);
         e.Handled = true;
     }
