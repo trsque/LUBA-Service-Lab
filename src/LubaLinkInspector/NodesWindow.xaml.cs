@@ -6140,7 +6140,7 @@ public partial class NodesWindow : Window
             !values.TryGetValue("current", out var current) ||
             !values.TryGetValue("level", out var soc)) return;
         var rawCurrent = current;
-        var bmsConfirmsCharge = values.TryGetValue("charge_state", out var chargeState) && chargeState > 0;
+        var bmsConfirmsCharge = values.TryGetValue("charge_state", out var chargeState) && chargeState >= 2;
         if (bmsConfirmsCharge && current < -0.10) current = Math.Abs(current);
         var phase = current > 0.10 ? "Зарядка" : current > 0.03 ? "Поддержание" :
             current < -0.10 ? "Разряд" : "Покой";
@@ -12566,7 +12566,7 @@ public partial class NodesWindow : Window
         var wheelActive = _wheelSpeeds.Values.Any(value => Math.Abs(value) > 0.02);
         var cutterActive = Math.Max(Math.Abs(_leftCutterSignedRpm), Math.Abs(_rightCutterSignedRpm)) > 100;
         var firmwareWorking = _lastRobotSystemStatus is 3 or 7 or 8;
-        var firmwareCharging = _lastRobotSystemStatus == 6 || _lastChargeState is > 0;
+        var firmwareCharging = _lastRobotSystemStatus == 6 || _lastChargeState is >= 2;
         var firmwareTransition = _lastRobotSystemStatus is 1 or 4 or 5;
         var signedCurrentText = _lastSignedBmsCurrent is { } amps
             ? $"{amps:+0.0;-0.0;0.0} A" : "— A";
