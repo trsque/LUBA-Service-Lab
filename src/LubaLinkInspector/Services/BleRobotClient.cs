@@ -1507,6 +1507,15 @@ public sealed class BleRobotClient : IAsyncDisposable
             var remaining = _pdt54Backoff.Remaining(DateTimeOffset.UtcNow);
             if (remaining > TimeSpan.Zero)
                 throw new InvalidOperationException($"PDT_INFO 54 backoff: повтор через {Math.Ceiling(remaining.TotalSeconds)} с.");
+
+            // Automatic module loading can start immediately after BLE connection,
+            // while the robot is still in LIVE mode. Ensure the service context first;
+            // otherwise the PDT_INFO 54 request may be transmitted but not answered.
+            await EnsurePdtModeCoreAsync(cancellationToken,
+                allowFieldObservation: true,
+                forceVerify: true,
+                priority: BleTxPriority.Service);
+
             await _operationGate.WaitAsync(cancellationToken);
             try
             {
