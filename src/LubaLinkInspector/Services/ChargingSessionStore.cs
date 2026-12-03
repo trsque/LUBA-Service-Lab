@@ -104,7 +104,7 @@ public sealed class ChargingSessionStore : IAsyncDisposable
         // Some firmware families expose charging with the opposite BMS sign. Normalize it only
         // when the BMS itself confirms a charge state; dock/system status alone is not proof,
         // because a parked robot may remain on the station while actually discharging.
-        var bmsConfirmsCharge = TryNumber(snapshot, "charge_state", out var chargeState) && chargeState > 0;
+        var bmsConfirmsCharge = TryNumber(snapshot, "charge_state", out var chargeState) && chargeState >= 2;
         if (bmsConfirmsCharge && current < -0.10) current = Math.Abs(current);
         var phase = current > 0.10 ? "Зарядка" : current > 0.03 ? "Поддержание" :
             current < -0.10 ? "Разряд" : robotSystemStatus == 6 ? "На станции, ток отсутствует" : "Покой";
