@@ -2615,7 +2615,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             throw new InvalidOperationException("Робот находится в рабочем/возвратном режиме. Сначала остановите штатную работу.");
         if (_wheelsStartedByApp || _cuttersStartedByApp || _lastWheelSpeedAbs is > 0.05 || _lastCutterRpm is > 100)
             throw new InvalidOperationException("Остановите все моторы перед стендовой калибровкой.");
-        if (_lastBmsChargeState is > 0 || _lastBmsCurrent is > 0.1)
+        if (_lastBmsChargeState is >= 1 || _lastBmsCurrent is > 0.1)
             throw new InvalidOperationException("Калибровка доступна только вне зарядки, при разряде BMS.");
 
         await StopDischargeLoadAsync();
@@ -6203,7 +6203,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         {
             var chargeStateConfirmed = double.TryParse(snapshot.Value("charge_state"),
                 System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture,
-                out var chargeState) && chargeState > 0;
+                out var chargeState) && chargeState >= 2;
             _lastBmsChargeState = chargeStateConfirmed ? chargeState : 0;
             var mode = chargeStateConfirmed || current > 0.1 ? "Заряжается" :
                 current < -0.1 ? "Разряжается" : "Покой";
