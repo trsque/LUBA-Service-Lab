@@ -3190,7 +3190,7 @@
                                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                                     <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
                                         <TextBlock x:Name="LiftTargetVisualText" Style="{StaticResource MetricValue}" Text="Цель 70 мм" Margin="0,0,24,0"/>
-                                        <TextBlock x:Name="LiftActualVisualText" Text="Фактически — мм" FontSize="18" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="LiftActualVisualText" Visibility="Collapsed" Text="Фактически — мм" FontSize="18" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
                                     </StackPanel>
                                     <Grid Grid.Row="1">
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="150"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
