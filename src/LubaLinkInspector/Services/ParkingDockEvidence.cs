@@ -18,9 +18,9 @@ public static class ParkingDockEvidence
         // A fresh full battery with near-zero current is the expected idle state
         // of a robot resting on its station. This evidence must precede the
         // generic non-charging interpretation, which otherwise reports outside.
-        if (Fresh(now, bmsAt) && bmsLevel is >= 99.5 and <= 100.0 &&
-            bmsCurrent is >= -0.15 and <= 0.15)
-            return "BMS 100% with current within ±0.15 A (docked)";
+        if (Fresh(now, bmsAt) && bmsLevel is >= 95.0 and <= 100.0 &&
+            bmsCurrent is >= -0.20 and <= 0.20)
+            return "BMS SOC ≥95% with current within ±0.20 A (docked)";
 
         // Measured incoming current is physical evidence even when a work-state
         // report says STANDBY. At full charge, zero current is valid only when
