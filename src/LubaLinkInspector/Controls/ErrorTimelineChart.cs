@@ -157,7 +157,9 @@ public sealed class ErrorTimelineChart : FrameworkElement
                 EstimateLabelWidth(tick.Primary, labelWidth: 0),
                 EstimateLabelWidth(tick.Secondary, labelWidth: 0));
             var availableWidth = Math.Max(12, (nextX - previousX) * .82);
-            var labelWidth = Math.Max(availableWidth, estimatedTextWidth);
+            // Never let an axis label box extend into its neighbours.
+            // Text is clipped/wrapped inside the available cell width instead.
+            var labelWidth = Math.Max(12, Math.Min(availableWidth, estimatedTextWidth));
             var labelHit = new Rect(Math.Clamp(x - labelWidth / 2, plot.Left, Math.Max(plot.Left, plot.Right - labelWidth)),
                 plot.Bottom + 5, labelWidth, 48);
             _axisLabelHits.Add(labelHit);
@@ -188,7 +190,9 @@ public sealed class ErrorTimelineChart : FrameworkElement
         DrawCenteredText(dc, "ДАТА / ВРЕМЯ", 10.5, plot.Left + plot.Width / 2, plot.Bottom + 59,
             MediaColor.FromRgb(120, 151, 185), 140);
 
-        var visible = _items.Where(item => item.Occurrence.Time >= start && item.Occurrence.Time <= end).ToArray();
+        // The end boundary belongs to the next period; including it creates a
+        // duplicate first label (for example 01 at both sides of the month).
+        var visible = _items.Where(item => item.Occurrence.Time >= start && item.Occurrence.Time < end).ToArray();
         var gridTicks = ticks.ToArray();
         var clustered = visible.GroupBy(item =>
         {
@@ -436,7 +440,7 @@ public sealed class ErrorTimelineChart : FrameworkElement
         else if (_level == 1)
         {
             var cursor = new DateTimeOffset(start.Year, start.Month, start.Day, 0, 0, 0, offset);
-            while (cursor <= end)
+            while (cursor < end)
             {
                 var local = cursor.ToLocalTime();
                 ticks.Add((cursor, local.ToString("dd", CultureInfo.InvariantCulture),
@@ -447,7 +451,7 @@ public sealed class ErrorTimelineChart : FrameworkElement
         else
         {
             var cursor = new DateTimeOffset(start.Year, start.Month, start.Day, start.Hour, 0, 0, offset);
-            while (cursor <= end)
+            while (cursor < end)
             {
                 var local = cursor.ToLocalTime();
                 ticks.Add((cursor, local.ToString("HH", CultureInfo.InvariantCulture),
