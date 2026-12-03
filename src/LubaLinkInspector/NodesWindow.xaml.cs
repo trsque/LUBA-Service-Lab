@@ -3716,16 +3716,6 @@ public partial class NodesWindow : Window
         LiftSpeedChart.Unit = "мм/с";
         LiftSpeedChart.MinimumSpan = 1;
         LiftSpeedChart.Configure(Series("liftSpeed", "Скорость", "#5CA9FF"));
-        LiftTemperatureChart.Unit = "°C";
-        LiftTemperatureChart.MinimumSpan = 2;
-        LiftTemperatureChart.Configure(
-            Series("liftTemperature", "Мотор", "#45D49D"),
-            Series("liftMosTemperature", "MOS", "#FFB648"));
-        SetTemperatureScale(LiftTemperatureChart);
-        LiftVoltageChart.Unit = "V";
-        LiftVoltageChart.MinimumSpan = 0.5;
-        LiftVoltageChart.Configure(Series("liftVoltage", "Напряжение", "#E879F9"));
-
         ChargingCurrentHistoryChart.Unit = "A";
         ChargingCurrentHistoryChart.MinimumSpan = 0.2;
         ChargingCurrentHistoryChart.Configure(Series("current", "Ток BMS", "#5CA9FF"));
@@ -6042,8 +6032,6 @@ public partial class NodesWindow : Window
     {
         foreach (var item in snapshot.Values) _latestLiftValues[item.Key] = item.Value;
         LiftCurrentChart.AddSample(time, PreserveSignedTelemetry(snapshot.Values));
-        LiftTemperatureChart.AddSample(time, snapshot.Values);
-        LiftVoltageChart.AddSample(time, snapshot.Values);
         LiftHeightChart.AddSample(time, PreserveSignedTelemetry(snapshot.Values));
         var current = snapshot.Value("extendedCurrent");
         var voltage = snapshot.Value("liftVoltage");
