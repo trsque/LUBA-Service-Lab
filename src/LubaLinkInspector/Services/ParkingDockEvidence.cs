@@ -42,7 +42,7 @@ public static class ParkingDockEvidence
         DateTimeOffset since, DateTimeOffset now,
         int? systemStatus, DateTimeOffset? systemStatusAt,
         double? bmsChargeState, DateTimeOffset? bmsAt) =>
-        Fresh(now, bmsAt) && bmsAt > since && bmsChargeState is 1;
+        Fresh(now, bmsAt) && bmsAt > since && bmsChargeState is 1 or 2;
 
     public static bool ObservedReturningAfter(DateTimeOffset since, DateTimeOffset now,
         int? systemStatus, DateTimeOffset? systemStatusAt) =>
