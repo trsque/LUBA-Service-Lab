@@ -31,11 +31,11 @@ Check(ParkingDockEvidence.ObservedOffDockAfter(since, now,
     null, null, 0, null, recent, 0.4, recent),
     "state 0 plus fresh wheel motion confirms departure");
 
-Check(ParkingDockEvidence.ConfirmedAfter(since, now, null, null, 1, null, recent),
+Check(ParkingDockEvidence.ConfirmedAfter(since, now, null, null, 1, recent),
     "state 1 confirms a new docking event");
-Check(ParkingDockEvidence.ConfirmedAfter(since, now, null, null, 2, null, recent),
+Check(ParkingDockEvidence.ConfirmedAfter(since, now, null, null, 2, recent),
     "state 2 confirms a new charging/docking event");
-Check(!ParkingDockEvidence.ConfirmedAfter(since, now, null, null, 0, null, recent),
+Check(!ParkingDockEvidence.ConfirmedAfter(since, now, null, null, 0, recent),
     "state 0 cannot confirm docking");
 
 Console.WriteLine("Parking state regression passed.");
