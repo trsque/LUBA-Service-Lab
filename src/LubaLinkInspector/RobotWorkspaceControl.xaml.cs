@@ -2159,16 +2159,29 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             $"Тест запущен · циклов {cycles} · шаг {stepMillimeters} мм · пауза {pauseSeconds} с");
         try
         {
+            // First establish the top reference point before counting cycle 1.
+            _nodesWindow.SetLiftCycleState(true,
+                $"Подготовка: выход на максимальную высоту {_liftMaximum} мм…");
+            await _robot.SetLiftHeightAsync(_liftMaximum);
+            await WaitForLiftTargetAsync(0, 1, 0, "Вверх", _liftMaximum, 0, 1, cancellationToken);
+            await Task.Delay(TimeSpan.FromSeconds(pauseSeconds), cancellationToken);
+
             for (var cycle = 1; cycle <= cycles; cycle++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                foreach (var height in BuildLiftHeights(_liftMinimum, _liftMaximum, stepMillimeters)
-                             .Concat(BuildLiftHeights(_liftMaximum, _liftMinimum, stepMillimeters).Skip(1)))
+                var downHeights = BuildLiftHeights(_liftMaximum, _liftMinimum, stepMillimeters).ToArray();
+                var upHeights = BuildLiftHeights(_liftMinimum, _liftMaximum, stepMillimeters).Skip(1).ToArray();
+                var points = downHeights.Concat(upHeights).ToArray();
+
+                for (var point = 0; point < points.Length; point++)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
+                    var height = points[point];
+                    var direction = height <= _liftMinimum ? "Вниз" : "Вверх";
                     _nodesWindow.SetLiftCycleState(true,
-                        $"Цикл {cycle}/{cycles}: положение {height} мм · шаг {stepMillimeters} мм…");
+                        $"Цикл {cycle}/{cycles}: {direction} · {height} мм · точка {point + 1}/{points.Length}");
                     await _robot.SetLiftHeightAsync(height);
+                    await WaitForLiftTargetAsync(0, 1, cycle, direction, height, point, points.Length, cancellationToken);
                     await Task.Delay(TimeSpan.FromSeconds(pauseSeconds), cancellationToken);
                 }
             }
