@@ -154,7 +154,8 @@ public sealed class ErrorTimelineChart : FrameworkElement
         {
             var fraction = Math.Clamp((tick.Time - start).TotalSeconds /
                                       Math.Max(.001, (end - start).TotalSeconds), 0, 1);
-            var x = plot.Left + plot.Width * fraction;
+            var cellShift = ticks.Count > 1 ? 1d / ticks.Count : 0.04d;
+            var x = plot.Left + plot.Width * Math.Min(1d, fraction + cellShift);
             dc.DrawLine(gridPen, new WpfPoint(x, plot.Top), new WpfPoint(x, plot.Bottom));
             dc.DrawLine(axisPen, new WpfPoint(x, plot.Bottom), new WpfPoint(x, plot.Bottom + 7));
 
@@ -241,7 +242,8 @@ public sealed class ErrorTimelineChart : FrameworkElement
             var tickTime = gridTicks.Length == 0 ? start : gridTicks[tickIndex].Time;
             var fraction = Math.Clamp((tickTime - start).TotalSeconds /
                                       Math.Max(.001, (end - start).TotalSeconds), 0, 1);
-            var x = plot.Left + plot.Width * fraction;
+            var cellShift = gridTicks.Length > 1 ? 1d / gridTicks.Length : 0.04d;
+            var x = plot.Left + plot.Width * Math.Min(1d, fraction + cellShift);
             var y = plot.Top + rowHeight * (nodeIndex + .5);
             var color = NodeColor(representative.Node, representative.Severity);
             var radius = Math.Clamp(6.0 + 4.0 * Math.Sqrt(points.Length), 6.0, 34.0);
