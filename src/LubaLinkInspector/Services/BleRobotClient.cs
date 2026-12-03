@@ -671,33 +671,8 @@ public sealed class BleRobotClient : IAsyncDisposable
         if (!IsConnected) throw new InvalidOperationException("Робот не подключён.");
         if (_wheelTestActive || _cuttingTestActive || _autoMapRunActive)
             throw new InvalidOperationException("PARK запрещён при активных сервисных испытаниях.");
-        // PARK must never be attempted while the diagnostic PDT session is latched.
-        // The previous implementation rejected the command immediately, which made
-        // a valid docked robot fail the parking test after a stale PDT probe.
         if (_pdtModeActive)
-        {
-            StateChanged?.Invoke("Парковка · обнаружен активный PDT, автоматически завершаю сервисный режим");
-            await SendPayloadAsync(
-                LubaProtocol.CreatePdtModeRequest(false, NextSequence()),
-                "Парковка · автоматический выход из PDT перед PARK");
-            _pdtModeActive = false;
-            string? mode = null;
-            try
-            {
-                mode = await SendMessageBusAndWaitAsync(
-                    LubaProtocol.CreatePdtModeStatusRequest(NextSequence()),
-                    "Парковка · проверка автоматического выхода из PDT", 83, 2, CancellationToken.None);
-            }
-            catch (InvalidOperationException error)
-            {
-                StateChanged?.Invoke($"Парковка · PDT status не ответил: {error.Message}");
-            }
-            if (string.Equals(mode?.Trim(), "pdt", StringComparison.OrdinalIgnoreCase))
-            {
-                _pdtModeActive = true;
-                throw new InvalidOperationException("PARK не отправлен: робот остаётся в сервисном режиме PDT после автоматического выхода.");
-            }
-        }
+            throw new InvalidOperationException("PARK не отправлен: сервисный режим PDT остаётся активным.");
         var now = DateTimeOffset.UtcNow;
         if (_serviceUndockCommandAt == DateTimeOffset.MinValue ||
             now < _serviceUndockCommandAt ||
