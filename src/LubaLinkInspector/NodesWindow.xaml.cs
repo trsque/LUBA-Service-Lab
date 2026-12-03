@@ -3693,15 +3693,7 @@ public partial class NodesWindow : Window
             Series("current", "Штатный ток", "#8294AA", "A", scaleGroup: "lift-current"),
             Series("extendedCurrent", "Прямой ток", "#45D49D", "A", scaleGroup: "lift-current"),
             Series("liftEstimatedCurrent", "Оценка BMS", "#5CA9FF", "A", scaleGroup: "lift-current"),
-            Series("liftTemperature", "Температура мотора", "#FFB648", "°C", scaleGroup: "lift-temperature", scaleMinimum: 0, scaleMaximum: 50),
-            Series("liftMosTemperature", "Температура MOS", "#E879F9", "°C", scaleGroup: "lift-temperature", scaleMinimum: 0, scaleMaximum: 50),
-            Series("liftVoltage", "Напряжение", "#7DD3FC", "V", scaleGroup: "lift-voltage"),
-            Series("liftRpm", "RPM", "#8BE0BB", "rpm", scaleGroup: "lift-rpm"),
-            Series("liftTargetRpm", "Target RPM", "#B4F06A", "rpm", scaleGroup: "lift-rpm"),
-            Series("liftPower", "Power", "#F472B6", "W", scaleGroup: "lift-power"),
-            Series("liftStatus", "Status", "#8294AA", null, false, ChartSeriesRenderMode.Step, true, scaleGroup: "lift-state"),
-            Series("liftError", "Error", "#FF6B77", null, false, ChartSeriesRenderMode.Step, true, scaleGroup: "lift-error"),
-            Series("liftErrorHigh", "ErrorHigh", "#E879F9", null, false, ChartSeriesRenderMode.Step, true, scaleGroup: "lift-error"));
+            Series("liftEstimatedCurrent", "Оценка BMS", "#5CA9FF", "A", scaleGroup: "lift-current"));
         LiftHeightChart.FixedMinimum = null;
         LiftHeightChart.FixedMaximum = null;
         LiftHeightChart.TickCount = 9;
