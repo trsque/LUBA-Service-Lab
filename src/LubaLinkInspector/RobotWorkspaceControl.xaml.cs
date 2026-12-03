@@ -4729,6 +4729,10 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                     if (_lastPacketReceivedAt <= packetBeforeReconnect)
                         throw new InvalidOperationException(
                             "Windows открыл GATT, но робот не вернул ни одного пакета телеметрии");
+                    // A reconnect creates a new BLE generation. The original connection-module
+                    // timer may already have stopped after its previous successful snapshot, so
+                    // explicitly arm the same guarded refresh used after a fresh connection.
+                    _nodesWindow.StartConnectionModulesAutoRefresh();
                     StartAutomaticPolling();
                     StartSystemMonitoring();
                     BeginPreferredRobotWifiCheck(Interlocked.Read(ref _connectedRobotGeneration));
