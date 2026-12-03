@@ -5962,19 +5962,25 @@ public partial class NodesWindow : Window
             }
         }
 
-        var currentSamples = PreserveSignedTelemetry(snapshot.Values);
-        // If height changes while the firmware returns literal 0, the current
-        // channel has not been validated; do not graph 0 as measured motor current.
-        if (Math.Abs(speed) >= 0.2 && actualCurrent == 0)
-            currentSamples.Remove("current");
+        // Keep the lift charts limited to channels that are actually defined and
+        // populated by the lift telemetry. Do not pass auxiliary placeholder
+        // fields (power/state/error/RPM/voltage/temperature) into the chart.
+        var currentSamples = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        if (actualCurrent is { } measuredCurrent &&
+            !(Math.Abs(speed) >= 0.2 && Math.Abs(measuredCurrent) < 0.0001))
+        {
+            currentSamples["current"] = measuredCurrent;
+        }
         if (currentSamples.Count > 0) LiftCurrentChart.AddSample(time, currentSamples);
         var target = LiftHeightSlider.Value;
-        var combined = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
-        foreach (var item in snapshot.Values) combined[item.Key] = item.Value;
-        combined["liftTarget"] = target;
-        combined["liftDelta"] = Math.Abs(target - height.Value);
-        combined["liftSpeed"] = speed;
-        combined["liftEstimatedCurrent"] = _estimatedLiftCurrent;
+        var combined = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["height"] = height.Value,
+            ["liftTarget"] = target,
+            ["liftDelta"] = Math.Abs(target - height.Value),
+            ["liftSpeed"] = speed,
+            ["liftEstimatedCurrent"] = _estimatedLiftCurrent
+        };
         LiftHeightChart.AddSample(time, combined);
         LiftSpeedChart.AddSample(time, new Dictionary<string, double> { ["liftSpeed"] = speed });
         LiftLiveSpeedText.Text = Math.Abs(speed) >= 0.2 ? $"{speed:+0.0;-0.0;0.0} мм/с" : "0.0 мм/с";
@@ -6031,8 +6037,18 @@ public partial class NodesWindow : Window
     private void ApplyExtendedLiftTelemetry(NodeTelemetrySnapshot snapshot, DateTimeOffset time)
     {
         foreach (var item in snapshot.Values) _latestLiftValues[item.Key] = item.Value;
-        LiftCurrentChart.AddSample(time, PreserveSignedTelemetry(snapshot.Values));
-        LiftHeightChart.AddSample(time, PreserveSignedTelemetry(snapshot.Values));
+        var extendedCurrentSamples = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        if (current is { } extendedMeasuredCurrent && Math.Abs(extendedMeasuredCurrent) > 0.01)
+            extendedCurrentSamples["extendedCurrent"] = extendedMeasuredCurrent;
+        if (extendedCurrentSamples.Count > 0)
+            LiftCurrentChart.AddSample(time, extendedCurrentSamples);
+        var extendedChartSamples = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        if (snapshot.Value("extendedHeight") is { } extendedHeight)
+            extendedChartSamples["height"] = extendedHeight;
+        if (current is { } extendedMeasuredCurrentForChart)
+            extendedChartSamples["current"] = extendedMeasuredCurrentForChart;
+        if (extendedChartSamples.Count > 0)
+            LiftHeightChart.AddSample(time, extendedChartSamples);
         var current = snapshot.Value("extendedCurrent");
         var voltage = snapshot.Value("liftVoltage");
         var temperature = snapshot.Value("liftTemperature") ?? TryTemperature(_latestLiftValues, "liftTemperature");
