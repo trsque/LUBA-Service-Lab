@@ -2036,20 +2036,54 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     {
         try
         {
-            // The cloud query is independent from BLE's long-running history service
-            // and must never block its telemetry lane.
+            // The first connection can expose robot memory before Mammotion Service
+            // has finished returning the cloud history. Keep the two-source load alive
+            // and retry the missing source automatically instead of requiring a button click.
             await Task.Delay(1500);
-            if (generation != Interlocked.Read(ref _connectedRobotGeneration) ||
-                !_robot.IsConnected || _hasErrorHistory) return;
             var name = _connectedDevice?.Name;
             if (string.IsNullOrWhiteSpace(name)) return;
-            await RefreshCombinedErrorHistoryAsync(name, showFailure: false, generation);
+
+            Exception? lastError = null;
+            for (var attempt = 1; attempt <= 4; attempt++)
+            {
+                if (generation != Interlocked.Read(ref _connectedRobotGeneration) ||
+                    !_robot.IsConnected ||
+                    !string.Equals(_connectedDevice?.Name, name, StringComparison.OrdinalIgnoreCase))
+                    return;
+
+                try
+                {
+                    await RefreshCombinedErrorHistoryAsync(name, showFailure: false, generation);
+
+                    // A partial result is useful, but it is not the completed automatic
+                    // load. Retry while one of the two sources is still unavailable.
+                    if (_latestRobotErrorHistory is not null &&
+                        _latestCloudErrorHistory is not null)
+                        return;
+                }
+                catch (Exception error)
+                {
+                    lastError = error;
+                }
+
+                if (attempt < 4)
+                {
+                    _nodesWindow.SetErrorHistoryStatus(
+                        $"История загружена не полностью, повторяю автоматический запрос ({attempt}/3)…");
+                    await Task.Delay(TimeSpan.FromSeconds(2 * attempt));
+                }
+            }
+
+            if (lastError is not null &&
+                generation == Interlocked.Read(ref _connectedRobotGeneration))
+                _nodesWindow.SetErrorHistoryStatus(
+                    "Автоматическая загрузка истории завершилась частично: " + lastError.Message, true);
         }
         catch (Exception error)
         {
             if (generation == Interlocked.Read(ref _connectedRobotGeneration))
                 _nodesWindow.SetErrorHistoryStatus(
-                    "Облачная история ещё не загружена: " + error.Message, true);
+                    "Автоматическая загрузка истории не завершена: " + error.Message, true);
         }
     }
 
