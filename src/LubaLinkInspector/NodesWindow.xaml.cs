@@ -3688,7 +3688,6 @@ public partial class NodesWindow : Window
         LiftHeightChart.Configure(
             Series("height", "Фактическая высота", "#45D49D", "мм", scaleGroup: "lift-position", scaleMinimum: 25, scaleMaximum: 70),
             Series("liftTarget", "Заданная высота", "#FFB648", "мм", scaleGroup: "lift-position", scaleMinimum: 25, scaleMaximum: 70),
-            Series("liftDelta", "Ошибка положения", "#FF6B77", "мм", scaleGroup: "lift-delta", criticalAbove: 3),
             Series("liftSpeed", "Скорость", "#5CA9FF", "мм/с", scaleGroup: "lift-speed"),
             Series("current", "Штатный ток", "#8294AA", "A", scaleGroup: "lift-current"),
             Series("extendedCurrent", "Прямой ток", "#45D49D", "A", scaleGroup: "lift-current"),
