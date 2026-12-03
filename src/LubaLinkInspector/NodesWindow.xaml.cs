@@ -6037,6 +6037,7 @@ public partial class NodesWindow : Window
     private void ApplyExtendedLiftTelemetry(NodeTelemetrySnapshot snapshot, DateTimeOffset time)
     {
         foreach (var item in snapshot.Values) _latestLiftValues[item.Key] = item.Value;
+        var current = snapshot.Value("extendedCurrent");
         var extendedCurrentSamples = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
         if (current is { } extendedMeasuredCurrent && Math.Abs(extendedMeasuredCurrent) > 0.01)
             extendedCurrentSamples["extendedCurrent"] = extendedMeasuredCurrent;
@@ -6049,7 +6050,6 @@ public partial class NodesWindow : Window
             extendedChartSamples["current"] = extendedMeasuredCurrentForChart;
         if (extendedChartSamples.Count > 0)
             LiftHeightChart.AddSample(time, extendedChartSamples);
-        var current = snapshot.Value("extendedCurrent");
         var voltage = snapshot.Value("liftVoltage");
         var temperature = snapshot.Value("liftTemperature") ?? TryTemperature(_latestLiftValues, "liftTemperature");
         var status = snapshot.Value("liftStatus");
