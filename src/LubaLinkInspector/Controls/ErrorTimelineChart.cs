@@ -34,6 +34,13 @@ public sealed class ErrorTimelineChart : FrameworkElement
     private DateTimeOffset? _selectedDay;
     private readonly List<HitTarget> _hits = [];
     private readonly List<Rect> _axisLabelHits = [];
+    private Rect _backHit;
+    private string CurrentLevelLabel => _level switch
+    {
+        0 => "ГОД / МЕСЯЦ",
+        1 => "МЕСЯЦ / ДЕНЬ",
+        _ => "ДЕНЬ / ЧАС"
+    };
     private HitTarget? _hovered;
     private readonly Popup _hoverPopup;
 
@@ -108,12 +115,20 @@ public sealed class ErrorTimelineChart : FrameworkElement
             new Rect(0, 0, Math.Max(0, ActualWidth), Math.Max(0, ActualHeight)), 8, 8);
         _hits.Clear();
         _axisLabelHits.Clear();
+        _backHit = Rect.Empty;
 
         if (_items.Count == 0 || _minimum is null || _maximum is null || _nodes.Count == 0)
         {
             DrawText(dc, "Нет событий с распознанным временем", 13, new WpfPoint(18, 18),
                 MediaColor.FromRgb(130, 148, 170), 420);
             return;
+        }
+
+        DrawText(dc, $"Уровень: {CurrentLevelLabel}", 12, new WpfPoint(14, 10), MediaColor.FromRgb(221, 237, 252), 160);
+        if (_level > 0)
+        {
+            _backHit = new Rect(170, 6, 28, 24);
+            DrawText(dc, "←", 20, new WpfPoint(174, 5), MediaColor.FromRgb(69, 212, 157), 24);
         }
 
         const double top = 34;
@@ -187,7 +202,7 @@ public sealed class ErrorTimelineChart : FrameworkElement
                 DrawCenteredText(dc, tick.Secondary, labelWidth < 58 ? 8.6 : 9.6, x, plot.Bottom + 27,
                     MediaColor.FromRgb(221, 237, 252), labelWidth - 6);
         }
-        DrawCenteredText(dc, "ДАТА / ВРЕМЯ", 10.5, plot.Left + plot.Width / 2, plot.Bottom + 59,
+        DrawCenteredText(dc, CurrentLevelLabel, 10.5, plot.Left + plot.Width / 2, plot.Bottom + 59,
             MediaColor.FromRgb(120, 151, 185), 140);
 
         // The end boundary belongs to the next period; including it creates a
@@ -356,8 +371,21 @@ public sealed class ErrorTimelineChart : FrameworkElement
     private void OnMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         var p = e.GetPosition(this);
+        if (_backHit.Contains(p) && _level > 0)
+        {
+            if (_level == 2) { _level = 1; _selectedDay = null; }
+            else { _level = 0; _selectedMonth = null; }
+            _zoom = 1; _center = .5; _hovered = null; CloseHoverPopup(); InvalidateVisual();
+            e.Handled = true;
+            return;
+        }
         var plotTop = 34.0;
         var plotBottom = Math.Max(plotTop + 40, ActualHeight - 94);
+        if (_backHit.Contains(p))
+        {
+            Cursor = WpfCursors.Hand;
+            return;
+        }
         if (_axisLabelHits.Any(label => label.Contains(p)) ||
             (p.X >= PlotLeft && p.X <= ActualWidth - PlotRight && p.Y >= plotBottom && p.Y <= ActualHeight - 4))
         {
@@ -432,7 +460,7 @@ public sealed class ErrorTimelineChart : FrameworkElement
             while (cursor < end)
             {
                 var local = cursor.ToLocalTime();
-                ticks.Add((cursor, local.ToString("MM.yyyy", CultureInfo.InvariantCulture),
+                ticks.Add((cursor, MonthLabel(local.Month),
                     local.ToString("yyyy", CultureInfo.InvariantCulture)));
                 cursor = cursor.AddMonths(1);
             }
@@ -462,19 +490,26 @@ public sealed class ErrorTimelineChart : FrameworkElement
         return ticks;
     }
 
+    private static string MonthLabel(int month) => new[] { "", "ЯНВ", "ФЕВ", "МАР", "АПР", "МАЙ", "ИЮН", "ИЮЛ", "АВГ", "СЕН", "ОКТ", "НОЯ", "ДЕК" }[month];
+
     private static MediaColor NodeColor(string node, string severity)
     {
-        var key = node.ToLowerInvariant();
-        var baseColor = key.Contains("wheel") || key.Contains("chassis") ? MediaColor.FromRgb(64, 190, 255)
-            : key.Contains("blade") || key.Contains("cutter") ? MediaColor.FromRgb(255, 142, 72)
-            : key.Contains("lift") ? MediaColor.FromRgb(184, 128, 255)
-            : key.Contains("battery") || key.Contains("bms") ? MediaColor.FromRgb(69, 212, 157)
-            : key.Contains("rtk") || key.Contains("position") ? MediaColor.FromRgb(255, 202, 84)
-            : MediaColor.FromRgb(190, 207, 226);
-        if (severity.Equals("critical", StringComparison.OrdinalIgnoreCase)) return MediaColor.FromRgb(255, 74, 91);
-        if (severity.Equals("error", StringComparison.OrdinalIgnoreCase)) return Blend(baseColor, MediaColor.FromRgb(255, 107, 119), .35);
-        if (severity.Equals("warning", StringComparison.OrdinalIgnoreCase)) return Blend(baseColor, MediaColor.FromRgb(255, 182, 72), .25);
-        return baseColor;
+        var palette = new[]
+        {
+            MediaColor.FromRgb(64, 190, 255), MediaColor.FromRgb(255, 142, 72),
+            MediaColor.FromRgb(184, 128, 255), MediaColor.FromRgb(69, 212, 157),
+            MediaColor.FromRgb(255, 202, 84), MediaColor.FromRgb(255, 105, 180),
+            MediaColor.FromRgb(120, 220, 190), MediaColor.FromRgb(155, 175, 255)
+        };
+        var hash = Math.Abs(StringComparer.OrdinalIgnoreCase.GetHashCode(node)) % palette.Length;
+        var color = palette[hash];
+        return severity.ToLowerInvariant() switch
+        {
+            "critical" => Blend(color, MediaColor.FromRgb(255, 74, 91), .45),
+            "error" => Blend(color, MediaColor.FromRgb(255, 107, 119), .20),
+            "warning" => Blend(color, MediaColor.FromRgb(255, 182, 72), .18),
+            _ => color
+        };
     }
 
     private static MediaColor Blend(MediaColor a, MediaColor b, double amount) =>
