@@ -3257,12 +3257,6 @@
                         <GroupBox Visibility="Collapsed" Header="Скорость и направление перемещения — вычисляется по изменению высоты">
                             <controls:RealtimeChart x:Name="LiftSpeedChart" Height="285" />
                         </GroupBox>
-                        <GroupBox Header="Температуры мотора и MOSFET">
-                            <controls:RealtimeChart x:Name="LiftTemperatureChart" Height="285" />
-                        </GroupBox>
-                        <GroupBox Header="Напряжение подъёмного мотора">
-                            <controls:RealtimeChart x:Name="LiftVoltageChart" Height="285" />
-                        </GroupBox>
                       </StackPanel>
                     </ScrollViewer>
                 </Grid>
