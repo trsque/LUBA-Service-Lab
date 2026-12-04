@@ -136,7 +136,18 @@ public sealed class ErrorTimelineChart : FrameworkElement
         var plot = new Rect(PlotLeft, top, Math.Max(20, ActualWidth - PlotLeft - PlotRight),
             Math.Max(40, ActualHeight - top - bottom));
         var (start, end) = GetLevelRange();
-        var total = Math.Max(1, (end - start).TotalSeconds);
+        var division = _level switch
+        {
+            0 => TimeSpan.FromMonths(1),
+            1 => TimeSpan.FromDays(1),
+            _ => TimeSpan.FromHours(1)
+        };
+        // Keep one complete grid division of empty scale on both sides. The same
+        // padded domain is used by ticks and points, so the last point cannot
+        // collapse onto the right boundary.
+        var scaleStart = start - division;
+        var scaleEnd = end + division;
+        var scaleSeconds = Math.Max(1, (scaleEnd - scaleStart).TotalSeconds);
 
         var gridPen = new WpfPen(new SolidColorBrush(MediaColor.FromRgb(31, 49, 73)), 1);
         var rowHeight = plot.Height / Math.Max(1, _nodes.Count);
@@ -150,23 +161,23 @@ public sealed class ErrorTimelineChart : FrameworkElement
         var axisPen = new WpfPen(new SolidColorBrush(MediaColor.FromRgb(92, 122, 154)), 1.4);
         dc.DrawLine(axisPen, new WpfPoint(plot.Left, plot.Bottom), new WpfPoint(plot.Right, plot.Bottom));
         var ticks = BuildAxisTicks(start, end);
+        dc.DrawLine(gridPen, new WpfPoint(plot.Left, plot.Top), new WpfPoint(plot.Left, plot.Bottom));
+        dc.DrawLine(gridPen, new WpfPoint(plot.Right, plot.Top), new WpfPoint(plot.Right, plot.Bottom));
         foreach (var tick in ticks)
         {
-            var fraction = Math.Clamp((tick.Time - start).TotalSeconds /
-                                      Math.Max(.001, (end - start).TotalSeconds), 0, 1);
-            var cellShift = ticks.Count > 1 ? 1d / ticks.Count : 0.04d;
-            var x = plot.Left + plot.Width * Math.Min(1d, fraction + cellShift);
+            var fraction = Math.Clamp((tick.Time - scaleStart).TotalSeconds / scaleSeconds, 0, 1);
+            var x = plot.Left + plot.Width * fraction;
             dc.DrawLine(gridPen, new WpfPoint(x, plot.Top), new WpfPoint(x, plot.Bottom));
             dc.DrawLine(axisPen, new WpfPoint(x, plot.Bottom), new WpfPoint(x, plot.Bottom + 7));
 
             var tickIndex = ticks.TakeWhile(candidate => !candidate.Equals(tick)).Count();
             var previousX = tickIndex > 0
-                ? plot.Left + plot.Width * Math.Clamp((ticks[tickIndex - 1].Time - start).TotalSeconds /
-                    Math.Max(.001, (end - start).TotalSeconds), 0, 1)
+                ? plot.Left + plot.Width * Math.Clamp((ticks[tickIndex - 1].Time - scaleStart).TotalSeconds /
+                    scaleSeconds, 0, 1)
                 : plot.Left;
             var nextX = tickIndex + 1 < ticks.Count
-                ? plot.Left + plot.Width * Math.Clamp((ticks[tickIndex + 1].Time - start).TotalSeconds /
-                    Math.Max(.001, (end - start).TotalSeconds), 0, 1)
+                ? plot.Left + plot.Width * Math.Clamp((ticks[tickIndex + 1].Time - scaleStart).TotalSeconds /
+                    scaleSeconds, 0, 1)
                 : plot.Right;
             // Keep a visible gap between neighbouring boxes at every zoom level.
             var estimatedTextWidth = Math.Max(
