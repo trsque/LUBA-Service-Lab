@@ -1239,7 +1239,10 @@
                                     </UniformGrid>
                                     <TextBlock Margin="0,0,0,8" FontSize="11" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
                                                Text="Время планируется как дистанция / заданная скорость. Остановка — по измеренному WLine колёс; путь остаётся оценочным."/>
-                                    <Button Tag="ParkingCharge" Content="Запустить циклический тест парковки" Click="StartComplexScenarioButton_Click" />
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Tag="ParkingCharge" Width="230" Content="Запустить циклический тест парковки" Click="StartComplexScenarioButton_Click" />
+                                        <Button x:Name="ParkingCancelButton" Width="150" Margin="8,0,0,0" Content="ОТМЕНА" Background="{StaticResource ErrorBrush}" IsEnabled="False" Click="ParkingCancelButton_Click" />
+                                    </StackPanel>
                                 </StackPanel>
                             </Border>
                         <UniformGrid Columns="5" Margin="0,0,0,10">
