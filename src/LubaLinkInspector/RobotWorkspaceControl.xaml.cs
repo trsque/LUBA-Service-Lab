@@ -3725,7 +3725,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 if (!_robot.IsConnected)
                     throw new InvalidOperationException("Нет BLE-связи перед командой PARK.");
                 parkRequestedAt = DateTimeOffset.Now;
-                await _robot.ReturnToDockAfterServiceUndockAsync();
+                await _robot.ReturnToDockAsync();
                 _nodesWindow.AddComplexScenarioEvent(
                     $"{parkRequestedAt:HH:mm:ss.fff} · цикл {cycle} · PARK TX отправлен из внешнего положения");
             });
