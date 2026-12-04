@@ -10137,6 +10137,7 @@ public partial class NodesWindow : Window
         ComplexScenarioConclusionText.Text = "Сценарий выполняется. Все полученные точки сохраняются в протокол независимо от частоты перерисовки.";
         ComplexScenarioProgress.Value = 0;
         StopComplexScenarioButton.IsEnabled = true;
+        ParkingCancelButton.IsEnabled = request.Kind == ComplexScenarioKind.ParkingCharge;
         StopComplexScenarioButton.Content = request.Kind == ComplexScenarioKind.ParkingCharge
             ? "ОТМЕНИТЬ МОНИТОРИНГ" : "НЕМЕДЛЕННО ОСТАНОВИТЬ";
         StopComplexScenarioButton.ToolTip = request.Kind == ComplexScenarioKind.ParkingCharge
@@ -10282,6 +10283,7 @@ public partial class NodesWindow : Window
             verdict == "PASS" ? "AccentBrush" : verdict == "ОТМЕНЁН" ? "WarnBrush" : "ErrorBrush");
         ComplexScenarioConclusionText.Text = $"{_activeComplexRun.Conclusion}\n\nПротокол: {path}";
         StopComplexScenarioButton.IsEnabled = false;
+        ParkingCancelButton.IsEnabled = false;
         StopComplexScenarioButton.Content = "НЕМЕДЛЕННО ОСТАНОВИТЬ";
         StopComplexScenarioButton.ToolTip = null;
         SetComplexScenarioButtonsEnabled(true);
@@ -10777,6 +10779,27 @@ public partial class NodesWindow : Window
         StopComplexScenarioButton.IsEnabled = false;
         ComplexScenarioStatusText.Text = "Запрошена безопасная остановка всех этапов…";
         if (StopComplexScenarioRequested is not null) await StopComplexScenarioRequested();
+    }
+
+    private async void ParkingCancelButton_Click(object sender, RoutedEventArgs e)
+    {
+        ParkingCancelButton.IsEnabled = false;
+        if (StopComplexScenarioRequested is not null) await StopComplexScenarioRequested();
+        ResetParkingTestUi();
+    }
+
+    private void ResetParkingTestUi()
+    {
+        ParkingStageGrid.ItemsSource = null;
+        ParkingLiveStageText.Text = "Тест отменён. Готов к запуску.";
+        ParkingLiveDetailsText.Text = "Счётчики и состояние парковочного цикла сброшены.";
+        ParkingDockLiveText.Text = "ОЖИДАНИЕ";
+        ParkingChargeLiveText.Text = "ОЖИДАНИЕ";
+        ParkingSocLiveText.Text = "—";
+        ParkingCurrentLiveText.Text = "—";
+        ParkingVoltageLiveText.Text = "—";
+        ParkingDedicatedStatusText.Text = "Готов к запуску.";
+        ParkingDedicatedProgress.Value = 0;
     }
 
     private async void SyncButton_Click(object sender, RoutedEventArgs e) => await InvokeAsync(SyncRequested);
