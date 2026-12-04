@@ -5962,6 +5962,10 @@ public partial class NodesWindow : Window
         {
             currentSamples["current"] = measuredCurrent;
         }
+        // Once the lift has stopped, the previous telemetry sample must not remain
+        // displayed as if the motor were still consuming current.
+        if (currentSamples.Count == 0 && Math.Abs(speed) < 0.2)
+            currentSamples["current"] = 0;
         if (currentSamples.Count > 0) LiftCurrentChart.AddSample(time, currentSamples);
         var target = LiftHeightSlider.Value;
         var combined = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase)
@@ -5975,7 +5979,9 @@ public partial class NodesWindow : Window
         LiftHeightChart.AddSample(time, combined);
         LiftSpeedChart.AddSample(time, new Dictionary<string, double> { ["liftSpeed"] = speed });
         LiftLiveSpeedText.Text = Math.Abs(speed) >= 0.2 ? $"{speed:+0.0;-0.0;0.0} мм/с" : "0.0 мм/с";
-        LiftLiveCurrentText.Text = actualCurrent is { } liveCurrent ? $"{liveCurrent:+0.00;-0.00;0.00} A" : "— A";
+        LiftLiveCurrentText.Text = Math.Abs(speed) >= 0.2 && actualCurrent is { } liveCurrent
+            ? $"{liveCurrent:+0.00;-0.00;0.00} A"
+            : "0.00 A";
         _lastLiftHeight = height;
         _lastLiftAt = time;
         LiftPositionNodeText.Text = $"Факт {height:0.0} мм · цель {target:0.0} мм · Δ {Math.Abs(target - height.Value):0.0} мм\n{_liftDirection}" +
