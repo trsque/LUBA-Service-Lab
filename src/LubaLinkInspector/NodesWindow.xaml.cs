@@ -4857,12 +4857,16 @@ public partial class NodesWindow : Window
             $"FW/HW: {Raw("softwareVer", "softwarever")}/{Raw("hardwareVer", "hardwarever")}\n" +
             $"ChemID: {Raw("chem_id", "ChemID", "chemid")} · Battery FW ID: {Raw("firmware_identify", "bat_fw_identfy", "bat_fw_identify")}";
 
-        // Keep this card strictly raw: these fields are the BMS/AFE measurements,
-        // not derived charger estimates. Main current is the pack current field;
-        // AFE current is the module-level AFE reading.
+        // Keep the source values visible and additionally expose the requested
+        // combined current: AFE module current plus the main BMS current.
+        var afeCurrent = Num("afe_current", "AFE_Cur", "afe_cur");
+        var mainCurrent = Num("current", "bat_current");
+        var combinedCurrent = afeCurrent is { } afe && mainCurrent is { } main
+            ? afe + main : (double?)null;
         BatteryChargeStateText.Text =
-            $"AFE current (module): {Raw("afe_current", "AFE_Cur", "afe_cur")} RAW\n" +
-            $"Main current: {Raw("current", "bat_current")} RAW\n" +
+            $"AFE current (module): {Format(afeCurrent, "+0.00;-0.00;0.00")} RAW\n" +
+            $"Main current: {Format(mainCurrent, "+0.00;-0.00;0.00")} RAW\n" +
+            $"AFE + Main current: {Format(combinedCurrent, "+0.00;-0.00;0.00")} RAW\n" +
             $"AFE voltage: {Raw("afe_voltage", "AFE_Volt", "afe_volt")} RAW\n" +
             $"Charge plug flag: {Raw("charge_plug_flag")} RAW\n" +
             $"Charge voltage: {Raw("charge_voltage")} RAW";
