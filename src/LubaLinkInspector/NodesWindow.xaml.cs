@@ -1638,10 +1638,12 @@ public partial class NodesWindow : Window
 
     public void StartConnectionModulesAutoRefresh()
     {
-        _connectionModulesAutoRefreshArmed = true;
-        _connectionModulesAutoRefreshStartedAt = DateTimeOffset.Now;
+        // Connection & Modules is explicitly user-triggered. Do not start a
+        // background timer when the robot connects; the manual button owns the
+        // retry loop and keeps requesting until a fresh snapshot is received.
+        _connectionModulesAutoRefreshArmed = false;
+        _connectionModulesAutoRefreshStartedAt = DateTimeOffset.MinValue;
         _connectionModulesAutoRefreshTimer.Stop();
-        _connectionModulesAutoRefreshTimer.Start();
     }
 
     public void StopConnectionModulesAutoRefresh()
@@ -1705,33 +1707,44 @@ public partial class NodesWindow : Window
         MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
         try
         {
-            await ConnectCheckingRequested.Invoke();
-            // The BLE waiter may complete before the WPF snapshot callback reaches
-            // the dispatcher. Drain its queued application before freezing the table.
-            await Task.Delay(250);
-            await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Background);
-            if (_lastMamoSuiteConnectivityAt is not { } receivedAt ||
-                receivedAt < _connectCheckingCaptureStartedAt)
+            var attempt = 0;
+            while (ConnectCheckingRequested is not null)
             {
+                attempt++;
+                _connectCheckingCaptureStartedAt = DateTimeOffset.Now;
                 MamoSuiteConnectivityStatusText.Text =
-                    "PDT_INFO 54: нет новых распознанных PDT_* строк. Проверяем отдельные заводские команды.";
+                    $"MANUAL Connect Checking · read-only PDT_INFO 54 · запрос {attempt}…";
+                try
+                {
+                    await ConnectCheckingRequested.Invoke();
+                    // The BLE waiter may complete before the WPF snapshot callback reaches
+                    // the dispatcher. Drain its queued application before checking evidence.
+                    await Task.Delay(250);
+                    await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Background);
+                    if (_lastMamoSuiteConnectivityAt is { } receivedAt &&
+                        receivedAt >= _connectCheckingCaptureStartedAt)
+                    {
+                        break;
+                    }
+                    MamoSuiteConnectivityStatusText.Text =
+                        $"PDT_INFO 54: нет новых данных, повторяем запрос ({attempt})…";
+                }
+                catch (TimeoutException error)
+                {
+                    MamoSuiteConnectivityStatusText.Text =
+                        $"PDT_INFO 54 NO RESPONSE, повторяем запрос ({attempt})… {error.Message}";
+                }
+                catch (Exception error)
+                {
+                    MamoSuiteConnectivityStatusText.Text =
+                        $"Connect Checking не завершён, повторяем запрос ({attempt})… {error.Message}";
+                }
                 MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
+                // Give the BLE stack a short recovery window before retrying. The
+                // loop ends naturally when the robot disconnects and the request
+                // handler is detached.
+                await Task.Delay(750);
             }
-        }
-        catch (TimeoutException error)
-        {
-            // NO RESPONSE never turns prior hardware rows into fake module failures.
-            // Other live diagnostics continue independently outside this frozen table.
-            MamoSuiteConnectivityStatusText.Text =
-                "PDT_INFO 54 NO RESPONSE · проверка заводских критериев будет продолжена по подтверждённым READ-ONLY OEM-командам. " +
-                "При отсутствии заводского критерия PASS/FAIL не присваивается. " + error.Message;
-            MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
-        }
-        catch (Exception error)
-        {
-            MamoSuiteConnectivityStatusText.Text =
-                $"Connect Checking не завершён: {error.Message}";
-            MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource("ErrorBrush");
         }
         finally
         {
