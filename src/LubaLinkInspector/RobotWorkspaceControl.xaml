@@ -7,10 +7,29 @@
         <!-- Compact OEM sidebar only for the robot workspace, not global buttons. -->
         <Style x:Key="ServiceSidebarButtonStyle" TargetType="Button"
                BasedOn="{StaticResource NavigationButtonStyle}">
-            <Setter Property="Padding" Value="12,8"/>
-            <Setter Property="Margin" Value="0,0,0,2"/>
-            <Setter Property="MinHeight" Value="34"/>
-            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="Padding" Value="12,9"/>
+            <Setter Property="Margin" Value="0,0,0,3"/>
+            <Setter Property="MinHeight" Value="38"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Style.Triggers>
+                <!-- Section colours make the large leading glyphs easy to scan. -->
+                <Trigger Property="Tag" Value="monitor"><Setter Property="Foreground" Value="#63D7A7"/></Trigger>
+                <Trigger Property="Tag" Value="systems"><Setter Property="Foreground" Value="#4CB8FF"/></Trigger>
+                <Trigger Property="Tag" Value="positioning"><Setter Property="Foreground" Value="#4CB8FF"/></Trigger>
+                <Trigger Property="Tag" Value="history"><Setter Property="Foreground" Value="#FFB454"/></Trigger>
+                <Trigger Property="Tag" Value="testing"><Setter Property="Foreground" Value="#FFB454"/></Trigger>
+                <Trigger Property="Tag" Value="parking"><Setter Property="Foreground" Value="#FFB454"/></Trigger>
+                <Trigger Property="Tag" Value="stress"><Setter Property="Foreground" Value="#FFB454"/></Trigger>
+                <Trigger Property="Tag" Value="charging"><Setter Property="Foreground" Value="#FFB454"/></Trigger>
+                <Trigger Property="Tag" Value="discharge"><Setter Property="Foreground" Value="#FFB454"/></Trigger>
+                <Trigger Property="Tag" Value="wheel"><Setter Property="Foreground" Value="#FFB454"/></Trigger>
+                <Trigger Property="Tag" Value="cutting"><Setter Property="Foreground" Value="#FFB454"/></Trigger>
+                <Trigger Property="Tag" Value="lift"><Setter Property="Foreground" Value="#FFB454"/></Trigger>
+                <Trigger Property="Tag" Value="forensic"><Setter Property="Foreground" Value="#C28CFF"/></Trigger>
+                <Trigger Property="Tag" Value="ai"><Setter Property="Foreground" Value="#C28CFF"/></Trigger>
+                <Trigger Property="Tag" Value="mamosuite"><Setter Property="Foreground" Value="#C28CFF"/></Trigger>
+            </Style.Triggers>
         </Style>
 
         <!-- The stock Windows ComboBox theme can ignore a dark Background and
