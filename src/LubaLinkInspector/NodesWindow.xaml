@@ -2067,7 +2067,7 @@
                                 <StackPanel>
                                     <TextBlock Style="{StaticResource MetricTitle}" Text="↔  ЗАРЯД И ЦЕПЬ"/>
                                     <TextBlock x:Name="BatteryChargeStateText" FontFamily="Consolas" FontSize="13" TextWrapping="Wrap"
-                                               Text="Charge state —&#x0a;CFET/DFET —&#x0a;Max charge/discharge —&#x0a;Flags —"/>
+                                               Text="AFE current (module) —&#x0a;Main current —&#x0a;AFE voltage —&#x0a;Charge plug flag —&#x0a;Charge voltage —"/>
                                 </StackPanel>
                             </Border>
                         </UniformGrid>
