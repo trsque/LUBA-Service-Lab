@@ -1666,11 +1666,8 @@ public partial class NodesWindow : Window
         // The same guarded request as the manual button is used, so no overlapping
         // BLE requests or stale PASS/FAIL results can be created.
         if (!_connectionModulesAutoRefreshArmed) return;
-        if (HasConnectionModuleData())
-        {
-            StopConnectionModulesAutoRefresh();
-            return;
-        }
+        // Keep polling for the whole BLE session. A previous successful snapshot
+        // proves only that one request worked; it must not disable later health checks.
         if (_connectionModulesAutoRefreshBusy || _connectCheckingBusy || ConnectCheckingRequested is null)
             return;
 
