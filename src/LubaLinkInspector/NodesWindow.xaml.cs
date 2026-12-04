@@ -5936,7 +5936,7 @@ public partial class NodesWindow : Window
                 _liftDirection = direction;
             }
             else if (_liftDirection != "Остановлен" && _lastLiftMotionAt is { } motionAt &&
-                     time - motionAt <= TimeSpan.FromSeconds(2.5))
+                     time - motionAt <= TimeSpan.FromMilliseconds(550))
             {
                 // Hold the last valid non-zero speed through duplicate/stale height
                 // packets. A brief telemetry plateau is not a physical stop.
