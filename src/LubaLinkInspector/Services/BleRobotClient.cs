@@ -1001,10 +1001,11 @@ public sealed class BleRobotClient : IAsyncDisposable
                     }
                 }
                 if (!pageReceived) noGrowth++;
-                // If the protocol gives an explicit total count, do not stop after the first
-                // valid packet: keep reading until all declared records are accumulated.
-                if (declaredCount is { } expected && expected >= 0 && entries.Count >= expected) break;
-                // Otherwise stop only after two unanswered/unchanged windows.
+                // declaredCount is a device-reported buffer hint, not a proof that no
+                // further windows exist. Some firmware reports only the currently visible
+                // window while subsequent get_errorcode requests expose older records.
+                // Never stop merely because the hint was reached: continue until two
+                // unanswered/unchanged windows so no historical events are discarded.
                 if (noGrowth >= 2) break;
                 await Task.Delay(160, cancellationToken);
             }
