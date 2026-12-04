@@ -138,7 +138,7 @@ public sealed class ErrorTimelineChart : FrameworkElement
         var (start, end) = GetLevelRange();
         var division = _level switch
         {
-            0 => TimeSpan.FromMonths(1),
+            0 => end - end.AddMonths(-1),
             1 => TimeSpan.FromDays(1),
             _ => TimeSpan.FromHours(1)
         };
