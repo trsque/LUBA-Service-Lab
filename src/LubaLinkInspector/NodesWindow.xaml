@@ -3160,7 +3160,7 @@
                                     <Button x:Name="StopLiftCycleButton" Content="Остановить" Background="{StaticResource ErrorBrush}"
                                             IsEnabled="False" Click="StopLiftCycleButton_Click" />
                                 </StackPanel>
-                                <Border Grid.ColumnSpan="5" x:Name="LiftCycleStatusCard" Visibility="{Binding ElementName=LiftCycleStatusBorder, Path=Visibility}" Background="#16243A" BorderBrush="#2A4261" BorderThickness="1" CornerRadius="9" Padding="12" Margin="0,12,0,0">
+                                <Border Grid.ColumnSpan="5" x:Name="LiftCycleStatusCard" Visibility="Collapsed" Background="#16243A" BorderBrush="#2A4261" BorderThickness="1" CornerRadius="9" Padding="12" Margin="0,12,0,0">
                                     <TextBlock Text="{Binding ElementName=LiftCycleStatusText, Path=Text}" TextWrapping="Wrap" />
                                 </Border>
                             </Grid>
