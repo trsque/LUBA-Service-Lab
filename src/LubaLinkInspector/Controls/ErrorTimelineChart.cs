@@ -249,12 +249,9 @@ public sealed class ErrorTimelineChart : FrameworkElement
                 1 => (int)(eventTime.Date - start.Date).TotalDays,
                 _ => (int)(eventTime - start).TotalHours
             };
-            var tickIndex = Math.Clamp(bucket, 0, Math.Max(0, gridTicks.Length - 1));
-            var tickTime = gridTicks.Length == 0 ? start : gridTicks[tickIndex].Time;
-            var fraction = Math.Clamp((tickTime - start).TotalSeconds /
-                                      Math.Max(.001, (end - start).TotalSeconds), 0, 1);
-            var cellShift = gridTicks.Length > 1 ? 1d / gridTicks.Length : 0.04d;
-            var x = plot.Left + plot.Width * Math.Min(1d, fraction + cellShift);
+            // Keep clustering, but place the representative by its actual timestamp.
+            var fraction = Math.Clamp((eventTime - scaleStart).TotalSeconds / scaleSeconds, 0, 1);
+            var x = plot.Left + plot.Width * fraction;
             var y = plot.Top + rowHeight * (nodeIndex + .5);
             var color = NodeColor(representative.Node, representative.Severity);
             var radius = Math.Clamp(6.0 + 4.0 * Math.Sqrt(points.Length), 6.0, 34.0);
