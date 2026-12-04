@@ -4857,11 +4857,15 @@ public partial class NodesWindow : Window
             $"FW/HW: {Raw("softwareVer", "softwarever")}/{Raw("hardwareVer", "hardwarever")}\n" +
             $"ChemID: {Raw("chem_id", "ChemID", "chemid")} · Battery FW ID: {Raw("firmware_identify", "bat_fw_identfy", "bat_fw_identify")}";
 
+        // Keep this card strictly raw: these fields are the BMS/AFE measurements,
+        // not derived charger estimates. Main current is the pack current field;
+        // AFE current is the module-level AFE reading.
         BatteryChargeStateText.Text =
-            $"Charge state: {Raw("charge_state", "bat_charge_state")} RAW\n" +
-            $"CFET/DFET: {Raw("CFET", "cfet")}/{Raw("DFET", "dfet")} RAW\n" +
-            $"Max charge/discharge: {Raw("maxChargeCurrent")}/{Raw("maxDisChargeCurrent")} RAW\n" +
-            $"AFE V/I: {Raw("afe_voltage", "AFE_Volt", "afe_volt")}/{Raw("afe_current", "AFE_Cur", "afe_cur")} RAW";
+            $"AFE current (module): {Raw("afe_current", "AFE_Cur", "afe_cur")} RAW\n" +
+            $"Main current: {Raw("current", "bat_current")} RAW\n" +
+            $"AFE voltage: {Raw("afe_voltage", "AFE_Volt", "afe_volt")} RAW\n" +
+            $"Charge plug flag: {Raw("charge_plug_flag")} RAW\n" +
+            $"Charge voltage: {Raw("charge_voltage")} RAW";
         BatteryRawInterpretationText.Text = BmsRawInterpretation.Describe(raw, merged, _latestBmsProfile.DisplayName) +
             $"\nCharge V: {Raw("charge_voltage")} RAW · flags {Raw("charge_plug_flag")}/{Raw("charge_int_flag")}\n" +
             $"130/9 charger→IC: {ChargerRaw("charger2ic_V", "charger_voltage")} V / " +
