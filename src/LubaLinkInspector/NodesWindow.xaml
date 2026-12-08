@@ -1280,20 +1280,26 @@
                     <StackPanel>
                             <Border Style="{StaticResource MetricCard}">
                                 <StackPanel>
-                                    <TextBlock FontSize="19" FontWeight="Bold" Text="⌂  Парковка и начало зарядки" />
-                                    <TextBlock Margin="0,6,0,10" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"
-                                               Text="Стендовый цикл: подтвердить док → плавный выезд колёсами до заданного пути → остановка → PARK → зарядка. Перед станцией нужна свободная зона." />
-                                    <UniformGrid Columns="4" Margin="0,0,0,8">
-                                        <StackPanel Margin="0,0,6,0"><TextBlock Text="Циклы"/><TextBox x:Name="ParkingCyclesBox" Text="1"/></StackPanel>
-                                        <StackPanel Margin="0,0,6,0"><TextBlock Text="Стабильность, с"/><TextBox x:Name="ParkingStabilitySecondsBox" Text="20"/></StackPanel>
-                                        <StackPanel Margin="0,0,6,0"><TextBlock Text="Цель выезда, м"/><TextBox x:Name="ParkingExitDistanceBox" Text="1.0"/></StackPanel>
-                                        <StackPanel><TextBlock Text="Скорость колёс, м/с"/><TextBox x:Name="ParkingExitSpeedBox" Text="0.3"/></StackPanel>
-                                    </UniformGrid>
-                                    <TextBlock Margin="0,0,0,8" FontSize="11" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
-                                               Text="Время планируется как дистанция / заданная скорость. Остановка — по измеренному WLine колёс; путь остаётся оценочным."/>
-                                    <StackPanel Orientation="Horizontal">
-                                        <Button Tag="ParkingCharge" Width="230" Content="Запустить циклический тест парковки" Click="StartComplexScenarioButton_Click" />
-                                        <Button x:Name="ParkingCancelButton" Width="150" Margin="8,0,0,0" Content="ОТМЕНА" Background="{StaticResource ErrorBrush}" IsEnabled="False" Click="ParkingCancelButton_Click" />
+                                    <TextBlock FontSize="19" FontWeight="Bold" Text="⌂  Парковка и начало зарядки" Margin="0,0,0,10" />
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+                                            <TextBlock Text="Циклы" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                            <TextBox x:Name="ParkingCyclesBox" Width="58" Text="1"/>
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+                                            <TextBlock Text="Стабильность, с" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                            <TextBox x:Name="ParkingStabilitySecondsBox" Width="68" Text="20"/>
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+                                            <TextBlock Text="Цель выезда, м" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                            <TextBox x:Name="ParkingExitDistanceBox" Width="66" Text="1.0"/>
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,16,0">
+                                            <TextBlock Text="Скорость колёс, м/с" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                            <TextBox x:Name="ParkingExitSpeedBox" Width="66" Text="0.3"/>
+                                        </StackPanel>
+                                        <Button Tag="ParkingCharge" Padding="12,5" Content="Запустить тест парковки" Click="StartComplexScenarioButton_Click" />
+                                        <Button x:Name="ParkingCancelButton" Margin="8,0,0,0" Padding="12,5" Content="ОТМЕНА" Background="{StaticResource ErrorBrush}" IsEnabled="False" Click="ParkingCancelButton_Click" />
                                     </StackPanel>
                                 </StackPanel>
                             </Border>
