@@ -4872,7 +4872,7 @@ public partial class NodesWindow : Window
             $"AFE + Main current: {Format(combinedCurrent, "+0.00;-0.00;0.00")} RAW\n" +
             $"AFE voltage: {Raw("afe_voltage", "AFE_Volt", "afe_volt")} RAW\n" +
             $"Charge plug flag: {Raw("charge_plug_flag")} RAW\n" +
-            $"Charge voltage: {Raw("charge_voltage")} RAW\\n" +
+            $"Charge voltage: {Raw("charge_voltage")} RAW\n" +
             $"Battery charge state: {Format(Num("charge_state", "bat_charge_state"), "0")} · 0=off dock / 1=docked-no charge / 2=charging";
         BatteryRawInterpretationText.Text = BmsRawInterpretation.Describe(raw, merged, _latestBmsProfile.DisplayName) +
             $"\nCharge V: {Raw("charge_voltage")} RAW · flags {Raw("charge_plug_flag")}/{Raw("charge_int_flag")}\n" +
