@@ -3622,16 +3622,17 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 return ParkingStartPosition.Docked;
             }
 
-            var statusFresh = _lastSystemStatusAt is { } statusAt &&
-                              DateTimeOffset.Now - statusAt <= TimeSpan.FromSeconds(12);
-            var bmsFresh = _lastBmsSampleAt is { } bmsAt &&
-                           DateTimeOffset.Now - bmsAt <= TimeSpan.FromSeconds(12);
-            if (statusFresh || bmsFresh)
+            if (_lastBmsSampleAt is { } bmsAt &&
+                DateTimeOffset.Now - bmsAt <= TimeSpan.FromSeconds(12) &&
+                _lastBmsChargeState is 0)
             {
                 _nodesWindow.AddComplexScenarioEvent(
-                    "Автоопределение старта: робот перед станцией / зарядка не подтверждена");
+                    "Автоопределение старта: bat_charge_state = 0 · робот вне станции");
                 return ParkingStartPosition.OutsideStation;
             }
+
+            // Fresh telemetry without an explicit bat_charge_state is not enough to
+            // decide that PARK may be sent. Keep probing instead of guessing.
 
             if (DateTimeOffset.Now >= nextProbe)
             {
@@ -3642,11 +3643,13 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             await Task.Delay(250, token);
         }
 
-        // If no fresh telemetry arrived, let the existing dock preflight produce
-        // the detailed diagnostic instead of asking the operator for a guess.
         _nodesWindow.AddComplexScenarioEvent(
-            "Автоопределение старта: свежих признаков нет, выполняю проверку дока");
-        return ParkingStartPosition.Docked;
+            $"Автоопределение старта: bat_charge_state не подтверждён " +
+            $"(значение={_lastBmsChargeState?.ToString() ?? "нет данных"}); парковка заблокирована");
+        throw new ParkingPreflightException(
+            $"Нельзя определить положение по bat_charge_state: " +
+            $"{_lastBmsChargeState?.ToString() ?? "нет данных"}. " +
+            "Ожидалось 1/2 для станции или 0 для внешнего положения.");
     }
 
     private async Task ConfirmInitialParkingDockAsync(int index, int count, int cycle,
