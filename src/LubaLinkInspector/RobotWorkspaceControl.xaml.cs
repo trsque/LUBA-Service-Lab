@@ -3733,7 +3733,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         var autoMapReset = TaskEndStateVerifier.UseAutoMapReset(before);
         if (autoMapReset)
         {
-            var variant = _robot.Profile.Capabilities.Lidar ? AutoMapRunVariant.Lidar : AutoMapRunVariant.Standard;
+            var variant = (AutoMapRunVariant)(_robot.Profile.Capabilities.Lidar ? 16 : 2);
             CaptureUiMarker("PARK · PRE-RETURN RESET TX", $"Auto Map PDT Reset; state={before}; variant={variant}");
             await _robot.ResetAutoMapRunAsync(variant, token);
         }
