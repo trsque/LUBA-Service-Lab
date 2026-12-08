@@ -10136,9 +10136,9 @@ public partial class NodesWindow : Window
         if (request.Kind == ComplexScenarioKind.ParkingCharge)
         {
             ParkingStageGrid.ItemsSource = _activeComplexRun.Steps;
+            ParkingProgressSteps.ItemsSource = _activeComplexRun.Steps;
             ParkingLiveStageText.Text = "Подготовка теста парковки…";
             ParkingLiveDetailsText.Text = "Определяю положение робота по свежей телеметрии и готовлю первый этап.";
-            ParkingDockLiveText.Text = "ПРОВЕРКА";
             ParkingChargeLiveText.Text = "ПРОВЕРКА";
             ParkingSocLiveText.Text = "—";
             ParkingCurrentLiveText.Text = "—";
@@ -10190,8 +10190,8 @@ public partial class NodesWindow : Window
             ParkingLiveStageText.Text = $"Этап {index + 1}/{_activeComplexRun.Steps.Count}: {step.Name}";
             ParkingLiveDetailsText.Text = details;
             ParkingStageGrid.Items.Refresh();
+            ParkingProgressSteps.Items.Refresh();
             if (details.Contains("док", StringComparison.OrdinalIgnoreCase) || details.Contains("станц", StringComparison.OrdinalIgnoreCase))
-                ParkingDockLiveText.Text = status == "PASS" ? "ПОДТВЕРЖДЁН" : "ПРОВЕРКА";
             if (details.Contains("заряд", StringComparison.OrdinalIgnoreCase))
                 ParkingChargeLiveText.Text = status == "PASS" ? "ПОДТВЕРЖДЕНА" : "ПРОВЕРКА";
         }
@@ -10833,13 +10833,10 @@ public partial class NodesWindow : Window
         ParkingStageGrid.ItemsSource = null;
         ParkingLiveStageText.Text = "Тест отменён. Готов к запуску.";
         ParkingLiveDetailsText.Text = "Счётчики и состояние парковочного цикла сброшены.";
-        ParkingDockLiveText.Text = "ОЖИДАНИЕ";
         ParkingChargeLiveText.Text = "ОЖИДАНИЕ";
         ParkingSocLiveText.Text = "—";
         ParkingCurrentLiveText.Text = "—";
         ParkingVoltageLiveText.Text = "—";
-        ParkingDedicatedStatusText.Text = "Готов к запуску.";
-        ParkingDedicatedProgress.Value = 0;
     }
 
     private async void SyncButton_Click(object sender, RoutedEventArgs e) => await InvokeAsync(SyncRequested);
