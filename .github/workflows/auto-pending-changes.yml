@@ -41,7 +41,7 @@ jobs:
           short_sha = sha[:7]
           if short_sha in source:
               raise SystemExit(0)
-          title = os.environ.get("COMMIT_MESSAGE", "").splitlines()[0].strip() or "Изменение проекта"
+          message_lines = os.environ.get("COMMIT_MESSAGE", "").splitlines()\n          title = message_lines[0].strip() if message_lines else "Изменение проекта"
           timestamp = os.environ.get("COMMIT_DATE", "")
           try:
               dt = datetime.fromisoformat(timestamp.replace("Z", "+00:00")).astimezone(timezone.utc)
