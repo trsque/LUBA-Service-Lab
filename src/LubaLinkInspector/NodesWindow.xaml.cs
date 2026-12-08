@@ -11130,7 +11130,6 @@ public partial class NodesWindow : Window
 
     private async Task WheelButtonDownAsync(int direction, int clickCount)
     {
-        if (_wheelStartPending) return;
         _wheelSpeedChangeCancellation?.Cancel();
 
         if (clickCount >= 2)
@@ -11154,9 +11153,14 @@ public partial class NodesWindow : Window
 
             _wheelPersistent = true;
             _wheelHeldDirection = direction;
+            // The first click may still be awaiting wheelSet confirmation.
+            // Keep the persistent intent; its completion will update the status.
+            if (_wheelStartPending) return;
             await StartWheelDirectionAsync(direction);
             return;
         }
+
+        if (_wheelStartPending) return;
 
         if (_wheelPersistent)
         {
