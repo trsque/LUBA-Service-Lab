@@ -1505,7 +1505,8 @@ public static class ProtocolDecoder
             "battery_mos_temperature", "batteryMosTemperature", "power_mos_temperature",
             "powerMosTemperature", "fet_temperature", "fetTemp");
         Alias("charge_voltage", "bat_charge_voltage", "charging_voltage");
-        Alias("charge_state", "charging_state");\n        Alias("bat_charge_state", "bat_charge_state", "battery_charge_state");
+        Alias("charge_state", "charging_state");
+        Alias("bat_charge_state", "bat_charge_state", "battery_charge_state");
         Alias("firmware_identify", "bat_fw_identfy", "bat_fw_identify", "battery_fw_identify");
         Alias("protect_info", "bat_protect_info", "protection_info");
         Alias("capacity", "remaining_capacity", "bat_capacity");
