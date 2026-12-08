@@ -10187,8 +10187,6 @@ public partial class NodesWindow : Window
             ParkingLiveDetailsText.Text = details;
             ParkingStageGrid.Items.Refresh();
             ParkingProgressSteps.Items.Refresh();
-            if (details.Contains("док", StringComparison.OrdinalIgnoreCase) || details.Contains("станц", StringComparison.OrdinalIgnoreCase))
-            if (details.Contains("заряд", StringComparison.OrdinalIgnoreCase))
         }
         ComplexScenarioStepsGrid.Items.Refresh();
         ComplexScenarioStepsGrid.ScrollIntoView(step);
