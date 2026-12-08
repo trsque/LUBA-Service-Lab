@@ -2919,22 +2919,22 @@
                                        Foreground="{StaticResource MutedBrush}" FontWeight="Bold" Text="ПЕРЕД  ↑" />
                             <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource MetricCard}">
                                 <StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="◉  ЛЕВОЕ ПЕРЕДНЕЕ · LF" />
-                                    <controls:TelemetryGauge x:Name="WheelLfGauge" Kind="Wheel" Height="112" Minimum="0" Maximum="1.2" />
+                                    <controls:TelemetryGauge x:Name="WheelLfGauge" Kind="Wheel" Width="86" Height="86" Minimum="0" Maximum="1.2" />
                                     <TextBlock x:Name="WheelLfText" Style="{StaticResource MetricValue}" Text="➤ — м/с&#x0a;ϟ — A&#x0a;♨ — °C" TextWrapping="Wrap" /></StackPanel>
                             </Border>
                             <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource MetricCard}">
                                 <StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="ПРАВОЕ ПЕРЕДНЕЕ · RF  ◉" />
-                                    <controls:TelemetryGauge x:Name="WheelRfGauge" Kind="Wheel" Height="112" Minimum="0" Maximum="1.2" />
+                                    <controls:TelemetryGauge x:Name="WheelRfGauge" Kind="Wheel" Width="86" Height="86" Minimum="0" Maximum="1.2" />
                                     <TextBlock x:Name="WheelRfText" Style="{StaticResource MetricValue}" Text="➤ — м/с&#x0a;ϟ — A&#x0a;♨ — °C" TextWrapping="Wrap" /></StackPanel>
                             </Border>
                             <Border Grid.Row="2" Grid.Column="0" Style="{StaticResource MetricCard}">
                                 <StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="◉  ЛЕВОЕ ЗАДНЕЕ · LR" />
-                                    <controls:TelemetryGauge x:Name="WheelLbGauge" Kind="Wheel" Height="112" Minimum="0" Maximum="1.2" />
+                                    <controls:TelemetryGauge x:Name="WheelLbGauge" Kind="Wheel" Width="86" Height="86" Minimum="0" Maximum="1.2" />
                                     <TextBlock x:Name="WheelLbText" Style="{StaticResource MetricValue}" Text="➤ — м/с&#x0a;ϟ — A&#x0a;♨ — °C" TextWrapping="Wrap" /></StackPanel>
                             </Border>
                             <Border Grid.Row="2" Grid.Column="1" Style="{StaticResource MetricCard}">
                                 <StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="ПРАВОЕ ЗАДНЕЕ · RR  ◉" />
-                                    <controls:TelemetryGauge x:Name="WheelRbGauge" Kind="Wheel" Height="112" Minimum="0" Maximum="1.2" />
+                                    <controls:TelemetryGauge x:Name="WheelRbGauge" Kind="Wheel" Width="86" Height="86" Minimum="0" Maximum="1.2" />
                                     <TextBlock x:Name="WheelRbText" Style="{StaticResource MetricValue}" Text="➤ — м/с&#x0a;ϟ — A&#x0a;♨ — °C" TextWrapping="Wrap" /></StackPanel>
                             </Border>
                             <TextBlock Grid.Row="3" Grid.ColumnSpan="2" HorizontalAlignment="Center" Margin="0,6,0,0"
@@ -2943,7 +2943,22 @@
                         <Border Style="{StaticResource MetricCard}" Margin="0,0,0,10">
                             <StackPanel>
                                 <TextBlock Style="{StaticResource MetricTitle}" Text="DRIVE BALANCE · ANGULAR DRIFT"/>
-                                <TextBlock x:Name="WheelDriveBalanceText" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"
+                                <Grid x:Name="WheelAngularDriftScale" Height="30" MinWidth="300" MaxWidth="560"
+                                      Margin="0,8,0,8" SizeChanged="WheelAngularDriftScale_SizeChanged">
+                                    <Border Background="#1A2B40" CornerRadius="7"/>
+                                    <Grid Margin="4">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <Border x:Name="WheelAngularDriftLeftBar" Grid.Column="0" Width="0"
+                                                HorizontalAlignment="Right" Background="#5CA9FF" CornerRadius="4"/>
+                                        <Border x:Name="WheelAngularDriftRightBar" Grid.Column="1" Width="0"
+                                                HorizontalAlignment="Left" Background="#FFB648" CornerRadius="4"/>
+                                    </Grid>
+                                    <Border Width="2" Margin="0,3" HorizontalAlignment="Center" Background="#D9EAF5"/>
+                                    <TextBlock x:Name="WheelAngularDriftDirectionText" HorizontalAlignment="Center"
+                                               VerticalAlignment="Center" FontWeight="Bold" Foreground="#D9EAF5"
+                                               Text="0.00 °/s"/>
+                                </Grid>
+                                <TextBlock x:Name="WheelDriveBalanceText" FontSize="14" TextWrapping="Wrap"
                                            Text="Left avg — · Right avg —&#x0a;Side delta — · Balance error —&#x0a;Angular drift — rad/s · — °/s&#x0a;LF↔LR mismatch — · RF↔RR mismatch —&#x0a;Deviation vs command: LF — · RF — · LR — · RR —"/>
                             </StackPanel>
                         </Border>
