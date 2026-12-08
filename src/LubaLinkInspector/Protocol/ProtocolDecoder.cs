@@ -1077,8 +1077,9 @@ public static class ProtocolDecoder
             "stateOfHealth", "batteryHealth", "health"));
         Add("cycle_times", Pick("cycle_times", "main_cycle_times", "slave_cycle_times",
             "cycleCount", "batteryCycles"));
-        Add("charge_state", Pick("charge_state", "charging_state"));
-        Add("bat_charge_state", Pick("bat_charge_state", "battery_charge_state"));
+        Add("charge_state", Pick("charge_state", "charging_state", "chargeState", "chargingState"));
+        Add("bat_charge_state", Pick("bat_charge_state", "battery_charge_state",
+            "batChargeState", "batteryChargeState"));
         Add("firmware_identify", Pick("firmware_identify", "bat_fw_identfy", "bat_fw_identify", "battery_fw_identify"));
         foreach (var item in source)
             if (!values.ContainsKey(item.Key))
