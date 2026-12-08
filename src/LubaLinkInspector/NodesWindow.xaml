@@ -2924,7 +2924,7 @@
                             </Grid.RowDefinitions>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <TextBlock Grid.Row="0" Grid.ColumnSpan="2" HorizontalAlignment="Center" Margin="0,0,0,6"
                                        Foreground="{StaticResource MutedBrush}" FontWeight="Bold" Text="ПЕРЕД  ↑" />
@@ -2933,20 +2933,20 @@
                                     <controls:TelemetryGauge x:Name="WheelLfGauge" Kind="Wheel" Width="62" Height="62" Minimum="0" Maximum="1.2" />
                                     <TextBlock x:Name="WheelLfText" Style="{StaticResource WheelMetricValue}" Text="➤ — м/с&#x0a;ϟ — A&#x0a;♨ — °C" TextWrapping="Wrap" /></StackPanel>
                             </Border>
-                            <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource MetricCard}">
+                            <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource WheelMetricCard}">
                                 <StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="ПРАВОЕ ПЕРЕДНЕЕ · RF  ◉" />
-                                    <controls:TelemetryGauge x:Name="WheelRfGauge" Kind="Wheel" Width="86" Height="86" Minimum="0" Maximum="1.2" />
-                                    <TextBlock x:Name="WheelRfText" Style="{StaticResource MetricValue}" Text="➤ — м/с&#x0a;ϟ — A&#x0a;♨ — °C" TextWrapping="Wrap" /></StackPanel>
+                                    <controls:TelemetryGauge x:Name="WheelRfGauge" Kind="Wheel" Width="62" Height="62" Minimum="0" Maximum="1.2" />
+                                    <TextBlock x:Name="WheelRfText" Style="{StaticResource WheelMetricValue}" Text="➤ — м/с&#x0a;ϟ — A&#x0a;♨ — °C" TextWrapping="Wrap" /></StackPanel>
                             </Border>
-                            <Border Grid.Row="2" Grid.Column="0" Style="{StaticResource MetricCard}">
+                            <Border Grid.Row="2" Grid.Column="0" Style="{StaticResource WheelMetricCard}">
                                 <StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="◉  ЛЕВОЕ ЗАДНЕЕ · LR" />
-                                    <controls:TelemetryGauge x:Name="WheelLbGauge" Kind="Wheel" Width="86" Height="86" Minimum="0" Maximum="1.2" />
-                                    <TextBlock x:Name="WheelLbText" Style="{StaticResource MetricValue}" Text="➤ — м/с&#x0a;ϟ — A&#x0a;♨ — °C" TextWrapping="Wrap" /></StackPanel>
+                                    <controls:TelemetryGauge x:Name="WheelLbGauge" Kind="Wheel" Width="62" Height="62" Minimum="0" Maximum="1.2" />
+                                    <TextBlock x:Name="WheelLbText" Style="{StaticResource WheelMetricValue}" Text="➤ — м/с&#x0a;ϟ — A&#x0a;♨ — °C" TextWrapping="Wrap" /></StackPanel>
                             </Border>
-                            <Border Grid.Row="2" Grid.Column="1" Style="{StaticResource MetricCard}">
+                            <Border Grid.Row="2" Grid.Column="1" Style="{StaticResource WheelMetricCard}">
                                 <StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="ПРАВОЕ ЗАДНЕЕ · RR  ◉" />
-                                    <controls:TelemetryGauge x:Name="WheelRbGauge" Kind="Wheel" Width="86" Height="86" Minimum="0" Maximum="1.2" />
-                                    <TextBlock x:Name="WheelRbText" Style="{StaticResource MetricValue}" Text="➤ — м/с&#x0a;ϟ — A&#x0a;♨ — °C" TextWrapping="Wrap" /></StackPanel>
+                                    <controls:TelemetryGauge x:Name="WheelRbGauge" Kind="Wheel" Width="62" Height="62" Minimum="0" Maximum="1.2" />
+                                    <TextBlock x:Name="WheelRbText" Style="{StaticResource WheelMetricValue}" Text="➤ — м/с&#x0a;ϟ — A&#x0a;♨ — °C" TextWrapping="Wrap" /></StackPanel>
                             </Border>
                             <TextBlock Grid.Row="3" Grid.ColumnSpan="2" HorizontalAlignment="Center" Margin="0,6,0,0"
                                        Foreground="{StaticResource MutedBrush}" FontWeight="Bold" Text="ЗАД" />
