@@ -104,6 +104,12 @@
             <Setter Property="CornerRadius" Value="9" />
             <Setter Property="Padding" Value="14" />
             <Setter Property="Margin" Value="0,0,10,10" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Stretch" />
             <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
             <Setter Property="RenderTransform">
                 <Setter.Value><ScaleTransform ScaleX="1" ScaleY="1" /></Setter.Value>
@@ -1436,14 +1442,14 @@
                             </StackPanel>
                         </Border>
                         <WrapPanel Margin="0,0,0,10">
-                            <Border Style="{StaticResource MetricCard}" Width="285" Visibility="Collapsed">
+                            <Border Style="{StaticResource MetricCard}" Visibility="Collapsed">
                                 <StackPanel>
                                     <TextBlock Style="{StaticResource MetricTitle}" Text="RTK / КАЧЕСТВО"/>
                                     <Grid Margin="0,2,0,4"><Grid.ColumnDefinitions><ColumnDefinition Width="18"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><Ellipse x:Name="PositioningRtkDot" Width="11" Height="11" Fill="#8294AA" HorizontalAlignment="Left" VerticalAlignment="Center"/><TextBlock Grid.Column="1" x:Name="PositioningRtkText" Text="НЕТ ДАННЫХ" FontWeight="Bold" TextWrapping="Wrap"/></Grid>
                                     <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="18"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><Ellipse x:Name="PositioningRtkQualityDot" Width="11" Height="11" Fill="#8294AA" HorizontalAlignment="Left" VerticalAlignment="Center"/><TextBlock Grid.Column="1" x:Name="PositioningRtkQualityText" Text="Сигнал: НЕТ ДАННЫХ" FontWeight="SemiBold" TextWrapping="Wrap"/></Grid>
                                 </StackPanel>
                             </Border>
-                            <Border Style="{StaticResource MetricCard}" Width="390" Visibility="Collapsed">
+                            <Border Style="{StaticResource MetricCard}" Visibility="Collapsed">
                                 <StackPanel>
                                     <TextBlock Style="{StaticResource MetricTitle}" Text="GNSS ANTENNA"/>
                                     <TextBlock x:Name="PositioningSatellitesText" Visibility="Collapsed" Text="R — BL1 — BL2 — CL1 — CL2 —"/>
@@ -1456,10 +1462,10 @@
                                     </WrapPanel>
                                 </StackPanel>
                             </Border>
-                            <Border Style="{StaticResource MetricCard}" Width="285"><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="VIO"/><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="18"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><Ellipse x:Name="PositioningVioDot" Width="11" Height="11" Fill="#8294AA" HorizontalAlignment="Left" VerticalAlignment="Center"/><TextBlock Grid.Column="1" x:Name="PositioningVioText" Text="НЕТ ДАННЫХ" TextWrapping="Wrap"/></Grid></StackPanel></Border>
-                            <Border Style="{StaticResource MetricCard}" Width="285"><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="INS / FUSION"/><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="18"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><Ellipse x:Name="PositioningInsDot" Width="11" Height="11" Fill="#8294AA" HorizontalAlignment="Left" VerticalAlignment="Center"/><TextBlock Grid.Column="1" x:Name="PositioningInsText" Text="НЕТ ДАННЫХ" TextWrapping="Wrap"/></Grid></StackPanel></Border>
-                            <Border Style="{StaticResource MetricCard}" Width="300"><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="LoRa / RTK"/><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="18"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><Ellipse x:Name="PositioningLoraDot" Width="11" Height="11" Fill="#8294AA" HorizontalAlignment="Left" VerticalAlignment="Center"/><TextBlock Grid.Column="1" x:Name="PositioningLoraText" Text="НОМЕР НЕ ПОЛУЧЕН" TextWrapping="Wrap"/></Grid></StackPanel></Border>
-                            <Border x:Name="PositioningLidarCard" Style="{StaticResource MetricCard}" Width="300"><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="LiDAR"/><TextBlock x:Name="PositioningLidarText" Text="НЕТ ДАННЫХ" TextWrapping="Wrap"/></StackPanel></Border>
+                            <Border Style="{StaticResource MetricCard}"><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="VIO"/><Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions><Ellipse x:Name="PositioningVioDot" Fill="#8294AA" HorizontalAlignment="Left" VerticalAlignment="Center"/><TextBlock Grid.Column="1" x:Name="PositioningVioText" Text="НЕТ ДАННЫХ" TextWrapping="Wrap"/></Grid></StackPanel></Border>
+                            <Border Style="{StaticResource MetricCard}"><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="INS / FUSION"/><Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions><Ellipse x:Name="PositioningInsDot" Fill="#8294AA" HorizontalAlignment="Left" VerticalAlignment="Center"/><TextBlock Grid.Column="1" x:Name="PositioningInsText" Text="НЕТ ДАННЫХ" TextWrapping="Wrap"/></Grid></StackPanel></Border>
+                            <Border Style="{StaticResource MetricCard}"><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="LoRa / RTK"/><Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions><Ellipse x:Name="PositioningLoraDot" Fill="#8294AA" HorizontalAlignment="Left" VerticalAlignment="Center"/><TextBlock Grid.Column="1" x:Name="PositioningLoraText" Text="НОМЕР НЕ ПОЛУЧЕН" TextWrapping="Wrap"/></Grid></StackPanel></Border>
+                            <Border x:Name="PositioningLidarCard" Style="{StaticResource MetricCard}"><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="LiDAR"/><TextBlock x:Name="PositioningLidarText" Text="НЕТ ДАННЫХ" TextWrapping="Wrap"/></StackPanel></Border>
                         </WrapPanel>
                         <Border Background="#101F35" BorderBrush="#2A4261" BorderThickness="1" CornerRadius="9" Padding="14" Margin="0,0,0,10">
                             <Grid>
@@ -2780,7 +2786,7 @@
                                 <Grid Grid.Column="1" Width="70" Height="36" VerticalAlignment="Center" Visibility="Collapsed"><Border Width="62" Height="30" HorizontalAlignment="Left" BorderBrush="#DCE9F8" BorderThickness="2" CornerRadius="4" Padding="3"><Grid ClipToBounds="True"><Rectangle Fill="#5CA9FF" RenderTransformOrigin="0,0.5"><Rectangle.RenderTransform><ScaleTransform x:Name="DischargeVoltageFillTransform" ScaleX="0"/></Rectangle.RenderTransform></Rectangle></Grid></Border><Border Width="6" Height="15" HorizontalAlignment="Right" Background="#DCE9F8" CornerRadius="0,2,2,0"/></Grid>
                             </Grid>
                         </Border>
-                        <Border Style="{StaticResource MetricCard}"><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="Батарея"/><TextBlock x:Name="DischargeSocCardText" Style="{StaticResource MetricValue}" Text="—"/><controls:TelemetryGauge x:Name="DischargeSocGauge" Kind="Battery" Height="54" Minimum="0" Maximum="100"/><ProgressBar x:Name="DischargeSocProgress" Height="0" Minimum="0" Maximum="100" Value="0" Visibility="Collapsed"/><TextBlock x:Name="DischargeRateText" Foreground="{StaticResource MutedBrush}" Text="Разряд — %/ч"/><TextBlock x:Name="DischargeCapacityLossText" Foreground="{StaticResource MutedBrush}" Text="Средний разряд — mAh/ч"/></StackPanel></Border>
+                        <Border Style="{StaticResource MetricCard}"><StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="Батарея"/><TextBlock x:Name="DischargeSocCardText" Style="{StaticResource MetricValue}" Text="—"/><controls:TelemetryGauge x:Name="DischargeSocGauge" Kind="Battery" Minimum="0" Maximum="100"/><ProgressBar x:Name="DischargeSocProgress" Minimum="0" Maximum="100" Value="0" Visibility="Collapsed"/><TextBlock x:Name="DischargeRateText" Foreground="{StaticResource MutedBrush}" Text="Разряд — %/ч"/><TextBlock x:Name="DischargeCapacityLossText" Foreground="{StaticResource MutedBrush}" Text="Средний разряд — mAh/ч"/></StackPanel></Border>
                         <Border Style="{StaticResource MetricCard}">
                             <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="36"/></Grid.ColumnDefinitions>
                                 <StackPanel>
@@ -2994,7 +3000,7 @@
                                        Foreground="{StaticResource MutedBrush}" FontWeight="Bold" Text="ЗАД" />
                         </Grid>
                             </Border>
-                            <Border Grid.Column="1" Style="{StaticResource WheelMetricCard}" Width="300" Margin="8,0,0,8" VerticalAlignment="Center">
+                            <Border Grid.Column="1" Style="{StaticResource WheelMetricCard}" Margin="8,0,0,8" VerticalAlignment="Center">
                                 
                             <StackPanel>
                                 <TextBlock Style="{StaticResource MetricTitle}" Text="DRIVE BALANCE · ANGULAR DRIFT"/>
@@ -3261,7 +3267,7 @@
                                 BorderThickness="1" CornerRadius="9" Padding="12" Margin="0,0,0,14">
                             <TextBlock x:Name="LiftCycleStatusText" Text="Циклический тест не запущен." TextWrapping="Wrap" />
                         </Border>
-                        <Border Style="{StaticResource MetricCard}" MinHeight="390" Margin="0,0,0,8">
+                        <Border Style="{StaticResource MetricCard}" Margin="0,0,0,8">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" MinWidth="0"/>
