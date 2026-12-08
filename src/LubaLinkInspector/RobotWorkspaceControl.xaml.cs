@@ -252,7 +252,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private bool _highSpeedTelemetry;
     private double? _lastBmsCurrent;
     private DateTimeOffset? _lastBmsCurrentSampleAt;
-    private double? _lastBmsChargeState;
+    private double? _lastBmsChargeState;\n    private double? _lastSimpleChargeState;
     private double? _lastBmsLevel;
     private DateTimeOffset? _lastBmsSampleAt;
     private double? _lastRobotReportedSoc;
@@ -6210,13 +6210,19 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             double.TryParse(snapshot.Value("voltage"), System.Globalization.NumberStyles.Float,
                 System.Globalization.CultureInfo.InvariantCulture, out var voltage))
         {
-            var hasChargeState = double.TryParse(snapshot.Value("charge_state"),
+            var hasBatteryChargeState = double.TryParse(snapshot.Value("bat_charge_state"),
                 System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture,
-                out var chargeState) && chargeState is 0 or 1 or 2;
-            var chargeStateConfirmed = hasChargeState && chargeState >= 2;
-            // Preserve the protocol state exactly: 0 = off dock, 1 = docked/no charge,
-            // 2 = charging. State 1 must not be collapsed into outside-dock state 0.
-            _lastBmsChargeState = hasChargeState ? chargeState : null;
+                out var batteryChargeState) && batteryChargeState is 0 or 1 or 2;
+            var hasSimpleChargeState = double.TryParse(snapshot.Value("charge_state"),
+                System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture,
+                out var simpleChargeState) && simpleChargeState is 0 or 1;
+            _lastSimpleChargeState = hasSimpleChargeState ? simpleChargeState : null;
+            var hasChargeState = hasBatteryChargeState || hasSimpleChargeState;
+            var chargeState = hasBatteryChargeState ? batteryChargeState : simpleChargeState;
+            var chargeStateConfirmed = hasBatteryChargeState && batteryChargeState >= 2;
+            // Parking position is based only on the two explicit charge-state fields.
+            _lastBmsChargeState = hasBatteryChargeState ? batteryChargeState :
+                (hasSimpleChargeState ? simpleChargeState : null);
             var mode = chargeStateConfirmed || current > 0.1 ? "Заряжается" :
                 current < -0.1 ? "Разряжается" : "Покой";
             var power = current * voltage;
