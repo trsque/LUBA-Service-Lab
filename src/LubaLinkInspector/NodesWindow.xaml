@@ -1293,12 +1293,6 @@
                                     </StackPanel>
                                 </StackPanel>
                             </Border>
-                        <UniformGrid Columns="4" Margin="0,0,0,10">
-                            <Border Style="{StaticResource MetricCard}" Margin="0,0,6,0"><StackPanel><TextBlock Text="ЗАРЯДКА" Foreground="{StaticResource MutedBrush}"/><TextBlock x:Name="ParkingChargeLiveText" FontSize="18" FontWeight="Bold" Text="ОЖИДАНИЕ"/></StackPanel></Border>
-                            <Border Style="{StaticResource MetricCard}" Margin="0,0,6,0"><StackPanel><TextBlock Text="SOC" Foreground="{StaticResource MutedBrush}"/><TextBlock x:Name="ParkingSocLiveText" FontSize="18" FontWeight="Bold" Text="—"/></StackPanel></Border>
-                            <Border Style="{StaticResource MetricCard}" Margin="0,0,6,0"><StackPanel><TextBlock Text="ТОК BMS" Foreground="{StaticResource MutedBrush}"/><TextBlock x:Name="ParkingCurrentLiveText" FontSize="18" FontWeight="Bold" Text="—"/></StackPanel></Border>
-                            <Border Style="{StaticResource MetricCard}"><StackPanel><TextBlock Text="НАПРЯЖЕНИЕ" Foreground="{StaticResource MutedBrush}"/><TextBlock x:Name="ParkingVoltageLiveText" FontSize="18" FontWeight="Bold" Text="—"/></StackPanel></Border>
-                        </UniformGrid>
                         <Border Background="#10243A" BorderBrush="#2A4261" BorderThickness="1" CornerRadius="9" Padding="12" Margin="0,0,0,10">
                             <StackPanel>
                                 <DockPanel>
