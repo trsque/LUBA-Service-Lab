@@ -10139,6 +10139,8 @@ public partial class NodesWindow : Window
             ParkingProgressSteps.ItemsSource = _activeComplexRun.Steps;
             ParkingLiveStageText.Text = "Подготовка теста парковки…";
             ParkingLiveDetailsText.Text = "Определяю положение робота по свежей телеметрии и готовлю первый этап.";
+            ParkingProgressSummaryText.Text = $"0% · 0/{_activeComplexRun.Steps.Count} этапов";
+            ParkingProgressBar.Value = 0;
         }
         ComplexScenarioTitleText.Text = request.DisplayName;
         ComplexScenarioStatusText.Text = "Подготовка автоматического алгоритма и запуск высокочастотной телеметрии…";
@@ -10185,6 +10187,8 @@ public partial class NodesWindow : Window
         {
             ParkingLiveStageText.Text = $"Этап {index + 1}/{_activeComplexRun.Steps.Count}: {step.Name}";
             ParkingLiveDetailsText.Text = details;
+            ParkingProgressSummaryText.Text = $"{Math.Clamp(progress, 0, 100):0}% · {index + 1}/{_activeComplexRun.Steps.Count} этапов";
+            ParkingProgressBar.Value = Math.Clamp(progress, 0, 100);
             ParkingStageGrid.Items.Refresh();
             ParkingProgressSteps.Items.Refresh();
         }
@@ -10826,6 +10830,8 @@ public partial class NodesWindow : Window
         ParkingStageGrid.ItemsSource = null;
         ParkingLiveStageText.Text = "Тест отменён. Готов к запуску.";
         ParkingLiveDetailsText.Text = "Счётчики и состояние парковочного цикла сброшены.";
+        ParkingProgressSummaryText.Text = "0% · 0/0 этапов";
+        ParkingProgressBar.Value = 0;
     }
 
     private async void SyncButton_Click(object sender, RoutedEventArgs e) => await InvokeAsync(SyncRequested);
