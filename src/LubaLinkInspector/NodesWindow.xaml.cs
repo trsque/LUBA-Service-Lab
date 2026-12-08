@@ -11158,16 +11158,17 @@ public partial class NodesWindow : Window
             return;
         }
 
-        _wheelHeldDirection = direction;
-        _wheelPressActive = true;
         if (_wheelPersistent)
         {
             if (_wheelHeldDirection == direction) return;
             _wheelPersistent = false;
+            _wheelPressActive = false;
             await InvokeAsync(StopWheelsRequested);
             return;
         }
 
+        _wheelHeldDirection = direction;
+        _wheelPressActive = true;
         await StartWheelDirectionAsync(direction);
     }
 
