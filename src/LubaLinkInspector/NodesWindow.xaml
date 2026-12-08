@@ -2865,9 +2865,21 @@
                                     <TextBlock FontSize="19" FontWeight="Bold" Foreground="{StaticResource WarnBrush}"
                                                Text="Сервисный запуск колёсных моторов" />
                                     <WrapPanel>
-                                        <Button x:Name="WheelForwardButton" Content="Вперёд" Click="WheelForwardButton_Click" />
-                                        <Button x:Name="WheelBackwardButton" Content="Назад" Click="WheelBackwardButton_Click" />
-                                        <Button x:Name="WheelStopButton" Content="НЕМЕДЛЕННО ОСТАНОВИТЬ"
+                                        <Button x:Name="WheelForwardButton" Content="▲  ВПЕРЁД"
+                                                MinWidth="190" MinHeight="76" Margin="0,6,10,6"
+                                                FontSize="22" FontWeight="Bold"
+                                                ToolTip="Удержание: движение пока кнопка нажата. Двойное нажатие: постоянное движение."
+                                                PreviewMouseLeftButtonDown="WheelForwardButton_MouseLeftButtonDown"
+                                                PreviewMouseLeftButtonUp="WheelForwardButton_MouseLeftButtonUp" />
+                                        <Button x:Name="WheelBackwardButton" Content="▼  НАЗАД"
+                                                MinWidth="190" MinHeight="76" Margin="0,6,10,6"
+                                                FontSize="22" FontWeight="Bold"
+                                                ToolTip="Удержание: движение пока кнопка нажата. Двойное нажатие: постоянное движение."
+                                                PreviewMouseLeftButtonDown="WheelBackwardButton_MouseLeftButtonDown"
+                                                PreviewMouseLeftButtonUp="WheelBackwardButton_MouseLeftButtonUp" />
+                                        <Button x:Name="WheelStopButton" Content="■  НЕМЕДЛЕННО ОСТАНОВИТЬ"
+                                                MinWidth="280" MinHeight="76" Margin="0,6"
+                                                FontSize="18" FontWeight="Bold"
                                                 Background="{StaticResource ErrorBrush}" IsEnabled="False"
                                                 Click="WheelStopButton_Click" />
                                     </WrapPanel>
