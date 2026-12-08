@@ -31,7 +31,7 @@ public static class ParkingDockEvidence
         double? bmsChargeState, double? bmsCurrent, DateTimeOffset? bmsAt,
         double? wheelSpeed, DateTimeOffset? wheelAt)
     {
-        if (!Fresh(now, bmsAt) || bmsAt <= since || bmsChargeState is 1 or 2)
+        if (!Fresh(now, bmsAt) || bmsAt <= since || bmsChargeState is not 0)
             return false;
 
         var moved = Fresh(now, wheelAt) && wheelAt > since && wheelSpeed is > 0.02;
@@ -43,6 +43,10 @@ public static class ParkingDockEvidence
         int? systemStatus, DateTimeOffset? systemStatusAt,
         double? bmsChargeState, DateTimeOffset? bmsAt) =>
         Fresh(now, bmsAt) && bmsAt > since && bmsChargeState is 1 or 2;
+
+    public static bool ConfirmedOutside(
+        DateTimeOffset now, double? bmsChargeState, DateTimeOffset? bmsAt) =>
+        Fresh(now, bmsAt) && bmsChargeState is 0;
 
     public static bool ObservedReturningAfter(DateTimeOffset since, DateTimeOffset now,
         int? systemStatus, DateTimeOffset? systemStatusAt) =>
