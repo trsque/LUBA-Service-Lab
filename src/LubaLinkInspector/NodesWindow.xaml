@@ -2915,7 +2915,13 @@
                                            Text="LF speed / MotorPhaseCurrent / temp —&#x0a;RF speed / MotorPhaseCurrent / temp —&#x0a;LR speed / MotorPhaseCurrent / temp —&#x0a;RR speed / MotorPhaseCurrent / temp —&#x0a;WMCur = firmware-confirmed phase current. MOS/target/status/errors: N/A until transport validated"/>
                             </StackPanel>
                         </GroupBox>
-                        <Grid Margin="0,0,0,8" HorizontalAlignment="Center">
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Border Grid.Column="0" BorderThickness="0" Background="Transparent">
+                                <Grid HorizontalAlignment="Center">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
@@ -2951,7 +2957,9 @@
                             <TextBlock Grid.Row="3" Grid.ColumnSpan="2" HorizontalAlignment="Center" Margin="0,6,0,0"
                                        Foreground="{StaticResource MutedBrush}" FontWeight="Bold" Text="ЗАД" />
                         </Grid>
-                        <Border Style="{StaticResource MetricCard}" Margin="0,0,0,10">
+                            </Border>
+                            <Border Grid.Column="1" Style="{StaticResource WheelMetricCard}" Width="300" Margin="8,0,0,8" VerticalAlignment="Center">
+                                
                             <StackPanel>
                                 <TextBlock Style="{StaticResource MetricTitle}" Text="DRIVE BALANCE · ANGULAR DRIFT"/>
                                 <Grid x:Name="WheelAngularDriftScale" Height="30" MinWidth="300" MaxWidth="560"
@@ -2972,7 +2980,9 @@
                                 <TextBlock x:Name="WheelDriveBalanceText" FontSize="14" TextWrapping="Wrap"
                                            Text="Left avg — · Right avg —&#x0a;Side delta — · Balance error —&#x0a;Angular drift — rad/s · — °/s&#x0a;LF↔LR mismatch — · RF↔RR mismatch —&#x0a;Deviation vs command: LF — · RF — · LR — · RR —"/>
                             </StackPanel>
-                        </Border>
+                        
+                            </Border>
+                        </Grid>
                         <GroupBox Header="Единый график теста колёс — выберите нужные параметры">
                             <StackPanel>
                                 <WrapPanel Margin="0,0,0,8">
