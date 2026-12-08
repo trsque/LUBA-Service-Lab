@@ -3704,6 +3704,69 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             "Проверьте физические контакты, отчет SystemStatus/BMS и журнал RX.");
     }
 
+    private async Task PrepareRobotForParkingReturnAsync(CancellationToken token)
+    {
+        var requestedAt = DateTimeOffset.Now;
+        CaptureUiMarker("PARK · PRE-RETURN STATE POLL", "Запрашиваю свежий системный статус перед очисткой состояния.");
+        await _robot.RequestTaskStateOnlyAsync(token);
+        for (var i = 0; i < 16 && !(_lastSystemStatusAt is { } rx && rx > requestedAt); i++)
+            await Task.Delay(250, token);
+
+        if (!_robot.IsConnected)
+            throw new ParkingPreflightException("BLE отключён при очистке состояния перед PARK.");
+        if (_lastSystemStatusAt is not { } freshAt || freshAt <= requestedAt)
+            throw new ParkingPreflightException("Нет свежего DeviceWorkState перед PARK; команда очистки не отправлена.");
+
+        var before = _lastRobotSystemStatus;
+        var wheelMoving = _lastWheelSpeedAbs is > 0.02;
+        CaptureUiMarker("PARK · PRE-RETURN STATE RX",
+            $"state={before}; rx={freshAt:O}; wheel={_lastWheelSpeedAbs?.ToString(\"0.000\") ?? \"NO DATA\"}");
+
+        if (!TaskEndStateVerifier.IsActiveJob(before))
+        {
+            CaptureUiMarker("PARK · PRE-RETURN RESET SKIPPED", $"state={before}; активное задание не обнаружено.");
+            return;
+        }
+        if (wheelMoving)
+            throw new ParkingPreflightException($"Очистка состояния заблокирована: колёса ещё движутся (speed={_lastWheelSpeedAbs:0.000}).");
+
+        var autoMapReset = TaskEndStateVerifier.UseAutoMapReset(before);
+        if (autoMapReset)
+        {
+            var variant = _robot.Profile.Capabilities.Lidar ? AutoMapRunVariant.Lidar : AutoMapRunVariant.Standard;
+            CaptureUiMarker("PARK · PRE-RETURN RESET TX", $"Auto Map PDT Reset; state={before}; variant={variant}");
+            await _robot.ResetAutoMapRunAsync(variant, token);
+        }
+        else
+        {
+            CaptureUiMarker("PARK · PRE-RETURN RESET TX", $"NavTaskCtrl action=4; state={before}; receiver=17");
+            await _robot.BeginEndTaskTestingAsync(
+                directNavigationReceiver: true,
+                cancellationToken: token,
+                allowReadOnlyForTaskEnd: true);
+        }
+
+        var resetAt = DateTimeOffset.Now;
+        for (var attempt = 0; attempt < 16; attempt++)
+        {
+            token.ThrowIfCancellationRequested();
+            await _robot.RequestTaskStateOnlyAsync(token);
+            for (var n = 0; n < 4 && !(_lastSystemStatusAt is { } rx && rx > resetAt); n++)
+                await Task.Delay(200, token);
+            if (_lastSystemStatusAt is { } postAt && postAt > resetAt &&
+                !TaskEndStateVerifier.IsActiveJob(_lastRobotSystemStatus))
+            {
+                CaptureUiMarker("PARK · PRE-RETURN RESET RX",
+                    $"state={_lastRobotSystemStatus}; rx={postAt:O}; старое состояние очищено.");
+                return;
+            }
+            await Task.Delay(250, token);
+        }
+
+        throw new ParkingPreflightException(
+            $"Робот не подтвердил очистку состояния перед PARK: state={_lastRobotSystemStatus?.ToString() ?? \"NO DATA\"}.");
+    }
+
     private async Task<int> RunParkingFromOutsideStationAsync(
         ComplexScenarioRequest request, int index, int count, int cycle, CancellationToken token)
     {
