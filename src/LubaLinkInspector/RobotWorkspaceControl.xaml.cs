@@ -252,7 +252,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private bool _highSpeedTelemetry;
     private double? _lastBmsCurrent;
     private DateTimeOffset? _lastBmsCurrentSampleAt;
-    private double? _lastBmsChargeState;\n    private double? _lastSimpleChargeState;
+    private double? _lastBmsChargeState;
+    private double? _lastSimpleChargeState;
     private double? _lastBmsLevel;
     private DateTimeOffset? _lastBmsSampleAt;
     private double? _lastRobotReportedSoc;
