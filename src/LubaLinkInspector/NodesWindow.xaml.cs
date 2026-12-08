@@ -10139,10 +10139,6 @@ public partial class NodesWindow : Window
             ParkingProgressSteps.ItemsSource = _activeComplexRun.Steps;
             ParkingLiveStageText.Text = "Подготовка теста парковки…";
             ParkingLiveDetailsText.Text = "Определяю положение робота по свежей телеметрии и готовлю первый этап.";
-            ParkingChargeLiveText.Text = "ПРОВЕРКА";
-            ParkingSocLiveText.Text = "—";
-            ParkingCurrentLiveText.Text = "—";
-            ParkingVoltageLiveText.Text = "—";
         }
         ComplexScenarioTitleText.Text = request.DisplayName;
         ComplexScenarioStatusText.Text = "Подготовка автоматического алгоритма и запуск высокочастотной телеметрии…";
@@ -10193,7 +10189,6 @@ public partial class NodesWindow : Window
             ParkingProgressSteps.Items.Refresh();
             if (details.Contains("док", StringComparison.OrdinalIgnoreCase) || details.Contains("станц", StringComparison.OrdinalIgnoreCase))
             if (details.Contains("заряд", StringComparison.OrdinalIgnoreCase))
-                ParkingChargeLiveText.Text = status == "PASS" ? "ПОДТВЕРЖДЕНА" : "ПРОВЕРКА";
         }
         ComplexScenarioStepsGrid.Items.Refresh();
         ComplexScenarioStepsGrid.ScrollIntoView(step);
@@ -10833,10 +10828,6 @@ public partial class NodesWindow : Window
         ParkingStageGrid.ItemsSource = null;
         ParkingLiveStageText.Text = "Тест отменён. Готов к запуску.";
         ParkingLiveDetailsText.Text = "Счётчики и состояние парковочного цикла сброшены.";
-        ParkingChargeLiveText.Text = "ОЖИДАНИЕ";
-        ParkingSocLiveText.Text = "—";
-        ParkingCurrentLiveText.Text = "—";
-        ParkingVoltageLiveText.Text = "—";
     }
 
     private async void SyncButton_Click(object sender, RoutedEventArgs e) => await InvokeAsync(SyncRequested);
@@ -12025,9 +12016,6 @@ public partial class NodesWindow : Window
         MonitorCurrentValueText.Text = fresh && current is not null ? $"{current:+0.0;-0.0;0.0} A" : "— A";
         MonitorSocValueText.Text = fresh && soc is not null ? $"SOC {soc:0.0}%" : "SOC —";
         MonitorPowerValueText.Text = fresh && power is not null ? $"{power:+0.0;-0.0;0.0} W" : "— W";
-        ParkingVoltageLiveText.Text = fresh && voltage is not null ? $"{voltage:0.0} V" : "—";
-        ParkingCurrentLiveText.Text = fresh && current is not null ? $"{current:+0.0;-0.0;0.0} A" : "—";
-        ParkingSocLiveText.Text = fresh && soc is not null ? $"{soc:0.0}%" : "—";
         if (fresh)
         {
             MonitorVoltageValueText.ToolTip = null;
@@ -12061,7 +12049,6 @@ public partial class NodesWindow : Window
         MonitorCurrentValueText.ToolTip = hint;
         MonitorSocValueText.ToolTip = hint;
         MonitorPowerValueText.ToolTip = hint;
-        ParkingVoltageLiveText.Text = ParkingCurrentLiveText.Text = ParkingSocLiveText.Text = "—";
         SetPulsing(MonitorVoltageIcon, false, 0.9);
         SetPulsing(MonitorCurrentIcon, false, 0.9);
     }
