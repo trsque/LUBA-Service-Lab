@@ -10449,6 +10449,7 @@ public partial class NodesWindow : Window
         var balancePercent = reference > 0.001 ? Math.Abs(sideDelta) / reference * 100d : 0d;
         var wAng = FiniteValue(_latestWheelValues, "WAng");
         var wAngDeg = wAng is null ? (double?)null : wAng.Value * 180d / Math.PI;
+        RefreshAngularDriftGraphic(wAng);
 
         static double PairMismatch(double a, double b)
         {
@@ -10476,6 +10477,32 @@ public partial class NodesWindow : Window
             $"LF↔LR mismatch {leftPair:0.0}% · RF↔RR mismatch {rightPair:0.0}%\n" +
             $"Deviation vs command: LF {Dev(lf)} · RF {Dev(rf)} · LR {Dev(lr)} · RR {Dev(rr)}";
     }
+
+    private void RefreshAngularDriftGraphic(double? angularDrift)
+    {
+        if (WheelAngularDriftScale is null) return;
+        var width = WheelAngularDriftScale.ActualWidth;
+        if (width <= 0) return;
+
+        var value = angularDrift is { } raw && double.IsFinite(raw) ? raw : 0d;
+        var ratio = Math.Clamp(Math.Abs(value) / 0.5d, 0d, 1d);
+        var halfWidth = Math.Max(0d, width / 2d - 8d);
+        WheelAngularDriftLeftBar.Width = value < 0 ? halfWidth * ratio : 0d;
+        WheelAngularDriftRightBar.Width = value > 0 ? halfWidth * ratio : 0d;
+
+        var degrees = value * 180d / Math.PI;
+        WheelAngularDriftDirectionText.Text = Math.Abs(value) < 0.0005
+            ? "0.00 °/s"
+            : $"{(value < 0 ? "ВЛЕВО" : "ВПРАВО")}  {degrees:+0.00;-0.00;0.00} °/s";
+        WheelAngularDriftDirectionText.Foreground = value < 0
+            ? (MediaBrush)FindResource("AccentBrush")
+            : value > 0
+                ? (MediaBrush)FindResource("WarnBrush")
+                : (MediaBrush)FindResource("TextBrush");
+    }
+
+    private void WheelAngularDriftScale_SizeChanged(object sender, System.Windows.SizeChangedEventArgs e) =>
+        RefreshAngularDriftGraphic(FiniteValue(_latestWheelValues, "WAng"));
 
     private async Task InvokeAsync(Func<Task>? action)
     {
