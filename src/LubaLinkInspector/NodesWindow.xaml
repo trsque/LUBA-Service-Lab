@@ -60,6 +60,43 @@
             <Setter Property="Height" Value="40"/>
             <Setter Property="Padding" Value="8,4"/>
         </Style>
+        <Style x:Key="ParkingStepRowStyle" TargetType="{x:Type DataGridRow}">
+            <Setter Property="Background" Value="#13243A"/>
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+            <Setter Property="BorderBrush" Value="#233E5D"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+            <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Status}" Value="ВЫПОЛНЯЕТСЯ">
+                    <Setter Property="Background" Value="#193A58"/>
+                    <Setter Property="Foreground" Value="#8CD9FF"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="PASS">
+                    <Setter Property="Background" Value="#123D35"/>
+                    <Setter Property="Foreground" Value="#69E0AE"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="FAIL">
+                    <Setter Property="Background" Value="#4A202A"/>
+                    <Setter Property="Foreground" Value="#FF8A96"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="ОТМЕНЁН">
+                    <Setter Property="Background" Value="#293445"/>
+                    <Setter Property="Foreground" Value="#A7B6C8"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="ParkingStepStatusStyle" TargetType="{x:Type TextBlock}">
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="Padding" Value="8,3"/>
+            <Setter Property="Foreground" Value="#8294AA"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Status}" Value="ВЫПОЛНЯЕТСЯ"><Setter Property="Foreground" Value="#8CD9FF"/></DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="PASS"><Setter Property="Foreground" Value="#69E0AE"/></DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="FAIL"><Setter Property="Foreground" Value="#FF6878"/></DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="ОТМЕНЁН"><Setter Property="Foreground" Value="#A7B6C8"/></DataTrigger>
+            </Style.Triggers>
+        </Style>
         <Style x:Key="MetricCard" TargetType="Border">
             <Setter Property="Background" Value="{StaticResource DashboardCardBrush}" />
             <Setter Property="BorderBrush" Value="#2A4261" />
@@ -1235,7 +1272,7 @@
             </TabItem>
 
             <TabItem x:Name="ParkingChargeTestTab" Header="Парковка и начало зарядки">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="8">
+                <ScrollViewer VerticalScrollBarVisibility="Hidden" Padding="8">
                     <StackPanel>
                             <Border Style="{StaticResource MetricCard}">
                                 <StackPanel>
@@ -1256,8 +1293,7 @@
                                     </StackPanel>
                                 </StackPanel>
                             </Border>
-                        <UniformGrid Columns="5" Margin="0,0,0,10">
-                            <Border Style="{StaticResource MetricCard}" Margin="0,0,6,0"><StackPanel><TextBlock Text="СТАТУС ДОКА" Foreground="{StaticResource MutedBrush}"/><TextBlock x:Name="ParkingDockLiveText" FontSize="18" FontWeight="Bold" Text="ОЖИДАНИЕ"/></StackPanel></Border>
+                        <UniformGrid Columns="4" Margin="0,0,0,10">
                             <Border Style="{StaticResource MetricCard}" Margin="0,0,6,0"><StackPanel><TextBlock Text="ЗАРЯДКА" Foreground="{StaticResource MutedBrush}"/><TextBlock x:Name="ParkingChargeLiveText" FontSize="18" FontWeight="Bold" Text="ОЖИДАНИЕ"/></StackPanel></Border>
                             <Border Style="{StaticResource MetricCard}" Margin="0,0,6,0"><StackPanel><TextBlock Text="SOC" Foreground="{StaticResource MutedBrush}"/><TextBlock x:Name="ParkingSocLiveText" FontSize="18" FontWeight="Bold" Text="—"/></StackPanel></Border>
                             <Border Style="{StaticResource MetricCard}" Margin="0,0,6,0"><StackPanel><TextBlock Text="ТОК BMS" Foreground="{StaticResource MutedBrush}"/><TextBlock x:Name="ParkingCurrentLiveText" FontSize="18" FontWeight="Bold" Text="—"/></StackPanel></Border>
@@ -1265,27 +1301,34 @@
                         </UniformGrid>
                         <Border Background="#10243A" BorderBrush="#2A4261" BorderThickness="1" CornerRadius="9" Padding="12" Margin="0,0,0,10">
                             <StackPanel>
-                                <TextBlock x:Name="ParkingLiveStageText" FontSize="16" FontWeight="SemiBold" Text="Готов к запуску."/>
-                                <TextBlock x:Name="ParkingLiveDetailsText" Margin="0,5,0,0" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Text="После запуска здесь появятся текущий этап и подтверждённые признаки докинга/зарядки."/>
+                                <DockPanel>
+                                    <TextBlock x:Name="ParkingLiveStageText" FontSize="16" FontWeight="SemiBold" Text="Готово к запуску"/>
+                                    <TextBlock x:Name="ParkingLiveDetailsText" DockPanel.Dock="Right" Margin="18,2,0,0" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Text="Этапы появятся после запуска."/>
+                                </DockPanel>
+                                <ItemsControl x:Name="ParkingProgressSteps" Margin="0,12,0,0">
+                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Margin="3" Padding="8" CornerRadius="7" Background="#152A42" BorderBrush="#2A4261" BorderThickness="1">
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Index}" FontSize="11" Foreground="{StaticResource MutedBrush}"/>
+                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,3,0,4"/>
+                                                    <TextBlock Text="{Binding Status}" Style="{StaticResource ParkingStepStatusStyle}"/>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
                             </StackPanel>
                         </Border>
-                        <DataGrid x:Name="ParkingStageGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" Height="190" Margin="0,0,0,10" RowHeight="32" HeadersVisibility="Column">
+                        <DataGrid x:Name="ParkingStageGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" Height="300" Margin="0,0,0,10" RowHeight="36" HeadersVisibility="Column" RowStyle="{StaticResource ParkingStepRowStyle}">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="#" Binding="{Binding Index}" Width="45"/>
                                 <DataGridTextColumn Header="Этап" Binding="{Binding Name}" Width="2*"/>
-                                <DataGridTextColumn Header="Статус" Binding="{Binding Status}" Width="110"/>
+                                <DataGridTemplateColumn Header="Статус" Width="125"><DataGridTemplateColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding Status}" Style="{StaticResource ParkingStepStatusStyle}"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
                                 <DataGridTextColumn Header="Описание" Binding="{Binding Details}" Width="3*"/>
                             </DataGrid.Columns>
                         </DataGrid>
-                        <Border x:Name="ParkingDedicatedStatusBorder" Background="#10243A" BorderBrush="#2A4261"
-                                BorderThickness="1" CornerRadius="9" Padding="12" Margin="0,10,0,10">
-                            <StackPanel>
-                                <TextBlock x:Name="ParkingDedicatedStatusText" Text="Готов к запуску." TextWrapping="Wrap"
-                                           Foreground="{StaticResource MutedBrush}"/>
-                                <ProgressBar x:Name="ParkingDedicatedProgress" Height="10" Margin="0,10,0,0"
-                                             Minimum="0" Maximum="100" Value="0"/>
-                            </StackPanel>
-                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
