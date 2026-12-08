@@ -28,7 +28,8 @@ jobs:
           COMMIT_DATE: ${{ github.event.head_commit.timestamp }}
           REPOSITORY: ${{ github.repository }}
         run: |
-          python3 - <<'PY'
+          write_entry() {
+            python3 - <<'PY'
           import html
           import os
           from pathlib import Path
@@ -38,6 +39,8 @@ jobs:
           source = path.read_text(encoding="utf-8")
           sha = os.environ["COMMIT_SHA"]
           short_sha = sha[:7]
+          if short_sha in source:
+              raise SystemExit(0)
           title = os.environ.get("COMMIT_MESSAGE", "").splitlines()[0].strip() or "Изменение проекта"
           timestamp = os.environ.get("COMMIT_DATE", "")
           try:
@@ -45,9 +48,7 @@ jobs:
               date_text = dt.strftime("%d.%m.%Y · %H:%M UTC")
           except ValueError:
               date_text = datetime.now(timezone.utc).strftime("%d.%m.%Y · %H:%M UTC")
-          repo = os.environ["REPOSITORY"]
-          commit_url = f"https://github.com/{repo}/commit/{sha}"
-
+          commit_url = f"https://github.com/{os.environ["REPOSITORY"]}/commit/{sha}"
           entry = (
               f'<details><summary><span class="dot"></span><span class="sha">{html.escape(short_sha)}</span>'
               f'<span class="title">{html.escape(title)}</span></summary><div class="content">'
@@ -61,12 +62,23 @@ jobs:
               raise SystemExit("PENDING_CHANGES.html: marker not found")
           path.write_text(source.replace(marker, marker + entry, 1), encoding="utf-8")
           PY
+          }
 
-      - name: Commit pending viewer update
-        run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add PENDING_CHANGES.html
-          git diff --cached --quiet && exit 0
-          git commit -m "docs: automatically update pending changes"
-          git push
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git reset --hard origin/main
+            write_entry
+            git add PENDING_CHANGES.html
+            if git diff --cached --quiet; then
+              exit 0
+            fi
+            git commit -m "docs: automatically update pending changes"
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            git reset --hard origin/main
+          done
+          echo "Unable to update main after 3 attempts"
+          exit 1
