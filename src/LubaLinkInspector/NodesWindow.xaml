@@ -1276,9 +1276,9 @@
             </TabItem>
 
             <TabItem x:Name="ParkingChargeTestTab" Header="Парковка и начало зарядки">
-                <Grid Margin="8">
-                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                            <Border Grid.Row="0" Style="{StaticResource MetricCard}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="8">
+                    <StackPanel>
+                            <Border Style="{StaticResource MetricCard}">
                                 <StackPanel>
                                     <TextBlock FontSize="19" FontWeight="Bold" Text="⌂  Парковка и начало зарядки" />
                                     <TextBlock Margin="0,6,0,10" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"
@@ -1297,29 +1297,17 @@
                                     </StackPanel>
                                 </StackPanel>
                             </Border>
-                        <Border Grid.Row="1" Background="#10243A" BorderBrush="#2A4261" BorderThickness="1" CornerRadius="9" Padding="12" Margin="0,0,0,10">
+                        <Border Background="#10243A" BorderBrush="#2A4261" BorderThickness="1" CornerRadius="9" Padding="12" Margin="0,0,0,10">
                             <StackPanel>
                                 <DockPanel>
                                     <TextBlock x:Name="ParkingLiveStageText" FontSize="16" FontWeight="SemiBold" Text="Готово к запуску"/>
-                                    <TextBlock x:Name="ParkingLiveDetailsText" DockPanel.Dock="Right" Margin="18,2,0,0" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Text="Этапы появятся после запуска."/>
+                                    <TextBlock x:Name="ParkingProgressSummaryText" DockPanel.Dock="Right" Foreground="{StaticResource MutedBrush}" Text="0% · 0/0 этапов" />
                                 </DockPanel>
-                                <ItemsControl x:Name="ParkingProgressSteps" Margin="0,12,0,0">
-                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Border Margin="3" Padding="8" CornerRadius="7" Background="#152A42" BorderBrush="#2A4261" BorderThickness="1">
-                                                <StackPanel>
-                                                    <TextBlock Text="{Binding Index}" FontSize="11" Foreground="{StaticResource MutedBrush}"/>
-                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,3,0,4"/>
-                                                    <TextBlock Text="{Binding Status}" Style="{StaticResource ParkingStepStatusStyle}"/>
-                                                </StackPanel>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
+                                <TextBlock x:Name="ParkingLiveDetailsText" Margin="0,4,0,8" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Text="Этапы появятся после запуска."/>
+                                <ProgressBar x:Name="ParkingProgressBar" Height="14" Minimum="0" Maximum="100" Value="0" />
                             </StackPanel>
                         </Border>
-                        <DataGrid Grid.Row="2" x:Name="ParkingStageGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" MinHeight="220" Margin="0,0,0,0" RowHeight="36" HeadersVisibility="Column" RowStyle="{StaticResource ParkingStepRowStyle}">
+                        <DataGrid x:Name="ParkingStageGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" Height="420" Margin="0,0,0,10" RowHeight="36" HeadersVisibility="Column" RowStyle="{StaticResource ParkingStepRowStyle}">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="#" Binding="{Binding Index}" Width="45"/>
                                 <DataGridTextColumn Header="Этап" Binding="{Binding Name}" Width="2*"/>
@@ -1327,7 +1315,8 @@
                                 <DataGridTextColumn Header="Описание" Binding="{Binding Details}" Width="3*"/>
                             </DataGrid.Columns>
                         </DataGrid>
-                </Grid>
+                    </StackPanel>
+                </ScrollViewer>
             </TabItem>
             <TabItem x:Name="PositioningTestTab" Header="Тест RTK / VIO / LiDAR">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="8">
