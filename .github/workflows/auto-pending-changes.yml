@@ -1,0 +1,72 @@
+name: Auto-update pending changes
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - PENDING_CHANGES.html
+      - .github/workflows/auto-pending-changes.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-pending:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Add commit to PENDING_CHANGES.html
+        env:
+          COMMIT_SHA: ${{ github.sha }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+          COMMIT_DATE: ${{ github.event.head_commit.timestamp }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import html
+          import os
+          from pathlib import Path
+          from datetime import datetime, timezone
+
+          path = Path("PENDING_CHANGES.html")
+          source = path.read_text(encoding="utf-8")
+          sha = os.environ["COMMIT_SHA"]
+          short_sha = sha[:7]
+          title = os.environ.get("COMMIT_MESSAGE", "").splitlines()[0].strip() or "Изменение проекта"
+          timestamp = os.environ.get("COMMIT_DATE", "")
+          try:
+              dt = datetime.fromisoformat(timestamp.replace("Z", "+00:00")).astimezone(timezone.utc)
+              date_text = dt.strftime("%d.%m.%Y · %H:%M UTC")
+          except ValueError:
+              date_text = datetime.now(timezone.utc).strftime("%d.%m.%Y · %H:%M UTC")
+          repo = os.environ["REPOSITORY"]
+          commit_url = f"https://github.com/{repo}/commit/{sha}"
+
+          entry = (
+              f'<details><summary><span class="dot"></span><span class="sha">{html.escape(short_sha)}</span>'
+              f'<span class="title">{html.escape(title)}</span></summary><div class="content">'
+              f'<div class="meta">{date_text} · GitHub-коммит</div>'
+              f'<p>Изменения внесены в ветку main.</p>'
+              f'<p><a href="{commit_url}">Открыть коммит {html.escape(short_sha)}</a></p>'
+              f'</div></details>\n'
+          )
+          marker = '<main class="list">\n'
+          if marker not in source:
+              raise SystemExit("PENDING_CHANGES.html: marker not found")
+          path.write_text(source.replace(marker, marker + entry, 1), encoding="utf-8")
+          PY
+
+      - name: Commit pending viewer update
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add PENDING_CHANGES.html
+          git diff --cached --quiet && exit 0
+          git commit -m "docs: automatically update pending changes"
+          git push
