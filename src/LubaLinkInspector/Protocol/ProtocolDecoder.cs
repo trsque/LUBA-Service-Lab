@@ -1077,7 +1077,7 @@ public static class ProtocolDecoder
             "stateOfHealth", "batteryHealth", "health"));
         Add("cycle_times", Pick("cycle_times", "main_cycle_times", "slave_cycle_times",
             "cycleCount", "batteryCycles"));
-        Add("charge_state", Pick("charge_state", "bat_charge_state", "charging_state", "battery_charge_state"));
+        Add("charge_state", Pick("charge_state", "charging_state"));\n        Add("bat_charge_state", Pick("bat_charge_state", "battery_charge_state"));
         Add("firmware_identify", Pick("firmware_identify", "bat_fw_identfy", "bat_fw_identify", "battery_fw_identify"));
         foreach (var item in source)
             if (!values.ContainsKey(item.Key))
@@ -1504,7 +1504,7 @@ public static class ProtocolDecoder
             "battery_mos_temperature", "batteryMosTemperature", "power_mos_temperature",
             "powerMosTemperature", "fet_temperature", "fetTemp");
         Alias("charge_voltage", "bat_charge_voltage", "charging_voltage");
-        Alias("charge_state", "bat_charge_state", "charging_state");
+        Alias("charge_state", "charging_state");\n        Alias("bat_charge_state", "bat_charge_state", "battery_charge_state");
         Alias("firmware_identify", "bat_fw_identfy", "bat_fw_identify", "battery_fw_identify");
         Alias("protect_info", "bat_protect_info", "protection_info");
         Alias("capacity", "remaining_capacity", "bat_capacity");
