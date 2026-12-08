@@ -3714,8 +3714,14 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 if (HasDockEvidenceAfter(DateTimeOffset.UtcNow.AddSeconds(-2)))
                     throw new ParkingPreflightException(
                         "Выбрано положение «перед станцией», но робот всё ещё определяется как установленный на контактах.");
+                if (!ParkingDockEvidence.ConfirmedOutside(
+                        DateTimeOffset.UtcNow, _lastBmsChargeState, _lastBmsSampleAt))
+                    throw new ParkingPreflightException(
+                        $"PARK заблокирован: свежий bat_charge_state = 0 не подтверждён " +
+                        $"(значение={_lastBmsChargeState?.ToString() ?? "нет данных"}; " +
+                        $"BMS RX={_lastBmsSampleAt:O}).");
                 _nodesWindow.AddComplexScenarioEvent(
-                    $"{DateTimeOffset.Now:HH:mm:ss.fff} · цикл {cycle} · старт вне станции подтверждён");
+                    $"{DateTimeOffset.Now:HH:mm:ss.fff} · цикл {cycle} · bat_charge_state = 0 подтверждён, старт вне станции");
                 return Task.CompletedTask;
             });
 
