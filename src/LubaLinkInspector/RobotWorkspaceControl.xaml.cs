@@ -139,18 +139,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         RefreshHeaderEndTaskAvailability();
         if (!HeaderEndTaskButton.IsEnabled) return;
 
-        var confirmed = MessageBox.Show(OwnerWindow,
-            "Завершить текущее задание робота?\n\n" +
-            "Для обычного задания используется NavTaskCtrl action=4 через receiver=17; " +
-            "для приостановленного Auto Map — OEM PDT Reset.\n" +
-            "Прогресс задания может быть удалён. Это НЕ аварийный STOP.",
-            "END TASK · подтверждение", MessageBoxButton.YesNo,
-            MessageBoxImage.Warning, MessageBoxResult.No);
-        if (confirmed != MessageBoxResult.Yes) return;
-
-        // Avoid stale status/robot-switch during the modal confirmation.
-        RefreshHeaderEndTaskAvailability();
-        if (!HeaderEndTaskButton.IsEnabled) return;
+        // END TASK запускается сразу после нажатия кнопки; доступность и pre-state проверки
+        // сохраняются внутри EndCurrentTaskFromTestingAsync.
         using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(65));
         var progress = new Progress<string>(line =>
         {
