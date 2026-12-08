@@ -1,4 +1,5 @@
 name: Deploy pending changes viewer
+# Manual publication trigger
 
 on:
   push:
