@@ -3999,7 +3999,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
     private bool HasDockEvidenceAfter(DateTimeOffset since) =>
         _robot.IsConnected && ParkingDockEvidence.ConfirmedAfter(
             since, DateTimeOffset.Now, _lastRobotSystemStatus, _lastSystemStatusAt,
-            _lastBmsCurrent, _lastBmsSampleAt);
+            _lastBmsChargeState, _lastBmsSampleAt);
 
     private bool IsChargingConfirmed() =>
         (_lastRobotSystemStatus == 15 && _lastSystemStatusAt is { } systemAt &&
