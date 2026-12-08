@@ -2038,7 +2038,7 @@
                                            Text="NO DATA · ожидается ответ BMS"/>
                             </StackPanel>
                         </Border>
-                        <UniformGrid Columns="3" Margin="0,0,0,4">
+                        <UniformGrid Columns="3" Margin="0,0,0,4" VerticalAlignment="Top">
                             <Border Style="{StaticResource MetricCard}" BorderBrush="#31B48D" BorderThickness="1" Margin="2" Padding="8">
                                 <StackPanel>
                                     <TextBlock Style="{StaticResource MetricTitle}" Foreground="#6BE7B5" Text="ϟ  ПИТАНИЕ И ЗАРЯД"/>
