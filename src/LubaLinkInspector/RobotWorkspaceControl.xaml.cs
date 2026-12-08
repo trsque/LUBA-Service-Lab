@@ -6210,10 +6210,13 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             double.TryParse(snapshot.Value("voltage"), System.Globalization.NumberStyles.Float,
                 System.Globalization.CultureInfo.InvariantCulture, out var voltage))
         {
-            var chargeStateConfirmed = double.TryParse(snapshot.Value("charge_state"),
+            var hasChargeState = double.TryParse(snapshot.Value("charge_state"),
                 System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture,
-                out var chargeState) && chargeState >= 2;
-            _lastBmsChargeState = chargeStateConfirmed ? chargeState : 0;
+                out var chargeState) && chargeState is 0 or 1 or 2;
+            var chargeStateConfirmed = hasChargeState && chargeState >= 2;
+            // Preserve the protocol state exactly: 0 = off dock, 1 = docked/no charge,
+            // 2 = charging. State 1 must not be collapsed into outside-dock state 0.
+            _lastBmsChargeState = hasChargeState ? chargeState : null;
             var mode = chargeStateConfirmed || current > 0.1 ? "Заряжается" :
                 current < -0.1 ? "Разряжается" : "Покой";
             var power = current * voltage;
