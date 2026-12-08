@@ -102,6 +102,17 @@
             </Style.Triggers>
         </Style>
 
+        <Style x:Key="WheelMetricCard" TargetType="Border" BasedOn="{StaticResource MetricCard}">
+            <Setter Property="Padding" Value="8" />
+            <Setter Property="Margin" Value="0,0,8,8" />
+            <Setter Property="MinWidth" Value="230" />
+            <Setter Property="MaxWidth" Value="300" />
+        </Style>
+        <Style x:Key="WheelMetricValue" TargetType="TextBlock" BasedOn="{StaticResource MetricValue}">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Margin" Value="0,2,0,0" />
+        </Style>
+
         <!-- Service Control Dashboard: presentation-only resources; live data comes from existing monitor controls. -->
         <LinearGradientBrush x:Key="ServiceDashboardPanelGradient" StartPoint="0,0" EndPoint="1,1">
             <GradientStop Color="#122D43" Offset="0"/>
@@ -2904,7 +2915,7 @@
                                            Text="LF speed / MotorPhaseCurrent / temp —&#x0a;RF speed / MotorPhaseCurrent / temp —&#x0a;LR speed / MotorPhaseCurrent / temp —&#x0a;RR speed / MotorPhaseCurrent / temp —&#x0a;WMCur = firmware-confirmed phase current. MOS/target/status/errors: N/A until transport validated"/>
                             </StackPanel>
                         </GroupBox>
-                        <Grid Margin="0,0,0,8">
+                        <Grid Margin="0,0,0,8" HorizontalAlignment="Center">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
@@ -2912,15 +2923,15 @@
                                 <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <TextBlock Grid.Row="0" Grid.ColumnSpan="2" HorizontalAlignment="Center" Margin="0,0,0,6"
                                        Foreground="{StaticResource MutedBrush}" FontWeight="Bold" Text="ПЕРЕД  ↑" />
-                            <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource MetricCard}">
+                            <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource WheelMetricCard}">
                                 <StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="◉  ЛЕВОЕ ПЕРЕДНЕЕ · LF" />
-                                    <controls:TelemetryGauge x:Name="WheelLfGauge" Kind="Wheel" Width="86" Height="86" Minimum="0" Maximum="1.2" />
-                                    <TextBlock x:Name="WheelLfText" Style="{StaticResource MetricValue}" Text="➤ — м/с&#x0a;ϟ — A&#x0a;♨ — °C" TextWrapping="Wrap" /></StackPanel>
+                                    <controls:TelemetryGauge x:Name="WheelLfGauge" Kind="Wheel" Width="62" Height="62" Minimum="0" Maximum="1.2" />
+                                    <TextBlock x:Name="WheelLfText" Style="{StaticResource WheelMetricValue}" Text="➤ — м/с&#x0a;ϟ — A&#x0a;♨ — °C" TextWrapping="Wrap" /></StackPanel>
                             </Border>
                             <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource MetricCard}">
                                 <StackPanel><TextBlock Style="{StaticResource MetricTitle}" Text="ПРАВОЕ ПЕРЕДНЕЕ · RF  ◉" />
