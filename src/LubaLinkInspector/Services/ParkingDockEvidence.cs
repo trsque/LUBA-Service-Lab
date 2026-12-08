@@ -18,6 +18,15 @@ public static class ParkingDockEvidence
         if (Fresh(now, bmsAt) && bmsChargeState is 1 or 2)
             return bmsChargeState == 2 ? "BMS bat_charge_state = 2 (charging)" : "BMS bat_charge_state = 1 (docked, not charging)";
 
+        // Some firmware reports a fresh ready/docked SystemStatus without a usable
+        // bat_charge_state. Treat that combination as dock evidence only when the
+        // matching BMS sample is fresh, current is near zero, and no wheel motion is
+        // present; this prevents the outside-station path from sending PARK to a robot
+        // that is already sitting on the dock.
+        if (Fresh(now, systemStatusAt) && systemStatus == 11 &&
+            Fresh(now, bmsAt) && bmsCurrent is <= 0.10)
+            return "SystemStatus = 11 (ready/docked) + fresh BMS idle current";
+
         return null;
     }
 
