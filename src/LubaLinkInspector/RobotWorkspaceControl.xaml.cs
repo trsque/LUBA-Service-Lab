@@ -3418,6 +3418,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             else
             {
                 steps.Add($"Цикл {cycle}: исходное положение перед станцией");
+                steps.Add($"Цикл {cycle}: очистка состояния робота перед PARK");
             }
             steps.Add($"Цикл {cycle}: автоматическая команда возврата на станцию");
             steps.Add($"Цикл {cycle}: подтверждение возвратного движения");
@@ -3788,6 +3789,10 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                     $"{DateTimeOffset.Now:HH:mm:ss.fff} · цикл {cycle} · bat_charge_state = 0 подтверждён, старт вне станции");
                 return Task.CompletedTask;
             });
+
+        await RunComplexStageAsync(stageIndex++, count,
+            $"Цикл {cycle}: очищаю состояние робота перед PARK", 1, token,
+            () => PrepareRobotForParkingReturnAsync(token));
 
         var parkRequestedAt = DateTimeOffset.Now;
         Volatile.Write(ref _parkingReturnPending, 1);
