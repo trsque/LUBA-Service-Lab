@@ -165,7 +165,7 @@ public sealed class ErrorTimelineChart : FrameworkElement
         dc.DrawLine(gridPen, new WpfPoint(plot.Right, plot.Top), new WpfPoint(plot.Right, plot.Bottom));
         foreach (var tick in ticks)
         {
-            var fraction = Math.Clamp((tick.Time - scaleStart).TotalSeconds / scaleSeconds, 0, 1);
+            var fraction = Math.Clamp(AxisSeconds(tick.Time, scaleStart) / scaleSeconds, 0, 1);
             var x = plot.Left + plot.Width * fraction;
             dc.DrawLine(gridPen, new WpfPoint(x, plot.Top), new WpfPoint(x, plot.Bottom));
             dc.DrawLine(axisPen, new WpfPoint(x, plot.Bottom), new WpfPoint(x, plot.Bottom + 7));
@@ -250,7 +250,7 @@ public sealed class ErrorTimelineChart : FrameworkElement
                 _ => (int)(eventTime - start).TotalHours
             };
             // Keep clustering, but place the representative by its actual timestamp.
-            var fraction = Math.Clamp((eventTime - scaleStart).TotalSeconds / scaleSeconds, 0, 1);
+            var fraction = Math.Clamp(AxisSeconds(eventTime, scaleStart) / scaleSeconds, 0, 1);
             var x = plot.Left + plot.Width * fraction;
             var y = plot.Top + rowHeight * (nodeIndex + .5);
             var color = NodeColor(representative.Node, representative.Severity);
@@ -469,7 +469,7 @@ public sealed class ErrorTimelineChart : FrameworkElement
             var cursor = new DateTimeOffset(start.Year, start.Month, 1, 0, 0, 0, offset);
             while (cursor < end)
             {
-                var local = cursor.ToLocalTime();
+                var local = cursor;
                 ticks.Add((cursor, MonthLabel(local.Month),
                     local.ToString("yyyy", CultureInfo.InvariantCulture)));
                 cursor = cursor.AddMonths(1);
@@ -480,7 +480,7 @@ public sealed class ErrorTimelineChart : FrameworkElement
             var cursor = new DateTimeOffset(start.Year, start.Month, start.Day, 0, 0, 0, offset);
             while (cursor < end)
             {
-                var local = cursor.ToLocalTime();
+                var local = cursor;
                 ticks.Add((cursor, local.ToString("dd", CultureInfo.InvariantCulture),
                     string.Empty));
                 cursor = cursor.AddDays(1);
@@ -498,6 +498,14 @@ public sealed class ErrorTimelineChart : FrameworkElement
             }
         }
         return ticks;
+    }
+
+    private static double AxisSeconds(DateTimeOffset value, DateTimeOffset origin)
+    {
+        // Plot calendar time in one consistent local wall-clock domain. Using
+        // DateTimeOffset subtraction here would apply UTC offsets/DST and can
+        // shift a point into the neighbouring month.
+        return (value.ToLocalTime().DateTime - origin.ToLocalTime().DateTime).TotalSeconds;
     }
 
     private static string MonthLabel(int month) => new[] { "", "ЯНВ", "ФЕВ", "МАР", "АПР", "МАЙ", "ИЮН", "ИЮЛ", "АВГ", "СЕН", "ОКТ", "НОЯ", "ДЕК" }[month];
