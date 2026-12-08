@@ -3711,7 +3711,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         var before = _lastRobotSystemStatus;
         var wheelMoving = _lastWheelSpeedAbs is > 0.02;
         CaptureUiMarker("PARK · PRE-RETURN STATE RX",
-            $"state={before}; rx={freshAt:O}; wheel={_lastWheelSpeedAbs?.ToString(\"0.000\") ?? \"NO DATA\"}");
+            $"state={before}; rx={freshAt:O}; wheel={_lastWheelSpeedAbs?.ToString("0.000") ?? "NO DATA"}");
 
         if (!TaskEndStateVerifier.IsActiveJob(before))
         {
@@ -3755,7 +3755,7 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         }
 
         throw new ParkingPreflightException(
-            $"Робот не подтвердил очистку состояния перед PARK: state={_lastRobotSystemStatus?.ToString() ?? \"NO DATA\"}.");
+            $"Робот не подтвердил очистку состояния перед PARK: state={_lastRobotSystemStatus?.ToString() ?? "NO DATA"}.");
     }
 
     private async Task<int> RunParkingFromOutsideStationAsync(
