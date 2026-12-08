@@ -48,7 +48,7 @@ jobs:
               date_text = dt.strftime("%d.%m.%Y · %H:%M UTC")
           except ValueError:
               date_text = datetime.now(timezone.utc).strftime("%d.%m.%Y · %H:%M UTC")
-          commit_url = f"https://github.com/{os.environ["REPOSITORY"]}/commit/{sha}"
+          commit_url = f"https://github.com/{os.environ['REPOSITORY']}/commit/{sha}"
           entry = (
               f'<details><summary><span class="dot"></span><span class="sha">{html.escape(short_sha)}</span>'
               f'<span class="title">{html.escape(title)}</span></summary><div class="content">'
