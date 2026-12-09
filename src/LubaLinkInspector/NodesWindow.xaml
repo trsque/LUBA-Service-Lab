@@ -2951,6 +2951,7 @@
                             </StackPanel>
                         </GroupBox>
                         <Grid Margin="0,0,0,8">
+                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
@@ -2993,27 +2994,32 @@
                                        Foreground="{StaticResource MutedBrush}" FontWeight="Bold" Text="ЗАД" />
                         </Grid>
                             </Border>
-                            <Border Grid.Column="1" Style="{StaticResource WheelMetricCard}" Margin="8,0,0,8" VerticalAlignment="Center">
+                            <Border Grid.Row="1" Grid.ColumnSpan="2" Style="{StaticResource WheelMetricCard}" Margin="0,10,0,8" HorizontalAlignment="Stretch">
                                 
                             <StackPanel>
                                 <TextBlock Style="{StaticResource MetricTitle}" Text="DRIVE BALANCE · ANGULAR DRIFT"/>
-                                <Grid x:Name="WheelAngularDriftScale" Height="30" MinWidth="300" MaxWidth="560"
-                                      Margin="0,8,0,8" SizeChanged="WheelAngularDriftScale_SizeChanged">
+                                <Grid x:Name="WheelAngularDriftScale" Height="36" MinWidth="260"
+                                      Margin="0,8,0,4" SizeChanged="WheelAngularDriftScale_SizeChanged">
                                     <Border Background="#1A2B40" CornerRadius="7"/>
                                     <Grid Margin="4">
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                                         <Border x:Name="WheelAngularDriftLeftBar" Grid.Column="0" Width="0"
-                                                HorizontalAlignment="Right" Background="#5CA9FF" CornerRadius="4"/>
+                                                HorizontalAlignment="Right" CornerRadius="4">
+                                            <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#E5484D" Offset="0"/><GradientStop Color="#F5C542" Offset="0.5"/><GradientStop Color="#45D49D" Offset="1"/></LinearGradientBrush></Border.Background>
+                                        </Border>
                                         <Border x:Name="WheelAngularDriftRightBar" Grid.Column="1" Width="0"
-                                                HorizontalAlignment="Left" Background="#FFB648" CornerRadius="4"/>
+                                                HorizontalAlignment="Left" CornerRadius="4">
+                                            <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#45D49D" Offset="0"/><GradientStop Color="#F5C542" Offset="0.5"/><GradientStop Color="#E5484D" Offset="1"/></LinearGradientBrush></Border.Background>
+                                        </Border>
                                     </Grid>
                                     <Border Width="2" Margin="0,3" HorizontalAlignment="Center" Background="#D9EAF5"/>
-                                    <TextBlock x:Name="WheelAngularDriftDirectionText" HorizontalAlignment="Center"
-                                               VerticalAlignment="Center" FontWeight="Bold" Foreground="#D9EAF5"
-                                               Text="0.00 °/s"/>
+                                    <TextBlock x:Name="WheelAngularDriftLeftValue" HorizontalAlignment="Left" Margin="8,0,0,0"
+                                               VerticalAlignment="Center" FontWeight="Bold" Foreground="#D9EAF5" Text="LEFT AVG —"/>
+                                    <TextBlock x:Name="WheelAngularDriftRightValue" HorizontalAlignment="Right" Margin="0,0,8,0"
+                                               VerticalAlignment="Center" FontWeight="Bold" Foreground="#D9EAF5" Text="RIGHT AVG —"/>
                                 </Grid>
                                 <TextBlock x:Name="WheelDriveBalanceText" FontSize="14" TextWrapping="Wrap"
-                                           Text="Left avg — · Right avg —&#x0a;Side delta — · Balance error —&#x0a;Angular drift — rad/s · — °/s&#x0a;LF↔LR mismatch — · RF↔RR mismatch —&#x0a;Deviation vs command: LF — · RF — · LR — · RR —"/>
+                                           Text="Left avg — · Right avg —&#x0a;Side delta — · Balance error —&#x0a;Angular drift — rad/s · — °/s"/>
                             </StackPanel>
                         
                             </Border>
