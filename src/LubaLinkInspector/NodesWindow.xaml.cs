@@ -10143,7 +10143,6 @@ public partial class NodesWindow : Window
         if (request.Kind == ComplexScenarioKind.ParkingCharge)
         {
             ParkingStageGrid.ItemsSource = _activeComplexRun.Steps;
-            ParkingProgressSteps.ItemsSource = _activeComplexRun.Steps;
             ParkingLiveStageText.Text = "Подготовка теста парковки…";
             ParkingLiveDetailsText.Text = "Определяю положение робота по свежей телеметрии и готовлю первый этап.";
             ParkingProgressSummaryText.Text = $"0% · 0/{_activeComplexRun.Steps.Count} этапов";
@@ -10197,7 +10196,6 @@ public partial class NodesWindow : Window
             ParkingProgressSummaryText.Text = $"{Math.Clamp(progress, 0, 100):0}% · {index + 1}/{_activeComplexRun.Steps.Count} этапов";
             ParkingProgressBar.Value = Math.Clamp(progress, 0, 100);
             ParkingStageGrid.Items.Refresh();
-            ParkingProgressSteps.Items.Refresh();
         }
         ComplexScenarioStepsGrid.Items.Refresh();
         ComplexScenarioStepsGrid.ScrollIntoView(step);
