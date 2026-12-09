@@ -194,6 +194,34 @@ internal sealed class BleTxScheduler : IAsyncDisposable
         return await item.Completion.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    public int DropPendingNonCritical(string reason)
+    {
+        List<WorkItem> dropped;
+        lock (_sync)
+        {
+            dropped = _queues.Skip(1).SelectMany(queue => queue).ToList();
+            foreach (var queue in _queues.Skip(1)) queue.Clear();
+            foreach (var item in dropped)
+            {
+                item.Node = null;
+                if (item.DeduplicationKey is not null)
+                    _deduplicated.Remove(item.DeduplicationKey);
+            }
+            _backgroundQueued = 0;
+        }
+
+        foreach (var item in dropped)
+        {
+            item.CancellationRegistration.Dispose();
+            _queueCapacity.Release();
+            var profile = CreateProfile(item, null, DateTimeOffset.UtcNow, TimeSpan.Zero, 0,
+                BleTxOutcome.DroppedStale, reason);
+            item.Completion.TrySetResult(profile);
+            Publish(profile);
+        }
+        return dropped.Count;
+    }
+
     public int DropPendingBackground(string reason)
     {
         List<WorkItem> dropped;
