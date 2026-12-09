@@ -1693,6 +1693,9 @@ public partial class NodesWindow : Window
         if (ConnectCheckingRequested is null || _connectCheckingBusy) return;
         _connectCheckingBusy = true;
         _connectCheckingCaptureStartedAt = DateTimeOffset.Now;
+        const int maxAttempts = 3;
+        var received = false;
+
         // A new button press starts a new snapshot. Previous PASS and passive RX
         // must not be presented as results of this request.
         foreach (var row in _mamoSuiteConnectivityRows)
@@ -1710,59 +1713,80 @@ public partial class NodesWindow : Window
         MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
         try
         {
-            var attempt = 0;
-            while (ConnectCheckingRequested is not null)
+            for (var attempt = 1; attempt <= maxAttempts &&
+                 ConnectCheckingRequested is not null; attempt++)
             {
-                attempt++;
                 _connectCheckingCaptureStartedAt = DateTimeOffset.Now;
                 MamoSuiteConnectivityStatusText.Text =
-                    $"MANUAL Connect Checking · read-only PDT_INFO 54 · запрос {attempt}…";
+                    $"MANUAL Connect Checking · read-only PDT_INFO 54 · запрос {attempt}/{maxAttempts}…";
                 try
                 {
-                    await ConnectCheckingRequested.Invoke();
+                    // A stale BLE waiter must never hold _connectCheckingBusy forever.
+                    await ConnectCheckingRequested.Invoke().WaitAsync(TimeSpan.FromSeconds(12));
+
                     // The BLE waiter may complete before the WPF snapshot callback reaches
                     // the dispatcher. Drain its queued application before checking evidence.
                     await Task.Delay(250);
-                    await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Background);
+                    await Dispatcher.InvokeAsync(() => { },
+                        System.Windows.Threading.DispatcherPriority.Background);
                     if (_lastMamoSuiteConnectivityAt is { } receivedAt &&
                         receivedAt >= _connectCheckingCaptureStartedAt)
                     {
+                        received = true;
                         break;
                     }
                     MamoSuiteConnectivityStatusText.Text =
-                        $"PDT_INFO 54: нет новых данных, повторяем запрос ({attempt})…";
+                        $"PDT_INFO 54: нет новых данных, повторяем запрос ({attempt}/{maxAttempts})…";
                 }
                 catch (TimeoutException error)
                 {
                     MamoSuiteConnectivityStatusText.Text =
-                        $"PDT_INFO 54 NO RESPONSE, повторяем запрос ({attempt})… {error.Message}";
+                        $"PDT_INFO 54 NO RESPONSE · тайм-аут запроса {attempt}/{maxAttempts}: {error.Message}";
                 }
                 catch (Exception error)
                 {
                     MamoSuiteConnectivityStatusText.Text =
-                        $"Connect Checking не завершён, повторяем запрос ({attempt})… {error.Message}";
+                        $"Connect Checking не завершён, повторяем запрос ({attempt}/{maxAttempts})… {error.Message}";
                 }
+
                 MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource("WarnBrush");
-                // Give the BLE stack a short recovery window before retrying. The
-                // loop ends naturally when the robot disconnects and the request
-                // handler is detached.
-                await Task.Delay(750);
+                if (attempt < maxAttempts)
+                    await Task.Delay(750);
+            }
+
+            if (!received)
+            {
+                MamoSuiteConnectivityStatusText.Text =
+                    $"PDT_INFO 54 NO RESPONSE · после {maxAttempts} попыток. Нажмите кнопку повторно или переподключите робота.";
+                MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource("ErrorBrush");
             }
         }
         finally
         {
-            // Flush a correlated PDT54 callback before freezing the explicit check.
-            await Task.Delay(200);
-            await Dispatcher.InvokeAsync(() => { },
-                System.Windows.Threading.DispatcherPriority.Background);
+            try
+            {
+                // Flush a correlated PDT54 callback before freezing the explicit check.
+                await Task.Delay(200);
+                await Dispatcher.InvokeAsync(() => { },
+                    System.Windows.Threading.DispatcherPriority.Background);
 
-            // The former Kit 4.12 panel is now part of the one-button check.
-            // Only a checked, rule-backed OEM verdict may become PASS/FAIL.
-            await RunConnectCheckingFactoryChecksAsync();
-            RefreshConnectCheckingDetails();
-            UpdateConnectionChecksSummary(force: true);
-            RefreshElectronicsModuleCards();
-            _connectCheckingBusy = false;
+                // The former Kit 4.12 panel is now part of the one-button check.
+                // Only a checked, rule-backed OEM verdict may become PASS/FAIL.
+                await RunConnectCheckingFactoryChecksAsync();
+            }
+            catch (Exception error)
+            {
+                MamoSuiteConnectivityStatusText.Text =
+                    $"Connect Checking завершён с ошибкой: {error.Message}";
+                MamoSuiteConnectivityStatusText.Foreground = (MediaBrush)FindResource("ErrorBrush");
+            }
+            finally
+            {
+                RefreshConnectCheckingDetails();
+                UpdateConnectionChecksSummary(force: true);
+                RefreshElectronicsModuleCards();
+                _connectCheckingBusy = false;
+            }
         }
     }
 
