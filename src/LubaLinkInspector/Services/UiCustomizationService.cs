@@ -11,6 +11,10 @@ public sealed class UiCustomizationSettings
     public double WindowWidth { get; set; } = 1600;
     public double WindowHeight { get; set; } = 940;
     public bool ShowTopBar { get; set; } = true;
+    public double SidebarWidth { get; set; } = 220;
+    public double WorkspaceScale { get; set; } = 1.0;
+    public double WorkspaceHeaderHeight { get; set; } = 74;
+    public bool CompactWorkspaceHeader { get; set; } = false;
 }
 
 public static class UiCustomizationService
@@ -24,8 +28,29 @@ public static class UiCustomizationService
         window.Width = Math.Clamp(Current.WindowWidth, window.MinWidth, 4000);
         window.Height = Math.Clamp(Current.WindowHeight, window.MinHeight, 2400);
         window.FontSize = 13 * Current.FontScale;
-        if (window.FindName("TopBar") is FrameworkElement topBar) topBar.Visibility = Current.ShowTopBar ? Visibility.Visible : Visibility.Collapsed;
+        if (window.FindName("TopBar") is FrameworkElement topBar)
+            topBar.Visibility = Current.ShowTopBar ? Visibility.Visible : Visibility.Collapsed;
+        if (window.FindName("SelectedWorkspaceHost") is ContentControl host &&
+            host.Content is RobotWorkspaceControl workspace)
+            ApplyWorkspace(workspace);
         AppLogger.Info("ui_customization_applied", new { Current.FontScale, Current.WindowWidth, Current.WindowHeight, Current.ShowTopBar });
+    }
+
+    public static void ApplyWorkspace(RobotWorkspaceControl workspace)
+    {
+        if (workspace.FindName("NavigationColumn") is not ColumnDefinition navigation ||
+            workspace.FindName("WorkspaceHeaderCard") is not Border header ||
+            workspace.FindName("WorkspaceContentBorder") is not Border content)
+            return;
+
+        navigation.Width = new GridLength(Math.Clamp(Current.SidebarWidth, 150, 500));
+        header.Height = Current.CompactWorkspaceHeader
+            ? 54
+            : Math.Clamp(Current.WorkspaceHeaderHeight, 54, 180);
+        header.Padding = Current.CompactWorkspaceHeader ? new Thickness(5) : new Thickness(7);
+        var scale = Math.Clamp(Current.WorkspaceScale, 0.7, 1.5);
+        content.LayoutTransform = new ScaleTransform(scale, scale);
+        AppLogger.Info("workspace_layout_applied", new { Current.SidebarWidth, Current.WorkspaceScale, Current.WorkspaceHeaderHeight, Current.CompactWorkspaceHeader });
     }
 
     public static void Save(UiCustomizationSettings settings, Window window)
@@ -42,9 +67,13 @@ public static class UiCustomizationService
     {
         try
         {
-            if (File.Exists(SettingsPath)) return JsonSerializer.Deserialize<UiCustomizationSettings>(File.ReadAllText(SettingsPath)) ?? new();
+            if (File.Exists(SettingsPath))
+                return JsonSerializer.Deserialize<UiCustomizationSettings>(File.ReadAllText(SettingsPath)) ?? new();
         }
-        catch (Exception error) { AppLogger.Warning("ui_customization_load_failed", new { error = error.Message }); }
+        catch (Exception error)
+        {
+            AppLogger.Warning("ui_customization_load_failed", new { error = error.Message });
+        }
         return new();
     }
 }
