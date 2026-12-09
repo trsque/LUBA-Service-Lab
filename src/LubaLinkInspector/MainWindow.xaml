@@ -11,7 +11,7 @@
         </Grid.RowDefinitions>
 
         <!-- The robot strip is the first application row. Name/version stay only in the native window title. -->
-        <Border Grid.Row="0" Background="#0E192B" BorderBrush="#2A4261" BorderThickness="0,0,0,1"
+        <Border x:Name="TopBar" Grid.Row="0" Background="#0E192B" BorderBrush="#2A4261" BorderThickness="0,0,0,1"
                 Padding="8,5,8,4">
             <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
