@@ -8,15 +8,15 @@ public static class ParkingDockEvidence
         receivedAt is { } at && now >= at && now - at <= MaximumAge;
 
     /// <summary>
-    /// Docking is confirmed by BMS bat_charge_state = 1: the robot is physically recognised on the station. State 2 (active charging) is not required for parking success.
+    /// Docking is confirmed by BMS bat_charge_state = 1 or 2: state 1 means contact without charging, state 2 means active charging.
     /// SOC, current and DeviceWorkState are deliberately not used here.
     /// </summary>
     public static string? ConfirmedSource(
         DateTimeOffset now, int? systemStatus, DateTimeOffset? systemStatusAt,
         double? bmsChargeState, double? bmsCurrent, double? bmsLevel, DateTimeOffset? bmsAt)
     {
-        if (Fresh(now, bmsAt) && bmsChargeState is 1)
-            return "BMS bat_charge_state = 1 (docked)";
+        if (Fresh(now, bmsAt) && bmsChargeState is 1 or 2)
+            return bmsChargeState == 2 ? "BMS bat_charge_state = 2 (charging/docked)" : "BMS bat_charge_state = 1 (docked)";
 
         return null;
     }
@@ -42,7 +42,7 @@ public static class ParkingDockEvidence
         DateTimeOffset since, DateTimeOffset now,
         int? systemStatus, DateTimeOffset? systemStatusAt,
         double? bmsChargeState, DateTimeOffset? bmsAt) =>
-        Fresh(now, bmsAt) && bmsAt > since && bmsChargeState is 1;
+        Fresh(now, bmsAt) && bmsAt > since && bmsChargeState is 1 or 2;
 
     public static bool ConfirmedOutside(
         DateTimeOffset now, double? bmsChargeState, DateTimeOffset? bmsAt) =>
