@@ -52,6 +52,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        UiCustomizationService.Apply(this);
         _cloudSyncTooltipText.Foreground = (WpfBrush)FindResource("TextBrush");
         CloudSyncStatusBorder.ToolTip = new System.Windows.Controls.ToolTip
         {
@@ -90,6 +91,8 @@ public partial class MainWindow : Window
         CloudSyncIcon.Foreground = (WpfBrush)FindResource(color);
         CloudSyncStatusBorder.ToolTip = $"Облачная синхронизация\n{status}\n{_lastCloudSync}";
     }
+
+    private void CustomizeButton_Click(object sender, RoutedEventArgs e) => new UiCustomizationWindow(this).ShowDialog();
 
     private void AddRobotButton_Click(object sender, RoutedEventArgs e) => AddWorkspace(select: true);
 
