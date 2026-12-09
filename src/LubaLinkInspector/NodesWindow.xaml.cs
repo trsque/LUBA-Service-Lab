@@ -4904,10 +4904,6 @@ public partial class NodesWindow : Window
         var combinedCurrent = afeCurrent is { } afe && mainCurrent is { } main
             ? afe + main : (double?)null;
         BatteryChargeStateText.Text =
-            $"AFE current (module): {Format(afeCurrent, "+0.00;-0.00;0.00")} RAW\n" +
-            $"Main current: {Format(mainCurrent, "+0.00;-0.00;0.00")} RAW\n" +
-            $"AFE + Main current: {Format(combinedCurrent, "+0.00;-0.00;0.00")} RAW\n" +
-            $"AFE voltage: {Raw("afe_voltage", "AFE_Volt", "afe_volt")} RAW\n" +
             $"Charge plug flag: {Raw("charge_plug_flag")} RAW\n" +
             $"Charge voltage: {Raw("charge_voltage")} RAW\n" +
             $"Battery charge state (bat_charge_state): {State("bat_charge_state", "battery_charge_state", "batChargeState", "batteryChargeState")} · 0=off dock / 1=docked-no charge / 2=charging\n" +
