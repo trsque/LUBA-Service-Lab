@@ -4,6 +4,8 @@
 
 ## Изменения после последней сборки
 
+- <span style="color:red">6e1a24a0</span> — версия приложения повышена до **0.62.13** перед новой сборкой Windows EXE.
+
 - <span style="color:red">9d0fc00e</span> — локальный build-release.bat теперь проверяет и выводит пользовательский EXE под единым именем **LUBA Service Lab.exe**.
 - <span style="color:red">98f23750</span> — имя сборочной программы и EXE нормализовано до **LUBA Service Lab**; Product, Title и Description приведены к единому бренду.
 - <span style="color:red">627adbc5</span> — автоматическая загрузка истории ошибок после подключения повторяет объединённый запрос при неполучении одной из частей истории.
