@@ -10456,7 +10456,6 @@ public partial class NodesWindow : Window
         RefreshAngularDriftGraphic(wAng, leftAverage, rightAverage);
 
         WheelDriveBalanceText.Text =
-            $"Left avg {leftAverage:+0.000;-0.000;0.000} m/s · Right avg {rightAverage:+0.000;-0.000;0.000} m/s\\n" +
             $"Side delta {sideDelta:+0.000;-0.000;0.000} m/s · Balance error {balancePercent:0.0}%\\n" +
             $"Angular drift {(wAng is null ? "—" : wAng.Value.ToString("+0.0000;-0.0000;0.0000", CultureInfo.InvariantCulture))} rad/s" +
             (wAngDeg is null ? string.Empty : $" · {wAngDeg.Value:+0.00;-0.00;0.00} °/s");
