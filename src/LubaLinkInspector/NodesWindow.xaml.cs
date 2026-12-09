@@ -4895,7 +4895,11 @@ public partial class NodesWindow : Window
         BatteryIdentityText.Text =
             $"Profile: {_latestBmsProfile.DisplayName}\n" +
             $"FW/HW: {Raw("softwareVer", "softwarever")}/{Raw("hardwareVer", "hardwarever")}\n" +
-            $"ChemID: {Raw("chem_id", "ChemID", "chemid")} · Battery FW ID: {Raw("firmware_identify", "bat_fw_identfy", "bat_fw_identify")}";
+            $"ChemID: {Raw("chem_id", "ChemID", "chemid")} · Battery FW ID: {Raw("firmware_identify", "bat_fw_identfy", "bat_fw_identify")}\n" +
+            $"status_info: {Raw("status_info")} RAW\n" +
+            $"bms_flags: {Raw("bms_flags")} RAW\n" +
+            $"bms_bs_flags: {Raw("bms_bs_flags")} RAW\n" +
+            $"bms_cntl: {Raw("bms_cntl")} RAW";
 
         // Keep the source values visible and additionally expose the requested
         // combined current: AFE module current plus the main BMS current.
