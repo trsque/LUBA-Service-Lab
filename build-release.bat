@@ -9,9 +9,9 @@ if errorlevel 1 (
   exit /b 1
 )
 
-tasklist /FI "IMAGENAME eq LubaLinkInspector.exe" 2>nul | find /I "LubaLinkInspector.exe" >nul
+tasklist /FI "IMAGENAME eq LUBA Service Lab.exe" 2>nul | find /I "LUBA Service Lab.exe" >nul
 if not errorlevel 1 (
-  echo LubaLinkInspector.exe is still running.
+  echo LUBA Service Lab.exe is still running.
   echo Close the application and run this build again so the old EXE is not left in artifacts.
   pause
   exit /b 1
@@ -33,5 +33,5 @@ if errorlevel 1 (
 )
 
 echo.
-echo Ready: artifacts\win-x64\LubaLinkInspector.exe
+echo Ready: artifacts\win-x64\LUBA Service Lab.exe
 pause
