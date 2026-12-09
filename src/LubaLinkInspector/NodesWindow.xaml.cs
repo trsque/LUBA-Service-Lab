@@ -4799,10 +4799,32 @@ public partial class NodesWindow : Window
         IReadOnlyDictionary<string, double> merged, DateTimeOffset time)
     {
         var raw = _latestBmsRawValues;
+        bool TryRaw(string name, out string value)
+        {
+            if (raw.TryGetValue(name, out value!) && !string.IsNullOrWhiteSpace(value))
+                return true;
+
+            // Some BMS firmware versions preserve a trailing separator/space in
+            // the field name. The RAW grid can still show that key, while an
+            // exact lookup would incorrectly render a dash in the summary card.
+            foreach (var item in raw)
+            {
+                if (string.Equals(item.Key.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase) &&
+                    !string.IsNullOrWhiteSpace(item.Value))
+                {
+                    value = item.Value;
+                    return true;
+                }
+            }
+
+            value = string.Empty;
+            return false;
+        }
+
         string Raw(params string[] names)
         {
             foreach (var name in names)
-                if (raw.TryGetValue(name, out var value) && !string.IsNullOrWhiteSpace(value))
+                if (TryRaw(name, out var value))
                     return value;
             return "—";
         }
@@ -4818,7 +4840,7 @@ public partial class NodesWindow : Window
             foreach (var name in names)
                 if (merged.TryGetValue(name, out var number) && double.IsFinite(number)) return number;
             foreach (var name in names)
-                if (raw.TryGetValue(name, out var value) &&
+                if (TryRaw(name, out var value) &&
                     double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture,
                         out var number) && double.IsFinite(number))
                     return number;
