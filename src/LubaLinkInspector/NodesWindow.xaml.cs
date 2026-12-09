@@ -1727,8 +1727,7 @@ public partial class NodesWindow : Window
                     // The BLE waiter may complete before the WPF snapshot callback reaches
                     // the dispatcher. Drain its queued application before checking evidence.
                     await Task.Delay(250);
-                    await Dispatcher.InvokeAsync(() => { },
-                        System.Windows.Threading.DispatcherPriority.Background);
+                    await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Background);
                     if (_lastMamoSuiteConnectivityAt is { } receivedAt &&
                         receivedAt >= _connectCheckingCaptureStartedAt)
                     {
@@ -1767,8 +1766,7 @@ public partial class NodesWindow : Window
             {
                 // Flush a correlated PDT54 callback before freezing the explicit check.
                 await Task.Delay(200);
-                await Dispatcher.InvokeAsync(() => { },
-                    System.Windows.Threading.DispatcherPriority.Background);
+                await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Background);
 
                 // The former Kit 4.12 panel is now part of the one-button check.
                 // Only a checked, rule-backed OEM verdict may become PASS/FAIL.
