@@ -2193,6 +2193,9 @@ public sealed class BleRobotClient : IAsyncDisposable
         _cuttingTestActive = false;
     }
 
+    public int PrepareActuatorCommand(string reason) =>
+        _txScheduler.DropPendingNonCritical(reason);
+
     public Task StartWheelMotorTestAsync(double signedSpeed, CancellationToken cancellationToken = default) => RunSerializedAsync(async () =>
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -2240,7 +2243,7 @@ public sealed class BleRobotClient : IAsyncDisposable
             }
             throw new InvalidOperationException($"{startError.Message} Команда остановки отправлена.", startError);
         }
-    });
+    }, cancellationToken);
 
     public async Task StopWheelMotorsImmediatelyAsync()
     {
@@ -2319,15 +2322,15 @@ public sealed class BleRobotClient : IAsyncDisposable
 
     public void FinishParkingNavigation() => _parkingNavigationActive = false;
 
-    public Task UpdateWheelMotorTestSpeedAsync(double signedSpeed) => RunSerializedAsync(async () =>
+    public Task UpdateWheelMotorTestSpeedAsync(double signedSpeed, CancellationToken cancellationToken = default) => RunSerializedAsync(async () =>
     {
         if (!_wheelTestActive)
             throw new InvalidOperationException("Колёсные моторы сейчас не запущены приложением.");
         if (Math.Abs(signedSpeed) is < 0.2 or > 1.2)
             throw new ArgumentOutOfRangeException(nameof(signedSpeed));
         await SendPayloadAsync(LubaProtocol.CreateWheelMotorTestRequest(signedSpeed, NextSequence()),
-            $"Изменение скорости колёсных моторов на {signedSpeed:0.0}");
-        await Task.Delay(150);
+            $"Изменение скорости колёсных моторов на {signedSpeed:0.0}", cancellationToken: cancellationToken);
+        await Task.Delay(150, cancellationToken);
         await SendDiagnosticCoreAsync(SafeDiagnosticCommand.WheelMotors);
     });
 
@@ -2946,9 +2949,12 @@ public sealed class BleRobotClient : IAsyncDisposable
         SendPayloadAsync(LubaProtocol.CreateLogDownloadRequest(receiverUrl, NextSequence()),
             "Запрос выгрузки полного архива"));
 
-    private async Task RunSerializedAsync(Func<Task> action)
+    private Task RunSerializedAsync(Func<Task> action) =>
+        RunSerializedAsync(action, CancellationToken.None);
+
+    private async Task RunSerializedAsync(Func<Task> action, CancellationToken cancellationToken)
     {
-        await _operationGate.WaitAsync();
+        await _operationGate.WaitAsync(cancellationToken);
         try
         {
             await action();
