@@ -23,7 +23,7 @@ public static class UiCustomizationService
         Current = Load();
         window.Width = Math.Clamp(Current.WindowWidth, window.MinWidth, 4000);
         window.Height = Math.Clamp(Current.WindowHeight, window.MinHeight, 2400);
-        window.Resources["UiFontScale"] = Current.FontScale;
+        window.FontSize = 13 * Current.FontScale;
         if (window.FindName("TopBar") is FrameworkElement topBar) topBar.Visibility = Current.ShowTopBar ? Visibility.Visible : Visibility.Collapsed;
         AppLogger.Info("ui_customization_applied", new { Current.FontScale, Current.WindowWidth, Current.WindowHeight, Current.ShowTopBar });
     }
