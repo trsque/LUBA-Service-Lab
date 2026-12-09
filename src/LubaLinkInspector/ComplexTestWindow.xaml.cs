@@ -146,7 +146,7 @@ public partial class ComplexTestWindow : Window
         if (_request.Kind == ComplexScenarioKind.ParkingCharge)
         {
             if (Pick("system_status") is { } dockValue) ParkingDockMetricText.Text = dockValue.ToString("0");
-            if (Pick("charge_state") is { } chargeValue) ParkingChargeMetricText.Text = chargeValue.ToString("0");
+            if (Pick("bat_charge_state") is { } chargeValue) ParkingChargeMetricText.Text = chargeValue.ToString("0");
             if (Pick("current") is { } currentValue) ParkingCurrentMetricText.Text = $"{currentValue:0.0} A";
             if (Pick("voltage") is { } voltageValue) ParkingVoltageMetricText.Text = $"{voltageValue:0.0} V";
             if (Pick("soc") is { } socValue) ParkingSocMetricText.Text = $"{socValue:0.0}%";
@@ -160,7 +160,7 @@ public partial class ComplexTestWindow : Window
         var gps = Pick("gps_stars");
         var lidar = Pick("lidar_state");
         var system = Pick("system_status");
-        var charge = Pick("charge_state");
+        var charge = Pick("bat_charge_state");
         if (_request.Kind == ComplexScenarioKind.ParkingCharge && (system is not null || charge is not null))
             step.PositionText = $"Система {(system is null ? "—" : system.Value.ToString("0"))} · " +
                                 $"заряд {(charge is null ? "—" : charge.Value.ToString("0"))}";
