@@ -24,6 +24,7 @@ public partial class NodesWindow : Window
     private readonly LogAnalysisService _logAnalysis = new();
     private readonly ChatGptMainLogsPackagingService _chatGptLogsPackaging = new();
     private readonly HashSet<System.Windows.Controls.GroupBox> _autoCollapsedChartCards = [];
+    private System.Windows.Data.ICollectionView? _parkingStageView;
     private CancellationTokenSource? _aiCancellation;
     private bool _aiBusy;
     private string? _capturePath;
@@ -10212,14 +10213,14 @@ public partial class NodesWindow : Window
         if (request.Kind == ComplexScenarioKind.ParkingCharge)
         {
             ParkingStageGrid.ItemsSource = _activeComplexRun.Steps;
-            var parkingView = (System.Windows.Data.ListCollectionView)new System.Windows.Data.CollectionViewSource
+            _parkingStageView = new System.Windows.Data.CollectionViewSource
             {
                 Source = _activeComplexRun.Steps
             }.View;
-            parkingView.CustomSort = Comparer<ComplexScenarioStepRecord>.Create((left, right) =>
+            _parkingStageView.CustomSort = Comparer<ComplexScenarioStepRecord>.Create((left, right) =>
             {
-                var byCycle = ParkingCycleNumber(right.Name).CompareTo(ParkingCycleNumber(left.Name));
-                return byCycle != 0 ? byCycle : left.Index.CompareTo(right.Index);
+                var byStatus = ParkingStatusRank(left.Status).CompareTo(ParkingStatusRank(right.Status));
+                return byStatus != 0 ? byStatus : left.Index.CompareTo(right.Index);
             });
             ParkingLiveStageText.Text = "Подготовка теста парковки…";
             ParkingLiveDetailsText.Text = "Определяю положение робота по свежей телеметрии и готовлю первый этап.";
@@ -10274,12 +10275,21 @@ public partial class NodesWindow : Window
             ParkingLiveDetailsText.Text = details;
             ParkingProgressSummaryText.Text = $"{Math.Clamp(progress, 0, 100):0}% · {index + 1}/{_activeComplexRun.Steps.Count} этапов";
             ParkingProgressBar.Value = Math.Clamp(progress, 0, 100);
+            _parkingStageView?.Refresh();
             ParkingStageGrid.Items.Refresh();
         }
         ComplexScenarioStepsGrid.Items.Refresh();
         ComplexScenarioStepsGrid.ScrollIntoView(step);
         _complexTestWindow?.UpdateStep(index, status, details, progress);
     }
+
+    private static int ParkingStatusRank(string status) => status switch
+    {
+        "ВЫПОЛНЯЕТСЯ" or "ПЕРЕПАРКОВКА" => 0,
+        "ОЖИДАНИЕ" => 1,
+        "PASS" or "FAIL" or "ОТМЕНЁН" => 2,
+        _ => 1
+    };
 
     private static int ParkingCycleNumber(string name)
     {
@@ -10903,6 +10913,7 @@ public partial class NodesWindow : Window
     private void ResetParkingTestUi()
     {
         ParkingStageGrid.ItemsSource = null;
+        _parkingStageView = null;
         ParkingLiveStageText.Text = "Тест отменён. Готов к запуску.";
         ParkingLiveDetailsText.Text = "Счётчики и состояние парковочного цикла сброшены.";
         ParkingProgressSummaryText.Text = "0% · 0/0 этапов";
