@@ -4818,6 +4818,13 @@ public partial class NodesWindow : Window
         }
         static string Format(double? value, string format) =>
             value is null ? "—" : value.Value.ToString(format, CultureInfo.InvariantCulture);
+        string State(params string[] names)
+        {
+            var numeric = Num(names);
+            return numeric is { } value
+                ? value.ToString("0", CultureInfo.InvariantCulture)
+                : Raw(names);
+        }
         var v = Num("voltage", "bat_voltage");
         var a = Num("current", "bat_current");
         var soc = Num("level", "bat_level");
