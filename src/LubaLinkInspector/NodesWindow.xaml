@@ -1309,7 +1309,7 @@
                             <StackPanel>
                                 <DockPanel>
                                     <TextBlock x:Name="ParkingLiveStageText" FontSize="16" FontWeight="SemiBold" Text="Готово к запуску"/>
-                                    <TextBlock x:Name="ParkingProgressSummaryText" DockPanel.Dock="Right" Foreground="{StaticResource MutedBrush}" Text="0% · 0/0 этапов" />
+                                    <TextBlock x:Name="ParkingProgressSummaryText" Visibility="Collapsed" Text="0% · 0/0 этапов" />
                                 </DockPanel>
                                 <TextBlock x:Name="ParkingLiveDetailsText" Margin="0,4,0,8" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Text="Этапы появятся после запуска."/>
                                 <ProgressBar x:Name="ParkingProgressBar" Height="14" Minimum="0" Maximum="100" Value="0" />
