@@ -438,9 +438,17 @@ public sealed class ErrorTimelineChart : FrameworkElement
     private void DrillDownAt(double x)
     {
         if (_items.Count == 0) return;
-        var fraction = Math.Clamp((x - PlotLeft) / Math.Max(1, ActualWidth - PlotLeft - PlotRight), 0, 1);
         var (start, end) = GetLevelRange();
-        var target = start + TimeSpan.FromTicks((long)((end - start).Ticks * fraction));
+        var division = _level switch
+        {
+            0 => end - end.AddMonths(-1),
+            1 => TimeSpan.FromDays(1),
+            _ => TimeSpan.FromHours(1)
+        };
+        var scaleStart = start - division;
+        var scaleEnd = end + division;
+        var fraction = Math.Clamp((x - PlotLeft) / Math.Max(1, ActualWidth - PlotLeft - PlotRight), 0, 1);
+        var target = scaleStart + TimeSpan.FromTicks((long)((scaleEnd - scaleStart).Ticks * fraction));
         if (_level == 0)
         {
             _selectedMonth = new DateTimeOffset(target.Year, target.Month, 1, 0, 0, 0, target.Offset);
