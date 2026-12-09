@@ -93,14 +93,14 @@
             </Setter>
         </Style>
     </UserControl.Resources>
-    <Grid Margin="8">
+    <Grid x:Name="WorkspaceRoot" Margin="8">
         <Grid.RowDefinitions>
             <!-- Compact robot status strip. The global app title and robot identity live above in MainWindow tabs. -->
             <RowDefinition Height="82" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <Border Grid.Row="0" Background="#101C2F" BorderBrush="#263B58" BorderThickness="1"
+        <Border x:Name="WorkspaceHeaderCard" Grid.Row="0" Background="#101C2F" BorderBrush="#263B58" BorderThickness="1"
                 CornerRadius="9" Padding="7" Margin="0,0,0,7" Height="74"
                 VerticalAlignment="Top" ClipToBounds="False">
             <Grid Height="60" VerticalAlignment="Center">
@@ -359,7 +359,7 @@
                 </Popup>
             </Grid>
         </Border>
-        <Grid Grid.Row="1">
+        <Grid x:Name="WorkspaceLayoutGrid" Grid.Row="1">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition x:Name="NavigationColumn" Width="220" />
                 <ColumnDefinition Width="8" />
@@ -415,7 +415,7 @@
                 </DockPanel>
             </Border>
 
-            <Border Grid.Column="2" Background="Transparent" BorderThickness="0" Padding="0" ClipToBounds="True">
+            <Border x:Name="WorkspaceContentBorder" Grid.Column="2" Background="Transparent" BorderThickness="0" Padding="0" ClipToBounds="True">
                 <ContentControl x:Name="WorkspaceHost" HorizontalContentAlignment="Stretch"
                                 VerticalContentAlignment="Stretch" />
             </Border>
