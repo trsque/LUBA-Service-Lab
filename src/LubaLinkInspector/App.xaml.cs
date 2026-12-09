@@ -9,6 +9,8 @@ namespace LubaLinkInspector;
 
 public partial class App : System.Windows.Application
 {
+    // Cloud sync is intentionally disabled for local-first workshop operation.
+    private const bool CloudSyncEnabled = false;
     public static event Action<string>? CloudSyncStatusChanged;
     private int _fatalErrorHandled;
     private readonly CancellationTokenSource _cloudSyncCancellation = new();
@@ -30,24 +32,29 @@ public partial class App : System.Windows.Application
             AppPaths.MigrateLegacy();
             AppPaths.EnsureDataDirectories();
             AppLogger.Info("application_started", new { args = e.Args, root = AppPaths.Root });
-            CloudSyncStatusChanged?.Invoke("Синхронизация: ожидание");
+            CloudSyncStatusChanged?.Invoke("Облачная синхронизация отключена");
             var deletedLogs = new CloudSyncRetentionService().DeleteExpiredApplicationLogs();
             AppLogger.Info("application_log_retention_applied", new { deletedLogs });
-            if (!GitHubTokenStore.HasToken)
+            if (CloudSyncEnabled)
             {
-                var tokenWindow = new GitHubTokenPromptWindow();
-                tokenWindow.ShowDialog();
+                if (!GitHubTokenStore.HasToken)
+                {
+                    var tokenWindow = new GitHubTokenPromptWindow();
+                    tokenWindow.ShowDialog();
+                }
+                await PullSettingsBeforeUiAsync();
             }
-            // Settings are synchronized before any workspace is constructed.
-            // This guarantees that the last cloud version is the one restored
-            // by UiSettingsStore after the visual tree becomes idle.
-            await PullSettingsBeforeUiAsync();
+            else
+            {
+                AppLogger.Info("cloud_sync_disabled", new { reason = "local_first_mode" });
+            }
             var window = new MainWindow();
             MainWindow = window;
             InstallUiJournal(window);
             window.Show();
             AppLogger.Info("main_window_shown", new { connected = false });
-            _cloudSyncLoop = Task.Run(() => RunCloudSyncLoopAsync(_cloudSyncCancellation.Token));
+            if (CloudSyncEnabled)
+                _cloudSyncLoop = Task.Run(() => RunCloudSyncLoopAsync(_cloudSyncCancellation.Token));
         }
         catch (Exception error)
         {
@@ -119,21 +126,23 @@ public partial class App : System.Windows.Application
     {
         AppLogger.Info("application_exiting", new { exitCode = e.ApplicationExitCode });
         _cloudSyncCancellation.Cancel();
-        try
+        if (CloudSyncEnabled)
         {
-            Task.Run(async () =>
+            try
             {
-                try
+                Task.Run(async () =>
                 {
-                    CloudSyncStatusChanged?.Invoke("Синхронизация: выполняется");
-                    var uploaded = await new GitHubCloudSyncService().PushApplicationDataAsync();
-                    // Final totals are reported by GitHubCloudSyncService.
-                    AppLogger.Info("cloud_sync_on_exit_completed", new { uploaded });
-                }
-                catch (Exception error) { CloudSyncStatusChanged?.Invoke("Синхронизация: ошибка"); AppLogger.Error("cloud_sync_on_exit_failed", error); }
-            }).Wait(TimeSpan.FromSeconds(20));
+                    try
+                    {
+                        CloudSyncStatusChanged?.Invoke("Синхронизация: выполняется");
+                        var uploaded = await new GitHubCloudSyncService().PushApplicationDataAsync();
+                        AppLogger.Info("cloud_sync_on_exit_completed", new { uploaded });
+                    }
+                    catch (Exception error) { CloudSyncStatusChanged?.Invoke("Синхронизация: ошибка"); AppLogger.Error("cloud_sync_on_exit_failed", error); }
+                }).Wait(TimeSpan.FromSeconds(20));
+            }
+            catch { }
         }
-        catch { }
         _cloudSyncCancellation.Dispose();
         base.OnExit(e);
     }
