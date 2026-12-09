@@ -9749,7 +9749,7 @@ public partial class NodesWindow : Window
               (cloud ? string.Empty :
                   (history.DeclaredCount is null ? string.Empty : $" · заявлено роботом: {history.DeclaredCount}") +
                   $" · буфер {history.RawValues.Count} знач.") +
-              $" · распознано: {recognized} · нераспознано: {unrecognized}" +
+              $" · название из справочника: {recognized} · без названия из справочника: {unrecognized}" +
               (withoutTime == 0 ? string.Empty : $" · без распознанного времени: {withoutTime}") +
               ". Повторные ошибки с разным временем сохранены.";
         return new ErrorHistoryPrepared(total, unique, nodeGroups.Select(group => group.Name).ToArray(),
