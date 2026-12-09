@@ -15,9 +15,10 @@
                 Padding="8,5,8,4">
             <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-            <ScrollViewer Grid.Column="0" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
+            <ScrollViewer Grid.Column="0" Margin="42,0,0,0" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
                           CanContentScroll="False">
                 <StackPanel x:Name="RobotTabStrip" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="CustomizeButton" Content="⚙" Width="36" Height="36" Padding="0" Margin="2,0,6,0" FontSize="20" VerticalAlignment="Center" Style="{StaticResource SecondaryButtonStyle}" Click="CustomizeButton_Click" ToolTip="Временная настройка интерфейса" />
                     <Button x:Name="AddRobotButton" Content="+" Width="36" Height="36" Padding="0" Margin="2,0,0,0"
                             FontSize="22" FontWeight="Normal" VerticalAlignment="Center" Focusable="False"
                             Style="{StaticResource SecondaryButtonStyle}" Click="AddRobotButton_Click"
