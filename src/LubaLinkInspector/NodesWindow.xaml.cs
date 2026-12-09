@@ -10213,10 +10213,7 @@ public partial class NodesWindow : Window
         if (request.Kind == ComplexScenarioKind.ParkingCharge)
         {
             ParkingStageGrid.ItemsSource = _activeComplexRun.Steps;
-            _parkingStageView = new System.Windows.Data.CollectionViewSource
-            {
-                Source = _activeComplexRun.Steps
-            }.View;
+            _parkingStageView = new System.Windows.Data.ListCollectionView((System.Collections.IList)_activeComplexRun.Steps);
             _parkingStageView.CustomSort = Comparer<ComplexScenarioStepRecord>.Create((left, right) =>
             {
                 var byStatus = ParkingStatusRank(left.Status).CompareTo(ParkingStatusRank(right.Status));
