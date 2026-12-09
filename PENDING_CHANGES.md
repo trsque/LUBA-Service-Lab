@@ -4,6 +4,8 @@
 
 ## Изменения после последней сборки
 
+- <span style="color:red">30ad0c44</span> — устранены две ошибки компиляции: корректно получено WPF-представление списка парковки и удалено обращение к отсутствующему `RobotSnapshot.Values`.
+
 - <span style="color:red">2f6f70ef</span> — исправлена проверка Connect Checking: WPF dispatcher guardrail записан в форме, которую ожидает обязательный workflow-тест.
 
 - <span style="color:red">6e1a24a0</span> — версия приложения повышена до **0.62.13** перед новой сборкой Windows EXE.
