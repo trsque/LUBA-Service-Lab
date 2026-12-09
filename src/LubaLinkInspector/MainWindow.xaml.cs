@@ -230,6 +230,7 @@ public partial class MainWindow : Window
     {
         _selectedWorkspace = workspace;
         SelectedWorkspaceHost.Content = workspace;
+        UiCustomizationService.ApplyWorkspace(workspace);
         AppLogger.Info("workspace_selected", new
         {
             number = GetWorkspaceNumber(workspace),
