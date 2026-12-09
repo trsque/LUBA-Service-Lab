@@ -10151,6 +10151,13 @@ public partial class NodesWindow : Window
         if (request.Kind == ComplexScenarioKind.ParkingCharge)
         {
             ParkingStageGrid.ItemsSource = _activeComplexRun.Steps;
+            var parkingView = System.Windows.Data.CollectionViewSource.GetDefaultCollectionView(
+                _activeComplexRun.Steps);
+            parkingView.CustomSort = Comparer<ComplexScenarioStepRecord>.Create((left, right) =>
+            {
+                var byCycle = ParkingCycleNumber(right.Name).CompareTo(ParkingCycleNumber(left.Name));
+                return byCycle != 0 ? byCycle : left.Index.CompareTo(right.Index);
+            });
             ParkingLiveStageText.Text = "Подготовка теста парковки…";
             ParkingLiveDetailsText.Text = "Определяю положение робота по свежей телеметрии и готовлю первый этап.";
             ParkingProgressSummaryText.Text = $"0% · 0/{_activeComplexRun.Steps.Count} этапов";
@@ -10188,6 +10195,7 @@ public partial class NodesWindow : Window
             "FAIL" => MediaColor.FromRgb(255, 107, 119),
             "ОТМЕНЁН" => MediaColor.FromRgb(130, 148, 170),
             "PASS" => MediaColor.FromRgb(69, 212, 157),
+            "ПЕРЕПАРКОВКА" => MediaColor.FromRgb(255, 214, 92),
             _ => MediaColor.FromRgb(92, 169, 255)
         };
         var operation = new RealtimeChartOperation(
@@ -10208,6 +10216,17 @@ public partial class NodesWindow : Window
         ComplexScenarioStepsGrid.Items.Refresh();
         ComplexScenarioStepsGrid.ScrollIntoView(step);
         _complexTestWindow?.UpdateStep(index, status, details, progress);
+    }
+
+    private static int ParkingCycleNumber(string name)
+    {
+        const string prefix = "Цикл ";
+        var start = name.IndexOf(prefix, StringComparison.OrdinalIgnoreCase);
+        if (start < 0) return 0;
+        start += prefix.Length;
+        var end = start;
+        while (end < name.Length && char.IsDigit(name[end])) end++;
+        return int.TryParse(name[start..end], out var cycle) ? cycle : 0;
     }
 
     private void ConfigureComplexScenarioCharts(ComplexScenarioKind kind)
