@@ -10,7 +10,7 @@
     <Platforms>x64</Platforms>
     <PlatformTarget>x64</PlatformTarget>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <AssemblyName>LubaLinkInspector</AssemblyName>
+    <AssemblyName>LUBA Service Lab</AssemblyName>
     <Product>LUBA Service Lab</Product>
     <Title>LUBA Service Lab</Title>
     <Description>LUBA Service Lab - service diagnostics</Description>
