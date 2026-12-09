@@ -3798,21 +3798,10 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                     $"{parkRequestedAt:HH:mm:ss.fff} · цикл {cycle} · PARK TX отправлен из внешнего положения");
             });
 
-        var sawReturnWheelMotion = false;
-        await WaitForParkingConditionAsync(stageIndex++, count,
-            $"Цикл {cycle}: ожидаю движение колёс и возврат на станцию",
-            () =>
-            {
-                var returning = ParkingDockEvidence.ObservedReturningAfter(
-                    parkRequestedAt, DateTimeOffset.Now, _lastRobotSystemStatus, _lastSystemStatusAt);
-                sawReturnWheelMotion |= _lastWheelSampleAt > parkRequestedAt &&
-                                        _lastWheelLinearSpeedAbs is > 0.03;
-                return (returning && sawReturnWheelMotion) || HasDockEvidenceAfter(parkRequestedAt);
-            }, TimeSpan.FromMinutes(3), token);
-
-        await WaitForParkingConditionAsync(stageIndex++, count,
-            $"Цикл {cycle}: ожидаю свежий док / зарядный контакт",
-            () => HasDockEvidenceAfter(parkRequestedAt), TimeSpan.FromMinutes(3), token);
+        var movementStageIndex = stageIndex++;
+        var contactStageIndex = stageIndex++;
+        await WaitForParkingContactWithReparkAsync(
+            cycle, count, movementStageIndex, contactStageIndex, parkRequestedAt, token);
 
         var stableSince = DateTimeOffset.MinValue;
         await WaitForParkingConditionAsync(stageIndex++, count,
@@ -3834,6 +3823,82 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
             index * 100d / count);
         Volatile.Write(ref _parkingReturnPending, 0);
         return stageIndex;
+    }
+
+    private async Task WaitForParkingContactWithReparkAsync(
+        int cycle, int count, int movementStageIndex, int contactStageIndex,
+        DateTimeOffset parkRequestedAt, CancellationToken token)
+    {
+        var deadline = DateTimeOffset.Now + TimeSpan.FromMinutes(3);
+        var sawReturnWheelMotion = false;
+        var dockSeenAt = DateTimeOffset.MinValue;
+        var outsideSeenAt = DateTimeOffset.MinValue;
+        var reparkCount = 0;
+
+        while (DateTimeOffset.Now < deadline)
+        {
+            token.ThrowIfCancellationRequested();
+            var now = DateTimeOffset.Now;
+            var returning = ParkingDockEvidence.ObservedReturningAfter(
+                parkRequestedAt, now, _lastRobotSystemStatus, _lastSystemStatusAt);
+            sawReturnWheelMotion |= _lastWheelSampleAt > parkRequestedAt &&
+                                    _lastWheelLinearSpeedAbs is > 0.03;
+
+            if (dockSeenAt == DateTimeOffset.MinValue &&
+                ((returning && sawReturnWheelMotion) || HasDockEvidenceAfter(parkRequestedAt)))
+            {
+                dockSeenAt = now;
+                _nodesWindow.UpdateComplexScenarioStep(
+                    movementStageIndex, "PASS",
+                    $"Цикл {cycle}: возвратное движение подтверждено; ожидаю контакт со станцией",
+                    (movementStageIndex + 1d) * 100d / count);
+            }
+
+            if (dockSeenAt != DateTimeOffset.MinValue)
+            {
+                if (HasDockEvidenceAfter(dockSeenAt))
+                {
+                    outsideSeenAt = DateTimeOffset.MinValue;
+                    _nodesWindow.UpdateComplexScenarioStep(
+                        contactStageIndex, reparkCount == 0 ? "ВЫПОЛНЯЕТСЯ" : "ПЕРЕПАРКОВКА",
+                        reparkCount == 0
+                            ? $"Цикл {cycle}: контакт подтверждён, проверяю удержание на станции"
+                            : $"Цикл {cycle}: контакт подтверждён после перепарковки (попыток: {reparkCount})",
+                        (contactStageIndex + 1d) * 100d / count);
+                }
+                else if (ParkingDockEvidence.ConfirmedOutside(now, _lastBmsChargeState, _lastBmsSampleAt))
+                {
+                    outsideSeenAt = outsideSeenAt == DateTimeOffset.MinValue ? now : outsideSeenAt;
+                    var retryStarted = ParkingDockEvidence.ObservedReturningAfter(
+                        dockSeenAt, now, _lastRobotSystemStatus, _lastSystemStatusAt) ||
+                        (_lastWheelSampleAt > dockSeenAt && _lastWheelLinearSpeedAbs is > 0.03);
+                    if (retryStarted)
+                    {
+                        reparkCount++;
+                        dockSeenAt = DateTimeOffset.MinValue;
+                        outsideSeenAt = DateTimeOffset.MinValue;
+                        _nodesWindow.UpdateComplexScenarioStep(
+                            contactStageIndex, "ПЕРЕПАРКОВКА",
+                            $"Цикл {cycle}: робот вышел со станции — ПЕРЕПАРКОВКА ({reparkCount})",
+                            (contactStageIndex + 1d) * 100d / count);
+                    }
+                    else if (now - outsideSeenAt >= TimeSpan.FromSeconds(15))
+                    {
+                        var message = $"Цикл {cycle}: робот остановился вне станции; перепарковка не началась (попыток: {reparkCount})";
+                        _nodesWindow.UpdateComplexScenarioStep(contactStageIndex, "FAIL", message,
+                            (contactStageIndex + 1d) * 100d / count);
+                        throw new InvalidOperationException(message);
+                    }
+                }
+            }
+
+            await Task.Delay(250, token);
+        }
+
+        var timeout = $"Цикл {cycle}: контакт со станцией не подтверждён за 3 минуты (перепарковок: {reparkCount})";
+        _nodesWindow.UpdateComplexScenarioStep(contactStageIndex, "FAIL", timeout,
+            (contactStageIndex + 1d) * 100d / count);
+        throw new TimeoutException(timeout);
     }
 
     private async Task<bool> RunParkingComplexScenarioAsync(ComplexScenarioRequest request, int count, CancellationToken token)
