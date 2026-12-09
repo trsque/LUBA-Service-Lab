@@ -194,6 +194,7 @@ public sealed class BleRobotClient : IAsyncDisposable
 
     public void StartScan()
     {
+        AppLogger.Info("ble_scan_started", new { existingDevices = _devices.Count });
         StopScan();
         _devices.Clear();
         _watcher = new BluetoothLEAdvertisementWatcher
@@ -208,6 +209,7 @@ public sealed class BleRobotClient : IAsyncDisposable
 
     public void StopScan()
     {
+        AppLogger.Info("ble_scan_stop_requested", new { watcher = _watcher is not null });
         if (_watcher is null) return;
         _watcher.Received -= WatcherOnReceived;
         _watcher.Stopped -= WatcherOnStopped;
@@ -219,6 +221,7 @@ public sealed class BleRobotClient : IAsyncDisposable
 
     public async Task ConnectAsync(BleDeviceItem item)
     {
+        AppLogger.Info("ble_connect_requested", new { item.Name, item.Address, item.DeviceId });
         StopScan();
         await DisconnectAsync();
         _lastDeviceItem = item;
@@ -229,6 +232,7 @@ public sealed class BleRobotClient : IAsyncDisposable
             {
                 if (outerAttempt > 1) item.DeviceId = null;
                 StateChanged?.Invoke($"Подключение к {item.Name} · попытка {outerAttempt}/2…");
+                AppLogger.Info("ble_connect_attempt", new { outerAttempt, item.Name, item.Address, item.DeviceId });
                 _device = await OpenDeviceAsync(item);
                 if (_device is null)
                     throw new InvalidOperationException("Windows не смог открыть BLE-устройство.");
@@ -261,11 +265,13 @@ public sealed class BleRobotClient : IAsyncDisposable
                 StateChanged?.Invoke($"Подключено: {_device.Name} · FF02 активен");
                 Interlocked.Increment(ref _connectionGeneration);
                 ConnectionChanged?.Invoke(true, $"Подключено: {_device.Name}");
+                AppLogger.Info("ble_connect_succeeded", new { item.Name, address = item.Address, generation = ConnectionGeneration, service = _service?.Uuid, write = _writeCharacteristic?.Uuid, notify = _notifyCharacteristic?.Uuid });
                 return;
             }
             catch (Exception error)
             {
                 lastError = error;
+                AppLogger.Error("ble_connect_failed", error, new { outerAttempt, item.Name, item.Address, connectionStatus = _device?.ConnectionStatus.ToString() });
                 StateChanged?.Invoke($"BLE {outerAttempt}/2: {error.Message}");
                 await CleanupTransportAsync();
                 if (outerAttempt < 2)
@@ -2970,6 +2976,7 @@ public sealed class BleRobotClient : IAsyncDisposable
         CancellationToken cancellationToken = default)
     {
         var generation = Volatile.Read(ref _connectionGeneration);
+        AppLogger.Info("ble_tx_requested", new { summary, priority = priority.ToString(), payloadLength = payload.Length, payloadHex = containsSecrets ? string.Empty : Convert.ToHexString(payload), generation, deduplicationKey });
         var profile = await _txScheduler.ScheduleAsync(summary, priority, async _ =>
         {
             if (generation != Volatile.Read(ref _connectionGeneration))
@@ -3065,6 +3072,8 @@ public sealed class BleRobotClient : IAsyncDisposable
         try { TxProfiled?.Invoke(profile); }
         catch { /* Profiling consumers cannot affect transport. */ }
 
+        AppLogger.Info("ble_tx_profile", new { profile.Id, profile.Summary, priority = profile.Priority.ToString(), outcome = profile.Outcome.ToString(), profile.Attempts, queueWaitMs = profile.QueueWait.TotalMilliseconds, txMs = profile.TxDuration.TotalMilliseconds, profile.DeduplicationKey, profile.Detail });
+
         var text = string.Create(CultureInfo.InvariantCulture,
             $"id={profile.Id}; priority={profile.Priority}; outcome={profile.Outcome}; " +
             $"queue_wait_ms={profile.QueueWait.TotalMilliseconds:0.###}; " +
@@ -3095,6 +3104,7 @@ public sealed class BleRobotClient : IAsyncDisposable
             LastSeen = DateTimeOffset.Now
         };
         _devices[args.BluetoothAddress] = item;
+        if (previous is null) AppLogger.Info("ble_device_discovered", new { item.Name, item.Address, item.Rssi });
         DeviceSeen?.Invoke(item);
     }
 
@@ -3116,6 +3126,7 @@ public sealed class BleRobotClient : IAsyncDisposable
             connected = false;
         }
         var message = connected ? $"Подключено: {sender.Name}" : "Соединение потеряно";
+        AppLogger.Info("ble_connection_status_changed", new { connected, sender.Name, status = sender.ConnectionStatus.ToString(), transportFaulted = Volatile.Read(ref _transportFaulted) != 0, generation = ConnectionGeneration });
         StateChanged?.Invoke(message);
         ConnectionChanged?.Invoke(connected, message);
     }
@@ -3132,6 +3143,8 @@ public sealed class BleRobotClient : IAsyncDisposable
         // FF02 arrival is transport evidence, not proof of fresh motor/BMS telemetry.
         if (raw.Length >= 4 && raw[0] == 0x4D)
             Interlocked.Exchange(ref _lastRawFrameUtcTicks, receivedAt.UtcDateTime.Ticks);
+
+        AppLogger.Raw("ble_rx_raw", Convert.ToHexString(raw), new { length = raw.Length, generation, receivedAt, sender = sender.Uuid });
 
         var frameDescription = raw.Length >= 4
             ? $"FF02 кадр: magic=0x{raw[0]:X2}, control=0x{raw[1]:X2}, seq={raw[2]}, len={raw[3]}, received={raw.Length - 4}"
@@ -3163,6 +3176,7 @@ public sealed class BleRobotClient : IAsyncDisposable
                 }
                 catch (Exception error)
                 {
+                    AppLogger.Error("ble_rx_decode_failed", error, new { payloadLength = payload.Payload.Length, generation = payload.Generation, queueSize = Volatile.Read(ref _incomingQueueSize) });
                     StateChanged?.Invoke($"RX decode пропущен: {error.Message}");
                 }
                 finally
