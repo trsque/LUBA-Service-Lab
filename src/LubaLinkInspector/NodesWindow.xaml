@@ -71,6 +71,10 @@
                     <Setter Property="Background" Value="#193A58"/>
                     <Setter Property="Foreground" Value="#8CD9FF"/>
                 </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="ПЕРЕПАРКОВКА">
+                    <Setter Property="Background" Value="#4A3A16"/>
+                    <Setter Property="Foreground" Value="#FFD65C"/>
+                </DataTrigger>
                 <DataTrigger Binding="{Binding Status}" Value="PASS">
                     <Setter Property="Background" Value="#123D35"/>
                     <Setter Property="Foreground" Value="#69E0AE"/>
@@ -92,6 +96,7 @@
             <Setter Property="Foreground" Value="#8294AA"/>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding Status}" Value="ВЫПОЛНЯЕТСЯ"><Setter Property="Foreground" Value="#8CD9FF"/></DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="ПЕРЕПАРКОВКА"><Setter Property="Foreground" Value="#FFD65C"/></DataTrigger>
                 <DataTrigger Binding="{Binding Status}" Value="PASS"><Setter Property="Foreground" Value="#69E0AE"/></DataTrigger>
                 <DataTrigger Binding="{Binding Status}" Value="FAIL"><Setter Property="Foreground" Value="#FF6878"/></DataTrigger>
                 <DataTrigger Binding="{Binding Status}" Value="ОТМЕНЁН"><Setter Property="Foreground" Value="#A7B6C8"/></DataTrigger>
