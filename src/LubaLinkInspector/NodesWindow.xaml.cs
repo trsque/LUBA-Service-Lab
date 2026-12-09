@@ -24,7 +24,7 @@ public partial class NodesWindow : Window
     private readonly LogAnalysisService _logAnalysis = new();
     private readonly ChatGptMainLogsPackagingService _chatGptLogsPackaging = new();
     private readonly HashSet<System.Windows.Controls.GroupBox> _autoCollapsedChartCards = [];
-    private ICollectionView? _parkingStageView;
+    private System.Windows.Data.ListCollectionView? _parkingStageView;
     private CancellationTokenSource? _aiCancellation;
     private bool _aiBusy;
     private string? _capturePath;
