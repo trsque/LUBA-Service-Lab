@@ -4223,6 +4223,14 @@ public partial class NodesWindow : Window
         AddRtkSignalValues(navigation, snapshot);
         if (snapshot.SystemStatus is not null) navigation["system_status"] = snapshot.SystemStatus.Value;
         if (snapshot.ChargeState is not null) navigation["charge_state"] = snapshot.ChargeState.Value;
+        foreach (var key in new[] { "bat_charge_state", "battery_charge_state", "batChargeState", "batteryChargeState" })
+        {
+            if (snapshot.Values.TryGetValue(key, out var batChargeState))
+            {
+                navigation["bat_charge_state"] = batChargeState;
+                break;
+            }
+        }
         if (snapshot.BatteryPercent is not null) navigation["battery_percent"] = snapshot.BatteryPercent.Value;
         if (_monitorRecording && navigation.Count > 0)
             MonitorNavigationChart.AddSample(now, navigation);
