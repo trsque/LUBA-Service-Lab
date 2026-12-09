@@ -10212,7 +10212,7 @@ public partial class NodesWindow : Window
         if (request.Kind == ComplexScenarioKind.ParkingCharge)
         {
             ParkingStageGrid.ItemsSource = _activeComplexRun.Steps;
-            var parkingView = new System.Windows.Data.CollectionViewSource
+            var parkingView = (System.Windows.Data.ListCollectionView)new System.Windows.Data.CollectionViewSource
             {
                 Source = _activeComplexRun.Steps
             }.View;
