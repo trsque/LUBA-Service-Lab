@@ -10455,36 +10455,16 @@ public partial class NodesWindow : Window
         var balancePercent = reference > 0.001 ? Math.Abs(sideDelta) / reference * 100d : 0d;
         var wAng = FiniteValue(_latestWheelValues, "WAng");
         var wAngDeg = wAng is null ? (double?)null : wAng.Value * 180d / Math.PI;
-        RefreshAngularDriftGraphic(wAng);
-
-        static double PairMismatch(double a, double b)
-        {
-            var r = (Math.Abs(a) + Math.Abs(b)) / 2d;
-            return r > 0.001 ? Math.Abs(a - b) / r * 100d : 0d;
-        }
-        var leftPair = PairMismatch(lf, lr);
-        var rightPair = PairMismatch(rf, rr);
-
-        double? command = _wheelCommandDirection switch
-        {
-            "Вперёд" => WheelSpeedSlider.Value,
-            "Назад" => -WheelSpeedSlider.Value,
-            _ => null
-        };
-        string Dev(double actual) => command is null || Math.Abs(command.Value) < 0.001
-            ? "—"
-            : $"{(actual - command.Value) / Math.Abs(command.Value) * 100d:+0.0;-0.0;0.0}%";
+        RefreshAngularDriftGraphic(wAng, leftAverage, rightAverage);
 
         WheelDriveBalanceText.Text =
-            $"Left avg {leftAverage:+0.000;-0.000;0.000} m/s · Right avg {rightAverage:+0.000;-0.000;0.000} m/s\n" +
-            $"Side delta {sideDelta:+0.000;-0.000;0.000} m/s · Balance error {balancePercent:0.0}%\n" +
+            $"Left avg {leftAverage:+0.000;-0.000;0.000} m/s · Right avg {rightAverage:+0.000;-0.000;0.000} m/s\\n" +
+            $"Side delta {sideDelta:+0.000;-0.000;0.000} m/s · Balance error {balancePercent:0.0}%\\n" +
             $"Angular drift {(wAng is null ? "—" : wAng.Value.ToString("+0.0000;-0.0000;0.0000", CultureInfo.InvariantCulture))} rad/s" +
-            (wAngDeg is null ? string.Empty : $" · {wAngDeg.Value:+0.00;-0.00;0.00} °/s") + "\n" +
-            $"LF↔LR mismatch {leftPair:0.0}% · RF↔RR mismatch {rightPair:0.0}%\n" +
-            $"Deviation vs command: LF {Dev(lf)} · RF {Dev(rf)} · LR {Dev(lr)} · RR {Dev(rr)}";
+            (wAngDeg is null ? string.Empty : $" · {wAngDeg.Value:+0.00;-0.00;0.00} °/s");
     }
 
-    private void RefreshAngularDriftGraphic(double? angularDrift)
+    private void RefreshAngularDriftGraphic(double? angularDrift, double? leftAverage = null, double? rightAverage = null)
     {
         if (WheelAngularDriftScale is null) return;
         var width = WheelAngularDriftScale.ActualWidth;
@@ -10496,19 +10476,20 @@ public partial class NodesWindow : Window
         WheelAngularDriftLeftBar.Width = value < 0 ? halfWidth * ratio : 0d;
         WheelAngularDriftRightBar.Width = value > 0 ? halfWidth * ratio : 0d;
 
-        var degrees = value * 180d / Math.PI;
-        WheelAngularDriftDirectionText.Text = Math.Abs(value) < 0.0005
-            ? "0.00 °/s"
-            : $"{(value < 0 ? "ВЛЕВО" : "ВПРАВО")}  {degrees:+0.00;-0.00;0.00} °/s";
-        WheelAngularDriftDirectionText.Foreground = value < 0
-            ? (MediaBrush)FindResource("AccentBrush")
-            : value > 0
-                ? (MediaBrush)FindResource("WarnBrush")
-                : (MediaBrush)FindResource("TextBrush");
+        if (WheelAngularDriftLeftValue is not null)
+            WheelAngularDriftLeftValue.Text = leftAverage is { } left
+                ? $"LEFT AVG {left:+0.000;-0.000;0.000} m/s"
+                : "LEFT AVG —";
+        if (WheelAngularDriftRightValue is not null)
+            WheelAngularDriftRightValue.Text = rightAverage is { } right
+                ? $"RIGHT AVG {right:+0.000;-0.000;0.000} m/s"
+                : "RIGHT AVG —";
     }
 
     private void WheelAngularDriftScale_SizeChanged(object sender, System.Windows.SizeChangedEventArgs e) =>
-        RefreshAngularDriftGraphic(FiniteValue(_latestWheelValues, "WAng"));
+        RefreshAngularDriftGraphic(FiniteValue(_latestWheelValues, "WAng"),
+            (SignedWheelSpeed("lf") + SignedWheelSpeed("lb")) / 2d,
+            (SignedWheelSpeed("rf") + SignedWheelSpeed("rb")) / 2d);
 
     private async Task InvokeAsync(Func<Task>? action)
     {
