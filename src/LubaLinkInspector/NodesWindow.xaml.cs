@@ -4907,11 +4907,36 @@ public partial class NodesWindow : Window
         var mainCurrent = Num("current", "bat_current");
         var combinedCurrent = afeCurrent is { } afe && mainCurrent is { } main
             ? afe + main : (double?)null;
+        string BatteryChargeStatus()
+        {
+            var value = Num("bat_charge_state", "battery_charge_state", "batChargeState", "batteryChargeState");
+            return value switch
+            {
+                0 => "ВНЕ СТАНЦИИ",
+                1 => "НА СТАНЦИИ",
+                2 => "ЗАРЯЖАЕТСЯ",
+                null => "НЕТ ДАННЫХ",
+                _ => "НЕИЗВЕСТНЫЙ СТАТУС"
+            };
+        }
+
+        string SimpleChargeStatus()
+        {
+            var value = Num("charge_state", "charging_state", "chargeState", "chargingState");
+            return value switch
+            {
+                0 => "НЕ ЗАРЯЖАЕТСЯ",
+                1 or 2 => "ЗАРЯЖАЕТСЯ",
+                null => "НЕТ ДАННЫХ",
+                _ => "НЕИЗВЕСТНЫЙ СТАТУС"
+            };
+        }
+
         BatteryChargeStateText.Text =
             $"Charge plug flag: {Raw("charge_plug_flag")} RAW\n" +
             $"Charge voltage: {Raw("charge_voltage")} RAW\n" +
-            $"Battery charge state (bat_charge_state): {State("bat_charge_state", "battery_charge_state", "batChargeState", "batteryChargeState")} · 0=off dock / 1=docked-no charge / 2=charging\n" +
-            $"Charge state (charge_state): {State("charge_state", "charging_state", "chargeState", "chargingState")} · 0/1";
+            $"Battery charge state: {BatteryChargeStatus()}\n" +
+            $"Charge state: {SimpleChargeStatus()}";
         BatteryRawInterpretationText.Text = BmsRawInterpretation.Describe(raw, merged, _latestBmsProfile.DisplayName) +
             $"\nCharge V: {Raw("charge_voltage")} RAW · flags {Raw("charge_plug_flag")}/{Raw("charge_int_flag")}\n" +
             $"130/9 charger→IC: {ChargerRaw("charger2ic_V", "charger_voltage")} V / " +
