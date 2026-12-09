@@ -2345,7 +2345,9 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
         {
             CaptureUiMarker("ACTUATOR DISPATCH · WHEELS",
                 $"calling StartWheelMotorTestAsync / wheelSet {signedSpeed:0.0} 0");
-            using var startCancellation = new CancellationTokenSource();
+            var droppedTx = _robot.PrepareActuatorCommand("перед запуском колёс");
+            CaptureUiMarker("ACTUATOR TX QUEUE · WHEELS", $"droppedNonCritical={droppedTx}");
+            using var startCancellation = new CancellationTokenSource(TimeSpan.FromSeconds(15));
             _wheelStartCancellation = startCancellation;
             try { await _robot.StartWheelMotorTestAsync(signedSpeed, startCancellation.Token); }
             finally { _wheelStartCancellation = null; }
@@ -2416,6 +2418,8 @@ public partial class RobotWorkspaceControl : System.Windows.Controls.UserControl
                 _wheelTransitionCancellation = transition;
                 await Task.Delay(350, transition.Token);
                 if (generation != Volatile.Read(ref _wheelTestCommandGeneration)) return;
+                var droppedTx = _robot.PrepareActuatorCommand("перед реверсом колёс");
+                CaptureUiMarker("ACTUATOR TX QUEUE · WHEELS", $"direction reversal; droppedNonCritical={droppedTx}");
                 await _robot.StartWheelMotorTestAsync(signedSpeed, transition.Token);
                 if (generation != Volatile.Read(ref _wheelTestCommandGeneration))
                 {
