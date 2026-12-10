@@ -3,6 +3,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using LubaLinkInspector;
+using Panel = System.Windows.Controls.Panel;
+using Point = System.Windows.Point;
 
 namespace LubaLinkInspector.Services;
 
