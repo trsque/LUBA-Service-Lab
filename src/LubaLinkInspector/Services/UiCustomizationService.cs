@@ -51,6 +51,8 @@ public static class UiCustomizationService
         navigation.Width = new GridLength(Math.Clamp(Current.SidebarWidth, 150, 500));
         header.Height = Current.CompactWorkspaceHeader ? 54 : Math.Clamp(Current.WorkspaceHeaderHeight, 54, 180);
         header.Padding = Current.CompactWorkspaceHeader ? new Thickness(5) : new Thickness(7);
+        ApplySidebarDensity(workspace);
+
         var scale = Math.Clamp(Current.WorkspaceScale, 0.7, 1.5);
         var rotation = Math.Clamp(Current.WorkspaceRotation, 0, 360);
         content.Width = Current.WorkspaceContentWidth > 0 ? Math.Clamp(Current.WorkspaceContentWidth, 300, 2400) : double.NaN;
@@ -69,6 +71,20 @@ public static class UiCustomizationService
             Current.WorkspaceContentWidth, Current.WorkspaceContentHeight, Current.WorkspaceRotation,
             Current.CompactWorkspaceHeader, Current.CompactSidebar
         });
+    }
+
+    private static void ApplySidebarDensity(DependencyObject root)
+    {
+        foreach (var child in LogicalTreeHelper.GetChildren(root))
+        {
+            if (child is Button button && button.Name != "MenuToggleButton")
+            {
+                button.MinHeight = Current.CompactSidebar ? 30 : 38;
+                button.Padding = Current.CompactSidebar ? new Thickness(9, 5, 9, 5) : new Thickness(12, 9, 12, 9);
+            }
+            if (child is DependencyObject dependency)
+                ApplySidebarDensity(dependency);
+        }
     }
 
     public static void Save(UiCustomizationSettings settings, Window window)
