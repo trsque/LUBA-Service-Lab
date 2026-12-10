@@ -1,10 +1,9 @@
 # Pending Changes
 
-После успешной сборки незасобранных изменений нет.
+## 10.12.2026 · 09:10
 
-## Последняя сборка
+- Исправлено окно «Настройка интерфейса»: добавлена тёмная тема в стиле приложения, контрастный текст, тёмные поля ввода и читаемые элементы управления.
+- Изменён файл: [UiCustomizationWindow.xaml](https://github.com/trsque/LUBA-Service-Lab/blob/main/src/LubaLinkInspector/UiCustomizationWindow.xaml)
+- Коммит: [6798b4b](https://github.com/trsque/LUBA-Service-Lab/commit/6798b4b06ea7bc6911391d09b729984180eb3e20)
 
-- Версия: 0.62.14
-- Workflow: [Run #504](https://github.com/trsque/LUBA-Service-Lab/actions/runs/48363593814)
-- Release: [v0.62.14-test-fbb620b](https://github.com/trsque/LUBA-Service-Lab/releases/tag/v0.62.14-test-fbb620b)
-- EXE: [LUBA.Service.Lab.exe](https://github.com/trsque/LUBA-Service-Lab/releases/download/v0.62.14-test-fbb620b/LUBA.Service.Lab.exe)
+Последняя сборка: 0.62.14. Новая сборка после этого изменения ещё не выполнялась.
