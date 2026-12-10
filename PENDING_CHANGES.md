@@ -1,14 +1,18 @@
 # Pending Changes
 
-## 10.12.2026 · 09:45
+## 10.12.2026 · 15:45
 
-- Исправлен обход визуального дерева: исключены технические элементы и потенциальные ошибки при поиске карточек.
-- Из списка редактора убраны popup, текстовые поля, индикаторы, кнопки, технические Grid/Tab и служебные элементы.
-- Добавлены безопасные ограничения ширины, высоты, X/Y, поворота, порядка и масштаба.
-- При нулевой ширине или высоте карточка возвращается к автоматическому размеру.
-- Изменён: `src/LubaLinkInspector/Services/UiCustomizationService.cs`.
+- Добавлено отдельное тёмное окно «Визуальный редактор интерфейса».
+- Добавлен Canvas-предпросмотр карточек и именованных блоков.
+- Добавлено перетаскивание карточек мышью с автоматическим сохранением X/Y.
+- Добавлены отдельные параметры ширины, высоты, поворота, видимости и порядка.
+- Добавлена кнопка запуска визуального редактора из окна настройки интерфейса.
+- Новые файлы: `UiLayoutEditorWindow.xaml`, `UiLayoutEditorWindow.xaml.cs`.
+- Изменены: `UiCustomizationWindow.xaml`, `UiCustomizationWindow.xaml.cs`.
 - Коммиты:
-  - [8c3d91e](https://github.com/trsque/LUBA-Service-Lab/commit/8c3d91e54e7e7415da8bb2ff34c7a1d76346f06e)
-  - [695e565](https://github.com/trsque/LUBA-Service-Lab/commit/695e56512704463d235d6e1d14dd395400fd7b12)
+  - [71e3bb0](https://github.com/trsque/LUBA-Service-Lab/commit/71e3bb0ef63355532ac9819c0923773ec3494421)
+  - [af9dd99](https://github.com/trsque/LUBA-Service-Lab/commit/af9dd99aaab09ce58d1a0438eadccb00d3a33493)
+  - [a3329bf](https://github.com/trsque/LUBA-Service-Lab/commit/a3329bf0cd9bef3bf0248a238cfacb5be5d21f6c)
+  - [9592ff7](https://github.com/trsque/LUBA-Service-Lab/commit/9592ff7613513f96856bdd7a3e5cd7b9346d7f00)
 
 Последняя сборка: 0.62.14. Новая сборка после этих изменений ещё не выполнялась.
