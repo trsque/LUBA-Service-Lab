@@ -19,6 +19,7 @@
 <Separator Grid.Row="9" Margin="0,8,0,12"/>
 <TextBlock Grid.Row="10" Text="НАСТРОЙКА ОТДЕЛЬНОЙ КАРТОЧКИ" FontWeight="Bold" FontSize="16" Foreground="#55D6A6" Margin="0,0,0,8"/>
 <StackPanel Grid.Row="11">
+<Button Content="Открыть визуальный редактор карточек" Height="36" Margin="0,0,0,10" Click="OpenVisualEditor_Click"/>
 <TextBlock Text="Выбери карточку или блок:"/><ComboBox x:Name="CardSelectorBox" Height="34" Margin="0,4,0,10"/>
 <StackPanel Orientation="Horizontal" Margin="0,0,0,8"><TextBlock Text="Ширина:" VerticalAlignment="Center"/><TextBox x:Name="CardWidthBox" Width="65" Margin="8,0,14,0"/><TextBlock Text="Высота:" VerticalAlignment="Center"/><TextBox x:Name="CardHeightBox" Width="65" Margin="8,0,14,0"/><CheckBox x:Name="CardVisibleBox" Content="Видима" VerticalAlignment="Center"/></StackPanel>
 <StackPanel Orientation="Horizontal" Margin="0,0,0,8"><TextBlock Text="X:" VerticalAlignment="Center"/><TextBox x:Name="CardXBox" Width="55" Margin="8,0,14,0"/><TextBlock Text="Y:" VerticalAlignment="Center"/><TextBox x:Name="CardYBox" Width="55" Margin="8,0,14,0"/><TextBlock Text="Поворот:" VerticalAlignment="Center"/><TextBox x:Name="CardRotationBox" Width="55" Margin="8,0,14,0"/><TextBlock Text="Порядок:" VerticalAlignment="Center"/><TextBox x:Name="CardOrderBox" Width="55" Margin="8,0,0,0"/></StackPanel>
