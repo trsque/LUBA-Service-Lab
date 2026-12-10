@@ -16,6 +16,10 @@ public sealed class UiCustomizationSettings
     public double WorkspaceScale { get; set; } = 1.0;
     public double WorkspaceHeaderHeight { get; set; } = 74;
     public bool CompactWorkspaceHeader { get; set; } = false;
+    public double WorkspaceContentWidth { get; set; } = 0;
+    public double WorkspaceContentHeight { get; set; } = 0;
+    public double WorkspaceRotation { get; set; } = 0;
+    public bool CompactSidebar { get; set; } = false;
 }
 
 public static class UiCustomizationService
@@ -45,13 +49,26 @@ public static class UiCustomizationService
             return;
 
         navigation.Width = new GridLength(Math.Clamp(Current.SidebarWidth, 150, 500));
-        header.Height = Current.CompactWorkspaceHeader
-            ? 54
-            : Math.Clamp(Current.WorkspaceHeaderHeight, 54, 180);
+        header.Height = Current.CompactWorkspaceHeader ? 54 : Math.Clamp(Current.WorkspaceHeaderHeight, 54, 180);
         header.Padding = Current.CompactWorkspaceHeader ? new Thickness(5) : new Thickness(7);
         var scale = Math.Clamp(Current.WorkspaceScale, 0.7, 1.5);
-        content.LayoutTransform = new ScaleTransform(scale, scale);
-        AppLogger.Info("workspace_layout_applied", new { Current.SidebarWidth, Current.WorkspaceScale, Current.WorkspaceHeaderHeight, Current.CompactWorkspaceHeader });
+        var rotation = Math.Clamp(Current.WorkspaceRotation, 0, 360);
+        content.Width = Current.WorkspaceContentWidth > 0 ? Math.Clamp(Current.WorkspaceContentWidth, 300, 2400) : double.NaN;
+        content.Height = Current.WorkspaceContentHeight > 0 ? Math.Clamp(Current.WorkspaceContentHeight, 240, 1800) : double.NaN;
+        content.LayoutTransform = new TransformGroup
+        {
+            Children = new TransformCollection
+            {
+                new ScaleTransform(scale, scale),
+                new RotateTransform(rotation)
+            }
+        };
+        AppLogger.Info("workspace_layout_applied", new
+        {
+            Current.SidebarWidth, Current.WorkspaceScale, Current.WorkspaceHeaderHeight,
+            Current.WorkspaceContentWidth, Current.WorkspaceContentHeight, Current.WorkspaceRotation,
+            Current.CompactWorkspaceHeader, Current.CompactSidebar
+        });
     }
 
     public static void Save(UiCustomizationSettings settings, Window window)
