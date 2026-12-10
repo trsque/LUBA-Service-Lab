@@ -59,6 +59,11 @@ public partial class UiCustomizationWindow : Window
         CardVisibleBox.IsChecked = s.Visible;
     }
 
+    private void OpenVisualEditor_Click(object sender, RoutedEventArgs e)
+    {
+        new UiLayoutEditorWindow(_owner).ShowDialog();
+    }
+
     private void ApplyCard_Click(object sender, RoutedEventArgs e)
     {
         if (CardSelectorBox.SelectedItem is not string name ||
