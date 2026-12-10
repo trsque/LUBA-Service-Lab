@@ -12,7 +12,7 @@ public partial class UiLayoutEditorWindow : Window
     private readonly RobotWorkspaceControl? _workspace;
     private readonly Dictionary<string, Border> _previewCards = new(StringComparer.OrdinalIgnoreCase);
     private Border? _draggedCard;
-    private Point _dragStart;
+    private System.Windows.Point _dragStart;
     private double _dragStartX;
     private double _dragStartY;
 
@@ -77,7 +77,7 @@ public partial class UiLayoutEditorWindow : Window
             card.Width = settings.Width > 0 ? settings.Width : 180;
             card.Height = settings.Height > 0 ? settings.Height : 90;
             card.Visibility = settings.Visible ? Visibility.Visible : Visibility.Collapsed;
-            card.RenderTransformOrigin = new Point(0.5, 0.5);
+            card.RenderTransformOrigin = new System.Windows.Point(0.5, 0.5);
             card.RenderTransform = new RotateTransform(settings.Rotation);
             Canvas.SetLeft(card, settings.X);
             Canvas.SetTop(card, settings.Y);
@@ -169,7 +169,7 @@ public partial class UiLayoutEditorWindow : Window
         e.Handled = true;
     }
 
-    private void PreviewCard_MouseMove(object sender, MouseEventArgs e)
+    private void PreviewCard_MouseMove(object sender, System.Windows.Input.MouseEventArgs e)
     {
         if (_draggedCard is null || e.LeftButton != MouseButtonState.Pressed) return;
         var point = e.GetPosition(DesignCanvas);
