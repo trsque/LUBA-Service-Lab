@@ -5,6 +5,7 @@ using System.Windows.Media;
 using LubaLinkInspector;
 using Panel = System.Windows.Controls.Panel;
 using Point = System.Windows.Point;
+using Button = System.Windows.Controls.Button;
 
 namespace LubaLinkInspector.Services;
 
