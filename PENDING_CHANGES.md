@@ -1,6 +1,6 @@
 # Pending Changes
 
-## 10.12.2026 · 09:40
+## 10.12.2026 · 09:45
 
 - Исправлен обход визуального дерева: исключены технические элементы и потенциальные ошибки при поиске карточек.
 - Из списка редактора убраны popup, текстовые поля, индикаторы, кнопки, технические Grid/Tab и служебные элементы.
@@ -9,6 +9,6 @@
 - Изменён: `src/LubaLinkInspector/Services/UiCustomizationService.cs`.
 - Коммиты:
   - [8c3d91e](https://github.com/trsque/LUBA-Service-Lab/commit/8c3d91e54e7e7415da8bb2ff34c7a1d76346f06e)
-  - [ce01527](https://github.com/trsque/LUBA-Service-Lab/commit/ce0152706c11fe4ad6d4f4a48df5fe4504ffede9)
+  - [695e565](https://github.com/trsque/LUBA-Service-Lab/commit/695e56512704463d235d6e1d14dd395400fd7b12)
 
 Последняя сборка: 0.62.14. Новая сборка после этих изменений ещё не выполнялась.
