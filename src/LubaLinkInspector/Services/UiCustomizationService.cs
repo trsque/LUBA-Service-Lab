@@ -139,7 +139,7 @@ public static class UiCustomizationService
             element.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
             return element;
 
-        if (root is not Visual && root is not Visual3D) return null;
+        if (root is not Visual && root is not System.Windows.Media.Media3D.Visual3D) return null;
         for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
             if (FindNamedVisual(VisualTreeHelper.GetChild(root, i), name) is FrameworkElement match)
                 return match;
