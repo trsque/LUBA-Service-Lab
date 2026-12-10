@@ -5,8 +5,7 @@
 - Версия приложения повышена с 0.62.14 до 0.62.15 непосредственно перед сборкой.
 - Запущена проверочная Windows x64-сборка с публикацией EXE.
 - В сборку включён новый визуальный редактор карточек.
-- Исправлены неоднозначные типы WPF в обработчиках перемещения карточек.
-- Коммит версии: [79a51c3](https://github.com/trsque/LUBA-Service-Lab/commit/79a51c3dc8d793029bc605d0546c53a672f4363d)
-- Исправление сборки: [a3906f0](https://github.com/trsque/LUBA-Service-Lab/commit/a3906f0f76c00e37b3ccd2b10c6521adbe2c49b9)
+- Исправлены неоднозначные WPF-типы в редакторе и сервисе настройки карточек.
+- Коммиты исправлений: [ed18dfe](https://github.com/trsque/LUBA-Service-Lab/commit/ed18dfe969380b8e48af412353c71974b8915b38), [0b112c4](https://github.com/trsque/LUBA-Service-Lab/commit/0b112c48f4abc5cad30a7fe6e41a57c10fb56f50c)
 
 Сборка будет перезапущена после исправления.
