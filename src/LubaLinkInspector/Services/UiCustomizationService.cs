@@ -150,7 +150,7 @@ public static class UiCustomizationService
     {
         if (root is FrameworkElement element && !string.IsNullOrWhiteSpace(element.Name))
             names.Add(element.Name);
-        if (root is not Visual && root is not Visual3D) return;
+        if (root is not Visual && root is not System.Windows.Media.Media3D.Visual3D) return;
         for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
             CollectNamedVisuals(VisualTreeHelper.GetChild(root, i), names);
     }
