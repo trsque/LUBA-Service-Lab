@@ -1,17 +1,15 @@
 # Pending Changes
 
-## 10.12.2026 · 09:20
+## 10.12.2026 · 09:30
 
-- Расширен временный редактор интерфейса.
-- Добавлены настройка ширины и высоты рабочей области карточек.
-- Добавлена ориентация содержимого с поворотом 0–360°.
-- Добавлен компактный режим боковой панели.
-- Настройки сохраняются локально и применяются ко всем открытым рабочим областям.
+- Добавлен редактор отдельных карточек и именованных блоков приложения.
+- Для каждой выбранной карточки доступны: видимость, ширина, высота, координаты X/Y, поворот, порядок наложения.
+- Настройки каждой карточки сохраняются отдельно в локальном профиле.
+- Редактор автоматически находит именованные элементы мониторинга, графиков, групп, вкладок и карточек.
 - Изменены: `UiCustomizationService.cs`, `UiCustomizationWindow.xaml`, `UiCustomizationWindow.xaml.cs`.
 - Коммиты:
-  - [fdfe940](https://github.com/trsque/LUBA-Service-Lab/commit/fdfe94084cd6b0dcd724d6938bd8be49040b5a98)
-  - [a57b7b9](https://github.com/trsque/LUBA-Service-Lab/commit/a57b7b9742f7b838c35fa59282b2aec5663c5286)
-  - [b24f8d7](https://github.com/trsque/LUBA-Service-Lab/commit/b24f8d74915039de8c3890b526ee415998faac14)
-  - [d16d55e](https://github.com/trsque/LUBA-Service-Lab/commit/d16d55e8b25683657189ea67a2cf985060086dde)
+  - [d4b1d82](https://github.com/trsque/LUBA-Service-Lab/commit/d4b1d824eb5d17c20a1cdaaba27bc3943ed13ef4)
+  - [b697137](https://github.com/trsque/LUBA-Service-Lab/commit/b697137304d3dbe9b8bfb16454d7ad017139d75f)
+  - [ca2c4e5](https://github.com/trsque/LUBA-Service-Lab/commit/ca2c4e5833472bf2a69399dbdc08a70df8920971)
 
 Последняя сборка: 0.62.14. Новая сборка после этих изменений ещё не выполнялась.
