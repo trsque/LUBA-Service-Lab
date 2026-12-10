@@ -26,7 +26,7 @@ public sealed class UiCustomizationSettings
     public double SidebarWidth { get; set; } = 220;
     public double WorkspaceScale { get; set; } = 1.0;
     public double WorkspaceHeaderHeight { get; set; } = 74;
-    public bool CompactWorkspaceHeader { get; set; } = false;
+    public bool CompactWorkspaceHeader { get; set; }
     public double WorkspaceContentWidth { get; set; }
     public double WorkspaceContentHeight { get; set; }
     public double WorkspaceRotation { get; set; }
@@ -44,7 +44,7 @@ public static class UiCustomizationService
         Current = Load();
         window.Width = Math.Clamp(Current.WindowWidth, window.MinWidth, 4000);
         window.Height = Math.Clamp(Current.WindowHeight, window.MinHeight, 2400);
-        window.FontSize = 13 * Current.FontScale;
+        window.FontSize = 13 * Math.Clamp(Current.FontScale, 0.75, 1.5);
         if (window.FindName("TopBar") is FrameworkElement topBar)
             topBar.Visibility = Current.ShowTopBar ? Visibility.Visible : Visibility.Collapsed;
         if (window.FindName("SelectedWorkspaceHost") is ContentControl host &&
@@ -66,11 +66,12 @@ public static class UiCustomizationService
 
         content.Width = Current.WorkspaceContentWidth > 0 ? Math.Clamp(Current.WorkspaceContentWidth, 300, 2400) : double.NaN;
         content.Height = Current.WorkspaceContentHeight > 0 ? Math.Clamp(Current.WorkspaceContentHeight, 240, 1800) : double.NaN;
+        var scale = Math.Clamp(Current.WorkspaceScale, 0.7, 1.5);
         content.LayoutTransform = new TransformGroup
         {
             Children = new TransformCollection
             {
-                new ScaleTransform(Math.Clamp(Current.WorkspaceScale, 0.7, 1.5), Math.Clamp(Current.WorkspaceScale, 0.7, 1.5)),
+                new ScaleTransform(scale, scale),
                 new RotateTransform(Math.Clamp(Current.WorkspaceRotation, 0, 360))
             }
         };
@@ -82,62 +83,76 @@ public static class UiCustomizationService
     public static IReadOnlyList<string> GetCardNames(RobotWorkspaceControl workspace)
     {
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        CollectNamedElements(workspace, names);
+        CollectNamedVisuals(workspace, names);
         return names.Where(IsCardName).OrderBy(x => x).ToArray();
     }
 
     public static void SaveCard(string name, CardCustomizationSettings settings, Window window)
     {
+        if (!IsCardName(name)) return;
         Current.Cards[name] = settings;
         Persist();
         Apply(window);
     }
 
-    private static bool IsCardName(string name) =>
-        name.Contains("Card", StringComparison.OrdinalIgnoreCase) ||
-        name.Contains("Group", StringComparison.OrdinalIgnoreCase) ||
-        name.Contains("Chart", StringComparison.OrdinalIgnoreCase) ||
-        name.Contains("Tab", StringComparison.OrdinalIgnoreCase) ||
-        name is "WorkspaceHeaderCard" or "WorkspaceContentBorder";
+    private static bool IsCardName(string name)
+    {
+        if (name.Contains("Popup", StringComparison.OrdinalIgnoreCase) ||
+            name.EndsWith("Text", StringComparison.OrdinalIgnoreCase) ||
+            name.EndsWith("Dot", StringComparison.OrdinalIgnoreCase) ||
+            name.EndsWith("Bar", StringComparison.OrdinalIgnoreCase) ||
+            name.EndsWith("Button", StringComparison.OrdinalIgnoreCase) ||
+            name.EndsWith("Box", StringComparison.OrdinalIgnoreCase) ||
+            name.EndsWith("Grid", StringComparison.OrdinalIgnoreCase) ||
+            name.EndsWith("Tab", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        return name.Contains("Card", StringComparison.OrdinalIgnoreCase) ||
+               name.Contains("Group", StringComparison.OrdinalIgnoreCase) ||
+               name.Contains("Chart", StringComparison.OrdinalIgnoreCase) ||
+               name is "WorkspaceHeaderCard" or "WorkspaceContentBorder";
+    }
 
     private static void ApplyCard(RobotWorkspaceControl workspace, string name, CardCustomizationSettings settings)
     {
-        var element = FindNamedElement(workspace, name);
+        var element = FindNamedVisual(workspace, name);
         if (element is null) return;
+
         element.Visibility = settings.Visible ? Visibility.Visible : Visibility.Collapsed;
-        if (settings.Width > 0) element.Width = settings.Width;
-        if (settings.Height > 0) element.Height = settings.Height;
-        Panel.SetZIndex(element, settings.Order);
+        element.Width = settings.Width > 0 ? Math.Clamp(settings.Width, 80, 2400) : double.NaN;
+        element.Height = settings.Height > 0 ? Math.Clamp(settings.Height, 60, 1800) : double.NaN;
+        Panel.SetZIndex(element, Math.Clamp(settings.Order, -100, 100));
         element.RenderTransformOrigin = new Point(0.5, 0.5);
         element.RenderTransform = new TransformGroup
         {
             Children = new TransformCollection
             {
-                new TranslateTransform(settings.X, settings.Y),
-                new RotateTransform(settings.Rotation)
+                new TranslateTransform(Math.Clamp(settings.X, -2400, 2400), Math.Clamp(settings.Y, -1800, 1800)),
+                new RotateTransform(Math.Clamp(settings.Rotation, -360, 360))
             }
         };
     }
 
-    private static FrameworkElement? FindNamedElement(DependencyObject root, string name)
+    private static FrameworkElement? FindNamedVisual(DependencyObject root, string name)
     {
-        if (root is FrameworkElement element && element.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+        if (root is FrameworkElement element &&
+            element.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
             return element;
+
+        if (root is not Visual && root is not Visual3D) return null;
         for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
-            if (FindNamedElement(VisualTreeHelper.GetChild(root, i), name) is FrameworkElement match)
-                return match;
-        foreach (var child in LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>())
-            if (FindNamedElement(child, name) is FrameworkElement match)
+            if (FindNamedVisual(VisualTreeHelper.GetChild(root, i), name) is FrameworkElement match)
                 return match;
         return null;
     }
 
-    private static void CollectNamedElements(DependencyObject root, HashSet<string> names)
+    private static void CollectNamedVisuals(DependencyObject root, HashSet<string> names)
     {
         if (root is FrameworkElement element && !string.IsNullOrWhiteSpace(element.Name))
             names.Add(element.Name);
+        if (root is not Visual && root is not Visual3D) return;
         for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
-            CollectNamedElements(VisualTreeHelper.GetChild(root, i), names);
+            CollectNamedVisuals(VisualTreeHelper.GetChild(root, i), names);
     }
 
     private static void ApplySidebarDensity(DependencyObject root)
