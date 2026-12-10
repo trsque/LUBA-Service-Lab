@@ -1,15 +1,14 @@
 # Pending Changes
 
-## 10.12.2026 · 09:30
+## 10.12.2026 · 09:40
 
-- Добавлен редактор отдельных карточек и именованных блоков приложения.
-- Для каждой выбранной карточки доступны: видимость, ширина, высота, координаты X/Y, поворот, порядок наложения.
-- Настройки каждой карточки сохраняются отдельно в локальном профиле.
-- Редактор автоматически находит именованные элементы мониторинга, графиков, групп, вкладок и карточек.
-- Изменены: `UiCustomizationService.cs`, `UiCustomizationWindow.xaml`, `UiCustomizationWindow.xaml.cs`.
+- Исправлен обход визуального дерева: исключены технические элементы и потенциальные ошибки при поиске карточек.
+- Из списка редактора убраны popup, текстовые поля, индикаторы, кнопки, технические Grid/Tab и служебные элементы.
+- Добавлены безопасные ограничения ширины, высоты, X/Y, поворота, порядка и масштаба.
+- При нулевой ширине или высоте карточка возвращается к автоматическому размеру.
+- Изменён: `src/LubaLinkInspector/Services/UiCustomizationService.cs`.
 - Коммиты:
-  - [d4b1d82](https://github.com/trsque/LUBA-Service-Lab/commit/d4b1d824eb5d17c20a1cdaaba27bc3943ed13ef4)
-  - [b697137](https://github.com/trsque/LUBA-Service-Lab/commit/b697137304d3dbe9b8bfb16454d7ad017139d75f)
-  - [ca2c4e5](https://github.com/trsque/LUBA-Service-Lab/commit/ca2c4e5833472bf2a69399dbdc08a70df8920971)
+  - [8c3d91e](https://github.com/trsque/LUBA-Service-Lab/commit/8c3d91e54e7e7415da8bb2ff34c7a1d76346f06e)
+  - [ce01527](https://github.com/trsque/LUBA-Service-Lab/commit/ce0152706c11fe4ad6d4f4a48df5fe4504ffede9)
 
 Последняя сборка: 0.62.14. Новая сборка после этих изменений ещё не выполнялась.
